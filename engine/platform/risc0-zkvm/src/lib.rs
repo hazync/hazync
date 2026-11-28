@@ -29,6 +29,7 @@ extern crate alloc;
 
 pub mod serde;
 mod child_dag;
+mod len;
 pub use child_dag::CHILD_DAG_COMMIT;
 
 /// The verify-stark deferral input commitment of a child whose transcript commitment is `ts` (8 BabyBear elements as
@@ -134,9 +135,11 @@ pub mod guest {
 
         fn take(n: usize) -> &'static [u8] {
             let s = st();
-            assert!(s.pos + n <= s.input.len(), "env::read: input exhausted");
-            let r = &s.input[s.pos..s.pos + n];
-            s.pos += n;
+            // checked (review R4-4 L-1): the release profile has no overflow checks, and rv32's usize wraps
+            let end = s.pos.checked_add(n).expect("env::read: input length overflows");
+            assert!(end <= s.input.len(), "env::read: input exhausted");
+            let r = &s.input[s.pos..end];
+            s.pos = end;
             r
         }
 
@@ -171,7 +174,7 @@ pub mod guest {
         /// `read_slice` would write (engine-only, used by engine/guest/edits.py where a mode reads a large word array
         /// once). Copies only if the position is not aligned for T.
         pub fn read_slice_ref<T: bytemuck::Pod>(n: usize) -> &'static [T] {
-            let b = take(n * core::mem::size_of::<T>());
+            let b = take(crate::len::byte_len::<T>(n));
             match bytemuck::try_cast_slice(b) {
                 Ok(t) => t,
                 Err(_) => {
@@ -233,6 +236,8 @@ pub mod guest {
 
         /// RISC Zero's exit with a non-zero code (the collect run's COLLECT_EXIT) means "no proof"; so does a panic.
         /// The code goes to the host as a `HZEXIT:<code>` line (hzengine execute reports it), then the guest stops.
+        /// ⚠ EVERY code panics here, 0 included: RISC Zero's `exit(0)` halts successfully with the journal so far, this
+        /// one gives no proof (review R4-4 I-3). No caller uses 0; a new one must call `finalize` and return instead.
         pub fn exit(code: u8) -> ! {
             openvm::io::println(alloc::format!("HZEXIT:{code}"));
             panic!("guest exit({code})")

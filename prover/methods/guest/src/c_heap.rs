@@ -154,7 +154,7 @@ pub unsafe extern "C" fn realloc(ptr: *mut u8, size: usize) -> *mut u8 {
 }
 
 /// main()'s start-up check, before any work.
-/// - Rust's allocator never hands an address out twice: cached_tx / cached_spent are keyed by Rust buffers.
+/// - Rust's allocator never hands an address out twice (ONE 64-byte sample, review R4-5 F4: the bump allocator BY CONFIGURATION holds it, this only trips on a LIFO reuser): cached_tx / cached_spent are keyed by Rust buffers.
 /// - The C heap recycles a freed block (the guest runs THIS allocator).
 /// - Freeing either buffer the legacy sighash cache is keyed by clears the key.
 /// - Through Core's SignatureHash: filling the cache SETS the key to the transaction's vin buffer, destroying the

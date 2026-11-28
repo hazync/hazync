@@ -69,6 +69,9 @@ pub unsafe extern "C" fn hazync_batch_defer(kind: i32, u1: *const u32, u2: *cons
         for v in [&a, &b] { v.assert_reduced(); }
         let rp = msm::msm(&[a.clone(), b.clone()], &[<P as CyclicGroup>::GENERATOR, q]);
         if rp == <P as Group>::IDENTITY { return 2; }
+        // the curve chip's output limbs are compared raw (x to libsecp's r, y's parity): reduced first (review R4-4
+        // I-2 / R4-6 F4: OpenVM does not force an IntMod's representation to be canonical during execution)
+        rp.x().assert_reduced(); rp.y().assert_reduced();
         return if accept_r(kind, rp.x().as_le_bytes(), rp.y().as_le_bytes(), &rr_s, &le(&rl)) { 1 } else { 2 };
     }
     let rec = &h[i*HINT_BYTES+4..(i+1)*HINT_BYTES];
@@ -79,6 +82,9 @@ pub unsafe extern "C" fn hazync_batch_defer(kind: i32, u1: *const u32, u2: *cons
     if !accept_r(kind, x.as_le_bytes(), y.as_le_bytes(), &rr_s, &le(&rl)) { FALLBACK += 1; return 0; }
     // the product's transcript bytes: u1, u2, Q.x, Q.y, R.x, R.y (review R1-3 #2: without R.y the prover chose +/-R for
     // ECDSA after the weights were fixed)
+    // a and b (for kind 2 the div_unsafe outputs e/s, r/s) enter the transcript as raw limbs: reduced first (review
+    // R4-4 I-2 / R4-6 F4)
+    a.assert_reduced(); b.assert_reduced();
     let mut raw = [0u8; 192];
     raw[..32].copy_from_slice(a.as_le_bytes()); raw[32..64].copy_from_slice(b.as_le_bytes());
     raw[64..96].copy_from_slice(&qxb); raw[96..128].copy_from_slice(&qyb); raw[128..160].copy_from_slice(x.as_le_bytes()); raw[160..].copy_from_slice(y.as_le_bytes());
@@ -88,6 +94,9 @@ pub unsafe extern "C" fn hazync_batch_defer(kind: i32, u1: *const u32, u2: *cons
 
 pub fn finish() -> bool {
     let (collect, d) = unsafe { (COLLECT, core::mem::take(&mut *core::ptr::addr_of_mut!(DEFERRED))) };
+    // no hint outlives the batch it was installed for (review R4-6 F3): a hinted call after this one would be pushed
+    // into a DEFERRED nothing checks; with HINTS empty every later call takes the direct check (or libsecp's)
+    unsafe { HINTS = Vec::new(); NEXT = 0; }
     if collect { env::log("batch: collect mode, every verify ran in libsecp"); return true; }
     let n = d.len();
     let mut h = Sha256::new();

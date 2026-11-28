@@ -18,11 +18,12 @@ rm -rf "$OUT"; mkdir -p "$OUT/src"
 cp "$SRC"/src/*.rs "$OUT/src/"
 python3 - "$OUT/src/main.rs" "$REPO" "$OUT/src" <<'PY'
 import re, shutil, sys, os
+if sys.flags.optimize: sys.exit("assemble_guest.sh: refuses to run under python -O / PYTHONOPTIMIZE (its checks must run; review R4-4 L-2)")
 p, repo, out = sys.argv[1], sys.argv[2], sys.argv[3]
 s = open(p).read()
 def rep(old, new):
     global s
-    assert s.count(old) == 1, ("anchor not unique / missing", old[:60], s.count(old))
+    if s.count(old) != 1: sys.exit(f"assemble_guest.sh: anchor not unique / missing ({s.count(old)}x): {old[:60]!r}")
     s = s.replace(old, new)
 rep("#![no_main]\n", "")
 rep("risc0_zkvm::guest::entry!(main);\n", "")
@@ -35,7 +36,7 @@ for m in re.findall(r'#\[path = "(\.\./\.\./\.\./\.\./\.\./libzync/src/([a-z_]+)
 for rel, name in re.findall(r'include!\("(\.\./\.\./\.\./\.\./methods/guest/src/([a-z_]+)\.rs)"\)', s):
     shutil.copy(os.path.join(repo, "prover/methods/guest/src", name + ".rs"), os.path.join(out, "core_" + name + ".rs"))
     rep('include!("%s")' % rel, 'include!("core_%s.rs")' % name)
-assert "../libzync" not in s and "../methods/" not in s, "an include outside the copied files remains"
+if "../libzync" in s or "../methods/" in s: sys.exit("assemble_guest.sh: an include outside the copied files remains")
 open(p, "w").write(s)
 print("edits applied:", p)
 PY

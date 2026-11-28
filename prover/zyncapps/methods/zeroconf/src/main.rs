@@ -26,6 +26,9 @@ mod coinlog;
 #[path = "../../../../../libzync/src/facts.rs"]
 #[allow(dead_code)] // a shared libzync file (#[path], hazync#88): each includer uses its own subset
 mod facts;
+#[path = "../../../../../libzync/src/net.rs"]
+#[allow(dead_code)]
+mod netparams;
 
 #[derive(Deserialize)]
 #[allow(dead_code)] // the journal's layout: every field must be read to decode it, not every one is used here
@@ -104,10 +107,11 @@ fn main() {
     // the network: 0 mainnet, 1 signet, 2 regtest (one word; a mainnet or signet stream is the same bytes as when this
     // was `signet: bool`)
     let net: u32 = env::read();
-    let (network, genesis_anchor) = match net {
-        0 => (facts::Network::Mainnet, &MAINNET_ANCHOR),
-        1 => (facts::Network::Signet, &SIGNET_ANCHOR),
-        2 => (facts::Network::Regtest, &REGTEST_ANCHOR),
+    // the network's parameters: libzync/src/net.rs, the values the core guest asserts against Core's own chainparams
+    let (network, genesis_anchor, params) = match net {
+        0 => (facts::Network::Mainnet, &MAINNET_ANCHOR, &netparams::MAINNET),
+        1 => (facts::Network::Signet, &SIGNET_ANCHOR, &netparams::SIGNET),
+        2 => (facts::Network::Regtest, &REGTEST_ANCHOR, &netparams::REGTEST),
         _ => panic!("unknown network {net}"),
     };
     let rec_index: u32 = env::read();
@@ -128,6 +132,12 @@ fn main() {
     let (c_height, c_hash, c_mtp, c_time) = (r.u(), r.h(), r.u(), r.u());
     assert!(c_height == j.height + 1 && c_mtp == mtp, "the chunk is not for the block after this tip");
     assert!(c_hash == [0u8; 32] && c_time == 0, "the chunk is not speculative");
+    // The block after the tip must be at or above the network's SegwitHeight (review R4-3 L-2, I-1). Below it Core
+    // refuses ANY transaction with witness data in a block (ContextualCheckBlock "unexpected-witness"), a block rule
+    // the chunk does not model (it runs scripts with WITNESS on), so a witness-program spend would be proved valid for
+    // a block Core refuses. CSV is at or below the floor's effect on every network (mainnet 419,328 < 481,824; signet
+    // 1 = 1; regtest 1, segwit 0, and tip + 1 >= 1), so the zero-time chunk never meets a pre-CSV locktime context.
+    assert!(c_height >= params.segwit_height && c_height >= params.csv_height, "the chunk's height is below the network's SegwitHeight (or CSV): not a context the chunk models");
     let n_rec = r.u();
     assert!(rec_index < n_rec, "no such record");
     let coinlog_build = j.profile & facts::PROFILE_COINLOG != 0;

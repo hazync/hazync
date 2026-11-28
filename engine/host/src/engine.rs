@@ -592,8 +592,18 @@ pub fn build(dir: &Path, guest: &Path) -> Result<()> {
         eprintln!("guest features: {}", feats.join(","));
     }
     let bench = feats.iter().any(|f| f == "bench-noverify");
-    let elf = e.sdk.build(GuestOptions { rustc_flags: remap_flags(guest)?, ..GuestOptions::default() }.with_features(feats), guest, &None, None)?;
-    let exe = e.sdk.convert_to_exe(elf)?;
+    let opts = GuestOptions { rustc_flags: remap_flags(guest)?, ..GuestOptions::default() }.with_features(feats);
+    let profile = opts.profile.clone().unwrap_or_else(|| "release".into());
+    e.sdk.build(opts, guest, &None, None)?;
+    // the ELF the SDK just built and decoded, read again from where it put it (openvm-sdk Sdk::build's own lookup), so
+    // the bytes the allocator gate checks (review R4-5 F1) are the bytes that become the image
+    let pkg = openvm_build::get_package(guest);
+    let elf_dir = openvm_build::get_dir_with_profile(openvm_build::get_target_dir(&pkg.manifest_path), &profile, false);
+    let elf_path = openvm_build::find_unique_executable(guest, &elf_dir, &None)?;
+    let elf = std::fs::read(&elf_path).wrap_err_with(|| format!("the guest ELF {}", elf_path.display()))?;
+    let n = crate::elfgate::check(&elf).map_err(|m| eyre!("{}: {m}", elf_path.display()))?;
+    eprintln!("build: allocator gate passed ({n} defined symbols, none of {} forbidden)", crate::elfgate::FORBIDDEN.len());
+    let exe = e.sdk.convert_to_exe(&elf[..])?;
     let prover = e.sdk.prover(exe.clone())?;
     let baseline = prover.generate_baseline();
     write_object_to_file(dir.join("guest.vmexe"), exe.clone())?;
