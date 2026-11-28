@@ -23,7 +23,7 @@ cp target/wasm32-unknown-unknown/release/swiftsync_verify_wasm.wasm . && python3
 | released asset | every release up to v0.27.1 shipped the RISC Zero verifier (v0.27.0's `hazync-verify.wasm`: `0c8cf026…`); this module ships with the next release. Each release's hash is in its signed `SHA256SUMS.txt`, and `./build.sh` on a checkout of its tag reproduces it |
 | reproduces | on any x86_64 machine with docker, cargo >= 1.78 (it reads the v4 Cargo.lock), python3 and the network (no wasm32 Rust needed): `./build.sh` builds in the pinned container `reproduce/wasm.Dockerfile` (Rust 1.99.0, base image by digest, an Ubuntu archive snapshot) at the fixed stage path `/tmp/swiftsync-wasm-build`, so neither the host's toolchain nor its paths reach the bytes. The Rust version does: a new toolchain pin means a new hash |
 | vectors | 14/14 (`test-vectors.out`; the 2 CLI-only cases of the manifest are skipped) |
-| engine frame / facts frame | `test-engine-frame.mjs`: block 200 DEMO and its four refusals; `test-facts-frame.mjs`: 7/7 (27.11.2026) |
+| engine frame / facts frame | `test-engine-frame.mjs`: block 200 DEMO and its four refusals; `test-facts-frame.mjs`: 11/11 (28.11.2026: with the tip sources' grammar and the new verdict names) |
 | browser | checked 27.11.2026 in headless Chromium: block 200's engine proof with its image id, key and pin gives DEMO, a wrong pin FAIL; 390 px wide at phone width; no console errors (engine/CUTOVER.md) |
 
 **What a browser cannot do:** step 7 of the proposal's §5 (the tip is on your own most-work chain) needs your

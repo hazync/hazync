@@ -1,6 +1,7 @@
 // node test-vectors.mjs [wasm]: run ../swiftsync-verify/vectors/manifest.json through the WASM build (raw frames,
 // network bit 0x40: the case's --image and --vk, the key pinned by tests/data/engine200/vk.sha256) and compare each
-// verdict with the case's expected exit code (0 ok, 2 demo, 1 fail). Exit 1 on any difference. Engine proofs only
+// verdict with the case's expected exit code (Verdict::exit_code: 0 current, 1 fail, 2 demo, 3 behind, 4 tip-unchecked,
+// 5 not-on-your-chain; engine/VERIFIER.md "Verdicts", 28.11.2026). Exit 1 on any difference. Engine proofs only
 // since the cutover (27.11.2026). Default wasm: the engine build's output.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +18,7 @@ function call(f) {
   return JSON.parse(Buffer.from(new Uint8Array(x.memory.buffer, r + 4, n)).toString());
 }
 const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json')));
-const code = { ok: 0, demo: 2, fail: 1 };
+const code = { current: 0, fail: 1, demo: 2, behind: 3, 'tip-unchecked': 4, 'not-on-your-chain': 5 };
 let bad = 0;
 for (const c of m.cases.filter((c) => !c.cli_only)) {
   const a = { network: 'mainnet', files: [], now: Math.floor(Date.now() / 1000), image: '' };
