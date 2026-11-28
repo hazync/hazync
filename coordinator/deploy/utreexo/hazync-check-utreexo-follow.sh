@@ -49,7 +49,11 @@ cm=$(stat -c %Y "$CORE" 2>/dev/null) && [ "$cm" -gt "$since" ] && since=$cm
 age=$(( $(date +%s) - since ))
 nt=$($BITCOIN_CLI getblockcount </dev/null 2>/dev/null) || { say "cannot check: the node did not answer getblockcount"; exit 2; }
 [[ "$nt" =~ ^[0-9]+$ ]] || { say "cannot check: getblockcount gave '$nt'"; exit 2; }
-t=$("$ZYNCAPP" core-info "$CORE" 2>/dev/null | sed -n 's/^CORE height=\([0-9]*\) .*/\1/p')
+# the core proof is an engine proof file (HZE1): zyncapp core-info reads its journal (bytes only: a height to compare)
+CJ=$(mktemp); trap 'rm -f "$CJ"' EXIT
+python3 -c 'import sys,struct; b=open(sys.argv[1],"rb").read(); n=struct.unpack("<I",b[4:8])[0]; assert b[:4]==b"HZE1" and 0<n<=len(b)-8; open(sys.argv[2],"wb").write(b[8+n:])' "$CORE" "$CJ" 2>/dev/null \
+    || { say "cannot check: $CORE is not an engine proof file (HZE1)"; exit 2; }
+t=$("$ZYNCAPP" core-info "$CJ" 2>/dev/null | sed -n 's/^CORE height=\([0-9]*\) .*/\1/p')
 [[ "$t" =~ ^[0-9]+$ ]] || { say "cannot check: core-info $CORE gave no height"; exit 2; }
 target=$(( nt - MARGIN < t ? nt - MARGIN : t ))
 

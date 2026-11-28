@@ -1,0 +1,27 @@
+# The header-chain zyncAPP proof at the tip ON THE ENGINE (coordinator/deploy/headers/README.md, ROADMAP 3.4), beside
+# the RISC Zero follower (hazync-headers-follow.service, untouched): its own directories, no publish target. NOT
+# INSTALLED until the engine's images are published. Re-proves base+1..tip with hzengine, verifies the pair under the
+# pinned key against the node's own tip hash, and only then writes its pub/ folder.
+[Unit]
+Description=Hazync header chain on the engine: prove the new headers to the tip (NOT INSTALLED)
+OnFailure=hazync-alert@%n.service
+After=bitcoind.service
+
+[Service]
+Type=oneshot
+User=root
+Environment=HEADERS_DIR=/var/lib/hazync-engine-headers
+Environment=HEADERS_BIN=/opt/hazync-engine-headers/bin
+# HDR_KEYS (the header-chain image's key dir), HDR_IMAGE, HDR_VK and HDR_VK_PIN: from the image's record (the Stage 4
+# freeze). One file, so the published values change in one place; a missing file stops the start (no unpinned follower)
+EnvironmentFile=/etc/hazync-engine/headers.env
+# empty: nothing is uploaded (pub/ is still written). /headers-live/ is the RISC Zero follower's until the switch
+Environment=PUBLISH=
+ExecStart=/opt/hazync-engine-headers/bin/hazync-headers-follow
+Nice=19
+IOSchedulingClass=idle
+# Measured on a laptop CPU (28.11.2026, 16 threads): a run of 22 headers proved in 208.2 s with a peak RSS of 3.4 GiB
+# (coordinator/deploy/headers/README.md). Longer runs are not measured on the engine; the RISC Zero unit's 24G stays
+MemoryMax=24G
+PrivateTmp=true
+TimeoutStartSec=2h

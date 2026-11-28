@@ -49,6 +49,10 @@ controls = {
     'nodehash': ('nx=$(node_hash "$fh") || die "the node did not answer getblockhash $fh"', 'nx=$(node_hash "$fh") || nx=',
                  'an RPC failure while choosing the forest is an error (round 2 #4)'),
     # DRY_RUN adopts work/forest.next (round 2 #8)
+    # ROADMAP 3.4: the proof's statement is not compared with zyncapp's replay before the cache is committed
+    'stmt': ('[ "$got" = "$want" ] ||', 'true ||', "a proof whose statement is not the replay's is refused (3.4)"),
+    # ROADMAP 3.4: the tip key file is not checked against its pin
+    'pin': ('[ "$(sha256sum "$TIP_VK" | cut -c1-64)" = "$TIP_VK_PIN" ] ||', 'true ||', 'a tip key file that is not the pinned one is refused (3.4)'),
     'dryrun': ('if [ "${DRY_RUN:-0}" != 1 ] && [ -f "$D/work/forest.next" ]; then', 'if [ -f "$D/work/forest.next" ]; then',
                'DRY_RUN=1 adopts nothing and prunes nothing (round 2 #8)'),
 }

@@ -1,0 +1,9 @@
+[Unit]
+Description=Prove new Bitcoin headers on the engine every 10 minutes (NOT INSTALLED)
+
+[Timer]
+OnCalendar=*:0/10
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

@@ -1,7 +1,17 @@
 //! `zync-serve <history.bin> <addr:port>`: the path service (ROADMAP C2, ZYNCAPPS.md §8). Serves the same CoinFact JSON
 //! as `zync-path`, over plain HTTP GET, for the tip the history ends at. It holds no secrets and proves nothing by
-//! itself: every answer is checked by the client against a verified tip receipt (`swiftsync-verify --coin`), so the
+//! itself: every answer is checked by the client against a verified tip proof (`swiftsync-verify --coin`), so the
 //! server needs no trust. ⚠ No payment hook yet, one request at a time, whole history in memory (C1 for mainnet).
+//! Paths are node format 2, the engine chain's (COINLOG.md §2).
+//!
+//! With the engine chain's proof of that tip (ROADMAP 3.4): `--proof <proof.hze> --image <hex> --vk <key file>
+//! --vk-sha256 <hex> [--network mainnet|signet]` (all four, as swiftsync-verify takes them; the key is pinned by the
+//! operator, from the image's record). At start the proof is verified under the pinned key and the history must BE the
+//! proven chain at its tip (height, tip hash, the coin log's leaves, value and roots, and the trie snapshot's root): a
+//! history or a trie of another chain or height is refused, so the facts served are about the proof served. Then:
+//!   GET /proof                    the HZE1 file (application/octet-stream), what the client verifies facts against
+//!   GET /key                      the key file it verifies under (the client pins it from the record, never from here)
+//!   /tip also names "image", "key_sha256" and "proof_sha256"
 //!
 //!   GET /tip                      {"tip": h}
 //!   GET /coin/<at>/<position>     CoinFact (at = tip for the state now, or an earlier height)
@@ -152,6 +162,10 @@ mod tip {
 }
 
 fn serve(addr: &str, mut handle: impl FnMut(&str) -> (u16, String)) {
+    serve_bytes(addr, |p| { let (c, b) = handle(p); (c, b.into_bytes(), "application/json") })
+}
+
+fn serve_bytes(addr: &str, mut handle: impl FnMut(&str) -> (u16, Vec<u8>, &'static str)) {
     let l = std::net::TcpListener::bind(addr).unwrap_or_else(|e| panic!("{addr}: {e}"));
     for s in l.incoming().flatten() {
         // One request line, at most 8 KiB, within 10 s: a slow or endless client cannot stall or exhaust the service.
@@ -163,9 +177,10 @@ fn serve(addr: &str, mut handle: impl FnMut(&str) -> (u16, String)) {
             continue;
         }
         let path = line.split_whitespace().nth(1).unwrap_or("/").to_string();
-        let (code, body) = if line.starts_with("GET ") { handle(&path) } else { (405, "{}".into()) };
+        let (code, body, ctype) = if line.starts_with("GET ") { handle(&path) } else { (405, b"{}".to_vec(), "application/json") };
         let mut w = &s;
-        let _ = write!(w, "HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+        let _ = write!(w, "HTTP/1.1 {code} X\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+        let _ = w.write_all(&body);
     }
 }
 
@@ -197,8 +212,17 @@ fn main() {
             return;
         }
     }
-    if a.len() != 2 && a.len() != 3 {
-        eprintln!("usage: zync-serve <history.bin> <addr:port> [state_<tip>.trie]");
+    // --proof / --image / --vk / --vk-sha256 / --network: the engine proof of the tip (see the header)
+    let mut a = a;
+    let mut flag = |k: &str| -> Option<String> {
+        let i = a.iter().position(|x| x == k)?;
+        let v = a.get(i + 1).cloned().unwrap_or_else(|| { eprintln!("zync-serve: {k} needs a value"); std::process::exit(1) });
+        a.drain(i..=i + 1);
+        Some(v)
+    };
+    let pf = (flag("--proof"), flag("--image"), flag("--vk"), flag("--vk-sha256"), flag("--network"));
+    if a.len() != 2 && a.len() != 3 || a.iter().any(|x| x.starts_with("--")) {
+        eprintln!("usage: zync-serve <history.bin> <addr:port> [state_<tip>.trie] [--proof <proof.hze> --image <hex> --vk <key file> --vk-sha256 <hex> [--network mainnet|signet]]");
         std::process::exit(1);
     }
     let recs = decode_all(&std::fs::read(&a[0]).unwrap_or_else(|e| panic!("{}: {e}", a[0]))).unwrap_or_else(|e| panic!("{e}"));
@@ -210,16 +234,73 @@ fn main() {
         assert_eq!(t.height, tip as u64, "{p}: the trie snapshot is at {}, the history's tip is {tip}", t.height);
         t
     });
-    eprintln!("zync-serve: tip {tip}, {} coins, listening on {}", coins.len(), a[1]);
-    // `?at=<h>` (ZAPP_FOLLOWER Z4, for tip mode): this mode serves its tip alone; any other height is not served here
-    serve(&a[1], |full| match full.split_once('?') {
-        None => answer(&recs, tip, &coins, trie.as_ref(), full),
+    let served = match pf {
+        (None, None, None, None, None) => None,
+        (Some(p), Some(i), Some(k), Some(pin), net) => Some(proven(&recs, tip, trie.as_ref(), &p, &i, &k, &pin, net.as_deref().unwrap_or("mainnet"))
+            .unwrap_or_else(|e| { eprintln!("zync-serve: {e}"); std::process::exit(1) })),
+        _ => { eprintln!("zync-serve: --proof, --image, --vk and --vk-sha256 go together"); std::process::exit(1) }
+    };
+    eprintln!("zync-serve: tip {tip}, {} coins, listening on {}{}", coins.len(), a[1],
+              served.as_ref().map(|s| format!(", serving the engine proof {} (image {}, key {})", s.proof_sha256, s.image, s.key_sha256)).unwrap_or_default());
+    if let Some(sv) = served {
+        let tipj = serde_json::json!({ "tip": tip, "image": sv.image, "key_sha256": sv.key_sha256, "proof_sha256": sv.proof_sha256 }).to_string();
+        serve_bytes(&a[1], |full| match full {
+            "/proof" => (200, sv.proof.clone(), "application/octet-stream"),
+            "/key" => (200, sv.key.clone(), "application/octet-stream"),
+            "/tip" => (200, tipj.clone().into_bytes(), "application/json"),
+            _ => { let (c, b) = route(&recs, tip, &coins, trie.as_ref(), full); (c, b.into_bytes(), "application/json") }
+        });
+        return;
+    }
+    serve(&a[1], |full| route(&recs, tip, &coins, trie.as_ref(), full));
+}
+
+// `?at=<h>` (ZAPP_FOLLOWER Z4, for tip mode): this mode serves its tip alone; any other height is not served here
+fn route(recs: &[Rec], tip: u32, coins: &[[u8; 32]], trie: Option<&libzync::trie_store::TrieStore>, full: &str) -> (u16, String) {
+    match full.split_once('?') {
+        None => answer(recs, tip, coins, trie, full),
         Some((path, q)) => match q.strip_prefix("at=").map(|h| h.parse::<u32>()) {
-            Some(Ok(h)) if h == tip => answer(&recs, tip, &coins, trie.as_ref(), path),
+            Some(Ok(h)) if h == tip => answer(recs, tip, coins, trie, path),
             Some(Ok(h)) => (404, serde_json::json!({ "error": format!("facts are served at {tip}, not at {h}") }).to_string()),
             _ => (400, serde_json::json!({ "error": "only at=<height>" }).to_string()),
         },
-    });
+    }
+}
+
+/// The engine proof served beside the facts, verified at start.
+struct Served { proof: Vec<u8>, key: Vec<u8>, image: String, key_sha256: String, proof_sha256: String }
+
+/// Verify `proof` under the pinned key (as swiftsync-verify does) and check that the history (and the trie snapshot, if
+/// any) is the chain it proves, at its tip: the same height and tip hash, the coin log's state (leaves, value, roots) and
+/// the trie root. A proof that does not verify (FAIL), or a history of another chain or height, is an error.
+fn proven(recs: &[Rec], tip: u32, trie: Option<&libzync::trie_store::TrieStore>, proof: &str, image: &str, vk: &str, pin: &str, network: &str)
+          -> Result<Served, String> {
+    use sha2::{Digest, Sha256};
+    use swiftsync_verify::{Image, Inputs, Verdict};
+    let img = Image::by_network(network).ok_or_else(|| format!("--network {network:?}: mainnet or signet"))?;
+    let img = img.with_method_id(&image.to_lowercase()).ok_or("--image: 64 hex digits")?;
+    let key = swiftsync_verify::read_pinned_key(vk, Some(pin), "--vk")?;
+    let pin32 = hex32(&pin.trim().to_lowercase()).ok_or("--vk-sha256: 64 hex digits")?;
+    let img = img.with_pinned_engine_key(key.clone(), &pin32)?;
+    let bytes = std::fs::read(proof).map_err(|e| format!("{proof}: {e}"))?;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let rep = swiftsync_verify::verify(&Inputs { receipt: &bytes, image: img, anchor: None, now });
+    let cs = match (&rep.verdict, &rep.state) {
+        (Verdict::Fail, _) | (_, None) => return Err(format!("{proof} does not verify under the pinned key: {}",
+            rep.checks.iter().filter(|c| !c.0).map(|c| c.1.as_str()).collect::<Vec<_>>().join("; "))),
+        (_, Some(cs)) => cs.clone(),
+    };
+    let r = replay(recs, tip, tip).map_err(|e| e.to_string())?;
+    let mine = swiftsync_verify::utxo_state(r.log.len(), r.value, &r.log.roots());
+    let checks = [
+        (cs.height == tip, format!("the proof is of height {}, the history's tip is {tip}", cs.height)),
+        (cs.tip_hash == recs[tip as usize].hash, "the proof's tip hash is not the history's block at its tip".to_string()),
+        (cs.utxo_leaves == r.log.len() && cs.utxo_value == r.value && swiftsync_verify::utxo_state_of(&cs) == mine,
+         format!("the history's coin log ({} leaves, {} sat) is not the proven one ({} leaves, {} sat)", r.log.len(), r.value, cs.utxo_leaves, cs.utxo_value)),
+        (trie.map_or(true, |t| libzync::coinlog::h_of(&t.root()) == cs.trie_root), "the trie snapshot's root is not the proven trie root".to_string()),
+    ];
+    if let Some((_, why)) = checks.iter().find(|c| !c.0) { return Err(format!("{proof}: {why}")); }
+    Ok(Served { proof_sha256: hex(&Sha256::digest(&bytes)), key_sha256: hex(&pin32), image: image.to_lowercase(), proof: bytes, key })
 }
 
 #[cfg(all(test, feature = "tip"))]

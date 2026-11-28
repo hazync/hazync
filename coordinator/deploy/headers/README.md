@@ -1,12 +1,43 @@
 # Header chain at the tip (hazync.org/headers/)
 
-**Engine note (28.11.2026).** This page is the RISC Zero follower as deployed on hazync-proof (image `de54b94f`,
-v0.27.0's MMR image): a dated record. On this branch the zAPP host writes engine streams only (CUTOVER C8 step 2,
-engine/C8_PLAN.md), so the script's `zyncapp headers-prove` no longer exists here, and `test/test_follow.sh` drives the
-removed path. The engine follower is ROADMAP 3.4 (engine/STAGE3.md), not built yet; the next release deploys it. On the
-engine the whole chain 0..975,278 is one proof: 266.2 s on one RTX PRO 6000 Blackwell Workstation Edition (RISC Zero:
-5,969.5 s on the same SKU), the same end hash, chain work and MMR root `bb22154a…` (engine/results/zapp_headers), and
-`zapps/headers/tests/data/engine975278` is that proof (HZE1, 323,287 bytes).
+## On the engine (ROADMAP 3.4, 28.11.2026)
+
+`hazync-headers-follow` here is the ENGINE follower: the base and the run are engine proof files (HZE1,
+engine/VERIFIER.md), read under the header-chain image's PINNED key. The sections from "The RISC Zero follower" on are
+the record of the follower deployed on hazync-proof (image `de54b94f`, v0.27.0), which keeps running from `main` until
+the release that switches it; its unit `hazync-headers-follow.service` here is that deployment's.
+
+- **A run.** Headers B+1..tip from the node (walked back from the tip by prev hash, as before); `hdrtool.py
+  stream-after <base.hze> <headers>` (engine/zapps/headers) writes the guest's input from the base's end state; `hzengine
+  prove --dir $HDR_KEYS` proves it (CPU, or the CUDA build on a GPU box: the same commands); `hzengine pack` writes the
+  HZE1 file. Published only after `zapp-headers --image $HDR_IMAGE --vk $HDR_VK --vk-sha256 $HDR_VK_PIN --expect
+  <tip>:<the node's hash> base.hze run.hze` says `SWIFTSYNC_VERIFY_CURRENT`.
+- **The image.** `HDR_KEYS` (its key dir), `HDR_IMAGE` (its id), `HDR_VK` + `HDR_VK_PIN` (its key file and that file's
+  SHA-256), from the image's record (reproduce/engine-records at the Stage 4 freeze; none is built in). The follower
+  refuses to start with a key file that is not the pin's or a key dir of another image.
+- **Published folder.** `base_0_<B>.hze`, `run_<B+1>_<T>.hze`, `key.bin` (the pinned key file, for convenience: a reader
+  pins it from the record, never from here) and `runs.json` (written last: `runs`, `tip`, `hash`, `format` HZE1,
+  `image`, `key`, `key_sha256`).
+- **A base.** The whole chain from genesis on one GPU: `zapps/headers/tests/data/engine975278` is the engine's proof of
+  0..975,278 (266.2 s on one RTX PRO 6000 Blackwell Workstation Edition, engine/results/zapp_headers; RISC Zero: 5,969.5
+  s on the same SKU). `hdrtool.py fetch` + `stream` make its input; install with `--set-base <proof.hze> <B> <hash>`.
+- **Measured on a laptop CPU** (16 threads, 28.11.2026; key dir keys-hdr29, the 2^29 VM): a run of 22 headers
+  (975,279..975,300) proved in 208.2 s, peak RSS 3.4 GiB (3,579,300 KB, `/usr/bin/time -v`); in the test below, with
+  other jobs beside it, 22 headers in 237 s and 37 in 297 s. Longer runs are not measured on the engine.
+- **Unit.** `coordinator/deploy/engine/hazync-engine-headers-follow.service` + `.timer`: its own directories
+  (`/var/lib/hazync-engine-headers`, `/opt/hazync-engine-headers/bin`), the image in `/etc/hazync-engine/headers.env`,
+  no publish target. NOT INSTALLED. Install: the script, `hdrtool.py`, `zapp-headers` and `hzengine` (the release's, CPU
+  or CUDA) into the bin dir, the image's key dir, `headers.env`, then `--set-base` with the base proof and its hash.
+- **Test.** `test/test_follow.sh <zapp-headers> <hzengine> <header-chain key dir>`: the real prover, against a fake
+  bitcoin-cli over real mainnet headers 975,278..975,315 (`test/headers_975278_975315.txt`) with the engine base of
+  0..975,278: 22 checks (base install, a wrong hash and a non-HZE1 base refused, publish, the published pair verified
+  by a reader's own call, the key file and runs.json, unchanged tip, a moved tip, a reorg below the base, a run that
+  does not verify, a key dir of another image and a key file that is not the pin's refused, the folder untouched).
+  Passed on the laptop (28.11.2026). `test/test_follow.sh <zapp-headers> --fixtures`: the same checks with the prover
+  stubbed by the two real runs in `test/data` (answered only for the exact input the follower wrote; 12 s).
+  `CONTROL=1` (with the verify step removed) fails 4 checks, as it must.
+
+## The RISC Zero follower (the record, image `de54b94f`)
 
 `hazync-headers-follow` keeps the header-chain zyncAPP proof at Bitcoin's tip. The page reads two receipts:
 

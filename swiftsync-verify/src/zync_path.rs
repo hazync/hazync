@@ -1,6 +1,7 @@
 //! `zync-path`: the path producer for zyncAPP coin facts (docs/libzync/ZYNCAPPS.md §8). Reads a proving run's
 //! `history.bin` (libzync::history) and writes a [`swiftsync_verify::CoinFact`] that `swiftsync-verify --coin` checks
-//! against the receipt at `<tip>`. It holds no secrets and proves nothing by itself: a wrong path simply fails.
+//! against the engine proof (HZE1) of `<tip>` (`zync-serve --proof` serves that proof beside the facts). It holds no
+//! secrets and proves nothing by itself: a wrong path simply fails.
 //!
 //!   zync-path coin <history.bin> <tip> <at> <position>      the coin at a log position, its state after height <at>
 //!   zync-path find <history.bin> <tip> <coin leaf hex>       the log position of a coin leaf

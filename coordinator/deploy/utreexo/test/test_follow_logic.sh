@@ -1,8 +1,11 @@
 #!/bin/bash
 # hazync-utreexo-follow's own logic with STUB prover and checker (no proofs, seconds): the review fixes of 18.11.2026.
 #   test_follow_logic.sh <block dir with block_1..block_300.json (mainnet)>
-# The stub prover writes "STUB <H> <T> <steps> <hash>" receipts; the stub checker accepts one only for its own H and hash
-# and, when T > H, only with --expect-tip <its own T> (so a republish must name the RECEIPT's core tip, review L1).
+# The stub zyncapp writes "STUB <H> <T> <steps> <hash> <core tip hash> <P>" as the step's stream (and the witness
+# source's state at H as <cache-out>.pending), the stub hzengine "proves" it into an HZE1 file whose journal is that
+# statement, the stub statement reader prints it as utreexo_stmt.py does; the stub checker accepts a proof only for its
+# own H and hash and, when T > H, only with --expect-tip <its own T> (so a republish must name the PROOF's core tip,
+# review L1), and only under the pinned tip / base key it is given.
 # Cases: M1 (an RPC failure or a node below the proven height is an error, never a reorg; nothing is moved), M2 (a
 # fall-back moves the orphaned states and published receipts aside; retention keeps the most recently published, never
 # the current one), L1, L2 (latest is a symlink to a state directory holding the receipt and its meta), L3 (latest.json
@@ -37,28 +40,60 @@ cat > "$W/bin/zyncapp" <<'EOF'
 case "$1" in
   core-info) echo "CORE height=$STUB_T tip=$("$CLI" getblockhash "$STUB_T") image=$(printf '0%.0s' $(seq 64))";;
   utreexo-tip-prove)
-    read -r _ _ _ steps _ < "$3"; h=$4; out=$6
+    read -r _ ph _ steps _ < "$3"; h=$4; stream=
     # a saved source's header as zyncapp writes it (magic, height u32 LE, block hash in internal order), the forest
     # source's heap line, and the --cache it was given (its own header's height: "hit <h>", or "miss")
     req=; c=
+    # the engine host saves the source's state at H as <cache-out>.pending: the FOLLOWER moves it into place
     shift 6; while [ $# -gt 0 ]; do case "$1" in --cache) c=$2; if [ -f "$2" ]; then echo "hit $(fhh "$2")"; else echo miss; fi > "$W/cache.state"; shift;;
-      --cache-required) req=1;;
-      --source) echo "$2" > "$W/source.arg"; shift;; --cache-out) fwrite "$2" "$h"; shift;; --headers) wc -l < "$2" > "$W/headers.count"; shift;; esac; shift; done
+      --cache-required) req=1;; --stream) stream=$2; shift;; --base-id) echo "$2" > "$W/base_id.arg"; shift;;
+      --source) echo "$2" > "$W/source.arg"; shift;; --cache-out) fwrite "$2.pending" "$h"; shift;; --headers) wc -l < "$2" > "$W/headers.count"; shift;; esac; shift; done
     # zyncapp's --cache-required: a cache it cannot load is exit 4 (here: a file without the forest's magic)
     if [ -n "$req" ] && [ "$(head -c 8 "$c" 2>/dev/null)" != HZUFOR01 ]; then echo "UTREEXO_TIP_CACHE_REFUSED unusable (stub)"; echo refused > "$W/cache.state"; exit 4; fi
     echo "UTREEXO_TIP_WITNESS source=forest blocks=1 dels=0 forest_nodes=1 forest_leaves=1 forest_heap_bytes=${STUB_HEAP:-1000}"
-    echo "STUB $h $STUB_T $((steps + 1)) $("$CLI" getblockhash "$h") $("$CLI" getblockhash "$STUB_T")" > "$out";;
+    hx=$("$CLI" getblockhash "$h")
+    echo "STUB $h $STUB_T $((steps + 1)) $hx $("$CLI" getblockhash "$STUB_T") $ph" > "$stream"
+    echo "UTREEXO_TIP_STREAM blocks=$((ph + 1))..$h -> $stream (stub); expect leaves=$h roots=empty block=$hx base=stub core=stub";;
   *) exit 1;;
 esac
 EOF
+cat > "$W/bin/hzengine" <<'EOF'
+#!/bin/bash
+# stub engine: prove = the stream becomes the journal (STUB_LIE=1: a statement with other leaves, as a guest that
+# proves something else); pack = an HZE1 file (magic, u32 LE proof length 1, "x", the journal). Logs the children.
+cmd=$1; shift; declare -A o; ch=()
+while [ $# -gt 0 ]; do case "$1" in --child) ch+=("$2"); shift 2;; *) o[$1]=$2; shift 2;; esac; done
+case $cmd in
+  prove) echo "$HZ_CHILD_KEYS ${ch[*]}" >> "$W/children.log"
+         if [ "${STUB_LIE:-0}" = 1 ]; then awk '{$1="LIE"; print}' "${o[--input]}" > "${o[--out]}.journal"
+         else cp "${o[--input]}" "${o[--out]}.journal"; fi ;;
+  pack) { printf 'HZE1\001\000\000\000x'; cat "${o[--proof]}.journal"; } > "${o[--out]}" ;;
+  *) exit 2 ;;
+esac
+EOF
+cat > "$W/bin/stmt" <<'EOF'
+#!/bin/bash
+# stub utreexo_stmt.py tip <journal>: a LIE statement claims other leaves
+read -r k h _ _ x _ ph < "$2"; l=$h; [ "$k" = LIE ] && l=$((h + 1))
+echo "height=$h block=$x leaves=$l roots=empty from=$ph"
+EOF
 cat > "$W/bin/zapp-utreexo" <<'EOF'
 #!/usr/bin/env python3
-# stub checker: verify <rcpt> --network n --expect H:X [--expect-tip T:TX] [--json] [--allow-demo] [--image ..] [--base-image ..]
-import sys, json
+# stub checker: verify <proof.hze> --network n --expect H:X [--expect-tip T:TX] [--json] [--allow-demo] --image .. --vk ..
+# --vk-sha256 .. --core-image .. [--base-image ..]: an HZE1 file whose journal is a stub statement, under the pinned key
+import sys, json, hashlib, os
 a = sys.argv[1:]
-f = open(a[1]).read().split()
+b = open(a[1], 'rb').read()
+if b[:4] != b'HZE1': print('ZAPP_UTREEXO_FAIL: not an engine proof file'); sys.exit(1)
+f = b[9:].decode().split()
 h, t, steps, x = int(f[1]), int(f[2]), int(f[3]), f[4]
 opt = lambda k: a[a.index(k) + 1] if k in a else None
+# the key: given, pinned, and the tip image's for a step, the base image's for the base
+vk, pin, img = opt('--vk'), opt('--vk-sha256'), opt('--image')
+if not (vk and pin and img and opt('--core-image')) or hashlib.sha256(open(vk, 'rb').read()).hexdigest() != pin:
+    print('ZAPP_UTREEXO_FAIL: stub: no pinned key'); sys.exit(1)
+if img != (os.environ['TIP_IMAGE'] if steps else os.environ['BASE_ID']) or (steps and opt('--base-image') != os.environ['BASE_ID']):
+    print('ZAPP_UTREEXO_FAIL: stub: another image'); sys.exit(1)
 eh, ex = opt('--expect').split(':')
 ok = int(eh) == h and ex == x
 tip = opt('--expect-tip')
@@ -78,14 +113,24 @@ cat > "$W/bin/fetch" <<'EOF'
 echo "$1 $2" >> "$W/fetch.log"; for h in $(seq "$1" "$2"); do cp "$FAKE_BLOCKS/block_$h.json" "$3/"; done
 EOF
 chmod +x "$W/bin"/*
-export CLI=$HERE/fake-bitcoin-cli UTREEXO_DIR=$W/d ZYNCAPP=$W/bin/zyncapp VERIFY=$W/bin/zapp-utreexo CORE=/dev/null \
+# the three images: stub key dirs (image.json only) and key files, the ids and pins computed from them as a record holds them
+hze () { { printf 'HZE1\001\000\000\000x'; echo "$1"; } > "$2"; }
+for i in tip base core; do mkdir -p "$W/keys-$i"; printf '{"exe": "%s", "vm": "00"}\n' "$(printf '%s' "$i" | sha256sum | cut -c1-64)" > "$W/keys-$i/image.json"
+  echo "key of $i" > "$W/$i.vk"; done
+idof () { python3 -c 'import json,sys,hashlib; j=json.load(open(sys.argv[1])); print(hashlib.sha256(bytes.fromhex(j["exe"] + j["vm"])).hexdigest())' "$W/keys-$1/image.json"; }
+pinof () { sha256sum "$W/$1.vk" | cut -c1-64; }
+export TIP_KEYS=$W/keys-tip BASE_KEYS=$W/keys-base CORE_KEYS=$W/keys-core TIP_VK=$W/tip.vk BASE_VK=$W/base.vk HZENGINE=$W/bin/hzengine STMT=$W/bin/stmt
+TIP_IMAGE=$(idof tip); BASE_ID=$(idof base); CORE_IMAGE=$(idof core); TIP_VK_PIN=$(pinof tip); BASE_VK_PIN=$(pinof base)
+export TIP_IMAGE BASE_ID CORE_IMAGE TIP_VK_PIN BASE_VK_PIN
+hze "STUB core" "$W/core.hze"
+export CLI=$HERE/fake-bitcoin-cli UTREEXO_DIR=$W/d ZYNCAPP=$W/bin/zyncapp VERIFY=$W/bin/zapp-utreexo CORE=$W/core.hze \
        BLOCKS=$W/blocks FETCH=$W/bin/fetch BITCOIN_CLI=$HERE/fake-bitcoin-cli PUBLISH=$W/www/ PUBLISH_KEY=/dev/null \
        ALLOW_DEMO=1 MARGIN=6
 X3=$(cli getblockhash 3)
-echo "STUB 3 3 0 $X3" > "$W/base.rcpt"
+hze "STUB 3 3 0 $X3" "$W/base.hze"
 # LOW 3: the block directory must carry the marker --init writes; --init refuses a non-empty unmarked directory
 mkdir -p "$W/shared"; echo keep > "$W/shared/block_5.json"
-BLOCKS=$W/shared "$F" --set-base "$W/base.rcpt" 3 "$X3" > "$W/m1.log" 2>&1; t "an unmarked block directory is refused (LOW 3)" "1 1" "$? $(grep -c 'has no .hazync-utreexo-blocks' "$W/m1.log")"
+BLOCKS=$W/shared "$F" --set-base "$W/base.hze" 3 "$X3" > "$W/m1.log" 2>&1; t "an unmarked block directory is refused (LOW 3)" "1 1" "$? $(grep -c 'has no .hazync-utreexo-blocks' "$W/m1.log")"
 BLOCKS=$W/shared "$F" --init > "$W/m2.log" 2>&1; t "  --init refuses a non-empty unmarked directory" 1 $?
 t "  and its files are untouched" "keep" "$(cat "$W/shared/block_5.json")"
 "$F" --init > "$W/m3.log" 2>&1; t "--init marks the follower's own block directory" "0 yes" "$? $([ -f "$W/blocks/.hazync-utreexo-blocks" ] && echo yes)"
@@ -94,7 +139,7 @@ mkdir -p "$W/other"; echo "owned by the hazync-utreexo-follow of /somewhere/else
 BLOCKS=$W/other "$F" --init > "$W/m4.log" 2>&1; t "--init refuses a directory another follower marked" 1 $?
 t "  and leaves its marker alone" "owned by the hazync-utreexo-follow of /somewhere/else" "$(cat "$W/other/.hazync-utreexo-blocks")"
 "$F" --init > "$W/m5.log" 2>&1; t "  --init again on our own directory is fine" 0 $?
-"$F" --set-base "$W/base.rcpt" 3 "$X3" > "$W/0.log" 2>&1; t "the base installs" 0 $?
+"$F" --set-base "$W/base.hze" 3 "$X3" > "$W/0.log" 2>&1; t "the base installs" 0 $?
 [ -n "${DEBUG:-}" ] && cat "$W/0.log"
 [ -n "${DEBUG:-}" ] && cat "$W/0.log"
 t "  latest is a symlink to a state directory (L2)" "yes 3 $X3" "$([ -L "$W/d/latest" ] && echo yes) $(cat "$W/d/latest/meta")"
@@ -102,13 +147,17 @@ t "  latest is a symlink to a state directory (L2)" "yes 3 $X3" "$([ -L "$W/d/la
 MAX_STEP=47 "$F" > "$W/1.log" 2>&1; t "step 3 -> 50" 0 $?
 t "  no forest cache yet: bodies 1..50 fetched (L4)" "1 50" "$(tail -1 "$W/fetch.log")"
 t "  the link 51..160 as headers only" 110 "$(cat "$W/headers.count")"
+t "  the step's children: the base proof under the base image's keys, the core proof under the core's (3.4)" \
+  "$W/keys-base,$W/keys-core $W/d/latest/proof.hze $W/core.hze" "$(tail -1 "$W/children.log")"
+t "  zyncapp's --base-id is the base image's record" "$BASE_ID" "$(cat "$W/base_id.arg")"
+t "  the cache at 50 committed after the statement check (no .pending left)" "1 0" "$(ls "$W"/d/forest-50-*.bin | wc -l) $(ls "$W"/d/work/*.pending 2>/dev/null | wc -l)"
 MAX_STEP=30 "$F" > "$W/2.log" 2>&1; t "step 50 -> 80" 0 $?
 t "  with the cache: bodies 51..80 only (L4)" "51 80" "$(tail -1 "$W/fetch.log")"
 MAX_STEP=20 "$F" > "$W/3.log" 2>&1; t "step 80 -> 100" 0 $?
 t "  the forest source is asked for" forest "$(cat "$W/source.arg")"
 t "  the FOREST_KEEP (3) newest forest caches are kept: 50, 80, 100" "50 80 100" "$(cd "$W/d" && ls forest-*.bin | sed 's/forest-\([0-9]*\)-.*/\1/' | sort -n | tr '\n' ' ' | sed 's/ $//')"
-t "  latest is 100, its receipt and meta agree (L2)" "100 100" "$(cut -d' ' -f1 "$W/d/latest/meta") $(cut -d' ' -f2 "$W/d/latest/rcpt")"
-t "  published: 50, 80, 100" "utreexo-100.rcpt utreexo-50.rcpt utreexo-80.rcpt" "$(cd "$W/d/pub" && ls utreexo-*.rcpt | sort | tr '\n' ' ' | sed 's/ $//')"
+t "  latest is 100, its receipt and meta agree (L2)" "100 100" "$(cut -d' ' -f1 "$W/d/latest/meta") $(cut -d' ' -f2 "$W/d/latest/proof.hze")"
+t "  published: 50, 80, 100" "utreexo-100.hze utreexo-50.hze utreexo-80.hze" "$(cd "$W/d/pub" && ls utreexo-*.hze | sort | tr '\n' ' ' | sed 's/ $//')"
 t "  latest.json reached the publish target (L3)" 100 "$(python3 -c "import json;print(json.load(open('$W/www/latest.json'))['height'])")"
 
 snap () { (cd "$W/d" && find state pub -type f | sort | xargs sha256sum; ls -l forest-*.bin; readlink latest) 2>&1 | sha256sum; }
@@ -130,8 +179,8 @@ FAKE_HASH_AT=100:$(printf 'e%.0s' $(seq 64)) MAX_STEP=10 "$F" > "$W/6b.log" 2>&1
 [ -n "${DEBUG:-}" ] && cat "$W/6.log" "$W/6b.log"
 t "  fell back to 80" 1 "$(grep -c 'fell back to the kept proof of block 80' "$W/6.log")"
 t "  latest is 90" 90 "$(cut -d' ' -f1 "$W/d/latest/meta")"
-t "  the orphaned receipt 100 is no longer published" "utreexo-50.rcpt utreexo-80.rcpt utreexo-90.rcpt" "$(cd "$W/d/pub" && ls utreexo-*.rcpt | sort | tr '\n' ' ' | sed 's/ $//')"
-t "  and is kept aside, with its state" "2" "$(find "$W/d/orphaned" \( -name 'utreexo-100.rcpt' -o -name '100-*' \) | wc -l)"
+t "  the orphaned receipt 100 is no longer published" "utreexo-50.hze utreexo-80.hze utreexo-90.hze" "$(cd "$W/d/pub" && ls utreexo-*.hze | sort | tr '\n' ' ' | sed 's/ $//')"
+t "  and is kept aside, with its state" "2" "$(find "$W/d/orphaned" \( -name 'utreexo-100.hze' -o -name '100-*' \) | wc -l)"
 t "  the orphaned branch's forest cache (100) moved aside" "1 1" "$(find "$W/d/orphaned" -name 'forest-*.bin' | wc -l) $(find "$W/d/orphaned" -name 'forest-100-*.bin' | wc -l)"
 t "  the step from 80 started from the KEPT forest cache of 80 (no replay from genesis)" "hit 80" "$(cat "$W/cache.state")"
 t "  the old branch's block files above 80 moved aside (M3)" 20 "$(find "$W/d/orphaned" -path '*/blocks/block_*.json' | wc -l)"
@@ -139,9 +188,9 @@ t "  so the new branch's 81..90 are fetched (M3)" "81 90" "$(tail -1 "$W/fetch.l
 
 # retention by publish order, never the current one
 sleep 1; MAX_STEP=5 PUBLISHED_KEEP=2 "$F" > "$W/7.log" 2>&1; t "step 90 -> 95 with PUBLISHED_KEEP=2" 0 $?
-t "  keeps the current and the one published before it" "utreexo-90.rcpt utreexo-95.rcpt" "$(cd "$W/d/pub" && ls utreexo-*.rcpt | sort | tr '\n' ' ' | sed 's/ $//')"
+t "  keeps the current and the one published before it" "utreexo-90.hze utreexo-95.hze" "$(cd "$W/d/pub" && ls utreexo-*.hze | sort | tr '\n' ' ' | sed 's/ $//')"
 sleep 1; rm -f "$W/d/published"; MAX_STEP=0 PUBLISHED_KEEP=1 "$F" > "$W/8.log" 2>&1; t "a republish with PUBLISHED_KEEP=1" 0 $?
-t "  keeps only the current receipt" "utreexo-95.rcpt" "$(cd "$W/d/pub" && ls utreexo-*.rcpt | tr '\n' ' ' | sed 's/ $//')"
+t "  keeps only the current receipt" "utreexo-95.hze" "$(cd "$W/d/pub" && ls utreexo-*.hze | tr '\n' ' ' | sed 's/ $//')"
 
 # L1: the core proof moved to 166, the kept receipt rests on 160: a republish names the receipt's own tip
 rm -f "$W/d/published"; STUB_T=166 MAX_STEP=0 "$F" > "$W/9.log" 2>&1; t "a republish under a newer core proof checks the receipt's own core tip (L1)" 0 $?
@@ -164,7 +213,7 @@ t "  the cache now is forest-105-<hash>.bin, alone" "105 1" "$(fhh "$W"/d/forest
 mkdir -p "$W/shim"; printf '#!/bin/bash\ncase "$*" in *"/state/."*) echo "cp: write error: No space left on device" >&2; exit 1;; esac\nexec /usr/bin/cp "$@"\n' > "$W/shim/cp"; chmod +x "$W/shim/cp"
 before=$(readlink "$W/d/latest")
 PATH=$W/shim:$PATH MAX_STEP=3 "$F" > "$W/13.log" 2>&1; t "a state write that fails (M1)" 1 $?
-t "  latest unchanged and complete" "$before yes" "$(readlink "$W/d/latest") $([ -s "$W/d/latest/rcpt" ] && [ -s "$W/d/latest/meta" ] && echo yes)"
+t "  latest unchanged and complete" "$before yes" "$(readlink "$W/d/latest") $([ -s "$W/d/latest/proof.hze" ] && [ -s "$W/d/latest/meta" ] && echo yes)"
 MAX_STEP=3 "$F" > "$W/14.log" 2>&1; t "  the next run recovers" 0 $?
 t "  latest is 108" 108 "$(cut -d' ' -f1 "$W/d/latest/meta")"
 
@@ -196,7 +245,7 @@ python3 - "$SRC/block_150.json" "$W/blocks/block_150.json" <<'PY'
 import json, sys
 v = json.load(open(sys.argv[1])); v['nonce'] ^= 1; json.dump(v, open(sys.argv[2], 'w'))
 PY
-"$F" --set-base "$W/base.rcpt" 3 "$X3" > "$W/18.log" 2>&1; t "--set-base again" 0 $?
+"$F" --set-base "$W/base.hze" 3 "$X3" > "$W/18.log" 2>&1; t "--set-base again" 0 $?
 t "  moves a stale block file above the base aside (MED)" 1 "$(find "$W/d/orphaned" -path '*stale-set-base-*/blocks/block_150.json' | wc -l)"
 
 # (review of 7806f4b, 4) the node's stdin must not be the loop's: a BITCOIN_CLI that reads stdin (as ssh does) must not
@@ -228,12 +277,12 @@ PRUNE_BLOCKS=1 MAX_STEP=3 "$F" > "$W/22b.log" 2>&1; t "  a forest.next for anoth
 # (4) --set-base with a garbage getblockcount: refused, no file moved
 printf '#!/bin/bash\n[ "$1" = getblockcount ] && { echo garbage; exit 0; }\nexec %q "$@"\n' "$HERE/fake-bitcoin-cli" > "$W/bin/cli_garbage"; chmod +x "$W/bin/cli_garbage"
 nb=$(find "$W/blocks" -name 'block_*.json' | wc -l)
-BITCOIN_CLI=$W/bin/cli_garbage "$F" --set-base "$W/base.rcpt" 3 "$X3" > "$W/23.log" 2>&1; t "--set-base with a garbage getblockcount is refused" 1 $?
+BITCOIN_CLI=$W/bin/cli_garbage "$F" --set-base "$W/base.hze" 3 "$X3" > "$W/23.log" 2>&1; t "--set-base with a garbage getblockcount is refused" 1 $?
 t "  no block file moved" "$nb" "$(find "$W/blocks" -name 'block_*.json' | wc -l)"
 
 # (1) a deep reorg that orphans the kept receipt's OWN core tip too: the fall-back state cannot be checked against this
 # node, so it is not published, and the run steps on (it used to die before the step)
-"$F" --set-base "$W/base.rcpt" 3 "$X3" > "$W/24.log" 2>&1
+"$F" --set-base "$W/base.hze" 3 "$X3" > "$W/24.log" 2>&1
 MAX_STEP=47 "$F" > "$W/25.log" 2>&1; MAX_STEP=30 "$F" > "$W/26.log" 2>&1     # 3 -> 50 -> 80, both on core tip 160
 t "  (setup: latest 80)" 80 "$(cut -d' ' -f1 "$W/d/latest/meta")"
 STUB_T=166 FAKE_HASH_AT=80:$(printf 'e%.0s' $(seq 64)),160:$(printf 'd%.0s' $(seq 64)) MAX_STEP=10 "$F" > "$W/27.log" 2>&1
@@ -244,7 +293,7 @@ t "  the new step is published" 60 "$(python3 -c "import json;print(json.load(op
 # review F1 (b): a step starts from the newest kept forest AT OR BELOW its previous height. A new base, steps to 120
 # with three forests (80, 100, 120); the forest of 100 lost; a reorg at 120 falls back to the state at 100, whose
 # forest is gone: the step starts from 80's and replays 81..100, fetching only from 81 (PRUNE_BLOCKS removed 1..120)
-"$F" --set-base "$W/base.rcpt" 3 "$X3" > "$W/30.log" 2>&1; t "--set-base again (F1 c)" 0 $?
+"$F" --set-base "$W/base.hze" 3 "$X3" > "$W/30.log" 2>&1; t "--set-base again (F1 c)" 0 $?
 t "  the old base's forests moved aside, not deleted" "0 yes" "$(find "$W/d" -maxdepth 1 -name 'forest-*.bin' | wc -l) $([ "$(find "$W/d/orphaned" -path '*base-*' -name 'forest-*.bin' | wc -l)" -gt 0 ] && echo yes)"
 for m in 47 30 20 20; do FOREST_KEEP=3 PRUNE_BLOCKS=1 MAX_STEP=$m "$F" > "$W/31.log" 2>&1 || { echo "FAIL setup step"; fails=$((fails + 1)); }; done
 t "  (setup: forests 80 100 120, latest 120)" "80 100 120 120" "$(cd "$W/d" && ls forest-*.bin | sed 's/forest-\([0-9]*\)-.*/\1/' | sort -n | tr '\n' ' ')$(cut -d' ' -f1 "$W/d/latest/meta")"
@@ -306,6 +355,25 @@ mv "$W/d/forest-$P4-"*.bin "$W/lost-$P4.bin"
 printf '#!/bin/bash\n[ "$1 $2" = "getblockhash %s" ] && { echo "error code: -28" >&2; exit 28; }\nexec %q "$@"\n' "$P3" "$HERE/fake-bitcoin-cli" > "$W/bin/cli_sel"; chmod +x "$W/bin/cli_sel"
 BITCOIN_CLI=$W/bin/cli_sel MAX_STEP=5 "$F" > "$W/48.log" 2>&1
 t "an RPC failure while choosing the forest is an error (round 2 #4)" "1 0" "$? $(grep -c 'replays from genesis' "$W/48.log")"
+
+# ROADMAP 3.4: the engine's statement check. A proof whose statement is not what zyncapp's replay expected (here: other
+# leaves) installs nothing, publishes nothing and leaves the cache pending (not committed)
+P5=$(lat); before=$(snap)
+STUB_LIE=1 MAX_STEP=5 "$F" > "$W/49.log" 2>&1
+t "a proof whose statement is not the replay's is refused (3.4)" "1 1" "$? $(grep -c 'is not what the replay expected' "$W/49.log")"
+t "  nothing installed or published, the cache not committed" "$before $P5 yes no" "$(snap) $(lat) $([ -f "$W/d/work/forest.next.pending" ] && echo yes) $([ -f "$W/d/work/forest.next" ] && echo yes || echo no)"
+MAX_STEP=5 "$F" > "$W/50.log" 2>&1
+t "  the next honest step goes through, from the tip image's own previous proof" "0 $W/keys-tip,$W/keys-core" "$? $(tail -1 "$W/children.log" | cut -d' ' -f1)"
+# the images and keys: a key file that is not its pin, a key dir of another image, a missing id: refused before anything
+before=$(snap)
+echo other > "$W/tip2.vk"
+TIP_VK=$W/tip2.vk MAX_STEP=5 "$F" > "$W/51.log" 2>&1; t "a tip key file that is not the pinned one is refused (3.4)" "1 1" "$? $(grep -c 'is not the pinned tip key' "$W/51.log")"
+TIP_KEYS=$W/keys-base MAX_STEP=5 "$F" > "$W/52.log" 2>&1; t "a key dir of another image is refused (3.4)" "1 1" "$? $(grep -c 'TIP_KEYS .* is of image' "$W/52.log")"
+CORE_IMAGE='' MAX_STEP=5 "$F" > "$W/53.log" 2>&1; t "an image id not given is refused (3.4)" "1 1" "$? $(grep -c 'CORE_IMAGE is not set' "$W/53.log")"
+cp "$W/core.hze" "$W/core.keep"; echo "not hze" > "$W/core.hze"
+MAX_STEP=5 "$F" > "$W/54.log" 2>&1; t "a core proof that is not an engine proof file is refused (3.4)" "1 1" "$? $(grep -c 'is not an engine proof file' "$W/54.log")"
+mv "$W/core.keep" "$W/core.hze"
+t "  none of them changed anything" "$before" "$(snap)"
 
 # settings: a bad FOREST_KEEP or WITNESS_SOURCE is refused before anything runs
 FOREST_KEEP=0 "$F" > "$W/28.log" 2>&1; t "FOREST_KEEP=0 is refused" "1 1" "$? $(grep -c 'FOREST_KEEP must be' "$W/28.log")"

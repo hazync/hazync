@@ -11,7 +11,7 @@ Type=oneshot
 # root: it reads the node's RPC cookie
 Environment=UTREEXO_DIR=/var/lib/hazync-utreexo
 Environment=ZYNCAPP=/opt/hazync-utreexo/bin/zyncapp
-Environment=CORE=/var/lib/hazync-lz/spine/spine.bin
+Environment=CORE=/var/lib/hazync-engine-board/spine/spine.bin
 Environment=UTREEXO_STALL_SECS=21600
 # half of hazync-utreexo-follow.service's MemoryMax=24G; change both together
 Environment=FOREST_HEAP_WARN_BYTES=12884901888

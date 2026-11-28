@@ -59,6 +59,17 @@ and its key". A reader rebuilds the image and takes the key from that build.
 from a prover run's trie snapshot; `zync-serve` serves them at `/trie/coin/<spk>/<txid>/<vout>`, `/trie/balance/<spk>`
 and `/trie/history/<spk>`. Each is checked against the verified state's trie root (`libzync::trie_fact`).
 
+**The path service with the engine proof (ROADMAP 3.4, 28.11.2026).** `zync-serve <history.bin> <addr:port>
+[state_<tip>.trie] --proof <proof.hze> --image <hex> --vk <key file> --vk-sha256 <hex>` serves the engine chain's facts
+(node format 2) beside the proof they are checked against: at start it verifies the proof under the pinned key and
+refuses to serve unless the history (and the trie snapshot) IS the proven chain at its tip (height, tip hash, the coin
+log's leaves, value and roots, the trie root). Then `/proof` is the HZE1 file, `/key` the key file (a client pins it from
+the image's record, never from the service) and `/tip` names the image, the key's pin and the proof's SHA-256.
+`bash swiftsync-verify/test_serve.sh <dir with swiftsync-verify and zync-serve>` runs it on tests/data/engine200 (13
+checks: a served coin fact checked by swiftsync-verify against the served proof; a wrong pin, a proof of another image, a
+flipped proof, a history whose tip block is not the proof's and a changed trie each refused; a control: without
+`--proof` the bad history starts).
+
 **The header-chain zyncAPP** is its own module (`../zapps/headers`: the CLI `zapp-headers`, the WASM module and
 `zapp-headers.js`; docs/libzync/ZYNCAPPS.md §9), on this crate as a library. This verifier checks core chain proofs only.
 

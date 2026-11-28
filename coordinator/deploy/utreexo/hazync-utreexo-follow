@@ -1,23 +1,33 @@
 #!/bin/bash
 # Keep the utreexo zyncAPP's proof near Bitcoin's tip, for Floresta (docs/libzync/UTREEXO_ZAPP.md §10).
 #
-# What is served: ONE receipt, the newest, proving Floresta's accumulator (roots, leaf count) after block H, where
+# What is served: ONE engine proof file (HZE1, engine/VERIFIER.md), the newest, proving Floresta's accumulator (roots,
+# leaf count) after block H, where
 #   H = min(node tip - MARGIN, the core proof's height T)
-# and a small JSON naming it. Each update is a STEP: it verifies the previous receipt inside the zkVM and applies blocks
-# P+1..H to the roots it proves (rustreexo Stump::modify, block by block), so the newest receipt alone proves the whole
-# chain from the base (a walk from genesis, proved once with `zyncapp utreexo-prove`, installed with --set-base). A new
-# receipt replaces the last; the last KEEP proven states stay in $D/state for reorgs.
+# and a small JSON naming it, with the two images' key files. Each update is a STEP: it verifies the previous proof
+# inside the guest (a child proof) and applies blocks P+1..H to the roots it proves (rustreexo Stump::modify, block by
+# block), so the newest proof alone proves the whole chain from the base (a walk from genesis, proved once from
+# `zyncapp utreexo-prove --stream`, installed with --set-base). A new proof replaces the last; the last KEEP proven
+# states stay in $D/state for reorgs.
 #
-# State: each proven height is a directory $D/state/<H>-<hash>/ holding `rcpt` and `meta` ("H hash"); $D/latest and
-# $D/base are symlinks to one, switched by an atomic rename, so a receipt and its meta never disagree (review L2).
+# A step on the engine (ROADMAP 3.4): `zyncapp utreexo-tip-prove --stream` writes the guest's input (and the witness
+# source's state at H as <cache-out>.pending) and stops; `hzengine prove` proves it on the tip image's keys with two
+# children, the previous proof (base or tip image) and the core proof (HZ_CHILD_KEYS: their images' key dirs);
+# `hzengine pack` writes the HZE1 file; `zapp-utreexo verify` checks it under the PINNED key with the node's hashes;
+# then the follower itself checks the proof's statement (height, block, leaves, roots, previous height) against what
+# zyncapp's own replay expected (its UTREEXO_TIP_STREAM line), and only then moves <cache-out>.pending into place:
+# before CUTOVER C8 zyncapp did that check and rename after proving; since C8 it writes the stream and stops.
+#
+# State: each proven height is a directory $D/state/<H>-<hash>/ holding `proof.hze` and `meta` ("H hash"); $D/latest
+# and $D/base are symlinks to one, switched by an atomic rename, so a proof and its meta never disagree (review L2).
 #
 #   hazync-utreexo-follow                                   step to the new H, verify, publish (the timer runs this)
 #   hazync-utreexo-follow --init                            create $D and $BLOCKS and mark $BLOCKS as this follower's own
-#   hazync-utreexo-follow --set-base <receipt> <H> <hash>   install a base (a final run of the base image; verified first)
+#   hazync-utreexo-follow --set-base <proof.hze> <H> <hash> install a base (a final run of the base image; verified first)
 #
-# Nothing is published unless `zapp-utreexo verify`, with the node's own hashes at H and at the core tip, says CURRENT or
-# BEHIND (the core tip in the node's chain, below its tip: the follower's normal case; OK before 28.11.2026), or DEMO
-# when ALLOW_DEMO=1: below Core's minimum work every proof is DEMO.
+# Nothing is published unless `zapp-utreexo verify`, under the pinned key and with the node's own hashes at H and at the
+# core tip, says CURRENT or BEHIND (the core tip in the node's chain, below its tip: the follower's normal case; OK
+# before 28.11.2026), or DEMO when ALLOW_DEMO=1: below Core's minimum work every proof is DEMO.
 #
 # Reorgs: the published block H must stay on the node's chain. When it does not, the follower falls back to the newest
 # kept state (then the base) whose block is still the node's and steps forward from there on the new branch (the states
@@ -33,15 +43,20 @@ D=${UTREEXO_DIR:-/var/lib/hazync-utreexo}
 BIN=${UTREEXO_BIN:-/opt/hazync-utreexo/bin}
 ZYNCAPP=${ZYNCAPP:-$BIN/zyncapp}
 VERIFY=${VERIFY:-$BIN/zapp-utreexo}
-# the tip guest ELF (empty: the one built into zyncapp); its image id is what the checker must trust
-ELF=${ELF:-}
-WANT_ELF=${WANT_ELF:-}
-# the base image id (empty: the one built into zyncapp), as --base-id and for the checker's --base-image
-BASE_ID=${BASE_ID:-}
-# the tip image id the checker trusts (empty: zapp-utreexo's built-in)
-TIP_IMAGE=${TIP_IMAGE:-}
-# the core receipt the steps rest on: the newest genesis-anchored chain proof (the spine's copy)
-CORE=${CORE:-/var/lib/hazync-lz/spine/spine.bin}
+HZENGINE=${HZENGINE:-$BIN/hzengine}
+# the statement of a step from its journal (scripts/libzync/utreexo_stmt.py)
+STMT=${STMT:-python3 -I $BIN/utreexo_stmt.py}
+# The three images, each from its record (reproduce/engine-records, or your own build's): none is built in.
+#   TIP_KEYS / TIP_IMAGE / TIP_VK + TIP_VK_PIN: the utreexo-tip image (it proves the steps; its pinned key reads them)
+#   BASE_KEYS / BASE_ID / BASE_VK + BASE_VK_PIN: the utreexo base image (the base's proof; zyncapp's --base-id)
+#   CORE_KEYS / CORE_IMAGE: the core image (the core proof is a step's second child; the reader's --core-image)
+# The key dirs are what `hzengine` proves with (TIP_KEYS) and checks the children under (BASE_KEYS, CORE_KEYS: their
+# baselines); each must be of its image (checked below).
+TIP_KEYS=${TIP_KEYS:-}; TIP_IMAGE=${TIP_IMAGE:-}; TIP_VK=${TIP_VK:-}; TIP_VK_PIN=${TIP_VK_PIN:-}
+BASE_KEYS=${BASE_KEYS:-}; BASE_ID=${BASE_ID:-}; BASE_VK=${BASE_VK:-}; BASE_VK_PIN=${BASE_VK_PIN:-}
+CORE_KEYS=${CORE_KEYS:-}; CORE_IMAGE=${CORE_IMAGE:-}
+# the core proof the steps rest on (HZE1): the newest genesis-anchored chain proof of the engine board (the spine's copy)
+CORE=${CORE:-/var/lib/hazync-engine-board/spine/spine.bin}
 # the follower's OWN block files: a reorg moves the old branch's files out of it (never point it at a shared directory)
 BLOCKS=${BLOCKS:-$D/blocks}
 # fetch block files lo..hi into $BLOCKS (prover/fetch_block_rpc.py range; the node needs txindex). Only the bodies of
@@ -118,25 +133,48 @@ fi
 mkdir -p "$D/work" "$D/pub" "$D/state" "$D/orphaned"
 exec 9>"$D/.lock"; flock -n 9 || { log "another run holds the lock"; exit 0; }
 
-if [ -n "$ELF" ] && [ -n "$WANT_ELF" ]; then
-  [ "$(sha256sum "$ELF" | cut -c1-64)" = "$WANT_ELF" ] || die "$ELF is not the tip ELF $WANT_ELF"
-fi
+# the images and their keys (before anything is proved or checked): every id and pin given, each key file the pinned
+# one, each key dir of its image. A key dir of another image would prove steps (or check children) no reader of these
+# images accepts; an unpinned key would let anything through the follower's own check (review R1-6 #1)
+for v in TIP_KEYS TIP_IMAGE TIP_VK TIP_VK_PIN BASE_KEYS BASE_ID BASE_VK BASE_VK_PIN CORE_KEYS CORE_IMAGE; do
+  [ -n "${!v}" ] || die "$v is not set: the three images (tip, base, core) and their keys come from their records"
+done
+for v in TIP_IMAGE TIP_VK_PIN BASE_ID BASE_VK_PIN CORE_IMAGE; do [[ "${!v}" =~ ^[0-9a-f]{64}$ ]] || die "$v: 64 lowercase hex digits"; done
+[ "$(sha256sum "$TIP_VK" | cut -c1-64)" = "$TIP_VK_PIN" ] || die "$TIP_VK is not the pinned tip key $TIP_VK_PIN"
+[ "$(sha256sum "$BASE_VK" | cut -c1-64)" = "$BASE_VK_PIN" ] || die "$BASE_VK is not the pinned base key $BASE_VK_PIN"
+image_of () { python3 -c 'import json,sys,hashlib; j=json.load(open(sys.argv[1])); print(hashlib.sha256(bytes.fromhex(j["exe"] + j["vm"])).hexdigest())' "$1/image.json" 2>/dev/null; }
+for k in TIP:TIP_IMAGE BASE:BASE_ID CORE:CORE_IMAGE; do
+  dir=${k%%:*}_KEYS; want=${k#*:}; got=$(image_of "${!dir}") || die "${!dir}/image.json: not an engine key directory"
+  [ "$got" = "${!want}" ] || die "$dir ${!dir} is of image $got, not $want ${!want}"
+done
+is_hze () { [ "$(head -c 4 "$1" 2>/dev/null)" = HZE1 ]; }
+# journal_of <proof.hze> <out>: the journal of an engine proof file (HZE1: magic, u32 LE proof length, proof, journal).
+# Only bytes: the proof is checked by the checker (or, as a child, inside the guest), never by this
+journal_of () { python3 - "$1" "$2" <<'PY'
+import sys, struct
+b = open(sys.argv[1], 'rb').read()
+assert b[:4] == b'HZE1', 'not an engine proof file'
+n = struct.unpack('<I', b[4:8])[0]
+assert 0 < n <= len(b) - 8, 'not an engine proof file'
+open(sys.argv[2], 'wb').write(b[8 + n:])
+PY
+}
 NETFLAG=(); [ "$NETWORK" = signet ] && NETFLAG=(--signet)
 [[ "$FOREST_KEEP" =~ ^[1-9][0-9]*$ ]] || die "FOREST_KEEP must be 1 or more (the cache of the newest state is always kept)"
 [[ "$GENESIS_REPLAY_MAX" =~ ^[0-9]+$ ]] && [[ "$FOREST_HEAP_WARN_BYTES" =~ ^[0-9]+$ ]] && [[ "$ORPHANED_FOREST_MIN" =~ ^[0-9]+$ ]] \
   || die "GENESIS_REPLAY_MAX, FOREST_HEAP_WARN_BYTES and ORPHANED_FOREST_MIN must be numbers"
 case "$WITNESS_SOURCE" in forest|native) ;; *) die "WITNESS_SOURCE: forest or native";; esac
 
-# new_state <receipt> <H> <hash>: a state directory (written, synced, then renamed into place); prints its name. Every
+# new_state <proof.hze> <H> <hash>: a state directory (written, synced, then renamed into place); prints its name. Every
 # step is checked: a half-written state is never installed (review M1)
 new_state () {
   local n="$2-$3" t="$D/state/.$2-$3.tmp"
   rm -rf "$t" || return 1
   mkdir "$t" || return 1
-  cp "$1" "$t/rcpt" || return 1
+  cp "$1" "$t/proof.hze" || return 1
   printf '%s %s\n' "$2" "$3" > "$t/meta" || return 1
-  [ -s "$t/rcpt" ] && cmp -s "$1" "$t/rcpt" || return 1
-  sync "$t/rcpt" "$t/meta" "$t" || return 1
+  [ -s "$t/proof.hze" ] && cmp -s "$1" "$t/proof.hze" || return 1
+  sync "$t/proof.hze" "$t/meta" "$t" || return 1
   rm -rf "${D:?}/state/$n" || return 1
   mv "$t" "$D/state/$n" || return 1
   sync "$D/state" || return 1
@@ -144,14 +182,15 @@ new_state () {
 }
 # point <link> <state name>: switch $D/<link> to it in one rename (only to a complete state), then sync the directory
 point () {
-  [ -s "$D/state/$2/rcpt" ] && [ -s "$D/state/$2/meta" ] || die "refusing to point $1 at an incomplete state $2"
+  [ -s "$D/state/$2/proof.hze" ] && [ -s "$D/state/$2/meta" ] || die "refusing to point $1 at an incomplete state $2"
   ln -sfn "state/$2" "$D/.$1.tmp" || die "ln $1"
   mv -T "$D/.$1.tmp" "$D/$1" || die "mv $1"
   sync "$D" || die "sync $D"
 }
 
-# checker <receipt> <H> <hash> [json]: verify with the node's hash at H and at the receipt's OWN core tip T (read from
-# the receipt itself and then checked against the node: review L1). Prints "OK|DEMO T TX" (or the JSON when asked).
+# checker <proof.hze> <H> <hash> [json]: verify under the pinned key with the node's hash at H and at the proof's OWN
+# core tip T (read from the proof itself and then checked against the node: review L1). Prints "OK|DEMO T TX" (or the
+# JSON when asked).
 # json_exit <code>: an exit after which `--json --allow-demo` printed its JSON: DEMO 2, BEHIND 3, TIP UNCHECKED 4
 # (CURRENT is 0; engine/VERIFIER.md "Verdicts"; before 28.11.2026 only DEMO 2)
 json_exit () { [ "$1" = 2 ] || [ "$1" = 3 ] || [ "$1" = 4 ]; }
@@ -159,10 +198,11 @@ json_exit () { [ "$1" = 2 ] || [ "$1" = 3 ] || [ "$1" = 4 ]; }
 checker () {
   local r=$1 h=$2 x=$3 base=() out t tx
   if [ "$h" -gt "${B:-0}" ]; then
-    [ -n "$TIP_IMAGE" ] && base+=(--image "$TIP_IMAGE"); [ -n "$BASE_ID" ] && base+=(--base-image "$BASE_ID")
+    base+=(--image "$TIP_IMAGE" --vk "$TIP_VK" --vk-sha256 "$TIP_VK_PIN" --base-image "$BASE_ID")
   else
-    [ -n "$BASE_ID" ] && base+=(--image "$BASE_ID")   # a base receipt: the base image is ITS image (review L4)
+    base+=(--image "$BASE_ID" --vk "$BASE_VK" --vk-sha256 "$BASE_VK_PIN")   # a base proof: the base image is ITS image (review L4)
   fi
+  base+=(--core-image "$CORE_IMAGE")
   out=$("$VERIFY" verify "$r" --network "$NETWORK" --expect "$h:$x" "${base[@]}" --json --allow-demo 2>/dev/null) || json_exit $? || return 1
   t=$(echo "$out" | python3 -c 'import json,sys; print(json.load(sys.stdin)["core_height"])') || return 1
   # errexit does not apply here (callers run `V=$(checker …) || die`), so every substitution is checked explicitly
@@ -213,37 +253,44 @@ PY
   [ "$moved" = 0 ] || log "moved $moved cached block file(s) in $lo..$hi that are not the node's chain to $O ($why)"
 }
 
-# publish_latest <H> <hash> <verdict line> <seconds>: copy latest to pub/ (utreexo-<H>.rcpt, latest.rcpt), write
-# latest.json last, retention, upload, record. Used after a step, for a republish, and straight after a fall-back
+# publish_latest <H> <hash> <verdict line> <seconds>: copy latest to pub/ (utreexo-<H>.hze, latest.hze) with the two
+# images' key files (tip-key.bin, base-key.bin: a reader pins them from the records, never from here), write latest.json
+# last, retention, upload, record. Used after a step, for a republish, and straight after a fall-back
 publish_latest () {
-  local h=$1 hx=$2 v=$3 secs=$4 name="utreexo-$1.rcpt" vj k f
-  cp "$D/latest/rcpt" "$PUB/$name.new" || die "cp $name"
+  local h=$1 hx=$2 v=$3 secs=$4 name="utreexo-$1.hze" vj k f
+  cp "$D/latest/proof.hze" "$PUB/$name.new" || die "cp $name"
   mv "$PUB/$name.new" "$PUB/$name" || die "mv $name"
-  cp "$D/latest/rcpt" "$PUB/latest.rcpt.new" || die "cp latest.rcpt"
-  mv "$PUB/latest.rcpt.new" "$PUB/latest.rcpt" || die "mv latest.rcpt"
-  vj=$(checker "$PUB/$name" "$h" "$hx" json) || die "the published receipt does not verify"
+  cp "$D/latest/proof.hze" "$PUB/latest.hze.new" || die "cp latest.hze"
+  mv "$PUB/latest.hze.new" "$PUB/latest.hze" || die "mv latest.hze"
+  for k in tip:"$TIP_VK" base:"$BASE_VK"; do
+    cmp -s "${k#*:}" "$PUB/${k%%:*}-key.bin" 2>/dev/null || { cp "${k#*:}" "$PUB/${k%%:*}-key.bin.new" && mv "$PUB/${k%%:*}-key.bin.new" "$PUB/${k%%:*}-key.bin"; } || die "cp ${k%%:*}-key.bin"
+  done
+  vj=$(checker "$PUB/$name" "$h" "$hx" json) || die "the published proof does not verify"
   # the checker's JSON goes in through the environment, never into the program text (it holds escaped quotes)
-  VJ="$vj" python3 - "$PUB" "$name" "$secs" "$NETWORK" "${v%% *}" <<'PY' || die "latest.json"
+  VJ="$vj" python3 - "$PUB" "$name" "$secs" "$NETWORK" "${v%% *}" "$h" "$B" "$TIP_IMAGE" "$TIP_VK_PIN" "$BASE_ID" "$BASE_VK_PIN" "$CORE_IMAGE" <<'PY' || die "latest.json"
 import json, sys, time, os, hashlib
-p, name, secs, net, verdict = sys.argv[1:]
+p, name, secs, net, verdict, h, b_, tip_image, tip_pin, base_image, base_pin, core_image = sys.argv[1:]
 v = json.loads(os.environ['VJ'])
 b = open(os.path.join(p, name), 'rb').read()
+is_base = int(h) <= int(b_)
 doc = {'network': net, 'height': v['height'], 'block_hash': v['block_hash'], 'leaves': v['leaves'], 'roots': v['roots'],
        'core_height': v['core_height'], 'mode': v.get('mode', 'base'), 'steps': v.get('steps', 0), 'base_height': v.get('base_height', v['height']),
-       'receipt': name, 'sha256': hashlib.sha256(b).hexdigest(), 'bytes': len(b), 'verdict_here': verdict.lower(),
+       'proof': name, 'format': 'HZE1', 'sha256': hashlib.sha256(b).hexdigest(), 'bytes': len(b), 'verdict_here': verdict.lower(),
+       'image': base_image if is_base else tip_image, 'key': 'base-key.bin' if is_base else 'tip-key.bin',
+       'key_sha256': base_pin if is_base else tip_pin, 'base_image': base_image, 'base_key_sha256': base_pin, 'core_image': core_image,
        'proved_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'prove_seconds': int(secs)}
 open(os.path.join(p, 'latest.json.new'), 'w').write(json.dumps(doc) + '\n')
 os.replace(os.path.join(p, 'latest.json.new'), os.path.join(p, 'latest.json'))
 PY
-  # retention (review M2): the PUBLISHED_KEEP most recently published receipts (by publish time), never the current one;
-  # receipts above H (an orphaned branch after a fall-back) were already moved aside
+  # retention (review M2): the PUBLISHED_KEEP most recently published proofs (by publish time), never the current one;
+  # proofs above H (an orphaned branch after a fall-back) were already moved aside
   k=1
-  for f in $(cd "$PUB" && ls -t utreexo-*.rcpt); do
+  for f in $(cd "$PUB" && ls -t utreexo-*.hze); do
     [ "$f" = "$name" ] && continue
     if [ "$k" -lt "$PUBLISHED_KEEP" ]; then k=$((k + 1)); else rm -f "$PUB/$f"; fi
   done
   if [ -n "$PUBLISH" ]; then
-    # receipts first (latest.json excluded, so the receiver's copy is not touched), then latest.json alone: a reader of
+    # proofs first (latest.json excluded, so the receiver's copy is not touched), then latest.json alone: a reader of
     # latest.json never finds a name that is not there yet (review L3). The target must be dedicated (--delete-after)
     local ssh_=(-e "ssh -i $PUBLISH_KEY -o BatchMode=yes")
     rsync -rt --delay-updates --delete-after --exclude latest.json "${ssh_[@]}" "$PUB/" "$PUBLISH" || die "publish to $PUBLISH failed"
@@ -255,12 +302,13 @@ PY
 PUB=$D/pub
 
 if [ "${1:-}" = "--set-base" ]; then
-  R=${2:?receipt}; H=${3:?height}; X=${4:?hash}
+  R=${2:?proof.hze}; H=${3:?height}; X=${4:?hash}
+  is_hze "$R" || die "$R is not an engine proof file (HZE1)"
   NX=$(node_hash "$H"); [ "$NX" = "$X" ] || die "the node's hash at $H is not $X"
   B=$H
-  bimg=(); [ -n "$BASE_ID" ] && bimg=(--image "$BASE_ID")
+  bimg=(--image "$BASE_ID" --vk "$BASE_VK" --vk-sha256 "$BASE_VK_PIN" --core-image "$CORE_IMAGE")
   out=$("$VERIFY" verify "$R" --network "$NETWORK" --expect "$H:$X" "${bimg[@]}" --json --allow-demo 2>/dev/null) || json_exit $? || die "the base does not verify as block $H $X"
-  echo "$out" | python3 -c 'import json,sys; assert "mode" not in json.load(sys.stdin)' || die "not a base receipt (a tip receipt?)"
+  echo "$out" | python3 -c 'import json,sys; assert "mode" not in json.load(sys.stdin)' || die "not a base proof (a tip step's?)"
   V=$(checker "$R" "$H" "$X") || die "the base is not OK$([ "$ALLOW_DEMO" = 1 ] && echo ' or DEMO') for block $H $X with the node's chain"
   # the new base's state first, both links to it, THEN the previous base's states move aside (kept, not deleted)
   n=$(new_state "$R" "$H" "$X") || die "cannot write the base's state"
@@ -331,8 +379,8 @@ if [ "$NPX_" != "$PX" ]; then
   for d in $(cd "$D/state" && ls -d [0-9]*-* 2>/dev/null); do
     h=${d%%-*}; if [ "$h" -gt "$NP" ]; then mv "$D/state/$d" "$O/" || die "mv state $d"; fi
   done
-  for f in $(cd "$D/pub" && ls utreexo-*.rcpt 2>/dev/null); do
-    h=${f#utreexo-}; h=${h%.rcpt}; if [ "$h" -gt "$NP" ]; then mv "$D/pub/$f" "$O/pub/" || die "mv $f"; fi
+  for f in $(cd "$D/pub" && ls utreexo-*.hze 2>/dev/null); do
+    h=${f#utreexo-}; h=${h%.hze}; if [ "$h" -gt "$NP" ]; then mv "$D/pub/$f" "$O/pub/" || die "mv $f"; fi
   done
   for f in $(cd "$BLOCKS" && ls block_*.json 2>/dev/null); do
     h=${f#block_}; h=${h%.json}; if [ "$h" -gt "$NP" ]; then mv "$BLOCKS/$f" "$O/blocks/" || die "mv $f"; fi
@@ -354,14 +402,18 @@ if [ "${FB:-}" = fallback ] && [ "${DRY_RUN:-0}" != 1 ]; then
   # the kept receipt's own core tip may itself be on the orphaned branch (a reorg deeper than its link): then it cannot
   # be checked against this node, so it is not published, and the run carries on to the step, whose receipt (on the
   # node's branch) is published instead (review of 7806f4b, 1)
-  if V=$(checker "$D/latest/rcpt" "$P" "$PX"); then
+  if V=$(checker "$D/latest/proof.hze" "$P" "$PX"); then
     publish_latest "$P" "$PX" "$V" 0
   else
     log "the fall-back proof of $P does not verify with this node's chain (its core tip was orphaned too?): not published; stepping on"
   fi
 fi
 
-CI=$("$ZYNCAPP" core-info "$CORE") || die "core-info $CORE"
+# the core proof's statement as bytes (zyncapp reads a core .journal; the proof goes to hzengine as the step's child,
+# which verifies it in the guest): core-info only chooses H, it checks nothing
+is_hze "$CORE" || die "$CORE is not an engine proof file (HZE1)"
+journal_of "$CORE" "$D/work/core.journal" || die "the core proof's journal"
+CI=$("$ZYNCAPP" core-info "$D/work/core.journal") || die "core-info $CORE"
 T=$(echo "$CI" | sed -n 's/^CORE height=\([0-9]*\) .*/\1/p')
 TX=$(echo "$CI" | sed -n 's/^CORE height=[0-9]* tip=\([0-9a-f]*\) .*/\1/p')
 [ -n "$T" ] && [ -n "$TX" ] || die "core-info: $CI"
@@ -386,7 +438,7 @@ if [ "$H" -gt "$P" ]; then
     hx=$(node_hash "$h"); hh=$(cli getblockheader "$hx" false) || die "getblockheader $hx"
     printf '%s %s\n' "$h" "$hh" >> "$HDRS"
   done
-  OUT=$D/work/step_$H.rcpt
+  OUT=$D/work/step_$H.hze
   # The forest the step starts from: the newest kept one at or below P whose block is the node's; the source replays
   # forward from it and only the bodies above it are fetched (review F1). It goes with --cache-required: a forest the
   # host cannot use (corrupt, another source's format, not at or below P) is exit 4, never a silent replay from genesis
@@ -421,11 +473,11 @@ if [ "$H" -gt "$P" ]; then
     check_blocks "$lo" "$H" step || die "checking the cached block files"
     missing=; for h in $(seq "$lo" "$H"); do [ -s "$BLOCKS/block_$h.json" ] || { missing=$h; break; }; done   # no `| head` (SIGPIPE under pipefail)
     if [ -n "$missing" ]; then $FETCH "$missing" "$H" "$BLOCKS" > "$D/work/fetch.log" 2>&1 || { tail -3 "$D/work/fetch.log"; die "fetch $missing..$H"; }; fi
-    rm -f "$D/work/forest.next" "$D/work/forest.next.pending" "$D/work/forest.next.pending.tmp"
-    args=(utreexo-tip-prove "$BLOCKS" "$D/latest/rcpt" "$H" "$CORE" "$OUT" --cache "$FC" "${req[@]}" --cache-out "$D/work/forest.next"
-          --headers "$HDRS" --source "$WITNESS_SOURCE" "${NETFLAG[@]}")
-    [ -n "$ELF" ] && args+=(--elf "$ELF")
-    [ -n "$BASE_ID" ] && args+=(--base-id "$BASE_ID")
+    rm -f "$D/work/forest.next" "$D/work/forest.next.pending" "$D/work/forest.next.pending.tmp" "$D/work/step".*
+    # the previous statement as bytes (zyncapp reads a .journal; the proof itself is the step's first child)
+    journal_of "$D/latest/proof.hze" "$D/work/prev.journal" || die "the previous proof's journal"
+    args=(utreexo-tip-prove "$BLOCKS" "$D/work/prev.journal" "$H" "$D/work/core.journal" "$D/work/step.out" --stream "$D/work/step.bin"
+          --base-id "$BASE_ID" --cache "$FC" "${req[@]}" --cache-out "$D/work/forest.next" --headers "$HDRS" --source "$WITNESS_SOURCE" "${NETFLAG[@]}")
     log "step $P -> $H (node tip $NT, core tip $T)"
     rc=0; "$ZYNCAPP" "${args[@]}" > "$D/work/prove.log" 2>&1 || rc=$?
     if [ "$rc" = 4 ] && [ "${#req[@]}" -gt 0 ]; then
@@ -434,12 +486,32 @@ if [ "$H" -gt "$P" ]; then
       log "the forest $(basename "$FC") is unusable ($(grep -m1 UTREEXO_TIP_CACHE_REFUSED "$D/work/prove.log" | cut -c1-200)): moved to $O; trying the next older one"
       continue
     fi
-    [ "$rc" = 0 ] || { tail -5 "$D/work/prove.log" >&2; die "prove failed"; }
+    [ "$rc" = 0 ] || { tail -5 "$D/work/prove.log" >&2; die "the step's input (zyncapp) failed"; }
     break
   done
+  # the proof: the previous proof (of the base image when P is the base, else of the tip image itself) and the core
+  # proof are its children, verified in the guest, each under its own image's key dir
+  if [ "$P" -le "$B" ]; then pk=$BASE_KEYS; else pk=$TIP_KEYS; fi
+  HZ_CHILD_KEYS="$pk,$CORE_KEYS" "$HZENGINE" prove --dir "$TIP_KEYS" --input "$D/work/step.bin" --self-id-at 0 \
+    --child "$D/latest/proof.hze" --child "$CORE" --out "$D/work/step" >> "$D/work/prove.log" 2>&1 || { tail -5 "$D/work/prove.log" >&2; die "prove failed"; }
+  "$HZENGINE" pack --dir "$TIP_KEYS" --proof "$D/work/step" --out "$OUT" >> "$D/work/prove.log" 2>&1 || { tail -5 "$D/work/prove.log" >&2; die "pack failed"; }
   SECS=$(( $(date +%s) - S ))
   V=$(checker "$OUT" "$H" "$HX") || die "the new step does not verify to the node's block $H $HX"
-  log "proved and verified $((P + 1))..$H in $SECS s (${V%% *})"
+  # The statement the VERIFIED proof makes (its journal) must be what zyncapp's own replay of P+1..H expected (its
+  # UTREEXO_TIP_STREAM line: leaves, roots, block) at H from P: only then is the witness source's saved state at H (the
+  # .pending cache) the state this proof proves, and moved into place (zyncapp did this before CUTOVER C8). A statement
+  # that differs leaves the cache pending (removed at the next step) and installs nothing
+  journal_of "$OUT" "$D/work/step.journal" || die "the new proof's journal"
+  exp=$(grep -h -o "expect leaves=[0-9]* roots=[^ ]* block=[0-9a-f]*" "$D/work/prove.log" | head -1 | sed 's/^expect //')
+  [ "${exp##*block=}" = "$HX" ] || die "zyncapp's replay ended on block ${exp##*block=}, not the node's $H $HX"
+  want="height=$H $exp from=$P"
+  got=$($STMT tip "$D/work/step.journal" | python3 -c 'import sys
+d = dict(x.split("=", 1) for x in sys.stdin.read().split())
+print("height=%s leaves=%s roots=%s block=%s from=%s" % (d["height"], d["leaves"], d["roots"], d["block"], d["from"]))') \
+    || die "the new proof's statement cannot be read"
+  [ "$got" = "$want" ] || die "the proof's statement ($got) is not what the replay expected ($want): nothing installed, the cache not committed"
+  if [ -f "$D/work/forest.next.pending" ]; then mv -f "$D/work/forest.next.pending" "$D/work/forest.next" || die "mv forest.next.pending"; fi
+  log "proved and verified $((P + 1))..$H in $SECS s (${V%% *}); the statement is the replay's: the cache at $H committed"
   # review F3: the forest's heap at this height, for the check (and a warning here)
   heap=$(sed -n 's/^UTREEXO_TIP_WITNESS .* forest_heap_bytes=\([0-9]*\).*/\1/p' "$D/work/prove.log" | tail -1)
   if [ -n "$heap" ]; then
@@ -475,8 +547,8 @@ if [ "$H" -gt "$P" ]; then
   rm -f "$HDRS"
 else
   SECS=0
-  V=$(checker "$D/latest/rcpt" "$H" "$HX") || die "the kept proof of $H does not verify to the node's block $H $HX"
+  V=$(checker "$D/latest/proof.hze" "$H" "$HX") || die "the kept proof of $H does not verify to the node's block $H $HX"
 fi
 
-rm -f "$D/work"/step_*.rcpt
+rm -f "$D/work"/step_*.hze "$D/work/step".*
 publish_latest "$H" "$HX" "$V" "$SECS"
