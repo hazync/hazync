@@ -45,3 +45,11 @@ off in release images, sound if enabled); R4-6 F2.
 
 Reads only the diff from 566a9cbe to the freeze commit (which will include R4-1's fix and the batch above), plus the
 settled release and signing path.
+
+## Status (28.11.2026 evening)
+
+| # | state |
+|---|---|
+| R4-1 #1 | **CONFIRMED REAL** (r4_1_decision.md on branch r4-1-dag-binding): a child key with its constraint DAG changed gives an IDENTICAL verify-stark circuit key, def_circuit_commit and image id; only the DAG commit differs, and the guest took the folded input commitment from the host. PoC on hazync-coord: a node proved by an attacker host with both children verified under the modified DAG, accepted by `hzengine verify` under the pinned agg.vk. **Fix** (reviewed by me): the guest computes poseidon2_hash_slice(ts_commit || CHILD_DAG_COMMIT) itself (engine/platform/risc0-zkvm child_dag.rs; host checks the constant against the SDK and every child baseline); honest blocks 1..2 proved and verified with it (the fold matches OpenVM's bit for bit); the forged run refused (no proof). Every image id moves (core 9bc551f8...). Exposure: none (no engine chain or proof released or relied on). Being integrated with the batch on branch r4-integration. OpenVM-level: their example guest and SDK leave the fold to callers: a private disclosure is the user's call; nothing sent. |
+| R4-2 F5 | the cached DAG trace's HEIGHT is not pinned by the commitment; residue after the fix: the real committed data read at another height (not attacker-chosen); negative test (claim log_height +/- 1) being written on r4-integration |
+| R4-3 L-1 | on the verdicts branch (the reader is changing there) |
