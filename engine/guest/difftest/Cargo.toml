@@ -1,0 +1,25 @@
+# Differential test (review round 4, plan item 8): the engine's direct signature path (libsecp v0.5.1 + the SHIPPED
+# secp-0201 / secp-0202 patches, its hooks answered by the SHIPPED batch_ecdsa_ovm.rs + msm_ovm.rs + edits.py's
+# hz_fe_sqrt, compiled natively) against UNMODIFIED libsecp256k1 v0.5.1, on the same inputs. README.md.
+[package]
+name = "hazync-difftest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+[workspace]
+
+[dependencies]
+openvm-algebra-guest = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0" }
+openvm-ecc-guest = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0" }
+k256 = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0", package = "k256" }
+sha2 = { path = "../batch-test/sha2shim", package = "hazync-batch-test-sha2shim" }
+risc0_zkvm = { path = "../batch-test/r0shim", package = "hazync-batch-test-r0shim" }
+# RustCrypto: builds the crafted corpus points (independent of OpenVM's arithmetic) and stands in for OpenVM's SHA-256
+# extension (zkvm_sha256_impl, secp-0202) with the FIPS 180-4 compression function
+rc_k256 = { package = "k256", version = "=0.13.4", default-features = false, features = ["arithmetic"] }
+realsha2 = { package = "sha2", version = "0.10", features = ["compress"] }
+
+[build-dependencies]
+cc = "1"
