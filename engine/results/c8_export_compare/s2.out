@@ -1,0 +1,15 @@
+[0 s] kit2 9f32757a 4.1: all eight engine images in the container on a second mac
+[1534 s] hzengine built
+[1786 s] keys-def: image 755f5c5af4688606ac17e516161d870077ef40fdfe39f104c79f253845119c77
+[2043 s] keys-rtm: image 194cf134ff304ac2ea7812dda1358794b8c200d97002a0e1e920d77520d9717b (metering)
+[5463 s] host (mainnet) built
+[5706 s] host (regtest) built
+[6290 s] host (r0) built
+[6290 s] SETUP2_DONE
+[6735 s] C block 130000: bundle same; agg.in same but the host's own image id (2 places); agg_collect.in same but the host's own image id (2 places); chunk_00.in same; chunk_00.r0journal same; chunks same; predicted_cost same; trie.in same; trie.r0journal same
+[7200 s] C block 140000: bundle same; agg.in same but the host's own image id (2 places); agg_collect.in same but the host's own image id (2 places); chunk_00.in same; chunk_00.r0journal same; chunks same; predicted_cost same; trie.in same; trie.r0journal same
+[7688 s] C block 741000: bundle same; agg.in same but the host's own image id (2 places); agg_collect.in same but the host's own image id (2 places); chunk_00.in same; chunk_00.r0journal same; chunks same; predicted_cost same; trie.in same; trie.r0journal same
+[8617 s] C block 962000: bundle same; agg.in same but the host's own image id (2 places); agg_collect.in same but the host's own image id (2 places); chunk_00.in same; chunk_00.r0journal same; chunk_01.in same; chunk_01.r0journal same; chunk_02.in same; chunk_02.r0journal same; chunk_03.in same; chunk_03.r0journal same; chunks same; predicted_cost same; trie.in same; trie.r0journal same
+[9696 s] C block 965500: bundle same; agg.in same but the host's own image id (2 places); agg_collect.in same but the host's own image id (2 places); chunk_00.in same; chunk_00.r0journal same; chunk_01.in same; chunk_01.r0journal same; chunk_02.in same; chunk_02.r0journal same; chunk_03.in same; chunk_03.r0journal same; chunk_04.in same; chunk_04.r0journal same; chunks same; predicted_cost same; trie.in same; trie.r0journal same
+[9696 s] C_DONE
+[9697 s] B: cases 22666, sample 1417; core image 755f5c5af4688606ac17e516161d870077ef40fdfe39f104c79f253845119c77; regtest metering 194cf134ff304ac2ea7812dda1358794b8c200d97002a0e1e920d77520d9717b

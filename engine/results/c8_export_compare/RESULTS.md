@@ -34,4 +34,18 @@ executes the aggregate; the engine export leaves it to prove-block, which verifi
 
 ## Run 2: core image 755f5c5a (HEAD 9f32757a, after the round 3 guest fix 5cb6724e)
 
-(s2.sh: pending; recorded below when it ends.)
+s2.sh (s2.out): a fresh clone at HEAD 9f32757a in the same namespace layout: the default core image built there is
+**755f5c5af4688606ac17e516161d870077ef40fdfe39f104c79f253845119c77**, and the hosts (engine-only mainnet, and the RISC
+Zero host with its guest) from the same commit. Both sides with the engine's chunking; every file compared, the image-id
+words checked byte by byte in the script itself.
+
+| block | chunks | hints bundle | chunk_NN.in, chunk_NN.r0journal | trie.in, trie.r0journal | predicted_cost | agg.in, agg_collect.in |
+|---|---|---|---|---|---|---|
+| 130,000 | 1 | same | same | same | same | same but the host's own image id (2 places) |
+| 140,000 | 1 | same | same | same | same | same but the host's own image id (2 places) |
+| 741,000 | 1 | same | same | same | same | same but the host's own image id (2 places) |
+| 962,000 | 4 | same | same | same | same | same but the host's own image id (2 places) |
+| 965,500 | 5 | same | same | same | same | same but the host's own image id (2 places) |
+
+So on image 755f5c5a too, the engine path of `libzync-hints` and `engine-export` gives the RISC Zero path's bytes, the
+host's own image id apart, on all five blocks. Times (s2.out): the five blocks, both hosts, 3,406 s on 4 cores.
