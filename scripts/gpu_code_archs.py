@@ -246,6 +246,9 @@ def payload(b, e):
     return lz4_block(data[:zsz], e["rawsize"])
 
 
+SHF_EXECINSTR = 0x4  # ELF section flag: holds executable instructions
+
+
 def cubin_sys_atomics(c):
     """[(kernel, number of system-scope atomic instructions)] from a cubin's .nv.info records."""
     if c[:4] != b"\x7fELF" or c[4] != 2:
@@ -255,11 +258,14 @@ def cubin_sys_atomics(c):
     if not shoff or entsz < 64 or strndx >= num or shoff + num * entsz > len(c):
         raise ValueError("a cubin with an unreadable section table")
     stroff, = struct.unpack_from("<Q", c, shoff + strndx * entsz + 0x18)
-    found, infos = [], 0
+    found, infos, code = [], 0, 0
     for k in range(num):
         sh = shoff + k * entsz
         name_off, typ = struct.unpack_from("<II", c, sh)
+        flags, = struct.unpack_from("<Q", c, sh + 0x08)
         off, size = struct.unpack_from("<QQ", c, sh + 0x18)
+        if flags & SHF_EXECINSTR and size:
+            code += 1
         if typ != SHT_CUDA_INFO:
             continue
         name = c[stroff + name_off:c.index(b"\0", stroff + name_off)].decode("utf-8", "replace")
@@ -283,7 +289,12 @@ def cubin_sys_atomics(c):
         if hits:
             found.append((name[len(".nv.info."):] or "(module)", hits))
     if not infos:
-        raise ValueError("a cubin with no .nv.info section -- nothing was checked")
+        # 28.11.2026: openvm-cuda-builder emits one module whose sm_61 image is 872 bytes of symbol tables, a call graph
+        # and relocation actions: no executable section, so no kernel, so nothing a system-scope atomic could sit in.
+        # Only THAT is accepted; a cubin with code but no .nv.info is still unchecked and fails.
+        if code == 0:
+            return found
+        raise ValueError("a cubin with code but no .nv.info section -- nothing was checked")
     return found
 
 
