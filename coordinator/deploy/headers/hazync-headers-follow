@@ -9,7 +9,8 @@
 #   hazync-headers-follow                      prove + verify + publish if the tip moved (the timer runs this)
 #   hazync-headers-follow --set-base <rcpt> <height> <hash>   install a new base (verified before it is accepted)
 #
-# Nothing is published unless the verifier, with the node's own hash at the tip, says SWIFTSYNC_VERIFY_OK.
+# Nothing is published unless the verifier, with the node's own hash at the tip, says SWIFTSYNC_VERIFY_CURRENT (a
+# verifier before 28.11.2026: SWIFTSYNC_VERIFY_OK; engine/VERIFIER.md "Verdicts").
 set -euo pipefail
 
 D=${HEADERS_DIR:-/var/lib/hazync-headers}
@@ -40,7 +41,7 @@ exec 9>"$D/.lock"; flock -n 9 || { log "another run holds the lock"; exit 0; }
 verify_ok () {  # verify_ok <height> <hash> <receipt>... : POSITIVE check, the OK line and exit 0
   local h=$1 x=$2; shift 2
   local out; out=$("$VERIFY" --expect "$h:$x" "$@" 2>&1) || { echo "$out" | tail -3; return 1; }
-  echo "$out" | grep -q "^SWIFTSYNC_VERIFY_OK: header chain from genesis to $h $x " || { echo "$out" | tail -3; return 1; }
+  echo "$out" | grep -qE "^SWIFTSYNC_VERIFY_(OK|CURRENT): header chain from genesis to $h $x " || { echo "$out" | tail -3; return 1; }
 }
 
 if [ "${1:-}" = "--set-base" ]; then

@@ -37,7 +37,7 @@ image, which height and tip, which trie root. A verifier:
 A bundle whose header disagrees with its proof is a failure even when the proof is valid: a header that lies
 is a bundle that lies.
 
-A bundle is written only for an OK verdict, or DEMO for low work on a chain from genesis (e.g. a signet test range);
+A bundle is written only for a valid chain (TIP UNCHECKED: no tip is compared when a bundle is made), or DEMO for low work on a chain from genesis (e.g. a signet test range);
 never for a proof from a supplied anchor, whose reader would have to trust the same anchor.
 
 ## Not in the bundle

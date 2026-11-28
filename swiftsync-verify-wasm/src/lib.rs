@@ -17,8 +17,11 @@
 //! (engine/VERIFIER.md: OpenVM's verifier trusts the key it is given). No engine image is published yet, so a frame
 //! without the key is refused, with the reason.
 //!
-//! The JSON always has `verdict` ("ok", "demo" or "fail", the CLI's 0 / 2 / 1) and `checks`. There is no step 7
-//! here (a browser has no node); the page shows the tip and work for the reader to compare.
+//! The JSON always has `verdict` and `checks`: "current", "behind" (with `behind`: the block count), "tip-unchecked",
+//! "not-on-your-chain", "demo" or "fail", the CLI's 0 / 3 / 4 / 5 / 2 / 1 (engine/VERIFIER.md "Verdicts"). There is no
+//! lookup here (a browser module has no network): `verify_frame` takes no tip source, so a valid chain is
+//! "tip-unchecked" and the page shows the tip and work for the reader to compare; `verify_facts` takes the page's source
+//! (`expect`, in swiftsync_verify::TipClaim's grammar).
 
 use swiftsync_verify::{check_bundle, hex, verify, Bundle, ChainState, Image, Inputs, Report, Verdict, BUNDLE_MAGIC};
 
@@ -183,7 +186,8 @@ pub extern "C" fn verify_frame(ptr: *mut u8, len: usize) -> *const u8 {
             // Only a journal that passed: under FAIL its fields are the prover's word (review round 3).
             let st = rep.state.as_ref().filter(|_| rep.verdict != Verdict::Fail);
             ret(serde_json::json!({
-                "verdict": match rep.verdict { Verdict::Ok => "ok", Verdict::Demo => "demo", Verdict::Fail => "fail" },
+                "verdict": rep.verdict.json(),
+                "behind": rep.verdict.behind(),
                 "image": image.method_id_hex,
                 "network": image.network,
                 "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
@@ -199,10 +203,12 @@ pub extern "C" fn verify_frame(ptr: *mut u8, len: usize) -> *const u8 {
 
 /// `verify_facts(ptr, len)`: the `verify_frame` input (network code | 0x10 for a coin-log image) followed by
 /// `[u32 n][JSON {"coins": [CoinFact], "journeys": [CoinJourney], "tries": [TrieFact]}][u32 n][expect]`; expect
-/// ("<height>:<hash>", empty for none) is the network's block at the proof's height from a source the PAGE trusts, kept
-/// out of the facts JSON so a fact server cannot vouch for its own fork (an "expect" key inside it is refused; cold
-/// review 11-06). Without it the verdict is at most DEMO (ZYNCAPPS.md §8). Returns `verify_frame`'s JSON plus `facts`: one {ok, what} per fact, checked
-/// against the verified state. A failed fact makes the verdict "fail", as `swiftsync-verify --coin` does.
+/// (empty for none: "tip-unchecked") is the tip from a source the PAGE trusts, in swiftsync_verify::TipClaim's grammar
+/// ("<height>:<hash>" the current tip, "<height>:<hash>@<tip height>" the block at the proof's height and the tip,
+/// "@<tip height>"), kept out of the facts JSON so a fact server cannot vouch for its own fork (an "expect" key inside it
+/// is refused; cold review 11-06). Returns `verify_frame`'s JSON plus `facts`: one {ok, what} per fact, checked
+/// against the verified state; a fact is ok only under "current" or "behind" (under "behind" it is as of the proof's
+/// tip). A failed fact makes the verdict "fail", as `swiftsync-verify --coin` does.
 #[no_mangle]
 pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
     let input = unsafe { Vec::from_raw_parts(ptr, len, len) };
@@ -233,16 +239,7 @@ pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
         Err(e) => fail(e),
         Ok(((mut rep, image), coins, journeys, tries, expect)) => {
             let any = !coins.is_empty() || !journeys.is_empty() || !tries.is_empty();
-            let mut out = Vec::new();
-            // Facts need the tip compared with the network (step 7): the page passes "expect": "h:hash" from a source
-            // it trusts. Without a match the verdict is at most DEMO (adversarial review, 11-03).
-            let tip_checked = match (&expect, rep.state.as_ref()) {
-                (Some(e), Some(cs)) => match swiftsync_verify::parse_expect(e) {
-                    Some((h, x)) if swiftsync_verify::identity_matches(h, &x, cs.height, &cs.tip_hash) => true,
-                    _ => { out.push(Err(format!("expect {e:?}: not the proof's tip"))); false }
-                },
-                _ => false,
-            };
+            let mut out: Vec<Result<String, String>> = Vec::new();
             if rep.verdict == Verdict::Fail {
                 // the journal of a receipt that did not verify is the prover's word: nothing is checked against it
                 if any {
@@ -265,18 +262,26 @@ pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
             if out.iter().any(|r| r.is_err()) {
                 rep.verdict = Verdict::Fail;
             }
-            if rep.verdict == Verdict::Ok && !tip_checked && any {
-                rep.verdict = Verdict::Demo;
-            }
-            // A fact is "ok" only under an OK verdict: under DEMO it holds on a chain not shown to be the network's.
-            let demo = rep.verdict != Verdict::Ok;
-            let facts: Vec<serde_json::Value> = out.into_iter().map(|r| match r {
-                Ok(w) if demo => serde_json::json!({"ok": false, "what": format!("holds on this chain, but the chain is not shown to be the network's: {w}")}),
-                Ok(w) => serde_json::json!({"ok": true, "what": w}),
-                Err(w) => serde_json::json!({"ok": false, "what": w}),
+            // the facts' FAIL first, then the tip against the page's source (ZYNCAPPS.md §8, adversarial review 11-03)
+            swiftsync_verify::judge_report_tip(&mut rep, expect.as_deref());
+            let h = rep.state.as_ref().map_or(0, |c| c.height);
+            // A fact is "ok" only on a chain placed in the source's: CURRENT, or BEHIND (as of the proof's tip). Under
+            // TIP UNCHECKED, NOT ON YOUR CHAIN and DEMO it holds on a chain not shown to be the network's current one.
+            let note = match rep.verdict {
+                Verdict::Current => None,
+                Verdict::Behind(n) => Some((true, format!("as of block {h}, {n} block(s) below your source's tip (it may have changed since): "))),
+                Verdict::TipUnchecked => Some((false, "holds on this chain, but its tip was compared with no source (pass expect): ".to_string())),
+                Verdict::NotOnYourChain => Some((false, "holds on this chain, but its tip is NOT in your source's chain: ".to_string())),
+                _ => Some((false, "holds on this chain, but the chain is not shown to be the network's: ".to_string())),
+            };
+            let facts: Vec<serde_json::Value> = out.into_iter().map(|r| match (r, &note) {
+                (Ok(w), Some((ok, pre))) => serde_json::json!({"ok": ok, "what": format!("{pre}{w}")}),
+                (Ok(w), None) => serde_json::json!({"ok": true, "what": w}),
+                (Err(w), _) => serde_json::json!({"ok": false, "what": w}),
             }).collect();
             ret(serde_json::json!({
-                "verdict": match rep.verdict { Verdict::Ok => "ok", Verdict::Demo => "demo", Verdict::Fail => "fail" },
+                "verdict": rep.verdict.json(),
+                "behind": rep.verdict.behind(),
                 "image": image.method_id_hex,
                 "network": image.network,
                 "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),

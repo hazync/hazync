@@ -98,9 +98,11 @@ zyncAPP could not know inside the zkVM, exactly as SWIFTSYNC_PROOFS.md §5 does 
 - `cum_work` is at least Core's `nMinimumChainWork` for the network (§5 step 3a); below it the answer is about a
   valid chain, but not shown to be the network's.
 - `max_time <= now + 7200` (time-too-new).
-- **Chain identity:** `tip_hash` is the network's block at `height`, from the verifier's node, a block explorer
-  (mempool.space) or a known hash (SWIFTSYNC_PROOFS.md §5 step 7). Without it, the answer is about a valid chain,
-  not necessarily the network's.
+- **Chain identity and freshness:** where `tip_hash` stands in the network's chain, from the verifier's node, a block
+  explorer (mempool.space) or a known tip (SWIFTSYNC_PROOFS.md §5 step 7). The verdict says it (28.11.2026,
+  engine/VERIFIER.md "Verdicts"): CURRENT (the source's current tip), BEHIND n (in its chain, n blocks below its tip: the
+  answer is as of that block), NOT ON YOUR CHAIN, or, without a source, TIP UNCHECKED (an answer about a valid chain, not
+  necessarily the network's).
 
 ## 5. Publishing a zyncAPP
 
@@ -153,16 +155,18 @@ these files. Limits:
 - **Coins created and spent in the same block** never enter the log: that hop is shown by the block alone.
 - `history.bin` and `zync-path` replay everything in memory; a mainnet path service needs the disk-backed store
   (ROADMAP C1).
-- **OK says the facts HOLD, not that they answer YOUR question** (review 11-12, verifiers #2). Every field that says
+- **CURRENT says the facts HOLD, not that they answer YOUR question** (review 11-12, verifiers #2). Every field that says
   what is being asked comes with the fact, from whoever served it. A fact server can answer a different question
-  truthfully, and the verifier returns OK. A caller (C ABI `swiftsync_verify_facts`, the WASM `verify_facts`, the
+  truthfully, and the verifier returns CURRENT. A caller (C ABI `swiftsync_verify_facts`, the WASM `verify_facts`, the
   CLI's `--coin` / `--trie`) must check, for every fact it acts on:
   - `at` is the proof's height (`out->height`). A `CoinFact` at a lower height can be a true "unspent" from before the
     coin was spent.
   - The script, `txid`, `vout` or log position are the ones it asked about, not the server's.
   - A `TrieFact`'s own `expect` (`absent`, `unspent:<sat>`, `spent:…`, `<count>:<sat>`) is the answer it reads. A
-    server can send whichever form is true for a script it chose; OK means only that that form holds.
-  - The tip `expect` ("<height>:<hash>") comes from a source the caller trusts, never from the fact server.
+    server can send whichever form is true for a script it chose; CURRENT means only that that form holds.
+  - The tip `expect` ("<height>:<hash>" the current tip, "<height>:<hash>@<tip height>" or "@<tip height>": the
+    grammar of engine/VERIFIER.md "Verdicts") comes from a source the caller trusts, never from the fact server. Under
+    BEHIND a fact about the tip (unspent, a balance) is as of the proof's tip, not now.
 
   Coin check on hazync.org does all of these (`assets/zapp.js`: a fact about another script, kind or height is
   refused before the verifier runs).
@@ -181,8 +185,13 @@ byte-identical (`./build.sh`, sha256 in `swiftsync-verify-wasm/README.md`). Ever
 | `zapps/<name>/wasm/` | its own WASM module (`build.sh`: the core's flags, `scripts/wasm-build.sh`), JS glue `zapp-<name>.js`, README with its sha256 |
 | `zapps/<name>/ffi/` | its C ABI, only where the zAPP has one; beside the core's `libswiftsync_verify.a`, link the zAPP's `.so` (two Rust static archives in one binary clash) |
 | `zapps/<name>/test.sh` | all its tests, run from its own directory by CI's `zapps` job (`scripts/check-test-surfaces.sh` §1, §6); it checks the built `.wasm` against the README's sha and links its C ABI beside the core's (`scripts/zapp-checks.sh`) |
-| `zapps/common/` | not a zAPP: what every zAPP CLI shares, so each takes the same chain-identity flags as the core verifier (`--expect`, `--mempool` / `--mempool-url`, `--bitcoin-cli`), on the core library's `parse_expect` / `identity_matches`. CLIs only |
-| `zapps/corecheck/` | not a zAPP: the core proof check a zAPP resting on a core proof makes first (the image and key named, the proof verified by the core verifier, its tip compared with the caller's `expect`); no CLI code, so a zAPP's library, C ABI and WASM module may use it |
+| `zapps/common/` | not a zAPP: what every zAPP CLI shares, so each takes the same chain-identity flags as the core verifier (`--expect`, `--mempool` / `--mempool-url`, `--bitcoin-cli`), and the same meaning: the lookups' answer about the proof's tip in the core library's tip-source grammar (`tip_claim`), judged as a caller's own `expect` (`swiftsync_verify::judge_tip`). CLIs only |
+| `zapps/corecheck/` | not a zAPP: the core proof check a zAPP resting on a core proof makes first (the image and key named, the proof verified by the core verifier, its tip judged against the caller's `expect`: CURRENT, BEHIND n, TIP UNCHECKED or NOT ON YOUR CHAIN); no CLI code, so a zAPP's library, C ABI and WASM module may use it |
+
+Every zAPP reader gives the core verifier's verdicts (28.11.2026, engine/VERIFIER.md "Verdicts"): CURRENT 0, FAIL 1,
+DEMO 2, BEHIND n 3, TIP UNCHECKED 4, NOT ON YOUR CHAIN 5, as exit code, C ABI code and WASM `verdict`
+(`current`, `fail`, `demo`, `behind` with `behind`: n, `tip-unchecked`, `not-on-your-chain`); there is no OK. Each
+reader's BEHIND reason says what staleness means for its statement.
 
 | zAPP | module | CLI | WASM glue | C ABI |
 |---|---|---|---|---|

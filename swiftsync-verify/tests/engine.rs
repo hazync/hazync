@@ -277,3 +277,50 @@ fn the_pinned_constructor_refuses_another_key() {
     assert!(e.contains("not the image's pinned key"), "{e}");
     assert!(image().with_pinned_engine_key(vk, &[7u8; 32]).is_err(), "the key under another pin");
 }
+
+/// The tip verdicts on the real proof (28.11.2026): under an image with no minimum work and no checkpoint the chain
+/// 1..200 is valid, so `verify` gives TIP UNCHECKED and a source's claim moves it to each verdict; on the real mainnet
+/// record (below the minimum work) every claim leaves DEMO, and one not on the chain is FAIL.
+#[test]
+fn tip_verdicts_on_the_real_proof() {
+    const H200: &str = "000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320";
+    let other = format!("{}1", &H200[..63]);
+    let m = image();
+    let zero: &'static Image = Box::leak(Box::new(Image {
+        network: m.network, method_id_hex: m.method_id_hex, profile: m.profile, genesis_hash_hex: m.genesis_hash_hex,
+        genesis_time: m.genesis_time, genesis_bits: m.genesis_bits, genesis_work: m.genesis_work,
+        min_work_hex: "0000000000000000000000000000000000000000000000000000000000000000", genesis_anchor_hex: m.genesis_anchor_hex,
+        checkpoint_height: 0, lineage: &[], engine_key: None,
+    }));
+    let (file, vk) = (rd("proof.hze"), rd("vk.bin"));
+    let judged = |img: &'static Image, claim: Option<&str>| {
+        let mut r = run(&file, img, &vk, pin());
+        judge_report_tip(&mut r, claim);
+        r
+    };
+    assert_eq!(run(&file, zero, &vk, pin()).verdict, Verdict::TipUnchecked);
+    let cases: Vec<(Option<String>, Verdict, Verdict)> = vec![
+        (None, Verdict::TipUnchecked, Verdict::Demo),
+        (Some(format!("200:{H200}")), Verdict::Current, Verdict::Demo),
+        (Some(format!("200:{H200}@200")), Verdict::Current, Verdict::Demo),
+        (Some(format!("200:{H200}@212")), Verdict::Behind(12), Verdict::Demo),
+        (Some(format!("201:{other}")), Verdict::TipUnchecked, Verdict::Demo),
+        (Some(format!("200:{other}")), Verdict::NotOnYourChain, Verdict::Fail),
+        (Some(format!("200:{other}@212")), Verdict::NotOnYourChain, Verdict::Fail),
+        (Some("@199".into()), Verdict::NotOnYourChain, Verdict::Fail),
+        (Some(format!("199:{H200}")), Verdict::NotOnYourChain, Verdict::Fail),
+        (Some("200:nothex".into()), Verdict::Fail, Verdict::Fail),
+    ];
+    for (c, want_zero, want_main) in cases {
+        let r = judged(zero, c.as_deref());
+        assert_eq!(r.verdict, want_zero, "{c:?}: {:?}", r.checks.last());
+        assert_eq!(judged(m, c.as_deref()).verdict, want_main, "{c:?} on the mainnet record");
+    }
+    // control: a broken proof is FAIL whatever the claim (no state: nothing to place)
+    let mut bad = file.clone();
+    let n = bad.len();
+    bad[n / 2] ^= 1;
+    let mut r = run(&bad, zero, &vk, pin());
+    judge_report_tip(&mut r, Some(&format!("200:{H200}")));
+    assert_eq!(r.verdict, Verdict::Fail);
+}

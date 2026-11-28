@@ -14,9 +14,8 @@ pub struct SwiftsyncResult {
     pub profile: u32,
 }
 
-const OK: i32 = 0;
+// The verdicts' codes (include/swiftsync_verify.h, engine/VERIFIER.md "Verdicts"): Verdict::exit_code, as the CLI's.
 const FAIL: i32 = 1;
-const DEMO: i32 = 2;
 
 unsafe fn slice<'a>(p: *const u8, n: usize) -> &'a [u8] {
     if p.is_null() || n == 0 { &[] } else { std::slice::from_raw_parts(p, n) }
@@ -127,13 +126,6 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
     let expect_s: Option<String> = if expect.is_null() { None } else {
         match CStr::from_ptr(expect).to_str() { Ok(e) => Some(e.trim().to_string()).filter(|e| !e.is_empty()), Err(_) => return fail("expect is not UTF-8") }
     };
-    let tip_checked = match (expect_s.as_deref(), rep.state.as_ref()) {
-        (Some(e), Some(cs)) => match swiftsync_verify::parse_expect(e) {
-            Some((h, x)) if swiftsync_verify::identity_matches(h, &x, cs.height, &cs.tip_hash) => true,
-            _ => { rep.checks.push((false, format!("expect {e:?}: not the proof's tip"))); false }
-        },
-        _ => false,
-    };
     if !facts_json.is_null() {
         let v: serde_json::Value = match serde_json::from_slice(CStr::from_ptr(facts_json).to_bytes()) {
             Ok(v) => v,
@@ -176,25 +168,27 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
             None if any => rep.checks.push((false, "facts NOT checked: the receipt did not verify".into())),
             None => {}
         }
-        if rep.checks.iter().any(|(ok, _)| !ok) {
-            rep.verdict = Verdict::Fail;
-        }
-        if rep.verdict == Verdict::Ok && any && !tip_checked {
-            rep.verdict = Verdict::Demo;
-        }
     }
-    if rep.checks.iter().any(|(ok, _)| !ok) { rep.verdict = Verdict::Fail; }
-    // Only a journal that passed: under FAIL its fields are the prover's word (review round 3).
+    // the facts' FAIL first, then the tip against `expect` ("h:hash" your current tip, "h:hash@t" or "@t" a lookup's
+    // answer: swiftsync_verify::TipClaim), whenever it is given, with facts or without (round 9)
+    let status = swiftsync_verify::judge_report_tip(&mut rep, expect_s.as_deref());
+    // Only a journal that passed: under FAIL its fields are the prover's word (review round 3). NOT ON YOUR CHAIN fills
+    // it too: valid blocks, whose tip the caller's source does not hold.
     if let (Some(cs), false, false) = (&rep.state, out.is_null(), rep.verdict == Verdict::Fail) {
         *out = SwiftsyncResult { height: cs.height, tip_hash: cs.tip_hash, chainwork: cs.cum_work,
                                  utxo_leaves: cs.utxo_leaves, profile: cs.profile };
     }
+    let code = rep.verdict.exit_code();
     match rep.verdict {
-        Verdict::Ok if tip_checked => { write_msg(msg, msg_len, "proven from genesis; chain identity checked: the tip is the block expect names"); OK }
-        Verdict::Ok => { write_msg(msg, msg_len, "proven from genesis; chain identity NOT checked here: out->tip_hash must be the block at out->height on your own node"); OK }
-        Verdict::Demo => { write_msg(msg, msg_len, "a valid chain, but from a given anchor, below minimum work, or below the checkpoint height, or facts without a matching \"expect\": not shown to be the network's"); DEMO }
-        Verdict::Fail => fail(rep.checks.iter().find(|(ok, _)| !ok).map(|(_, w)| w.as_str()).unwrap_or("failed")),
+        Verdict::Current => write_msg(msg, msg_len, "CURRENT: proven from genesis, and the tip is the current tip expect names"),
+        Verdict::Behind(n) => write_msg(msg, msg_len, &format!("BEHIND {n}: proven from genesis, and the tip is in the chain expect names, {n} block(s) below its tip: a stale proof, it shows nothing after out->height")),
+        Verdict::TipUnchecked => write_msg(msg, msg_len, "TIP UNCHECKED: proven from genesis; the tip was compared with no source: out->tip_hash must be the block at out->height on your own node (pass expect)"),
+        Verdict::NotOnYourChain => write_msg(msg, msg_len, rep.checks.last().map(|c| c.1.as_str()).unwrap_or("NOT ON YOUR CHAIN")),
+        Verdict::Demo => write_msg(msg, msg_len, &format!("a valid chain, but from a given anchor, below minimum work, or below the checkpoint height: not shown to be the network's{}",
+            match status { swiftsync_verify::TipStatus::Current => "; its tip is the one expect names", swiftsync_verify::TipStatus::Behind(_) => "; its tip is in the chain expect names", _ => "" })),
+        Verdict::Fail => return fail(rep.checks.iter().find(|(ok, _)| !ok).map(|(_, w)| w.as_str()).unwrap_or("failed")),
     }
+    code
 }
 
 /// The published engine image ids, NUL-terminated, by network (0 mainnet, 1 signet): none until the Stage 4 freeze.

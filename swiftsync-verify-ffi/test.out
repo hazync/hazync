@@ -1,4 +1,4 @@
-PASS  mainnet_1_200_demo       verdict 2 (want 2)  a valid chain, but from a given anchor, below minimum work, or below the checkpoint height, or facts without a matching 
+PASS  mainnet_1_200_demo       verdict 2 (want 2)  a valid chain, but from a given anchor, below minimum work, or below the checkpoint height: not shown to be the network'
 PASS  mainnet_1_200_as_signet  verdict 1 (want 1)  profile 0xf1 == 0xf5 (libzync, scripts checked, mainnet, coin log, counting trie, live-coin hash, node format 2)
 PASS  other_image_id           verdict 1 (want 1)  engine proof verifies against image abababababababababababababababababababababababababababababababab (mainnet) under the
 PASS  no_image_given           verdict 1 (want 1)  no engine image is published for mainnet yet: give the image id and its key
@@ -9,7 +9,7 @@ PASS  journal_flipped          verdict 1 (want 1)  engine proof verifies against
 PASS  trailing_byte            verdict 1 (want 1)  engine proof verifies against image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 (mainnet) under the
 PASS  truncated                verdict 1 (want 1)  the file is an engine proof (not an engine proof file (HZE1 magic, proof length, journal))
 PASS  length_past_end          verdict 1 (want 1)  the file is an engine proof (not an engine proof file (HZE1 magic, proof length, journal))
-PASS  bundle                   verdict 2 (want 2)  a valid chain, but from a given anchor, below minimum work, or below the checkpoint height, or facts without a matching 
+PASS  bundle                   verdict 2 (want 2)  a valid chain, but from a given anchor, below minimum work, or below the checkpoint height: not shown to be the network'
 PASS  bundle_header_lies       verdict 1 (want 1)  bundle header: height, tip, work and trie_root equal the verified journal's
 PASS  bundle_v1                verdict 1 (want 1)  unsupported bundle version 1
 PASS  bad_image_hex            verdict 1 (want 1)  image id is not 64 hex digits

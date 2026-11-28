@@ -5,8 +5,10 @@
 //   const v = await loadVerifier(fetch('./swiftsync_verify_wasm.wasm'));
 //   const r = v.verify({ network: 'mainnet', image: 'product', receipt, imageHex, vk, pin });   // Uint8Arrays; optional anchorJson
 //   const f = v.verifyFacts({ ...same, facts: { tries: [trieFact] }, expect: '<height>:<hash>' });
-//   (expect: the network's block at the proof's height from a source YOU trust, never from the fact server)
-//   r.verdict  // 'ok' | 'demo' | 'fail'
+//   (expect: your tip from a source YOU trust, never from the fact server: '<height>:<hash>' your current tip,
+//    '<height>:<hash>@<tip height>' your block at the proof's height and your tip, '@<tip height>' a chain ending below it)
+//   r.verdict  // 'current' | 'behind' (r.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail'
+//   (engine/VERIFIER.md "Verdicts": without expect a valid chain is 'tip-unchecked'; there is no 'ok' since 28.11.2026)
 //   (the header-chain zyncAPP's verifyHeaders is its own module since 15.11.2026: ../zapps/headers/wasm/zapp-headers.js)
 
 function readString(memory, ptr) {
@@ -56,8 +58,9 @@ export async function loadVerifier(source) {
       // an expected tip is a check, never dropped: with one, verify through the facts path with no facts (round 9)
       return args.expect ? call(verify_facts, { ...args, facts: {} }) : call(verify_frame, { ...args, facts: undefined });
     },
-    /** As verify, plus facts ({coins, journeys, tries}) checked against the verified state; `expect` ('<height>:<hash>')
-     *  is the tip from a source you trust, passed beside the facts, never inside them. */
+    /** As verify, plus facts ({coins, journeys, tries}) checked against the verified state; `expect` ('<height>:<hash>',
+     *  '<height>:<hash>@<tip height>' or '@<tip height>') is the tip from a source you trust, passed beside the facts,
+     *  never inside them. */
     verifyFacts(args) { return call(verify_facts, { ...args, facts: args.facts ?? {} }); },
     /** The published engine image id for 'mainnet' or 'signet': empty until one is (Stage 4). */
     imageId(network) {

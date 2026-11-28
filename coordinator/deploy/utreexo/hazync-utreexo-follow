@@ -169,7 +169,8 @@ checker () {
   if [ "$t" -gt "$h" ]; then args+=(--expect-tip "$t:$tx"); fi
   [ "${4:-}" = json ] && { "$VERIFY" "${args[@]}" --json --allow-demo 2>/dev/null || [ $? = 2 ]; return; }
   out=$("$VERIFY" "${args[@]}" 2>&1) || true
-  if echo "$out" | grep -q "^ZAPP_UTREEXO_OK: $NETWORK Utreexo accumulator (Floresta's) after block $h $x "; then echo "OK $t $tx"; return 0; fi
+  # ZAPP_UTREEXO_OK: a reader before 28.11.2026; CURRENT since (engine/VERIFIER.md "Verdicts")
+  if echo "$out" | grep -qE "^ZAPP_UTREEXO_(OK|CURRENT): $NETWORK Utreexo accumulator (Floresta's) after block $h $x "; then echo "OK $t $tx"; return 0; fi
   if [ "$ALLOW_DEMO" = 1 ] && echo "$out" | grep -q "^ZAPP_UTREEXO_DEMO: $NETWORK Utreexo accumulator (Floresta's) after block $h $x "; then echo "DEMO $t $tx"; return 0; fi
   echo "$out" | grep -E 'FAIL|ZAPP_UTREEXO' | tail -3 >&2
   return 1

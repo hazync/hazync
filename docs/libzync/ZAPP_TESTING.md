@@ -38,9 +38,10 @@ where modern blocks, deep trees or millions of coins appear.
 Two facts shape the whole plan:
 
 - **Every core proof below block 970,000 is DEMO** (the pinned checkpoint, `swiftsync-verify/src/lib.rs`). The board
-  restarted from genesis under `46666b6f`, so on real data no core-based zAPP reaches its OK path for a long time.
-  The OK branch of every verdict is therefore tested only by mutation testing (§3.5) and by a regtest test image
-  (§3.2) until then.
+  restarted from genesis under `46666b6f`, so on real data no core-based zAPP reaches its valid paths (CURRENT, BEHIND,
+  TIP UNCHECKED, NOT ON YOUR CHAIN: the verdicts that replaced OK on 28.11.2026, engine/VERIFIER.md "Verdicts") for a
+  long time. They are therefore tested by mutation testing (§3.5), by a regtest test image (§3.2) and by zero-work test
+  images over the real 1..200 proof until then.
 - **A zAPP verdict is only as deep as the core receipt under it.** Native execution (no proof) can test a zAPP's
   derivation at any height whose blocks we have. A real zAPP receipt at height H needs a core receipt with tip ≥ H.
 
@@ -89,7 +90,7 @@ may instead be the community file: its content hash is Core's compiled value, so
 ### 3.2 The regtest harness: `scripts/zapp-regtest/` (new)
 
 What mainnet cannot give soon: spends under a real proof, same-block spends, a BIP30 repeat, a real 64-byte
-transaction, coins under keys we hold, the OK verdict, and reorgs. It reuses the core rules rig
+transaction, coins under keys we hold, the CURRENT verdict, and reorgs. It reuses the core rules rig
 (`experimental/libzync-bench/core_rules/rig.py`: Core's `test_framework`, `-testactivationheight=bip34@110`, the
 tracked-coin bookkeeping).
 
@@ -120,7 +121,7 @@ mainnet 1..3) ≈ 32 h. I would run it in one GPU batch with the other proofs of
 - **A regtest image the verifiers accept, in test builds only.** `swiftsync-verify`'s image table has mainnet and
   signet only, and `corecheck::image_for` takes those two. I propose a static regtest `Image` (regtest genesis
   anchor, minimum work 0, checkpoint 0) behind a default-off `regtest-test` feature in `zapps/corecheck`, so the core
-  verifier does not change and its `.wasm` sha stays the same (checked). With minimum work 0 the OK branch runs.
+  verifier does not change and its `.wasm` sha stays the same (checked). With minimum work 0 the valid branches (CURRENT, BEHIND, TIP UNCHECKED, NOT ON YOUR CHAIN) run.
   Positive control: the shipped CLIs, WASM modules and C ABIs (default features) must refuse a regtest receipt.
 - **The hints and Utreexo guests take mainnet or signet only** (a signet flag, two pinned anchors). A regtest build of
   each (test images, never published, never pinned) is needed to execute them on this chain. Execute mode with the
@@ -154,7 +155,7 @@ run through every surface, and the outputs must be identical, not only the exit 
 | deposit | `zapp-deposit` | `verifyDeposit` | none |
 | Utreexo | `zapp-utreexo verify` | `zapp-utreexo.js` | none |
 
-Compared: the verdict (OK / DEMO / FAIL), the answer fields (normalised: hex case, display order), and for FAIL that
+Compared: the verdict (CURRENT / BEHIND n / TIP UNCHECKED / NOT ON YOUR CHAIN / DEMO / FAIL), the answer fields (normalised: hex case, display order), and for FAIL that
 it fails in the same check. The corpus is every existing test input, the regtest cases, every fuzz crash and every
 mutant-killing case. It runs in each `test.sh` (seconds), so CI covers it.
 
@@ -162,7 +163,7 @@ mutant-killing case. It runs in each `test.sh` (seconds), so CI covers it.
 
 The repo has fuzz history (`history/audit-fuzz`, `guest-pure-fuzz`) but no zAPP target. Targets are the decoders that
 read attacker-supplied bytes. Properties: no panic, no abort, no allocation larger than the input justifies (the H1
-lesson in HINTS_ZAPP.md §2); and, structure-aware, a mutation of a valid input is never OK unless it re-encodes to the
+lesson in HINTS_ZAPP.md §2); and, structure-aware, a mutation of a valid input is never CURRENT unless it re-encodes to the
 same canonical bytes.
 
 | zAPP | targets |
@@ -182,7 +183,7 @@ corpora are committed and replayed by `test.sh`.
 ### 3.5 Mutation testing: cargo-mutants (new)
 
 `cargo mutants` on each verifier library, run on hazync-coord with `-j2`, listing first (`--list`) to count. A
-mutant that survives in a **verdict-path function** (anything that can turn FAIL into DEMO or OK, or DEMO into OK) is
+mutant that survives in a **verdict-path function** (anything that can turn FAIL into DEMO or a valid verdict, DEMO into a valid verdict, or move a tip verdict: TIP UNCHECKED or NOT ON YOUR CHAIN into CURRENT or BEHIND) is
 a missing test, and must be killed or explained in writing in the PR. Survivors elsewhere (printing, help text) are
 listed and left for later. Per zAPP, the verdict-path functions are named in §4. **ESTIMATE:** 100-300 mutants per
 library, 1-2 min each with an incremental release build, so 2-6 h per zAPP; killing survivors is the real work.
@@ -195,7 +196,8 @@ every surface:
 flipped byte in the receipt · FakeReceipt · `RISC0_DEV_MODE` set · a receipt of another image (core receipt to a zAPP,
 zAPP receipt to the core, a dev-built zAPP id) · an untrusted core id · a core with lineage or a pre-undo image ·
 another network · `--expect` with the wrong height, the wrong hash · `--bitcoin-cli` naming another block · a node
-without chainwork · two sources disagreeing · a truncated input, a trailing byte · OK withheld below minimum work ·
+without chainwork · two sources disagreeing · a source whose chain ends below the tip, or runs past it (NOT ON YOUR CHAIN, BEHIND) · a
+truncated input, a trailing byte · CURRENT withheld below minimum work ·
 the answer about another question (another outpoint, script, txid, height).
 
 ## 4. Per zAPP
@@ -304,11 +306,11 @@ of 102..112.
 
 | proof | identity given | must be |
 |---|---|---|
-| A, tip 112 | `--expect 112:<A's 112>` | OK for X spent at 111 or 112 |
-| A, tip 112 | `--expect 113:<B's 113>` | FAIL (height and hash) |
-| A, tip 112 | `--expect 112:<B's 112>` | FAIL |
-| A, tip 112 | `--bitcoin-cli` of the regtest node after the reorg to B | FAIL |
-| B, tip 113 | `--bitcoin-cli` after the reorg | X unspent: OK; "X spent" refused |
+| A, tip 112 | `--expect 112:<A's 112>` | CURRENT for X spent at 111 or 112 |
+| A, tip 112 | `--expect 113:<B's 113>` | TIP UNCHECKED (exit 4; a tip above the proof's cannot place it: was FAIL before 28.11.2026) |
+| A, tip 112 | `--expect 112:<B's 112>` | NOT ON YOUR CHAIN (exit 5) |
+| A, tip 112 | `--bitcoin-cli` of the regtest node after the reorg to B | NOT ON YOUR CHAIN (exit 5) |
+| B, tip 113 | `--bitcoin-cli` after the reorg | X unspent: CURRENT; "X spent" refused |
 
 plus the repeated coinbase pinned by `created=`, and the bit-flip tests as they are. Fuzz LZLV `decode` and the
 question `parse`. Verdict path: `check_liveness`, `check_liveness_fact`, `verify_liveness`, `parse`, and `liveness::decode`,
@@ -447,8 +449,8 @@ wait on it), then oracles per PR, then fuzz and mutants per PR as it nears the g
 
 ## 8. Decisions I need
 
-1. The regtest test image in `zapps/corecheck` behind a default-off feature (§3.2), with min work 0 so the OK path
-   runs. The alternative, `--anchor`, caps every regtest verdict at DEMO and leaves OK untested.
+1. The regtest test image in `zapps/corecheck` behind a default-off feature (§3.2), with min work 0 so the valid
+   paths run. The alternative, `--anchor`, caps every regtest verdict at DEMO and leaves them untested.
 2. One GPU batch for the regtest chain (and, later, the hints and Utreexo receipts at 100,000).
 3. Building two unmerged Core PRs (#34004, #24058) as test oracles only, never shipped.
 4. Adding the regtest run and the corpus replays to CI's `zapps` job (minutes per run).

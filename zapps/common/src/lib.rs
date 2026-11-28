@@ -4,22 +4,33 @@
 //! **Chain identity.** A proof shows a valid chain; WHICH chain it is, is a block hash at a height, compared with a
 //! source the user trusts. Every zAPP CLI takes the core verifier's three sources, with the core's meaning:
 //!
-//! - `--expect <height>:<hash>`: the block at that height (display order, as `getblockhash` prints it);
-//! - `--mempool` (mempool.space: `/api/block-height/<height>`, signet `/signet/api`) or `--mempool-url <base>` (another
-//!   esplora-compatible API): one GET for the block at the height the proof is about;
-//! - `--bitcoin-cli "<command>"`: the user's own node (`getblockhash`, and `getblockheader` for its chainwork).
+//! - `--expect <height>:<hash>`: your CURRENT tip (display order, as `getblockhash` prints it), or
+//!   `<height>:<hash>@<tip height>`: a lower block of your chain and your tip's height (swiftsync_verify::TipClaim);
+//! - `--mempool` (mempool.space: `/api/blocks/tip/height` and `/api/block-height/<height>`, signet `/signet/api`) or
+//!   `--mempool-url <base>` (another esplora-compatible API): the tip height, and the block at the height the proof is about;
+//! - `--bitcoin-cli "<command>"`: the user's own node (`getblockcount`, `getblockhash`, and `getblockheader` for its
+//!   chainwork).
 //!
-//! [`Identity::resolve`] asks each source given for the block at one height, requires them to agree, and returns the
-//! answer as an `--expect` string, which the zAPP then checks against its proof exactly as it checks a given
-//! `--expect` (the core library's `parse_expect` / `identity_matches`). A source that fails or disagrees is a FAIL check.
-//! [`check_core_tip`] does that against a verified core state (and compares the node's chainwork, as the core CLI);
-//! [`expect_for_core`] / [`expect_at`] turn the sources into the `--expect` string a zAPP's own check takes.
+//! **Freshness** (28.11.2026, engine/VERIFIER.md "Verdicts"). A proof alone cannot know it is stale, so a reader's
+//! verdict on a valid chain says what its source said: CURRENT (the proof's tip is the source's tip), BEHIND n (in the
+//! source's chain, n blocks below its tip), NOT ON YOUR CHAIN (not in it), TIP UNCHECKED (no source, or `--expect` above
+//! the proof's tip: a tip alone cannot place a lower block). [`tip_claim`] asks the lookup sources and returns their
+//! answer in the TipClaim grammar (`<h>:<hash>@<tip>`, or `@<tip>` when their chain ends below the proof's tip), which the
+//! zAPP's library, C ABI and WASM module judge exactly as a caller's own `expect` (swiftsync_verify::judge_tip).
+//! [`check_core_tip`] judges a verified core state's tip (and compares the node's chainwork at the proven block, as the
+//! core CLI); [`expect_for_core`] is [`tip_claim`] for a core state.
+//!
+//! **Placement** of a block below the tip (the hints and utreexo zAPPs' block H): [`Identity::resolve`] asks each source
+//! given for the block at one height, requires them to agree, and returns the answer as a `<height>:<hash>` string,
+//! checked as the block at that height (swiftsync_verify::identity_matches); [`expect_at`] is it for a zAPP. A source that
+//! fails or disagrees is a FAIL check.
 //!
 //! CLIs only: no zAPP library, C ABI or WASM module depends on this crate (each zAPP's CLI is its own crate, `cli/`).
 //! The core receipt check a zAPP resting on a core proof makes is `zapps/corecheck`.
 
 use std::process::Command;
-use swiftsync_verify::{identity_matches, parse_expect, ChainState};
+pub use swiftsync_verify::{judge_tip, TipClaim, TipStatus};
+use swiftsync_verify::{merge_lookups, parse_expect, ChainState, Lookup};
 
 #[cfg(all(feature = "regtest-test", not(debug_assertions)))]
 compile_error!("zapp-common's `regtest-test` feature is for tests only: it never builds without debug assertions (a release build).");
@@ -206,54 +217,149 @@ pub fn tip_height(id: &Identity, network: &str) -> Result<(u32, Vec<String>), St
     Ok((h0, got.into_iter().map(|(s, h)| format!("{s}: the network's tip is block {h}")).collect()))
 }
 
-/// Chain identity for a zAPP resting on a verified CORE state `cs`, as the core CLI checks it: every source asked for
-/// the block at the proof's height and compared with the proven tip; `--bitcoin-cli` also compares the node's chainwork
-/// with the proven one. Returns the check lines and whether the tip was compared and every check held (no source
-/// given: no lines, `false`, and the zAPP says the identity was NOT checked).
-pub fn check_core_tip(id: &Identity, network: &str, cs: &ChainState) -> (Vec<(bool, String)>, bool) {
-    if id.is_empty() {
-        return (Vec::new(), false);
-    }
-    let r = id.resolve(network, cs.height);
-    let mut checks = r.checks;
-    let tip = display_hex(&cs.tip_hash);
-    let mut matched = false;
-    if let Some(e) = &r.expect {
-        match parse_expect(e) {
-            Some((h, x)) => {
-                matched = identity_matches(h, &x, cs.height, &cs.tip_hash);
-                checks.push((matched, format!("block {h} is {x}; the proof's tip is block {} {tip}{}", cs.height,
-                    if h != cs.height { " (only the tip height can be checked from the receipt alone)" } else { "" })));
-            }
-            None => checks.push((false, format!("--expect {e:?}: want <height>:<64 hex digits>"))),
-        }
-    }
-    if let Some(w) = &r.node_chainwork {
-        let pw = display_hex(&cs.cum_work);
-        checks.push((*w == pw, format!("your node's chainwork at it equals the proven cum_work {pw} (node: {w})")));
-    }
-    let ok = matched && checks.iter().all(|c| c.0);
-    (checks, ok)
+/// The tip check of a zAPP resting on a verified core state: the source lines (a false one is FAIL), and the tip's status
+/// with its line ([`swiftsync_verify::judge_tip`]; its `ok` is false for NOT ON YOUR CHAIN). A reader takes its other
+/// checks' FAIL with the source lines, then adds the tip line, and gives `Verdict::judge(failed, demo, &status)`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TipCheck {
+    pub sources: Vec<(bool, String)>,
+    pub status: TipStatus,
+    pub line: (bool, String),
 }
 
-/// For a zAPP whose own check compares a core tip with an `expect` string (as its C ABI and WASM take it): the sources'
-/// answer for block `cs.height` as that string (the given `--expect` unchanged when there is no other source), and the
-/// source lines to add to its checks (with `--bitcoin-cli`, the node's chainwork compared with the proven one).
+/// Chain identity and freshness for a zAPP resting on a verified CORE state `cs`, as the core CLI checks it: the sources'
+/// claim ([`tip_claim`]: the lookups' tip height and block at the proof's height, `--bitcoin-cli` also the node's
+/// chainwork at the proven block) judged against the proven tip. No source given: no source lines, TIP UNCHECKED.
+pub fn check_core_tip(id: &Identity, network: &str, cs: &ChainState) -> TipCheck {
+    let (claim, sources) = tip_claim(id, network, cs.height, &cs.tip_hash, Some(&cs.cum_work));
+    // a source that failed gives no claim: the tip is then not placed, and the failed source line makes it FAIL
+    let (status, line) = judge_tip(cs.height, &cs.tip_hash, claim.as_deref());
+    TipCheck { sources, status, line }
+}
+
+/// For a zAPP whose own check judges a core tip against an `expect` string (as its C ABI and WASM take it): the sources'
+/// claim about block `cs.height` ([`tip_claim`]; the given `--expect` unchanged when there is no lookup source), and the
+/// source lines to add to its checks.
 pub fn expect_for_core(id: &Identity, network: &str, cs: &ChainState) -> (Option<String>, Vec<(bool, String)>) {
+    tip_claim(id, network, cs.height, &cs.tip_hash, Some(&cs.cum_work))
+}
+
+/// The lookup sources' claim about a proof's tip `tip` (internal order) at `height`, in swiftsync_verify::TipClaim's
+/// grammar, and one line per source asked: each source's tip height, and (when its chain reaches `height`) its block
+/// there; `work`: the proof's chainwork at its tip (little-endian), which `--bitcoin-cli`'s chainwork at the proven
+/// block must equal (another block's chainwork says nothing about this one, so it is compared only when the block is the
+/// proof's). No lookup source: the given `--expect` unchanged (a caller's own claim). Sources that disagree, or one that
+/// fails: no claim and a false line. `--expect` beside a lookup pins the block at the proof's height: it must name the
+/// lookups' block there.
+pub fn tip_claim(id: &Identity, network: &str, height: u32, tip: &[u8; 32], work: Option<&[u8; 32]>) -> (Option<String>, Vec<(bool, String)>) {
     if !id.needs_lookup() {
         return (id.expect.clone(), Vec::new());
     }
-    let r = id.resolve(network, cs.height);
-    let mut checks = r.checks;
-    if let Some(w) = &r.node_chainwork {
-        let pw = display_hex(&cs.cum_work);
-        checks.push((*w == pw, format!("your node's chainwork at it equals the proven cum_work {pw} (node: {w})")));
+    let shown = display_hex(tip);
+    let mut checks: Vec<(bool, String)> = Vec::new();
+    let mut lookups: Vec<Lookup> = Vec::new();
+    let mut ok = true;
+    if let Some(given) = &id.mempool {
+        match explorer_base(given, network) {
+            Err(e) => { checks.push((false, format!("{e}: chain identity not checked"))); ok = false }
+            Ok(base) => match explorer_lookup(&base, height) {
+                Ok(l) => {
+                    checks.push((true, match &l.at_height {
+                        Some(x) => format!("{base}: the tip is block {}; block {height} is {x}", l.tip),
+                        None => format!("{base}: the tip is block {}: no block {height}", l.tip),
+                    }));
+                    lookups.push(l);
+                }
+                Err(e) => { checks.push((false, format!("{e}: chain identity not checked"))); ok = false }
+            },
+        }
     }
-    (r.expect, checks)
+    if let Some(cmd) = &id.bitcoin_cli {
+        match node_lookup(cmd, height) {
+            Err(e) => { checks.push((false, format!("your node's chain ({e})"))); ok = false }
+            Ok((l, chainwork)) => {
+                checks.push((true, match &l.at_height {
+                    Some(x) => format!("your node's tip is block {}; its block {height} is {x}", l.tip),
+                    None => format!("your node's tip is block {}: it has no block {height}", l.tip),
+                }));
+                if l.at_height.as_deref() == Some(shown.as_str()) {
+                    match (chainwork, work) {
+                        (Err(e), _) => { checks.push((false, e)); ok = false }
+                        (Ok(w), Some(pw)) => {
+                            let pw = display_hex(pw);
+                            if w != pw { ok = false }
+                            checks.push((w == pw, format!("your node's chainwork at block {height} equals the proven chainwork {pw} (node: {w})")));
+                        }
+                        (Ok(_), None) => {}
+                    }
+                }
+                lookups.push(l);
+            }
+        }
+    }
+    if !ok {
+        return (None, checks);
+    }
+    let claim = match merge_lookups(height, &lookups) {
+        Ok(c) => c,
+        Err(e) => { checks.push((false, e)); return (None, checks) }
+    };
+    if let Some(e) = &id.expect {
+        let agrees = matches!((parse_expect(e), &claim), (Some((h, x)), TipClaim::InChain { height: ch, hash, .. }) if h == *ch && x == *hash);
+        checks.push((agrees, format!("--expect {e}: {}", if agrees { "the block your other source names" }
+            else { "not the block your other source names at the proof's height (give --expect <proof height>:<hash>, or one source)" })));
+        if !agrees {
+            return (None, checks);
+        }
+    }
+    (Some(claim.to_string()), checks)
 }
 
-/// For a zAPP that compares a block at `height` (not a core tip) with an `expect` string: the sources' answer as that
-/// string (the given `--expect` unchanged when there is no other source), and the source lines to add to its checks.
+/// An explorer's tip height and, when its chain reaches `height`, its block there.
+fn explorer_lookup(base: &str, height: u32) -> Result<Lookup, String> {
+    let get = |url: String| -> Result<String, String> {
+        match Command::new("curl").args(CURL).arg(&url).output() {
+            Ok(o) if o.status.success() => Ok(String::from_utf8_lossy(&o.stdout).trim().to_lowercase()),
+            Ok(o) => Err(format!("{url}: request failed ({})", o.status)),
+            Err(e) => Err(format!("curl {url}: {e}")),
+        }
+    };
+    let t = get(format!("{base}/blocks/tip/height"))?;
+    let tip: u32 = t.parse().map_err(|_| format!("{base}/blocks/tip/height: no tip height ({:?})", t.chars().take(40).collect::<String>()))?;
+    if tip < height {
+        return Ok(Lookup { source: base.to_string(), tip, at_height: None });
+    }
+    let x = get(format!("{base}/block-height/{height}"))?;
+    if !is_hash(&x) {
+        return Err(format!("{base}/block-height/{height}: not a block hash ({:?})", x.chars().take(80).collect::<String>()));
+    }
+    Ok(Lookup { source: base.to_string(), tip, at_height: Some(x) })
+}
+
+/// A node's tip height and, when its chain reaches `height`, its block there, with that block's chainwork (Err: the
+/// node could not say; a FAIL line when the block is the proof's).
+fn node_lookup(cmd: &str, height: u32) -> Result<(Lookup, Result<String, String>), String> {
+    let t = node(cmd, &["getblockcount"])?;
+    let tip: u32 = t.parse().map_err(|_| format!("getblockcount gave {t:?}"))?;
+    if tip < height {
+        return Ok((Lookup { source: "your node".into(), tip, at_height: None }, Err("no block".into())));
+    }
+    let hash = node(cmd, &["getblockhash", &height.to_string()])?.to_lowercase();
+    if !is_hash(&hash) {
+        return Err(format!("getblockhash {height} gave {hash:?}"));
+    }
+    let work = match node(cmd, &["getblockheader", &hash]) {
+        Err(e) => Err(format!("your node's getblockheader {hash} failed ({e}): the proven chainwork is not compared")),
+        Ok(j) => serde_json::from_str::<serde_json::Value>(&j).ok().and_then(|v| v["chainwork"].as_str().map(str::to_string))
+            .filter(|w| !w.is_empty() && w.len() <= 64 && w.bytes().all(|b| b.is_ascii_hexdigit()))
+            .map(|w| format!("{:0>64}", w.to_lowercase()))
+            .ok_or_else(|| format!("your node's getblockheader {hash} has no chainwork: the proven chainwork is not compared")),
+    };
+    Ok((Lookup { source: "your node".into(), tip, at_height: Some(hash) }, work))
+}
+
+/// For a zAPP that PLACES a block at `height` below its tip (not the tip itself: that is [`tip_claim`]) with an `expect`
+/// string: the sources' answer as that string (the given `--expect` unchanged when there is no other source), and the source lines to add to its checks.
 /// `work`: the proof's chainwork at that block (little-endian, as the journals hold it), when the proof gives one; with
 /// `--bitcoin-cli` the node's chainwork there must equal it, as [`check_core_tip`] requires of a core tip.
 pub fn expect_at(id: &Identity, network: &str, height: u32, work: Option<&[u8; 32]>) -> (Option<String>, Vec<(bool, String)>) {
@@ -455,9 +561,12 @@ mod tests {
         let img = Image::by_network("mainnet").unwrap().with_method_id(id.trim()).unwrap().with_engine_key_unchecked(rd("mainnet_1_200_engine.vk"));
         let cs = verify(&Inputs { receipt: &rd("mainnet_1_200_engine.hze"), image: img, anchor: None, now: 1_800_000_000 }).state.unwrap();
         let id = Identity { expect: Some(format!("200:{H200}")), ..Default::default() };
-        assert!(check_core_tip(&id, "mainnet", &cs).1);
-        assert!(!check_core_tip(&Identity { expect: Some(format!("199:{H200}")), ..Default::default() }, "mainnet", &cs).1);
-        assert_eq!(check_core_tip(&Identity::default(), "mainnet", &cs), (Vec::new(), false));
+        assert_eq!(check_core_tip(&id, "mainnet", &cs).status, TipStatus::Current);
+        let behind = Identity { expect: Some(format!("200:{H200}@212")), ..Default::default() };
+        assert_eq!(check_core_tip(&behind, "mainnet", &cs).status, TipStatus::Behind(12));
+        assert_eq!(check_core_tip(&Identity { expect: Some(format!("199:{H200}")), ..Default::default() }, "mainnet", &cs).status, TipStatus::NotOnYourChain);
+        let none = check_core_tip(&Identity::default(), "mainnet", &cs);
+        assert!(none.sources.is_empty() && none.status == TipStatus::Unchecked && none.line.1.starts_with("TIP UNCHECKED"), "{none:?}");
         assert_eq!(expect_for_core(&id, "mainnet", &cs), (id.expect.clone(), Vec::new()));
         assert_eq!(expect_at(&id, "mainnet", 7, None), (id.expect.clone(), Vec::new()));
         // block 200's chainwork: 201 blocks of difficulty 1, 0x100010001 each

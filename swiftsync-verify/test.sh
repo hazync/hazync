@@ -1,7 +1,10 @@
 #!/bin/bash
 # swiftsync-verify end-to-end tests on the engine chain's real proof of mainnet 1..200 (vectors/mainnet_1_200_engine.*,
 # from tests/data/engine200): DEMO for the valid proof (below Core's minimum chainwork), FAIL for every broken input,
-# the argument rules (--image, --vk and --vk-sha256 together; no published engine image yet), step 7 against a stand-in node, and
+# the argument rules (--image, --vk and --vk-sha256 together; no published engine image yet), step 7 against a stand-in node
+# (its tip at the proof's height, past it, below it, on a fork: DEMO whatever the tip, FAIL for a fork, as any tip not on
+# your chain is under DEMO; the CURRENT / BEHIND / TIP UNCHECKED / NOT ON YOUR CHAIN verdicts of a chain past the minimum
+# work are tests/engine.rs tip_verdicts_on_the_real_proof, the CLI's lines lib::tip_tests), and
 # the retired hints-file arguments. Run from the repo root after `cargo build --release`. Writes swiftsync-verify/test.out.
 cd "$(dirname "$0")/.." || exit 1
 BAD=0; N=0
@@ -12,6 +15,7 @@ T=$(mktemp -d); trap 'rm -rf $T' EXIT
 cat > $T/cli <<S
 #!/bin/sh
 case "\$1" in
+  getblockcount) echo "\${COUNT:-200}" ;;
   getblockhash) [ "\$MODE" = err ] && { echo "error code: -8" >&2; exit 1; }
                 [ "\$MODE" = fork ] && echo 0000000000000000000000000000000000000000000000000000000000000abc || echo $TIP ;;
   getblockheader) echo '{"chainwork":"000000000000000000000000000000000000000000000000000000c900c900c9"}' ;;
@@ -22,9 +26,19 @@ head -c 1000 /dev/urandom > $T/junk.hze
 run() { local want=$1; shift; echo "== $* (expect exit $want)" | sed "s#$T#<tmp>#g"; "$@" 2>&1 | grep -a 'VERIFY_\|\[FAIL\]' | sed "s#$T#<tmp>#g"; local got=${PIPESTATUS[0]}; N=$((N+1)); if [ "$got" = "$want" ]; then echo "exit=$got PASS"; else echo "exit=$got WRONG"; BAD=$((BAD+1)); fi; }
 run 2 $V $K $P
 run 2 env MODE=good $V $K --bitcoin-cli $T/cli $P
+run 2 env MODE=good COUNT=212 $V $K --bitcoin-cli $T/cli $P
+run 1 env MODE=good COUNT=199 $V $K --bitcoin-cli $T/cli $P
+run 1 env MODE=good COUNT=soon $V $K --bitcoin-cli $T/cli $P
 run 1 env MODE=fork $V $K --bitcoin-cli $T/cli $P
 run 1 env MODE=err $V $K --bitcoin-cli $T/cli $P
+run 2 env MODE=good $V $K --bitcoin-cli $T/cli --expect 200:$TIP $P
+run 1 env MODE=good $V $K --bitcoin-cli $T/cli --expect 200:0000000000000000000000000000000000000000000000000000000000000abc $P
 run 2 $V $K --expect 200:$TIP $P
+run 2 $V $K --expect 200:$TIP@212 $P
+run 2 $V $K --expect 201:$TIP $P
+run 1 $V $K --expect 199:$TIP $P
+run 1 $V $K --expect @199 $P
+run 1 $V $K --expect 200:$TIP@199 $P
 run 1 $V $K --expect 200:0000000000000000000000000000000000000000000000000000000000000abc $P
 run 1 $V --network signet $K $P
 run 1 $V $P

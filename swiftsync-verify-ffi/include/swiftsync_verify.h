@@ -11,9 +11,17 @@
 extern "C" {
 #endif
 
-#define SWIFTSYNC_VERIFY_OK   0  /* genesis-anchored, enough work: the chain in `out` is proven */
-#define SWIFTSYNC_VERIFY_FAIL 1
-#define SWIFTSYNC_VERIFY_DEMO 2  /* a valid chain, but from a supplied anchor or below the minimum work */
+/* The verdicts (engine/VERIFIER.md "Verdicts", 28.11.2026; the CLI's exit codes). SWIFTSYNC_VERIFY_OK is gone: a proof
+ * alone cannot know it is stale, so a valid chain says what `expect` (your tip source) said about its tip. */
+#define SWIFTSYNC_VERIFY_CURRENT           0  /* genesis-anchored, enough work, and the tip is the current tip `expect` names */
+#define SWIFTSYNC_VERIFY_FAIL              1
+#define SWIFTSYNC_VERIFY_DEMO              2  /* a valid chain, but from a supplied anchor or below the minimum work */
+#define SWIFTSYNC_VERIFY_BEHIND            3  /* as CURRENT, but the tip is in `expect`'s chain below its tip ("h:hash@t":
+                                                 t - out->height blocks): a stale proof, it shows nothing after out->height */
+#define SWIFTSYNC_VERIFY_TIP_UNCHECKED     4  /* as CURRENT, but no `expect` (or one above the tip) placed it: compare
+                                                 out->tip_hash with the block at out->height on your own node */
+#define SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN 5  /* valid blocks, but the tip is not in `expect`'s chain (a fork, privately
+                                                 mined blocks): a failure for anything that depends on the tip */
 
 #define SWIFTSYNC_NET_MAINNET 0
 #define SWIFTSYNC_NET_SIGNET  1
@@ -35,10 +43,11 @@ typedef struct {
  *   now:         the caller's clock, unix seconds (for time-too-new, §5 step 11).
  *   image_hex:   NULL for the published image id, or 64 hex digits (an id you rebuilt, §5 step 9).
  *   anchor_json: NULL for genesis, or a ChainState JSON; the result is then at best SWIFTSYNC_VERIFY_DEMO.
- *   out:         filled under OK and DEMO only (under FAIL its fields would be the prover's word); may be NULL.
+ *   out:         filled under every verdict but FAIL (under FAIL its fields would be the prover's word); may be NULL.
  *   msg/msg_len: optional buffer for a NUL-terminated description of the first failed check.
  * Step 7 of §5 is the caller's: `out->tip_hash` must be the block at `out->height` on its own most-work chain,
- * with `out->chainwork`. Returns SWIFTSYNC_VERIFY_OK, _DEMO or _FAIL. */
+ * with `out->chainwork`. Returns SWIFTSYNC_VERIFY_TIP_UNCHECKED (no tip source here: pass one as swiftsync_verify_facts'
+ * `expect`), _DEMO or _FAIL. */
 int swiftsync_verify(const uint8_t* receipt, size_t receipt_len,
                      uint8_t network, uint64_t now, const char* image_hex, const char* anchor_json,
                      swiftsync_result* out, char* msg, size_t msg_len);
@@ -47,20 +56,24 @@ int swiftsync_verify(const uint8_t* receipt, size_t receipt_len,
  * 0x10 for a coin-log image, OR 0x20 for the product image (coin log + counting trie + live-coin hash). facts_json:
  * NUL-terminated JSON {"coins": [CoinFact], "journeys": [CoinJourney], "tries": [TrieFact] (counting-trie facts at the
  * tip: coin unspent / spent by / absent, a script's balance or complete history)}, or NULL; any other key, a value
- * that is not an object, or an unknown field inside a fact is FAIL (never read as "no facts"). expect: NUL-terminated
- * "<height>:<hash>", the network's block at the proof's height from a source YOU trust (your node, an explorer), or
- * NULL; never take it from the fact server (an "expect" key inside facts_json is FAIL). A TrieFact that finds a coin
+ * that is not an object, or an unknown field inside a fact is FAIL (never read as "no facts"). expect: NUL-terminated,
+ * from a source YOU trust (your node, an explorer), or NULL (TIP UNCHECKED); never take it from the fact server (an
+ * "expect" key inside facts_json is FAIL). One of: "<height>:<hash>", your CURRENT tip (the proof's tip there: CURRENT;
+ * another block there or a tip below the proof's: NOT_ON_YOUR_CHAIN; a tip above it: TIP_UNCHECKED, it cannot be placed);
+ * "<height>:<hash>@<tip height>", your block at the proof's height and your tip (getblockhash + getblockcount: CURRENT,
+ * BEHIND or NOT_ON_YOUR_CHAIN); "@<tip height>", your chain ends below the proof's tip (NOT_ON_YOUR_CHAIN). Malformed: FAIL. A TrieFact that finds a coin
  * must carry its creating transaction ("origin", a TxFact; ZYNCAPPS.md).
  * Each TrieFact must carry its claimed answer in its own "expect" ("absent", "unspent:<sat>",
  * "spent:<sat>:<height>:<tx>:<input>"; for balance / history "never" or "<count>:<sat>"): this result returns only
  * whether the claim holds, so a trie fact without one is FAIL. Any fact that does not hold is FAIL (1), with its
- * reason in msg; facts without a matching expect give at most DEMO (2).
+ * reason in msg; facts without expect give TIP_UNCHECKED (4): they hold on a chain not placed in yours. Under BEHIND a
+ * fact about the tip (an unspent coin, a balance) is as of out->height, and may have changed since.
  *
- * OK SAYS THE FACTS HOLD, NOT THAT THEY ANSWER YOUR QUESTION. The question's fields come inside facts_json, from the
+ * CURRENT SAYS THE FACTS HOLD, NOT THAT THEY ANSWER YOUR QUESTION. The question's fields come inside facts_json, from the
  * fact server, so a server can truthfully answer a different one. Before acting on a fact, check yourself that its
  * "at" == out->height (a CoinFact at a lower height can be a true UNSPENT from before the spend), that its script /
  * txid / vout / position are the ones YOU asked about, and read a TrieFact's answer from its own "expect" (unspent or
- * spent: OK means only that the form the server sent holds). docs/libzync/ZYNCAPPS.md section 8. */
+ * spent: CURRENT means only that the form the server sent holds). docs/libzync/ZYNCAPPS.md section 8. */
 int swiftsync_verify_facts(const uint8_t* receipt, size_t receipt_len,
                            uint8_t network, uint64_t now, const char* image_hex, const char* anchor_json,
                            const char* facts_json, const char* expect, swiftsync_result* out, char* msg, size_t msg_len);
