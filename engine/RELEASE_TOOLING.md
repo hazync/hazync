@@ -87,7 +87,7 @@ compile; its std::array / member-assignment rewrites and the target-conditional 
 msvc_builtins.h, MSVC-only, is not used). The patched crates are [patch] path entries, the lock with them is pinned
 (reproduce/engine-locks/hzengine-release.Cargo.lock: engine/host/Cargo.lock minus the 58 patched crates' git sources),
 re-derived in every build and refused when it differs (`--pin-lock` re-pins); cargo --locked. CUDA_ARCH
-61,70,75,80,86,89,120 (engine-windows.yml's default) plus PTX for 120; the CUDA runtime is linked statically.
+61,70,75,80,86,89,90,120 (engine-windows.yml's default) plus PTX for 120; the CUDA runtime is linked statically.
 
 Three causes of different bytes found and fixed, each measured:
 - **jemalloc's configure probes the build machine** (tikv-jemalloc-sys): the laptop (48-bit virtual addresses) and

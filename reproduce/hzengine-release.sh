@@ -30,7 +30,7 @@
 #     from build to build with the same machine code (measured 28.11.2026: three builds, three .symtab/.strtab, every
 #     other section identical). One unit has nothing to promote;
 #   - nvcc's temporary names and random symbol names, fixed by reproduce/hzengine-nvcc.sh (the image's nvcc);
-#   - CUDA_ARCH 61,70,75,80,86,89,120 (engine-windows.yml's default: Pascal to Blackwell; PTX for 120 on top) and
+#   - CUDA_ARCH 61,70,75,80,86,89,90,120 (engine-windows.yml's default: Pascal to Blackwell, sm_90 for the H100; PTX for 120 on top) and
 #     NVCC_THREADS=4, never the machine's core count (nvcc's -t flag).
 # CARGO_BUILD_JOBS (passed through) and DOCKER_CPUS (docker run --cpus) only spread the work. Needs docker and the network (crates, OpenVM).
 # Cargo caches volumes hazync-hzengine-cargo-{registry,git} keep downloads between runs (downloads only: every file
@@ -38,7 +38,7 @@
 set -euo pipefail
 SELF=$(realpath "${BASH_SOURCE[0]}")
 REPO=$(cd "$(dirname "$SELF")/.." && pwd)
-CUDA_ARCH_PIN=61,70,75,80,86,89,120
+CUDA_ARCH_PIN=61,70,75,80,86,89,90,120
 NVCC_THREADS_PIN=4
 if [ -n "${HAZYNC_HZENGINE_IN_CONTAINER:-}" ]; then
     [ -f /etc/hazync-hzengine-build-container ] || { echo "$0: not the build container" >&2; exit 1; }
