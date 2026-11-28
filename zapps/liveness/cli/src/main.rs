@@ -10,7 +10,8 @@
 //!       (`<txid>:<vout>@<h|tip>`, optionally `=unspent` / `=spent[:<h>[:<tx>:<vin>]]`, `,value=<sat>`, `,script=<hex>`, `,created=<h>`, `,coinbase=0|1`;
 //!       without a claim the answer is stated). `--expect` (the network's block at the proof's height), `--mempool`
 //!       and `--bitcoin-cli` (your node; its chainwork is compared too) are the chain-identity sources every zAPP CLI
-//!       takes (zapp-common), as the core verifier's; without one the verdict is at most DEMO. Exit 0 OK, 2 DEMO, 1 FAIL.
+//!       takes (zapp-common), as the core verifier's. The verdict (engine/VERIFIER.md "Verdicts"): exit 0 CURRENT, 3 BEHIND
+//!       (an "unspent" is as of the proof's tip), 4 TIP UNCHECKED (no source), 5 NOT ON YOUR CHAIN, 2 DEMO, 1 FAIL.
 //!   zapp-liveness prove <history.bin> <tip> <at|tip> <txid>:<vout> (--blocks <dir> | --bitcoin-cli "<cmd>") [--height <h>]
 //!       a liveness proof, hex: the outpoint unspent after <at>, or spent and by whom
 //!   zapp-liveness serve <history.bin> <addr:port> (--blocks <dir> | --bitcoin-cli "<cmd>")
@@ -64,7 +65,7 @@ fn positional(a: &[String]) -> Vec<String> {
 }
 
 fn main() {
-    // Any panic is a FAIL with exit 1: the documented outcomes are 0, 2 and 1 only.
+    // Any panic is a FAIL with exit 1: the documented outcomes are 0 to 5 (Verdict::exit_code) only.
     std::panic::set_hook(Box::new(|i| {
         use std::io::Write as _;
         let _ = writeln!(std::io::stdout(), "SWIFTSYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
@@ -154,11 +155,17 @@ fn check_main(a: Vec<String>) -> ! {
     for r in o.facts.iter().skip(liveness.len()) {
         if let Err(e) = r { println!("  [FAIL] {e}"); }
     }
-    match o.report.verdict {
-        Verdict::Ok => { println!("SWIFTSYNC_VERIFY_OK: {} liveness proof(s) hold on the proven chain, its tip the block your source names", facts.len()); exit(0) }
-        Verdict::Demo => { println!("SWIFTSYNC_VERIFY_DEMO: the liveness proof(s) hold, but the chain is not shown to be the network's (no --expect, --mempool or --bitcoin-cli, below minimum work, or from an anchor)"); exit(2) }
-        Verdict::Fail => { println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", o.report.checks.iter().filter(|c| !c.0).count() + o.facts.iter().filter(|r| r.is_err()).count()); exit(1) }
+    let n = facts.len();
+    let v = o.report.verdict;
+    match v {
+        Verdict::Current => println!("SWIFTSYNC_VERIFY_CURRENT: {n} liveness proof(s) hold on the proven chain, its tip your source's current tip"),
+        Verdict::Behind(b) => println!("SWIFTSYNC_VERIFY_BEHIND: {b} block(s): {n} liveness proof(s) hold on the proven chain, its tip in your source's chain {b} block(s) below your source's tip: an \"unspent\" answer is as of the proof's tip, and a spend in the {b} block(s) since is NOT covered (a \"spent\" answer stays true)"),
+        Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: {n} liveness proof(s) hold on the proven chain, but its tip was compared with no source: whether it is your chain's current tip is not known (give --bitcoin-cli, --mempool or --expect <height>:<hash> for your current tip)"),
+        Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: the liveness proof(s) hold on valid blocks whose tip is NOT in your source's chain: do not rely on them"),
+        Verdict::Demo => println!("SWIFTSYNC_VERIFY_DEMO: the liveness proof(s) hold, but the chain is not shown to be the network's (below minimum work or the checkpoint, or from an anchor)"),
+        Verdict::Fail => println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", o.report.checks.iter().filter(|c| !c.0).count() + o.facts.iter().filter(|r| r.is_err()).count()),
     }
+    exit(v.exit_code())
 }
 
 fn prove_main(all: &[String]) -> ! {

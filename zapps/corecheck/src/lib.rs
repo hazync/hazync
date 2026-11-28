@@ -1,11 +1,12 @@
 //! `zapp-corecheck`: the core proof check every zAPP resting on a core proof makes first (docs/libzync/ZYNCAPPS.md
 //! §9): the image a caller names ([`image_for`], as the core verifier's WASM resolves it) with its pinned key
-//! ([`with_key`]), and the engine proof (or .sspf bundle) verified by the core verifier with its tip compared with the
-//! caller's `expect` ([`verify_core`]). Engine (OpenVM) proofs only since the cutover (27.11.2026, engine/CUTOVER.md). Not a
+//! ([`with_key`]), and the engine proof (or .sspf bundle) verified by the core verifier with its tip judged against the
+//! caller's tip source, `expect` ([`verify_core`]: CURRENT, BEHIND n, TIP UNCHECKED or NOT ON YOUR CHAIN, engine/VERIFIER.md
+//! "Verdicts"). Engine (OpenVM) proofs only since the cutover (27.11.2026, engine/CUTOVER.md). Not a
 //! zAPP and not part of the core verifier; no CLI code (curl, bitcoin-cli: that is `zapps/common`, CLIs only), so a
 //! zAPP's library, C ABI and WASM module may use it.
 
-use swiftsync_verify::{check_bundle, identity_matches, parse_expect, verify, Bundle, ChainState, Image, Inputs, Report, Verdict, BUNDLE_MAGIC};
+use swiftsync_verify::{check_bundle, judge_report_tip, verify, Bundle, ChainState, Image, Inputs, Report, TipStatus, Verdict, BUNDLE_MAGIC};
 
 #[cfg(all(feature = "regtest-test", not(debug_assertions)))]
 compile_error!("zapp-corecheck's `regtest-test` feature is for tests only: it never builds without debug assertions (a release \
@@ -51,17 +52,12 @@ fn network_image(network: &str) -> Option<&'static Image> {
     Image::by_network(network)
 }
 
-/// A hash in display order (as `getblockhash` prints it), from internal byte order.
 /// How many distinct images / (image, key) pairs one process keeps (review R3-5 L4, 28.11.2026). Each is leaked once
 /// (Image's with_* helpers return `&'static`), so an unbounded cache fed caller-chosen ids or keys grows without limit:
 /// a key is ~96 KB. Past the cap a NEW image or key is refused (an error, so a verdict FAILs), never leaked; one
 /// already cached still answers. A verifier uses one image and one key per network, so the cap is far above real use.
 pub const MAX_CACHED_IMAGES: usize = 64;
 pub const MAX_CACHED_KEYS: usize = 16;
-
-fn display_hex(h: &[u8; 32]) -> String {
-    h.iter().rev().map(|b| format!("{b:02x}")).collect()
-}
 
 /// The image a caller names, as the core verifier's WASM resolves it: `network` "mainnet" or "signet" (and "regtest" under
 /// the tests-only `regtest-test` feature: [`REGTEST_IMAGE`]); `image_hex`
@@ -134,12 +130,16 @@ pub fn with_key(image: &'static Image, vk: &[u8], pin: &[u8; 32]) -> Result<&'st
     Ok(i)
 }
 
-/// A core proof (or .sspf bundle) verified by the core verifier, and its tip compared with `expect` ("<height>:<hash>",
-/// display order, from a source the CALLER trusts): what a zAPP resting on a core proof checks first. A wrong `expect`
-/// is a FAIL check; `tip_checked` says whether the tip was compared and matched in a report that is not a FAIL.
+/// A core proof (or .sspf bundle) verified by the core verifier, and its tip judged against `expect` (from a source the
+/// CALLER trusts, in swiftsync_verify::TipClaim's grammar: "<height>:<hash>" the current tip, "<height>:<hash>@<tip
+/// height>" a lookup's answer, "@<tip height>"): what a zAPP resting on a core proof checks first. The report's verdict
+/// is the core's ([`Verdict::judge`]: CURRENT, BEHIND n, TIP UNCHECKED, NOT ON YOUR CHAIN, DEMO or FAIL); its last check
+/// is the tip line (false for NOT ON YOUR CHAIN). A zAPP adding checks after it makes a failed one FAIL, and must not
+/// read the tip line's `false` as one ([`zapp_failed`]).
 pub struct CoreCheck {
     pub report: Report,
-    pub tip_checked: bool,
+    /// What the source said about the tip (Unchecked: none given; in a FAIL report, whatever it said counts for nothing).
+    pub tip: TipStatus,
     /// The image the proof was verified against: the one asked for (an engine proof verifies against one image only).
     pub image: &'static Image,
 }
@@ -162,24 +162,16 @@ pub fn verify_core(receipt: &[u8], image: &'static Image, anchor: Option<ChainSt
     } else {
         verify(&Inputs { receipt, image, anchor, now })
     };
-    let tip_checked = match (expect.map(str::trim).filter(|e| !e.is_empty()), report.state.as_ref()) {
-        (Some(e), Some(cs)) => match parse_expect(e) {
-            Some((h, x)) if identity_matches(h, &x, cs.height, &cs.tip_hash) => {
-                report.checks.push((true, format!("block {h} is {x}: the proof's tip")));
-                true
-            }
-            _ => {
-                report.checks.push((false, format!("expect {e:?}: not the proof's tip (block {} {})", cs.height, display_hex(&cs.tip_hash))));
-                report.verdict = Verdict::Fail;
-                false
-            }
-        },
-        _ => false,
-    };
-    // a tip that matched in a report that FAILS (a bad receipt, a failed check) is not a checked tip (review 11-16)
-    let tip_checked = tip_checked && report.verdict != Verdict::Fail;
+    let tip = judge_report_tip(&mut report, expect.map(str::trim).filter(|e| !e.is_empty()));
     test_image_line(&mut report, image);
-    CoreCheck { report, tip_checked, image }
+    CoreCheck { report, tip, image }
+}
+
+/// Whether any check of a core-resting report failed OTHER than the tip line [`verify_core`] adds (NOT ON YOUR CHAIN is
+/// its own verdict, not a failed check): for a zAPP that adds checks after the core's and recomputes its verdict.
+pub fn zapp_failed(report: &Report, tip: TipStatus) -> bool {
+    let tip_line = usize::from(tip == TipStatus::NotOnYourChain && report.verdict == Verdict::NotOnYourChain);
+    report.checks.iter().filter(|c| !c.0).count() > tip_line
 }
 
 /// Under `regtest-test`, a report on the regtest image starts with [`TEST_IMAGE_LINE`] (a passing check: it says what the
@@ -213,11 +205,11 @@ mod tests {
     fn verify_core_and_expect() {
         let r = rd("mainnet_1_200_engine.hze");
         let ok = verify_core(&r, img(), None, 1_800_000_000, Some(&format!("200:{H200}")));
-        assert_eq!((ok.report.verdict, ok.tip_checked), (Verdict::Demo, true), "{:?}", ok.report.checks);
+        assert_eq!((ok.report.verdict, ok.tip), (Verdict::Demo, TipStatus::Current), "{:?}", ok.report.checks);
         assert!(std::ptr::eq(ok.image, img()), "the image asked for, with its key (cached: the same Image)");
         let bad = verify_core(&r, img(), None, 1_800_000_000, Some(&format!("200:{}1", &H200[..63])));
-        assert_eq!((bad.report.verdict, bad.tip_checked), (Verdict::Fail, false));
-        assert_eq!(verify_core(&r, img(), None, 1_800_000_000, None).tip_checked, false);
+        assert_eq!((bad.report.verdict, bad.tip), (Verdict::Fail, TipStatus::NotOnYourChain), "DEMO with a tip not on the chain: FAIL");
+        assert_eq!(verify_core(&r, img(), None, 1_800_000_000, None).tip, TipStatus::Unchecked);
         assert!(image_for("mainnet", "xyz", false, false).is_err() && image_for("testnet", "", false, false).is_err());
         // cached: the same request gives the same Image, so repeated calls leak nothing new
         let a = image_for("mainnet", "", true, true).unwrap();
@@ -245,13 +237,13 @@ mod tests {
         assert!(with_key(i, &vk, &p2).err().unwrap().contains("pinned key"));
     }
 
-    /// A tip that matches in a FAILED report (this clock is before the chain's blocks: time-too-new) is not a checked tip.
+    /// A tip that matches in a FAILED report (this clock is before the chain's blocks: time-too-new) leaves FAIL.
     #[test]
     fn failed_report_tip() {
         let f = verify_core(&rd("mainnet_1_200_engine.hze"), img(), None, 0, Some(&format!("200:{H200}")));
         assert_eq!(f.report.verdict, Verdict::Fail, "{:?}", f.report.checks);
-        assert!(f.report.state.is_some() && f.report.checks.iter().any(|c| c.1.starts_with("block 200 is")), "the tip WAS compared: {:?}", f.report.checks);
-        assert!(!f.tip_checked);
+        assert!(f.report.state.is_some() && f.report.checks.iter().any(|c| c.1.starts_with("CURRENT")), "the tip WAS compared: {:?}", f.report.checks);
+        assert!(zapp_failed(&f.report, f.tip), "a failed check other than the tip's");
     }
 
     /// The zAPP regtest harness's block hashes Bitcoin Core gave (scripts/zapp-regtest/oracle): the independent answer.

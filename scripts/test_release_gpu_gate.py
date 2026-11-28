@@ -240,7 +240,7 @@ while [ $# -gt 1 ]; do case "$1" in --expect) h="${2%%:*}";; --anchor) an=1;; --
 good=0; [ "$(tr -d 'x' < "$r")" = "GOOD-PROOF-$h-" ] && grep -q " $im $pin\$" "$RECORDS" && [ "$(sha256sum "$vk" | cut -c1-64)" = "$pin" ] && good=1
 if [ "$LAX" = 1 ] || [ $good = 1 ]; then
   if [ $an = 1 ]; then echo "  [ok] --expect: block $h is ..."; echo "SWIFTSYNC_VERIFY_DEMO: consistent with the chain FROM THE GIVEN ANCHOR ONLY"; exit 2; fi
-  echo "  [ ok ] the tip is $h"; echo "SWIFTSYNC_VERIFY_OK: header chain from genesis to $h"; exit 0
+  echo "  [ ok ] the tip is $h"; echo "SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to $h"; exit 0
 fi
 echo "  [FAIL] proof does not verify"; echo "SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed"; exit 1
 '''

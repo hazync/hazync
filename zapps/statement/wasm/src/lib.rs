@@ -9,16 +9,19 @@
 //!
 //! Input frame (little-endian): `[u8 network: 0 mainnet, 1 signet][u64 now, unix seconds][u32 n][receipt]`
 //! `[u32 n][image id hex][u32 n][its verifying key file][u32 32][the key's pin][u32 n][statement JSON]`
-//! `[u32 n][expect "<height>:<hash>"][u32 n][purpose][u32 n][nonce][u32 n][max age, blocks][u32 n][network tip height]`.
+//! `[u32 n][expect][u32 n][purpose][u32 n][nonce][u32 n][max age, blocks][u32 n][network tip height]`.
 //! expect, purpose, nonce, the max age and the tip height come from the PAGE (the block it trusts, the challenge it gave
-//! the holder, its recency policy and the tip it fetched), never from the statement's sender; each may be empty. Without
-//! expect or the challenge the verdict is at most "demo"; without a max age (and a tip) `age_checked` is false and
-//! `statement.what` says so. Purpose and nonce are passed as given (not trimmed): a statement with surrounding spaces is
-//! refused, as by the CLI. The JSON has `verdict` ("ok", "demo", "fail"), `checks`, `statement` {ok, what, total,
-//! scripts}, `age_checked` and `demo_because`.
+//! the holder, its recency policy and the tip it fetched), never from the statement's sender; each may be empty. expect
+//! is in swiftsync_verify::TipClaim's grammar ("<height>:<hash>" the current tip, "<height>:<hash>@<tip height>", "@<tip
+//! height>"); without it the verdict is at best "tip-unchecked", without the challenge at most "demo"; without a max age
+//! (and a tip) `age_checked` is false and `statement.what` says so. Purpose and nonce are passed as given (not trimmed):
+//! a statement with surrounding spaces is refused, as by the CLI. The JSON has `verdict` ("current", "behind" with
+//! `behind` n: the balances as of block H, n blocks ago, "tip-unchecked", "not-on-your-chain", "demo", "fail";
+//! engine/VERIFIER.md "Verdicts"), `checks`, `statement` {ok (under "current" and "behind" only), what, total, scripts},
+//! `age_checked` and `demo_because`.
 
 use zapp_statement::{check_statement, Challenge, Statement};
-use swiftsync_verify::{identity_matches, parse_expect, Verdict};
+use swiftsync_verify::Verdict;
 
 #[no_mangle]
 pub extern "C" fn alloc(len: usize) -> *mut u8 {
@@ -82,49 +85,52 @@ fn run(input: &[u8]) -> Result<serde_json::Value, String> {
         return Err("no engine core image is published yet: give the image id, its verifying key and pin".into());
     }
     let image = zapp_corecheck::with_key(zapp_corecheck::image_for(network, &image_hex, false, false)?, vk, &pin)?;
-    let core = zapp_corecheck::verify_core(receipt, image, None, now, None);
-    let (mut rep, image) = (core.report, core.image);
+    // the core proof and its tip judged against the page's source (`expect`, swiftsync_verify::TipClaim's grammar)
+    let core = zapp_corecheck::verify_core(receipt, image, None, now, Some(expect.as_str()).filter(|e| !e.trim().is_empty()));
+    let (mut rep, image, tip) = (core.report, core.image, core.tip);
+    let core_demo = rep.verdict == Verdict::Demo;
+    let core_failed = zapp_corecheck::zapp_failed(&rep, tip);
     let mut why: Vec<&str> = Vec::new();
     let mut age_checked = false;
+    let mut challenged = false;
     let statement = match rep.state.as_ref().filter(|_| rep.verdict != Verdict::Fail) {
-        None => Err("statement NOT checked: the receipt did not verify".to_string()),
+        None => Err("statement NOT checked: the core check failed (the receipt, or its tip against expect)".to_string()),
         Some(cs) => {
-            let tip = parse_expect(&expect).map_or(false, |(h, x)| identity_matches(h, &x, cs.height, &cs.tip_hash));
-            if !expect.is_empty() && !tip {
-                Err(format!("expect {expect:?}: not the proof's tip"))
-            } else {
-                let ch = Challenge { purpose: Some(purpose.as_str()).filter(|p| !p.is_empty()),
-                                     nonce: Some(nonce.as_str()).filter(|n| !n.is_empty()) };
-                let age = match (max_age, tip_height) {
-                    (None, _) => Ok(None),
-                    (Some(_), None) => Err("max age given without the network's tip height".to_string()),
-                    (Some(m), Some(t)) => zapp_statement::check_age(cs.height, t, m).map(Some),
-                };
-                age.and_then(|age| check_statement(cs, rep.undo_from, &st, &ch).map(|c| (c, age))).map(|(mut c, age)| {
-                    match age {
-                        Some(l) => { c.line = format!("{}; {l}", c.line); age_checked = true; }
-                        None => c.line = format!("{}; its age is NOT checked (the coins may have moved since)", c.line),
-                    }
-                    if rep.verdict == Verdict::Demo { why.push("the chain is below Core's minimum chainwork or the pinned checkpoint"); }
-                    if !tip { why.push("the tip was not compared with a source you trust (expect)"); }
-                    if !c.challenged { why.push("the statement was not compared with your challenge (purpose and nonce)"); }
-                    c
-                })
-            }
+            let ch = Challenge { purpose: Some(purpose.as_str()).filter(|p| !p.is_empty()),
+                                 nonce: Some(nonce.as_str()).filter(|n| !n.is_empty()) };
+            let age = match (max_age, tip_height) {
+                (None, _) => Ok(None),
+                (Some(_), None) => Err("max age given without the network's tip height".to_string()),
+                (Some(m), Some(t)) => zapp_statement::check_age(cs.height, t, m).map(Some),
+            };
+            age.and_then(|age| check_statement(cs, rep.undo_from, &st, &ch).map(|c| (c, age))).map(|(mut c, age)| {
+                match age {
+                    Some(l) => { c.line = format!("{}; {l}", c.line); age_checked = true; }
+                    None => c.line = format!("{}; its age is NOT checked (the coins may have moved since)", c.line),
+                }
+                challenged = c.challenged;
+                c
+            })
         }
     };
-    rep.verdict = match (&statement, rep.verdict) {
-        (Err(_), _) | (_, Verdict::Fail) => Verdict::Fail,
-        (Ok(_), _) if !why.is_empty() => Verdict::Demo,
-        _ => Verdict::Ok,
+    // the verdict (engine/VERIFIER.md "Verdicts"): a statement not compared with the challenge is DEMO, as low work is
+    let (v, w) = zapp_statement::statement_verdict(core_failed || statement.is_err(), core_demo, challenged, &tip);
+    rep.verdict = v;
+    why.extend(w);
+    let h = rep.state.as_ref().map_or(0, |c| c.height);
+    // the statement is "ok" only on a chain placed in the source's: CURRENT, or BEHIND (its balances as of block H)
+    let stale = match rep.verdict {
+        Verdict::Behind(n) => format!("as of block {h}, {n} block(s) below your source's tip (the coins may have moved since): "),
+        _ => String::new(),
     };
     Ok(serde_json::json!({
-        "verdict": match rep.verdict { Verdict::Ok => "ok", Verdict::Demo => "demo", Verdict::Fail => "fail" },
+        "verdict": rep.verdict.json(),
+        "behind": rep.verdict.behind(),
         "image": image.method_id_hex,
         "network": image.network,
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
         "statement": match &statement {
-            Ok(c) => serde_json::json!({"ok": rep.verdict == Verdict::Ok, "what": c.line, "total": c.total, "scripts": c.scripts}),
+            Ok(c) => serde_json::json!({"ok": matches!(rep.verdict, Verdict::Current | Verdict::Behind(_)), "what": format!("{stale}{}", c.line), "total": c.total, "scripts": c.scripts}),
             Err(e) => serde_json::json!({"ok": false, "what": e}),
         },
         "age_checked": age_checked,

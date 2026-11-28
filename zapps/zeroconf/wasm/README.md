@@ -7,20 +7,22 @@ device; nothing is uploaded. A module of its own (docs/libzync/ZYNCAPPS.md §9),
 (`loadZeroconf`, `verifyZeroconf`; `zeroconfImageId` returns "" until an engine zeroconf image is published).
 
 The same inputs as the CLI `zapp-zeroconf` apart from its node and explorer lookups: the proof, the txid, the wtxid of
-the bytes you hold (optional), your CURRENT tip from your own header chain (`expectTip`, without it at most DEMO), an
+the bytes you hold (optional), your tip from your own header chain (`expectTip`: `<height>:<hash>` your current tip,
+`<height>:<hash>@<tip height>`, or `@<tip height>`; without it the verdict is `tip-unchecked`), an
 anchor state (optional, then at most DEMO), mainnet or signet, the zeroconf image id, the core image id, the zeroconf
 image's key file and its pin. Consensus-valid for the next block: not final, not relay policy (../README.md).
 
 ```sh
 ./build.sh                                   # byte-reproducible: the core's flags (../../../scripts/wasm-build.sh), Rust 1.99.0, stage /tmp/zapp-zeroconf-wasm-build
-node test-zeroconf.mjs ../tests/data/engine  # 24 cases on the zAPP's real engine proof (as ../test.sh)
+node test-zeroconf.mjs ../tests/data/engine  # 27 cases on the zAPP's real engine proof (as ../test.sh)
 ```
 
 The test proof is a regtest proof (tip 110, real children), and a release module has no regtest image (the tests-only
 `regtest-test` feature is refused in any WASM graph), so the test asks it as mainnet: the real STARK, the journal, the
 statement and every policy check run in the module, and the only check that fails is the network (the core profile's
-regtest bit); each refusal case must add its own failing check. The OK and DEMO verdicts on that proof are tested
-natively (../test.sh: the library and the CLI).
+regtest bit); each refusal case must add its own failing check. The verdicts on that proof (`current`, `behind`,
+`tip-unchecked`, `not-on-your-chain`, `demo`; the JSON names, with `behind` the block count, engine/VERIFIER.md
+"Verdicts") are tested natively (../tests/engine.rs, ../test.sh: the library and the CLI).
 
 **Memory and the clock (review R3-6 #5, 28.11.2026).** `verify_zeroconf` takes the input frame (made by `alloc(len)`,
 written in full) and frees it before it returns, and the glue frees each result with `free_result` once it has read
@@ -34,7 +36,7 @@ is re-made on that image.
 
 | | |
 |---|---|
-| size | 335,291 bytes raw, 134,031 gzipped |
-| sha256 (this commit, `./build.sh`) | `174bf4fcf0f9e4d351e0976cda87b9fa416d0532ffeb16c3c698ba4eff1ada22` (engine/openvm 34adaa2d, review round 3's reader fixes (every reader says when an image id is the caller's; a coinbase deposit needs 100 confirmations; the zeroconf module frees its frame) and corecheck's bounded caches (R3-5 L4); built in the published image, HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1, the laptop, a clean worktree of 34adaa2d, 28.11.2026; the second-machine check is PENDING). Before it `144a764dbbe369580d4dac03c4ae2b0358ad714c1bbab2de0d9bbe22e02f8b23` (engine/openvm, 28.11.2026: the first build; OpenVM v2.1.0 patched (engine/scripts/wasm_ovm.sh) as every module; built in the published image, the laptop. The second-machine check (hazync-coord, a fresh clone) is PENDING) |
+| size | 340,384 bytes raw, 135,082 gzipped |
+| sha256 (this commit, `./build.sh`) | `fd6b898690c9c25b4fe32e0e91532a31c94b8b151f7069145354dfd212906c0c` (engine/openvm 13206a7e, the verdicts of 28.11.2026: CURRENT / BEHIND n / TIP UNCHECKED / NOT ON YOUR CHAIN replace OK (engine/VERIFIER.md "Verdicts") and the zeroconf weight bound of review R4-3 L-1; built in the published image, HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1, the laptop, a clean worktree of 13206a7e, 28.11.2026; the second-machine check is PENDING). Before it `174bf4fcf0f9e4d351e0976cda87b9fa416d0532ffeb16c3c698ba4eff1ada22` (engine/openvm 34adaa2d, review round 3's reader fixes (every reader says when an image id is the caller's; a coinbase deposit needs 100 confirmations; the zeroconf module frees its frame) and corecheck's bounded caches (R3-5 L4); built in the published image, HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1, the laptop, a clean worktree of 34adaa2d, 28.11.2026; the second-machine check is PENDING). Before it `144a764dbbe369580d4dac03c4ae2b0358ad714c1bbab2de0d9bbe22e02f8b23` (engine/openvm, 28.11.2026: the first build; OpenVM v2.1.0 patched (engine/scripts/wasm_ovm.sh) as every module; built in the published image, the laptop. The second-machine check (hazync-coord, a fresh clone) is PENDING) |
 | reproduces | only with the same Rust and at the default stage path, as the core's (swiftsync-verify-wasm/README.md) |
 | tests | `test-zeroconf.mjs` 23/23 (the real proof verified in the module in about 60 ms on the laptop under Node), run by `../test.sh` |

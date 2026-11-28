@@ -1,25 +1,61 @@
-== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 2)
-SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain; chain identity NOT checked: compare block 200 = 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 with a source you trust (--mempool, --expect, --bitcoin-cli)
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 2)
+SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain; tip unchecked: compare block 200 = 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 with a source you trust (--bitcoin-cli, --mempool, or --expect <height>:<hash> for your current tip)
 exit=2 PASS
-== env MODE=good swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --bitcoin-cli <tmp>/cli swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 2)
-SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain
+== env MODE=good swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/cli swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 2)
+SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain; its tip is your source's current tip
 exit=2 PASS
-== env MODE=fork swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --bitcoin-cli <tmp>/cli swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
-  [FAIL] your node's block 200 is the proven tip 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 (node: 0000000000000000000000000000000000000000000000000000000000000abc)
+== env MODE=good COUNT=212 swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/cli swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 2)
+SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain; its tip is in your source's chain, 12 block(s) below your source's tip
+exit=2 PASS
+== env MODE=good COUNT=199 swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/cli swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+  [FAIL] NOT ON YOUR CHAIN: your source's chain ends at block 199; the proof's tip is block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320, above it (a fork, privately mined blocks, or your source is still syncing)
 SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 exit=1 PASS
-== env MODE=err swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --bitcoin-cli <tmp>/cli swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
-  [FAIL] your node's chain (<tmp>/cli getblockhash 200: error code: -8)
+== env MODE=good COUNT=soon swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/cli swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+  [FAIL] your node's chain (getblockcount gave "soon")
 SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 exit=1 PASS
-== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 2)
-SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain
+== env MODE=fork swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/cli swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+  [FAIL] NOT ON YOUR CHAIN: your source's block 200 is 0000000000000000000000000000000000000000000000000000000000000abc (its tip block 200); the proof's tip is 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320, another block at that height
+SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
+exit=1 PASS
+== env MODE=err swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/cli swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+  [FAIL] your node's chain (<tmp>/cli getblockhash 200: "error code: -8")
+SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
+exit=1 PASS
+== env MODE=good swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/cli --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 2)
+SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain; its tip is your source's current tip
 exit=2 PASS
-== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --expect 200:0000000000000000000000000000000000000000000000000000000000000abc swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
-  [FAIL] --expect: block 200 is 0000000000000000000000000000000000000000000000000000000000000abc; the proof's tip is block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320
+== env MODE=good swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/cli --expect 200:0000000000000000000000000000000000000000000000000000000000000abc swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+  [FAIL] --expect 200:0000000000000000000000000000000000000000000000000000000000000abc: not the block your other source names at the proof's height (give --expect <proof height>:<hash>, or one source)
 SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 exit=1 PASS
-== swiftsync-verify/target/release/swiftsync-verify --network signet --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 2)
+SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain; its tip is your source's current tip
+exit=2 PASS
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320@212 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 2)
+SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain; its tip is in your source's chain, 12 block(s) below your source's tip
+exit=2 PASS
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 201:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 2)
+SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain; tip unchecked: compare block 200 = 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 with a source you trust (--bitcoin-cli, --mempool, or --expect <height>:<hash> for your current tip)
+exit=2 PASS
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 199:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+  [FAIL] NOT ON YOUR CHAIN: your tip is block 199; the proof's tip is block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320, above it (a fork, privately mined blocks, or your source has not seen them yet)
+SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
+exit=1 PASS
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect @199 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+  [FAIL] NOT ON YOUR CHAIN: your source's chain ends at block 199; the proof's tip is block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320, above it (a fork, privately mined blocks, or your source is still syncing)
+SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
+exit=1 PASS
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320@199 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+  [FAIL] tip source "200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320@199": want <height>:<hash>, <height>:<hash>@<tip height> or @<tip height>
+SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
+exit=1 PASS
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:0000000000000000000000000000000000000000000000000000000000000abc swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+  [FAIL] NOT ON YOUR CHAIN: your tip is block 200 0000000000000000000000000000000000000000000000000000000000000abc; the proof's tip is block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320, another block at that height
+SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
+exit=1 PASS
+== swiftsync-verify/target/release/swiftsync-verify --network signet --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
   [FAIL] profile 0xf1 == 0xf5 (libzync, scripts checked, mainnet, coin log, counting trie, live-coin hash, node format 2)
   [FAIL] anchor_id is genesis
 SWIFTSYNC_VERIFY_FAIL: 2 check(s) failed
@@ -37,32 +73,41 @@ exit=1 PASS
 == swiftsync-verify/target/release/swiftsync-verify --image xyz --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
 SWIFTSYNC_VERIFY_FAIL: --image "xyz": not 64 hex digits
 exit=1 PASS
-== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine_key_flipped.vk swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine_key_flipped.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+SWIFTSYNC_VERIFY_FAIL: "--vk swiftsync-verify/vectors/mainnet_1_200_engine_key_flipped.vk: its SHA-256 is 76351aa196cb79e4a11fed6476df660a57058772e0cb6bddcdd6d627b012cd7f, not the pin b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a: not the pinned key"
+exit=1 PASS
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+SWIFTSYNC_VERIFY_FAIL: "--vk needs its pin (--vk-sha256 <64 hex digits>, the SHA-256 of the key file from the image's record or your own build): the image id does not bind the key, so an unpinned key proves nothing"
+exit=1 PASS
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 0000000000000000000000000000000000000000000000000000000000000000 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+SWIFTSYNC_VERIFY_FAIL: "--vk swiftsync-verify/vectors/mainnet_1_200_engine.vk: its SHA-256 is b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a, not the pin 0000000000000000000000000000000000000000000000000000000000000000: not the pinned key"
+exit=1 PASS
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine_key_flipped.vk --vk-sha256 76351aa196cb79e4a11fed6476df660a57058772e0cb6bddcdd6d627b012cd7f swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
   [FAIL] engine proof verifies against image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 (mainnet) under the pinned key 76351aa196cb79e4a11fed6476df660a57058772e0cb6bddcdd6d627b012cd7f: the STARK does not verify against the image's key
 SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 exit=1 PASS
-== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk swiftsync-verify/vectors/mainnet_1_200_engine_proof_flipped.hze (expect exit 1)
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a swiftsync-verify/vectors/mainnet_1_200_engine_proof_flipped.hze (expect exit 1)
   [FAIL] engine proof verifies against image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 (mainnet) under the pinned key b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a: the proof does not decode
 SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 exit=1 PASS
-== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk <tmp>/junk.hze (expect exit 1)
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a <tmp>/junk.hze (expect exit 1)
   [FAIL] the file is an engine (OpenVM) proof (HZE1); a RISC Zero receipt is checked with v0.27.1's verifier
 SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 exit=1 PASS
-== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk /nonexistent.hze (expect exit 1)
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a /nonexistent.hze (expect exit 1)
 SWIFTSYNC_VERIFY_FAIL: "/nonexistent.hze": No such file or directory (os error 2)
 exit=1 PASS
-== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --now 1231006505 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --now 1231006505 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
   [FAIL] time-too-new: largest block time 1231753120 <= this clock 1231006505 + 7200 s
 SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 exit=1 PASS
-== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --now 99999999999 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --now 99999999999 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
 SWIFTSYNC_VERIFY_FAIL: --now may only set the clock back
 exit=1 PASS
-== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk swiftsync-verify/vectors/mainnet_1_200_engine.hze swiftsync-verify/vectors/signet2600.hints (expect exit 1)
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a swiftsync-verify/vectors/mainnet_1_200_engine.hze swiftsync-verify/vectors/signet2600.hints (expect exit 1)
 SWIFTSYNC_VERIFY_FAIL: no proof takes a SwiftSync hints file any more (design B is retired, E2): give the proof alone
 exit=1 PASS
-== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk swiftsync-verify/vectors/mainnet_1_200_engine.hze - (expect exit 1)
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a swiftsync-verify/vectors/mainnet_1_200_engine.hze - (expect exit 1)
 SWIFTSYNC_VERIFY_FAIL: no proof takes a SwiftSync hints file any more (design B is retired, E2): give the proof alone
 exit=1 PASS
-swiftsync-verify test.sh: 19/19 as expected
+swiftsync-verify test.sh: 32/32 as expected

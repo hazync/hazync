@@ -21,7 +21,7 @@
   button { font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--fg); background: var(--fg); color: var(--bg); cursor: pointer; }
   button.ghost { background: transparent; color: var(--fg); border-color: var(--line); font-weight: 500; font-size: .85rem; padding: 6px 10px; }
   .verdict { font-weight: 700; padding: 10px 12px; border-radius: 8px; border: 1px solid currentColor; }
-  .v-ok { color: var(--ok); } .v-demo { color: var(--demo); } .v-fail { color: var(--bad); }
+  .v-current { color: var(--ok); } .v-behind, .v-tip-unchecked, .v-demo { color: var(--demo); } .v-not-on-your-chain, .v-fail { color: var(--bad); }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: .9rem; margin: 12px 0 0; }
   dt { color: var(--muted); } dd { margin: 0; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
   .answer { font-size: 1.05rem; margin: 0 0 8px; }
@@ -70,7 +70,9 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const v = await loadVerifier(fetch('../swiftsync_verify_wasm.wasm'));
 const receipt = new Uint8Array(await (await fetch('./proof.rcpt')).arrayBuffer());
 const base = { network: 'mainnet', image: 'product', receipt };
-const words = { ok: 'OK: verified, on the network\'s chain', demo: 'DEMO: a valid chain from genesis, not shown to be the network\'s (below the minimum work)', fail: 'FAIL: not a valid proof' };
+const words = { current: 'CURRENT: verified, to the network\'s current tip', behind: 'BEHIND: verified, but the network is further on',
+  'tip-unchecked': 'TIP UNCHECKED: verified; its tip was compared with no source', 'not-on-your-chain': 'NOT ON YOUR CHAIN: valid blocks, not your chain',
+  demo: 'DEMO: a valid chain from genesis, not shown to be the network\'s (below the minimum work)', fail: 'FAIL: not a valid proof' };
 const r = v.verify(base);
 $('proof').innerHTML = `<div class="verdict v-${r.verdict}">${esc(words[r.verdict])}</div>` + (r.height != null ?
   `<dl><dt>blocks proven</dt><dd>genesis to ${r.height}</dd><dt>tip</dt><dd>${esc(r.tip)}</dd><dt>coins ever created</dt><dd>${r.utxo_leaves}</dd><dt>image</dt><dd>${esc(r.image ?? v.imageId('mainnet'))}</dd></dl>` : '') +
@@ -85,10 +87,10 @@ async function ask(kind) {
   if (!resp.ok) { $('result').innerHTML = `<p class="fail">The server: ${esc(fact.error ?? resp.status)}</p>`; return; }
   const c = v.verifyFacts({ ...base, facts: { tries: [fact] } });
   const f = (c.facts ?? [])[0];
-  const cls = c.verdict === 'fail' ? 'fail' : c.verdict === 'demo' ? 'demo' : 'ok';
+  const cls = c.verdict === 'fail' || c.verdict === 'not-on-your-chain' ? 'fail' : c.verdict === 'current' ? 'ok' : 'demo';
   $('result').innerHTML = `<h2>${kind === 'balance' ? 'Balance' : 'History'}</h2><div class="card">` +
     `<p class="answer ${cls}">${f ? esc(f.what) : 'no answer'}</p>` +
-    `<p class="note">Checked on this device against the proof above (verdict ${esc(c.verdict.toUpperCase())}). ` +
+    `<p class="note">Checked on this device against the proof above (verdict ${esc(c.verdict.toUpperCase().replace(/-/g, ' '))}). ` +
     `The server sent ${fact.proof.length / 8} words of trie; ${c.verdict === 'fail' ? 'they did NOT match the proof.' : 'they hash to the proof\'s trie root.'}</p></div>`;
 }
 $('balance').addEventListener('click', () => ask('balance'));

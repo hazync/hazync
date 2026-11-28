@@ -3,8 +3,12 @@
 //
 //   import { loadUtreexo } from './zapp-utreexo.js';
 //   const u = await loadUtreexo(fetch('./zapp_utreexo_wasm.wasm'));
-//   const r = u.verify({ receipt, network: 'mainnet', expectAt: '<H>:<hash>' });   // expectAt from YOUR header chain; expectTip when T > H
-//   r.verdict ('ok' | 'demo' | 'fail'), r.network, r.height, r.block_hash, r.leaves, r.roots, r.image_pinned
+//   const r = u.verify({ receipt, network: 'mainnet', expectAt: '<H>:<hash>', expectTip: '<T>:<hash>' });
+//   (expectAt: block H from YOUR header chain; expectTip: your tip source for the core tip T, '<T>:<hash>' your current
+//    tip, '<T>:<hash>@<tip height>' your block T and your tip, '@<tip height>' a chain ending below T; with T = H and no
+//    expectTip, expectAt is the tip claim)
+//   r.verdict ('current' | 'behind' (r.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
+//   engine/VERIFIER.md "Verdicts", no 'ok' since 28.11.2026), r.network, r.height, r.block_hash, r.leaves, r.roots, r.image_pinned
 //   (network: the one the proof must be for, 'mainnet' (the default) or 'signet'; a proof of another network is 'fail')
 //   a TIP receipt (UTREEXO_ZAPP.md §10) is recognised by its journal: r.mode === 'tip', r.steps, r.from, r.base_height;
 //   baseImageHex names a base image other than the built-in one (tip receipts only)

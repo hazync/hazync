@@ -1,11 +1,11 @@
-//! The tip statement's verdict as a pure function of the statement (judge_tip_statement, UTREEXO_ZAPP.md §10.7): OK
+//! The tip statement's verdict as a pure function of the statement (judge_tip_statement, UTREEXO_ZAPP.md §10.7): CURRENT
 //! from a statement built here (no real receipt reaches it: all are below minimum work), and each check failing alone.
 #![cfg(feature = "tip")]
 use swiftsync_verify::{hex, hex32, words, Image, Verdict};
 use zapp_utreexo::*;
 
 const NOW: u64 = 1_800_000_000;
-/// Neither the built-in tip nor the built-in base id: statements under them may reach OK.
+/// Neither the built-in tip nor the built-in base id: statements under them may reach CURRENT.
 const TIP: [u8; 32] = [7; 32];
 const BASE: [u8; 32] = [9; 32];
 
@@ -47,14 +47,19 @@ fn good(net: &str) -> TipStatement {
 }
 
 fn v(net: &str, z: TipStatement, tip: Option<(u32, String)>) -> Verdict {
-    let a = (z.height, disp(&z.block_hash));
-    judge_tip_statement(z, &TIP, &BASE, img(net), NOW, Some((a.0, a.1.as_str())), tip.as_ref().map(|(h, x)| (*h, x.as_str()))).report.verdict
+    vs(net, z, tip.map(|(h, x)| format!("{h}:{x}")))
+}
+
+/// As [`v`], the tip source in TipClaim's grammar.
+fn vs(net: &str, z: TipStatement, tip: Option<String>) -> Verdict {
+    let a = format!("{}:{}", z.height, disp(&z.block_hash));
+    judge_tip_statement(z, &TIP, &BASE, img(net), NOW, Some(&a), tip.as_deref()).report.verdict
 }
 
 #[test]
-fn ok_is_reachable_on_both_networks() {
+fn current_is_reachable_on_both_networks() {
     for net in ["mainnet", "signet"] {
-        assert_eq!(v(net, good(net), None), Verdict::Ok, "{net}");
+        assert_eq!(v(net, good(net), None), Verdict::Current, "{net}");
     }
 }
 
@@ -90,17 +95,33 @@ fn demo_paths() {
     let mut z = good("mainnet");
     z.cum_work = [0; 32];
     assert_eq!(v("mainnet", z, None), Verdict::Demo);
-    // T > H: OK only with the tip named, FAIL with a wrong one
+    // below minimum work, a tip in your chain: DEMO; a tip not on it: FAIL
+    let mut z = good("mainnet");
+    z.cum_work = [0; 32];
+    assert_eq!(vs("mainnet", z.clone(), Some(format!("{}:{}@{}", i.checkpoint_height, disp(&[0x11; 32]), i.checkpoint_height + 2))), Verdict::Demo);
+    assert_eq!(v("mainnet", z, Some((i.checkpoint_height, disp(&[0x12; 32])))), Verdict::Fail);
+}
+
+/// The tip verdicts (28.11.2026): T > H, each tip source gives its verdict; block H not named is TIP UNCHECKED.
+#[test]
+fn tip_verdicts() {
+    let i = img("mainnet");
+    let t = i.checkpoint_height;
     let mut z = good("mainnet");
     z.height -= 3;
     z.from -= 3;
-    assert_eq!(v("mainnet", z.clone(), None), Verdict::Demo);
-    assert_eq!(v("mainnet", z.clone(), Some((i.checkpoint_height, disp(&[0x11; 32])))), Verdict::Ok);
-    assert_eq!(v("mainnet", z, Some((i.checkpoint_height, disp(&[0x12; 32])))), Verdict::Fail);
-    // block H not named: DEMO
-    let z = good("mainnet");
-    let r = judge_tip_statement(z, &TIP, &BASE, i, NOW, None, None);
-    assert_eq!(r.report.verdict, Verdict::Demo);
+    let th = disp(&[0x11; 32]);
+    assert_eq!(v("mainnet", z.clone(), None), Verdict::TipUnchecked, "no tip named");
+    assert_eq!(v("mainnet", z.clone(), Some((t, th.clone()))), Verdict::Current);
+    assert_eq!(vs("mainnet", z.clone(), Some(format!("{t}:{th}@{}", t + 9))), Verdict::Behind(9));
+    assert_eq!(v("mainnet", z.clone(), Some((t, disp(&[0x12; 32])))), Verdict::NotOnYourChain);
+    assert_eq!(vs("mainnet", z.clone(), Some(format!("@{}", t - 1))), Verdict::NotOnYourChain);
+    assert_eq!(vs("mainnet", z.clone(), Some("200".into())), Verdict::Fail, "a malformed tip source");
+    // block H not named (T = H and T > H): TIP UNCHECKED, whatever the tip
+    let r = judge_tip_statement(good("mainnet"), &TIP, &BASE, i, NOW, None, None);
+    assert_eq!(r.report.verdict, Verdict::TipUnchecked);
+    let r = judge_tip_statement(z, &TIP, &BASE, i, NOW, None, Some(&format!("{t}:{th}")));
+    assert_eq!(r.report.verdict, Verdict::TipUnchecked);
 }
 
 #[test]

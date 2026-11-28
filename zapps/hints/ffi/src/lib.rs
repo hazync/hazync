@@ -7,9 +7,8 @@
 use std::ffi::{c_char, CStr};
 use swiftsync_verify::Verdict;
 
-const OK: i32 = 0;
+// the verdicts' codes are Verdict::exit_code (include/zapp_hints.h; engine/VERIFIER.md "Verdicts")
 const FAIL: i32 = 1;
-const DEMO: i32 = 2;
 
 unsafe fn slice<'a>(p: *const u8, n: usize) -> &'a [u8] {
     if p.is_null() || n == 0 { &[] } else { std::slice::from_raw_parts(p, n) }
@@ -44,12 +43,11 @@ pub unsafe extern "C" fn swiftsync_verify_hints(receipt: *const u8, receipt_len:
                                                 network: *const c_char, format: u32, now: u64, expect: *const c_char,
                                                 out: *mut SwiftsyncHints, msg: *mut c_char, msg_len: usize) -> i32 {
     let fail = |m: &str| { write_msg(msg, msg_len, m); FAIL };
+    // block H from the caller's chain; with T = H it is the tip claim too (swiftsync_verify::TipClaim's grammar), judged
+    // by the library (a malformed one is FAIL there)
     let exp = if expect.is_null() { None } else {
         let Ok(e) = CStr::from_ptr(expect).to_str() else { return fail("expect is not UTF-8") };
-        match e.split_once(':').and_then(|(h, x)| h.parse::<u32>().ok().map(|h| (h, x.to_string()))) {
-            Some(x) => Some(x),
-            None => return fail("expect: give height:hash"),
-        }
+        Some(e.trim().to_string()).filter(|e| !e.is_empty())
     };
     // the hints image, its key and the core image (engine/VERIFIER.md): no engine image is published yet, so all are given
     let text = |p: *const c_char| -> Option<String> { if p.is_null() { None } else { CStr::from_ptr(p).to_str().ok().map(|s| s.trim().to_string()) } };
@@ -76,14 +74,18 @@ pub unsafe extern "C" fn swiftsync_verify_hints(receipt: *const u8, receipt_len:
     let rep = zapp_hints::verify_hints(slice(receipt, receipt_len), slice(file, file_len), (!u.is_empty()).then_some(u),
                                                     &image, &swiftsync_verify::EngineKey { bytes: vkb, pin }, &core,
                                                     &zapp_hints::HintsAsk { network: &net, format: fmt }, now,
-                                                    exp.as_ref().map(|(h, x)| (*h, x.as_str())), None);
+                                                    exp.as_deref(), None);
     if let (Some(z), false, false) = (&rep.statement, out.is_null(), rep.verdict == Verdict::Fail) {
         *out = SwiftsyncHints { height: z.height, block_hash: z.block_hash, format: z.format, n_unspent: z.n_unspent, unspent_value: z.unspent_value };
     }
+    let undo_note = if u.is_empty() { "; undo hashes not checked" } else { "" };
     match rep.verdict {
-        Verdict::Ok => { write_msg(msg, msg_len, &format!("the {net} hints file is proven for block H, and block H is the one expect names{} (under the images you named: trust it only if you built them)",
-                                                       if u.is_empty() { "; undo hashes not checked" } else { "" })); OK }
-        Verdict::Demo => { write_msg(msg, msg_len, "a proven hints file, but block H was not compared with your header chain (expect), the format was not compared (format 0), or the core chain is below minimum work or the checkpoint"); DEMO }
-        Verdict::Fail => fail(rep.checks.iter().find(|(ok, _)| !ok).map(|(_, w)| w.as_str()).unwrap_or("failed")),
+        Verdict::Current => write_msg(msg, msg_len, &format!("CURRENT: the {net} hints file is proven for block H, the current tip expect names{undo_note} (under the images you named: trust it only if you built them)")),
+        Verdict::Behind(n) => write_msg(msg, msg_len, &format!("BEHIND {n}: the {net} hints file is proven for block H, {n} block(s) below the tip expect names: the file stands while block H stays in your chain{undo_note}")),
+        Verdict::TipUnchecked => write_msg(msg, msg_len, "TIP UNCHECKED: a proven hints file, but block H was not compared with your chain (expect), or the core tip is above H (this call takes no tip source: use the CLI's --expect-tip)"),
+        Verdict::NotOnYourChain => write_msg(msg, msg_len, rep.checks.iter().find(|(ok, w)| !ok && w.contains("NOT ON YOUR CHAIN")).map(|(_, w)| w.as_str()).unwrap_or("NOT ON YOUR CHAIN")),
+        Verdict::Demo => write_msg(msg, msg_len, "a proven hints file, but the format was not compared (format 0), or the core chain is below minimum work or the checkpoint"),
+        Verdict::Fail => return fail(rep.checks.iter().find(|(ok, _)| !ok).map(|(_, w)| w.as_str()).unwrap_or("failed")),
     }
+    rep.verdict.exit_code()
 }

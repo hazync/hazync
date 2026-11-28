@@ -3,8 +3,9 @@
 //!
 //! `identity`: NUL-separated CLI arguments taken by `Identity::take` as a zAPP CLI takes them; each identity source is
 //! given at most once and `--mempool-url` is https. With `--expect` as the only source (the others ask the network or
-//! run a command, so they are never resolved here), `check_core_tip` against the engine chain's real 1..200 proof is OK only for an
-//! `--expect` naming block 200 by its hash (any case), and `expect_for_core` returns the `--expect` given, unchanged.
+//! run a command, so they are never resolved here), `check_core_tip` against the engine chain's real 1..200 proof is
+//! CURRENT or BEHIND only for an `--expect` naming block 200 (canonical decimal) by its hash (any case), CURRENT for exactly
+//! that, and `expect_for_core` returns the `--expect` given, unchanged.
 
 use std::sync::OnceLock;
 use swiftsync_verify::{ChainState, Image, Inputs, Verdict};
@@ -25,13 +26,11 @@ pub fn state() -> &'static ChainState {
     })
 }
 
-/// Whether `e` names block 200 by its hash: the height is the number 200 (an integer, however written), the hash the
-/// tip's in any case. Anything else naming another block, or not a block at all, must not match.
+/// Whether `e` names block 200 by its hash: the height exactly "200" (canonical decimal: "+200" and "0200" are refused,
+/// as parse_expect refuses them), the hash the tip's in any case. Anything else must not match.
 fn names_block_200(e: &str) -> bool {
-    let Some((h, x)) = e.split_once(':') else { return false };
-    let digits = h.strip_prefix('+').unwrap_or(h);
-    !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) && digits.trim_start_matches('0') == "200"
-        && x.to_lowercase() == TIP_200
+    let Some((h, x)) = e.trim().split_once(':') else { return false };
+    h == "200" && x.to_lowercase() == TIP_200
 }
 
 pub fn identity(data: &[u8]) {
@@ -56,10 +55,18 @@ pub fn identity(data: &[u8]) {
     if let Some(u) = id.mempool.as_ref().filter(|u| !u.is_empty()) { assert!(u.starts_with("https://"), "TAKE: --mempool-url {u:?}"); }
     if id.needs_lookup() { return; }
     let cs = state();
-    let (checks, ok) = zapp_common::check_core_tip(&id, "mainnet", cs);
+    let t = zapp_common::check_core_tip(&id, "mainnet", cs);
+    use zapp_common::TipStatus::*;
     match &id.expect {
-        None => assert!(!ok && checks.is_empty(), "no source given, yet {checks:?}"),
-        Some(e) => assert_eq!(ok, names_block_200(e), "WRONG: --expect {e:?} gives ok={ok}: {checks:?}"),
+        None => assert!(t.status == Unchecked && t.sources.is_empty(), "no source given, yet {t:?}"),
+        Some(e) => {
+            // exactly block 200's hash: CURRENT; CURRENT or BEHIND only for a claim whose block part names block 200
+            if names_block_200(e) { assert_eq!(t.status, Current, "WRONG: --expect {e:?}: {t:?}"); }
+            if matches!(t.status, Current | Behind(_)) {
+                assert!(names_block_200(e.trim().split('@').next().unwrap_or("")), "WRONG: --expect {e:?} gives {:?}", t.status);
+            }
+            assert!(t.sources.is_empty(), "no lookup source, yet {t:?}");
+        }
     }
     let (e2, extra) = zapp_common::expect_for_core(&id, "mainnet", cs);
     assert!(e2 == id.expect && extra.is_empty(), "expect_for_core changed --expect with no lookup source");

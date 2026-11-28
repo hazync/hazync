@@ -1,7 +1,7 @@
 //! `zapp-assume`: the assumevalid and assumeutxo zyncAPPs' CLI (docs/libzync/ASSUME_ZAPPS.md), a zAPP module of its own
 //! (docs/libzync/ZYNCAPPS.md §9) on the core verifier's library. Until 15.11.2026 these were the core CLI's
-//! `swiftsync-verify assumevalid` / `assumeutxo` (and its `--assumevalid` / `--snapshot` flags); the checks, verdict lines
-//! and exit codes are unchanged.
+//! `swiftsync-verify assumevalid` / `assumeutxo` (and its `--assumevalid` / `--snapshot` flags); the checks are unchanged,
+//! the verdicts are the core's since 28.11.2026.
 //!
 //!   zapp-assume assumevalid [--block <hash>] [--headers <file>] [flags] <receipt>
 //!   zapp-assume assumeutxo --headers <file> [--tracked <file>] [flags] <receipt> <snapshot>
@@ -9,12 +9,14 @@
 //! flags: [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--now <unix seconds>] and the chain-identity flags every zAPP CLI
 //! takes (zapp-common): [--expect <height>:<hash>] [--mempool | --mempool-url <base>] [--bitcoin-cli "<command>"].
 //! The core receipt is verified by the core verifier (`swiftsync_verify::verify`, a receipt or an .sspf bundle) from
-//! genesis: no anchor, a node's shortcut must rest on a chain from genesis. OK (exit 0) needs Core's minimum chainwork
-//! and the tip compared with a source you trust; DEMO (2) otherwise; FAIL (1) on any failed check.
+//! genesis: no anchor, a node's shortcut must rest on a chain from genesis. The verdict (engine/VERIFIER.md "Verdicts"),
+//! on a chain past Core's minimum chainwork and the checkpoint, says what your tip source said: CURRENT (exit 0, the tip
+//! is its current tip), BEHIND (3, in its chain n blocks below its tip: the checks are about the chain to the proof's
+//! tip), TIP UNCHECKED (4, no source), NOT ON YOUR CHAIN (5); DEMO (2) below the minimum work; FAIL (1) on any failed check.
 
 use std::process::exit;
 use swiftsync_verify::{ChainState, Verdict};
-use zapp_common::{check_core_tip, Identity, IDENTITY_USAGE};
+use zapp_common::{expect_for_core, Identity, IDENTITY_USAGE};
 use zapp_corecheck::{image_for, verify_core};
 
 fn usage() -> ! {
@@ -35,7 +37,7 @@ fn esc(p: &str) -> String {
 }
 
 fn main() {
-    // Any panic is a FAIL with exit 1: the documented outcomes are 0, 2 and 1 only.
+    // Any panic is a FAIL with exit 1: the documented outcomes are 0 to 5 (Verdict::exit_code) only.
     std::panic::set_hook(Box::new(|i| {
         use std::io::Write as _;
         let _ = writeln!(std::io::stdout(), "SWIFTSYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
@@ -85,35 +87,53 @@ fn main() {
         .unwrap_or_else(|e| fail(&e));
     println!("  image id given on the command line: {}; its key {} matches the pin you gave", image.method_id_hex, esc(&vk));
     let rb = std::fs::read(&receipt).unwrap_or_else(|e| fail(&format!("{}: {e}", esc(&receipt))));
-    let core = verify_core(&rb, image, None, now, None);
+    // chain identity and freshness (zapp-common): the lookup sources are asked about the height the receipt has SHOWN
+    // (a receipt that does not verify asks no source, review 11-16); their claim, or a given --expect, is judged with the
+    // core proof (zapp_corecheck::verify_core)
+    let (claim, sources) = if id.needs_lookup() {
+        let pre = verify_core(&rb, image, None, now, None).report;
+        match pre.state.filter(|_| pre.verdict != Verdict::Fail) {
+            Some(cs) => expect_for_core(&id, image.network, &cs),
+            None => (None, Vec::new()),
+        }
+    } else {
+        (id.expect.clone(), Vec::new())
+    };
+    let core = verify_core(&rb, image, None, now, claim.as_deref());
+    let tip = core.tip;
     let mut rep = core.report;
-    let mut tip_checked = false;
+    let mut failed = zapp_corecheck::zapp_failed(&rep, tip) || sources.iter().any(|c| !c.0);
+    rep.checks.splice(0..0, sources);
     let mut lines = Vec::new();
     if let Some(cs) = rep.state.clone() {
         if rep.verdict == Verdict::Fail {
-            // no source is asked about a height the receipt has not shown (review 11-16)
-            rep.checks.push((false, "assumevalid / assumeutxo: NOT checked: the receipt did not verify".into()));
+            rep.checks.push((false, "assumevalid / assumeutxo: NOT checked: the core check failed (the receipt, or its tip against your source)".into()));
+            failed = true;
         } else {
             println!("  the receipt verified against image {} ({})", core.image.method_id_hex, core.image.network);
-            let (idc, ok) = check_core_tip(&id, image.network, &cs);
-            rep.checks.extend(idc);
-            tip_checked = ok;
+            let n = rep.checks.len();
             assume_checks(&cs, &mut rep.checks, &mut lines, av.as_deref(), snap.as_deref(), headers.as_deref(), tracked.as_deref());
+            failed |= rep.checks[n..].iter().any(|c| !c.0);
         }
+    } else {
+        failed = true;
     }
     for (ok, what) in &rep.checks { println!("  [{}] {what}", if *ok { " ok " } else { "FAIL" }); }
     for l in &lines { println!("  {l}"); }
-    let failed = rep.checks.iter().filter(|(ok, _)| !ok).count();
     let h = rep.state.as_ref().map(|c| c.height).unwrap_or(0);
-    let ident = if id.is_empty() { "; chain identity NOT checked: compare the tip with a source you trust (--mempool, --expect, --bitcoin-cli)" } else { "" };
-    match rep.verdict {
-        _ if failed > 0 || rep.state.is_none() => { println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", failed.max(1)); exit(1) }
-        Verdict::Fail => { println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", failed.max(1)); exit(1) }
-        Verdict::Ok if tip_checked => { println!("SWIFTSYNC_VERIFY_OK: the chain above and its coin log are proven at height {h}{}", assume_what(&lines)); exit(0) }
-        Verdict::Ok => { println!("SWIFTSYNC_VERIFY_DEMO: the chain and the facts{} check, but facts need the tip compared with the network (--mempool, --expect or --bitcoin-cli)", assume_what(&lines)); exit(2) }
-        Verdict::Demo if rep.low_work => { println!("SWIFTSYNC_VERIFY_DEMO: the chain and its coin log{}: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for {}: not shown to be the network's chain{ident}", assume_what(&lines), image.network); exit(2) }
-        Verdict::Demo => { println!("SWIFTSYNC_VERIFY_DEMO: the chain and its coin log{}: not shown to be the network's chain{ident}", assume_what(&lines)); exit(2) }
+    let what = assume_what(&lines);
+    // the verdict (engine/VERIFIER.md "Verdicts"): the assume checks are about the proof's chain to its tip, block h
+    let v = Verdict::judge(failed, rep.verdict == Verdict::Demo, &tip);
+    match v {
+        Verdict::Fail => println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", rep.checks.iter().filter(|(ok, _)| !ok).count().max(1)),
+        Verdict::Current => println!("SWIFTSYNC_VERIFY_CURRENT: the chain above and its coin log are proven at height {h}{what}; block {h} is your source's current tip"),
+        Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_BEHIND: {n} block(s): the chain above and its coin log are proven at height {h}{what}; your source's chain is {n} block(s) further on: the checks are about the chain to block {h}, nothing after it"),
+        Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height {h}{what}; whether block {h} is on your chain is NOT checked: compare the tip with a source you trust (--bitcoin-cli, --mempool, or --expect <height>:<hash> for your current tip)"),
+        Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: valid blocks to height {h}{what}, but block {h} is NOT in your source's chain: do not take its -assumevalid block or snapshot"),
+        Verdict::Demo if rep.low_work => println!("SWIFTSYNC_VERIFY_DEMO: the chain and its coin log{what}: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for {}: not shown to be the network's chain", image.network),
+        Verdict::Demo => println!("SWIFTSYNC_VERIFY_DEMO: the chain and its coin log{what}: not shown to be the network's chain"),
     }
+    exit(v.exit_code())
 }
 
 /// " ; <summary>" of the assume checks that passed, for the verdict line.

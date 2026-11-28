@@ -27,7 +27,7 @@ pub fn decode(data: &[u8]) {
 
 pub fn verify(data: &[u8]) {
     let key = EngineKey { bytes: VK, pin: hex32(BASE_PIN).unwrap() };
-    let rep = verify_utreexo(data, BASE_ID, &key, CORE_ID, NOW, Some((100, H100)), Some((200, H200)));
+    let rep = verify_utreexo(data, BASE_ID, &key, CORE_ID, NOW, Some(&format!("100:{H100}")), Some(&format!("200:{H200}")));
     if rep.verdict != Verdict::Fail {
         assert!(data == REAL, "WRONG-OK: {:?} for a file that is not the real proof ({} bytes)", rep.verdict, data.len());
     }

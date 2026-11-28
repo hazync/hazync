@@ -1,6 +1,6 @@
 //! verify_core on an ENGINE core proof (engine/VERIFIER.md): the engine chain's proof of block 200, its image record
 //! carrying the verifying key, the tip compared with an expected block.
-use swiftsync_verify::{Image, Verdict};
+use swiftsync_verify::{Image, TipStatus, Verdict};
 use zapp_corecheck::*;
 
 const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../swiftsync-verify/tests/data/engine200");
@@ -24,14 +24,42 @@ fn engine_core_proof_with_expect() {
     }
     assert!(c.report.checks.iter().all(|(ok, _)| *ok));
     assert_eq!(c.report.verdict, Verdict::Demo, "low work: at best demo");
-    assert!(c.tip_checked, "the expected block was compared and matched");
+    assert_eq!(c.tip, TipStatus::Current, "the expected block was compared and matched");
     assert_eq!(c.image.method_id_hex, img.method_id_hex);
     // another block expected: FAIL, naming the proof's tip
     let c = verify_core(&file, img, None, 1_800_000_000, Some("200:00000000000000000000000000000000000000000000000000000000000000aa"));
     assert_eq!(c.report.verdict, Verdict::Fail);
-    assert!(!c.tip_checked);
+    assert_eq!(c.tip, TipStatus::NotOnYourChain);
     // the image id without its key: FAIL with the reason
     let c = verify_core(&file, Image::by_network("mainnet").unwrap().with_method_id(img.method_id_hex).unwrap(), None, 1_800_000_000, None);
     assert_eq!(c.report.verdict, Verdict::Fail);
     assert!(c.report.checks.iter().any(|(ok, s)| !ok && s.contains("no engine verifying key")));
+}
+
+/// The verdicts (28.11.2026) on the real proof, under the mainnet record with no minimum work and no checkpoint (so the
+/// chain 1..200 is valid): each tip source gives its verdict, and zapp_failed counts the NOT ON YOUR CHAIN tip line as no
+/// failed check; the control, a source that is not in the grammar, is FAIL.
+#[test]
+fn every_verdict_on_a_zero_work_image() {
+    let m = image();
+    let zero: &'static Image = Box::leak(Box::new(Image {
+        network: m.network, method_id_hex: m.method_id_hex, profile: m.profile, genesis_hash_hex: m.genesis_hash_hex,
+        genesis_time: m.genesis_time, genesis_bits: m.genesis_bits, genesis_work: m.genesis_work,
+        min_work_hex: "0000000000000000000000000000000000000000000000000000000000000000", genesis_anchor_hex: m.genesis_anchor_hex,
+        checkpoint_height: 0, lineage: &[], engine_key: None,
+    })).with_engine_key_unchecked(rd("vk.bin"));
+    let file = rd("proof.hze");
+    let other = format!("{}1", &TIP_200[..63]);
+    for (e, want) in [
+        (None, Verdict::TipUnchecked),
+        (Some(format!("200:{TIP_200}")), Verdict::Current),
+        (Some(format!("200:{TIP_200}@205")), Verdict::Behind(5)),
+        (Some(format!("200:{other}@205")), Verdict::NotOnYourChain),
+        (Some("@150".to_string()), Verdict::NotOnYourChain),
+        (Some("200".to_string()), Verdict::Fail),
+    ] {
+        let c = verify_core(&file, zero, None, 1_800_000_000, e.as_deref());
+        assert_eq!(c.report.verdict, want, "{e:?}: {:?}", c.report.checks.last());
+        assert_eq!(zapp_failed(&c.report, c.tip), want == Verdict::Fail, "{e:?}");
+    }
 }

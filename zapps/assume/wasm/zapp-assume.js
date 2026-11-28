@@ -7,7 +7,9 @@
 //   const a = z.verifyAssume({ network: 'mainnet', receipt, imageHex, vk, pin, assumevalid: 'tip', headers, snapshot, tracked, expect });
 // Engine proofs only (27.11.2026): no engine image is published yet, so imageHex, vk (the core image's key file) and pin
 // (its 32-byte SHA-256, a constant the page is published with) are required.
-//   a.verdict, a.assume.assumeutxo.hash_serialized_3
+//   a.verdict  // 'current' | 'behind' (a.behind blocks: the checks are about the chain to the proof's tip) |
+//              // 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
+//   a.assume.assumeutxo.hash_serialized_3
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);
@@ -25,7 +27,8 @@ export async function loadAssume(source) {
   return {
     /** assumevalid = 'tip' or a block hash (display order); headers = raw 80-byte headers ending at the proven tip (from
      *  genesis for a snapshot); snapshot = a Core dumptxoutset file (Uint8Array); tracked = the BIP30-tracked list text;
-     *  expect ('<height>:<hash>') the tip from a source you trust (OK needs it). `image`: 'product', 'coinlog' or the
+     *  expect: your tip from a source you trust ('<height>:<hash>' your current tip, CURRENT needs it; '<height>:<hash>@<tip
+     *  height>' your block at the proof's height and your tip; '@<tip height>'). `image`: 'product', 'coinlog' or the
      *  built-in profile; `now` defaults to this device's clock. */
     verifyAssume({ network, image, now, receipt, imageHex, vk, pin, expect, assumevalid, headers, snapshot, tracked }) {
       const enc = new TextEncoder();

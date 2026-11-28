@@ -89,7 +89,7 @@ fn core_only_block_170_is_demo_and_says_what_it_shows() {
 fn a_coinbase_deposit_needs_maturity() {
     let cb = coinbase_170();
     let tip = make_bundle("mainnet", CORE, &[HDR.to_vec()], Some(HIST), &block_170(), 170, &cb, &lines(PATH_200), None).unwrap();
-    let a = DepositAsk { expect_tip: Some((TIP.0, TIP.1.into())), ..ask(cb) };
+    let a = DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0, TIP.1)), ..ask(cb) };
     let r = run(&tip, &a);
     assert_eq!(r.verdict, Verdict::Demo, "{:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
     assert!(r.checks.iter().any(|c| c.0 && c.1.starts_with("coinbase maturity") && c.1.contains("3862 as of tip")), "{:?}", r.checks);
@@ -100,7 +100,7 @@ fn a_coinbase_deposit_needs_maturity() {
 
 #[test]
 fn bound_to_the_header_chain_splits_the_depth() {
-    let a = DepositAsk { vout: Some(0), amount: Some(1_000_000_000), min_depth: 6, expect_tip: Some((TIP.0, TIP.1.into())), ..ask(id(T170)) };
+    let a = DepositAsk { vout: Some(0), amount: Some(1_000_000_000), min_depth: 6, expect_tip: Some(format!("{}:{}", TIP.0, TIP.1)), ..ask(id(T170)) };
     let r = run(&b_tip(), &a);
     assert_eq!(r.verdict, Verdict::Demo, "4,032 headers are below Core's minimum work: {:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
     assert!(r.checks.iter().any(|c| c.0 && c.1.starts_with("BINDING")));
@@ -221,31 +221,55 @@ fn network_identity_and_freshness() {
     let mut b = b_tip(); b.kind = "other".into(); refused(&b, &a, "a deposit bundle");
     let r = verify_deposit(&b_tip(), &a, "signet", Image::by_network("signet").unwrap(), HDR_ID.trim(), Some(&hdr_key()), now());
     assert_eq!(r.verdict, Verdict::Fail);
-    refused(&b_tip(), &DepositAsk { expect_tip: Some((TIP.0, "00".repeat(32))), ..a.clone() }, "chain identity");
-    refused(&b_tip(), &DepositAsk { expect_tip: Some((TIP.0 - 1, TIP.1.into())), ..a.clone() }, "chain identity");
+    // under DEMO (4,032 headers) a tip not on the source's chain is FAIL: another block at 4,031, a tip below it, a chain
+    // that ends below it; a malformed source too
+    refused(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0, "00".repeat(32))), ..a.clone() }, "NOT ON YOUR CHAIN");
+    refused(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0 - 1, TIP.1)), ..a.clone() }, "NOT ON YOUR CHAIN");
+    refused(&b_tip(), &DepositAsk { expect_tip: Some("@4000".into()), ..a.clone() }, "NOT ON YOUR CHAIN");
+    refused(&b_tip(), &DepositAsk { expect_tip: Some("4031".into()), ..a.clone() }, "tip source");
+    // a tip in the source's chain leaves DEMO
+    assert_eq!(run(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}@4040", TIP.0, TIP.1)), ..a.clone() }).verdict, Verdict::Demo);
     // the tip's block time (4,031: 2009) against this clock
     refused(&b_tip(), &DepositAsk { max_tip_age: Some(60), ..a.clone() }, "is within 60 s");
     assert_eq!(run(&b_tip(), &DepositAsk { max_tip_age: Some(100 * 365 * 86_400), ..a.clone() }).verdict, Verdict::Demo);
 }
 
 /// Review (11-15): a DEMO chain is a cheap difficulty-1 fork, so its statement is withheld unless asked for and is never
-/// accepted; and an OK verdict needs the tip compared with a source the caller trusts unless the caller turns that off.
+/// accepted; and the verdicts (28.11.2026, engine/VERIFIER.md "Verdicts") on the zero-work image: CURRENT and BEHIND are
+/// accepted (under BEHIND the deposit is that many blocks deeper in the caller's chain), TIP UNCHECKED only when the
+/// caller turns require_identity off, NOT ON YOUR CHAIN never; a malformed source is the failing control.
 #[test]
 fn the_verdict_gates_and_accepted() {
     let base = DepositAsk { txid: id(T170), vout: Some(0), amount: Some(1_000_000_000), ..Default::default() };
     assert!(base.require_identity && !base.allow_demo, "the defaults gate");
     let z = zero_work_img();
-    let h200 = (200, H200.to_string());
-    // enough work (the zero-work image), the tip expected: accepted
-    let r = run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: Some(h200.clone()), ..base.clone() }, z);
-    assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (Verdict::Ok, true, true, true));
-    // no tip source: DEMO, not accepted, no statement
+    let h200 = format!("200:{H200}");
+    let other = format!("200:{}", "00".repeat(32));
+    // (tip source, verdict, accepted, identity_checked, statement)
+    for (e, v, acc, idc, st) in [
+        (Some(h200.clone()), Verdict::Current, true, true, true),
+        (Some(format!("{h200}@207")), Verdict::Behind(7), true, true, true),
+        (None, Verdict::TipUnchecked, false, false, false),
+        (Some(format!("201:{H200}")), Verdict::TipUnchecked, false, false, false),
+        (Some(other.clone()), Verdict::NotOnYourChain, false, false, false),
+        (Some("@150".to_string()), Verdict::NotOnYourChain, false, false, false),
+        (Some("200:xyz".to_string()), Verdict::Fail, false, false, false),
+    ] {
+        let r = run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: e.clone(), ..base.clone() }, z);
+        assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (v, acc, idc, st), "{e:?}: {:?}", r.checks.last());
+    }
+    // BEHIND says how deep the deposit is in the caller's chain: 31 confirmations at 200, 7 blocks on
+    let r = run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: Some(format!("{h200}@207")), ..base.clone() }, z);
+    assert!(r.checks.iter().any(|c| c.0 && c.1.contains("7 block(s) deeper") && c.1.contains("38 confirmation(s) as of your tip")), "{:?}", r.checks);
+    // no tip source: not accepted, the line says why
     let r = run_on(&b_core(&id(T170)), &base, z);
-    assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (Verdict::Demo, false, false, false));
     assert!(r.checks.iter().any(|c| c.0 && c.1.starts_with("chain identity NOT checked")));
-    // ...unless the caller turns the requirement off: OK and accepted, the identity not checked
+    // ...unless the caller turns the requirement off: TIP UNCHECKED and accepted, the identity not checked
     let r = run_on(&b_core(&id(T170)), &DepositAsk { require_identity: false, ..base.clone() }, z);
-    assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (Verdict::Ok, true, false, true));
+    assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (Verdict::TipUnchecked, true, false, true));
+    // ...never NOT ON YOUR CHAIN, also with require_identity off; allow_demo shows its statement, not accepted
+    let r = run_on(&b_core(&id(T170)), &DepositAsk { require_identity: false, allow_demo: true, expect_tip: Some(other), ..base.clone() }, z);
+    assert_eq!((r.verdict, r.accepted, r.statement.is_some()), (Verdict::NotOnYourChain, false, true));
     // the core proof alone on the real image (below the minimum work and the 970,000 checkpoint), its tip expected:
     // DEMO, withheld
     let a = DepositAsk { expect_tip: Some(h200), ..base.clone() };
@@ -257,9 +281,6 @@ fn the_verdict_gates_and_accepted() {
     // a failed check: nothing, whatever the flags
     let r = run_on(&b_core(&id(T170)), &DepositAsk { allow_demo: true, require_identity: false, min_depth: 32, ..base.clone() }, z);
     assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (Verdict::Fail, false, false, false));
-    // a wrong tip is a failed check, not a missing identity
-    let r = run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: Some((200, "00".repeat(32))), ..base.clone() }, z);
-    assert_eq!((r.verdict, r.accepted), (Verdict::Fail, false));
 }
 
 /// Review (11-15): the fully validated path with the transaction in its witness serialisation (BIP 144: marker, flag,
@@ -316,7 +337,7 @@ fn identity_and_validated_depth_lines_only_where_they_apply() {
     let r = run(&b_core(&id(T170)), &base);
     assert_eq!(r.verdict, Verdict::Demo);
     assert!(!note(&r), "{:?}", r.checks);
-    assert!(!note(&run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: Some((200, H200.into())), ..base.clone() }, z)));
+    assert!(!note(&run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: Some(format!("200:{H200}")), ..base.clone() }, z)));
     assert!(!note(&run_on(&b_core(&id(T170)), &DepositAsk { require_identity: false, ..base.clone() }, z)));
     let r = run_on(&b_core(&id(T170)), &DepositAsk { min_depth: 32, ..base.clone() }, z);
     assert_eq!(r.verdict, Verdict::Fail);

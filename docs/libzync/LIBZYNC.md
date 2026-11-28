@@ -43,9 +43,10 @@ statement, the `ChainState` layout and the verifier procedure). In short:
 - Its journal, `ChainState` version 2, is the state after the tip: coin-log roots and live value, trie root,
   live-coin hash, block forest, work, time context, BIP30 tree root, `profile`, `self_id`, `lineage`, `anchor_id`.
 - It means something only if `anchor_id` is the network's pinned genesis anchor (mainnet `852c5c7e…390167`).
-- Verdicts: OK (genesis-anchored, enough work, at or past the pinned checkpoint, mainnet 970,000), DEMO (exit 2:
-  supplied anchor, low work or below the checkpoint), FAIL. Which chain it is stays a separate check against a source
-  the verifier trusts (`--bitcoin-cli`, `--mempool`, `--expect`).
+- Verdicts (28.11.2026, engine/VERIFIER.md "Verdicts"): a genesis-anchored proof with enough work, at or past the
+  pinned checkpoint (mainnet 970,000), is CURRENT (exit 0), BEHIND n (3) or NOT ON YOUR CHAIN (5) by where a source the
+  verifier trusts (`--bitcoin-cli`, `--mempool`, `--expect`) puts its tip, and TIP UNCHECKED (4) without one; DEMO (exit
+  2: supplied anchor, low work or below the checkpoint), FAIL (1).
 - Product profile `0x71` mainnet / `0x75` signet: libzync, coin log, counting trie, live-coin hash; scripts checked.
 
 ## 3. How it works

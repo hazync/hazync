@@ -9,13 +9,19 @@
 //! Checks that the proof says YOUR transaction (`--txid`, as explorers print it; `--wtxid` also fixes the witness of
 //! the bytes you hold) is CONSENSUS-valid for the block after the proven tip, with every coin it spends unspent there
 //! and within one block's weight and sigop-cost limits. Not relay policy: a consensus-valid T can still fail to
-//! propagate (non-standard, below the minimum fee). Give your CURRENT tip (`--expect` / `--bitcoin-cli` / `--mempool`):
-//! OK is about the tip you give, and a proof against an older block misses every spend since. The proof is an engine (OpenVM) proof file of the zeroconf image
+//! propagate (non-standard, below the minimum fee). Give your tip source (`--expect` / `--bitcoin-cli` / `--mempool`):
+//! CURRENT is about the tip it gives, and a proof against an older block (BEHIND) misses every spend since. The proof is an engine (OpenVM) proof file of the zeroconf image
 //! `--image`, verified under the key file `--vk` from your own build of that image (its SHA-256 is the pin). The core
 //! chain it rests on must be `--core-image`'s (an engine build). `--anchor`: a trusted state the core chain was proved
 //! from instead of genesis (then at most DEMO). `--expect`, `--mempool`, `--bitcoin-cli` name the tip from your own
-//! header chain (zapps/common); without one the verdict is at most DEMO.
-//! Exit 0 OK, 2 DEMO, 1 FAIL. ⚠ Valid now, not final: a conflicting transaction can still confirm first.
+//! header chain (zapps/common); without one the verdict is TIP UNCHECKED.
+//! Verdicts and exit codes (engine/VERIFIER.md "Verdicts"): 0 `ZAPP_ZEROCONF_CURRENT` (the proven tip is your source's
+//! current tip: T is valid for your next block), 3 `ZAPP_ZEROCONF_BEHIND` (the proven tip is in your chain, n blocks
+//! below its tip: T was valid for the block after it, and a spend in the n blocks since is not covered, so T may
+//! already conflict with a confirmed transaction: not an answer for your next block), 4 `ZAPP_ZEROCONF_TIP_UNCHECKED`
+//! (no source placed the tip), 5 `ZAPP_ZEROCONF_NOT_ON_YOUR_CHAIN` (the proven tip is not in your chain), 2
+//! `ZAPP_ZEROCONF_DEMO` (a given anchor, below the minimum work or the checkpoint), 1 `ZAPP_ZEROCONF_FAIL`.
+//! ⚠ Valid now, not final: a conflicting transaction can still confirm first.
 use std::process::exit;
 use swiftsync_verify::{ChainState, EngineKey, Verdict};
 use zapp_common::{Identity, IDENTITY_USAGE};
@@ -37,7 +43,7 @@ fn esc(p: &str) -> String {
 }
 
 fn main() {
-    // Any panic is a FAIL with exit 1: the documented outcomes are 0, 2 and 1 only.
+    // Any panic is a FAIL with exit 1: the documented outcomes are 0 to 5 (Verdict::exit_code) only.
     std::panic::set_hook(Box::new(|i| {
         use std::io::Write as _;
         let _ = writeln!(std::io::stdout(), "ZAPP_ZEROCONF_FAIL: {}", format!("{i}").escape_debug());
@@ -81,19 +87,19 @@ fn main() {
     // the trusted core image: the network's record re-pointed at --core-image (an engine build: node format 2)
     let img = zapp_corecheck::image_for(&network, &core, true, true).unwrap_or_else(|e| fail(&e));
     let anchor: Option<ChainState> = anchor.map(|p| serde_json::from_slice(&rd(&p)).unwrap_or_else(|e| fail(&format!("{}: not a ChainState: {e}", esc(&p)))));
-    let run = |tip: Option<(u32, &str)>| zapp_zeroconf::verify_zeroconf_asked(&file, &image, &key, img, anchor.as_ref(), now,
+    let run = |tip: Option<&str>| zapp_zeroconf::verify_zeroconf_asked(&file, &image, &key, img, anchor.as_ref(), now,
                                                                       zapp_zeroconf::Asked { txid: &txid, wtxid: wtxid.as_deref() }, tip);
     // chain identity (zapp-common): the sources are asked about the tip height the proof has SHOWN (it verified first)
     let (expect, extra) = if id.needs_lookup() {
         match run(None).statement {
-            Some(z) => zapp_common::expect_at(&id, img.network, z.tip_height, Some(&z.cum_work)),
+            Some(z) => zapp_common::tip_claim(&id, img.network, z.tip_height, &z.tip_hash, Some(&z.cum_work)),
             None => (id.expect.clone(), Vec::new()),
         }
     } else {
         (id.expect.clone(), Vec::new())
     };
-    let tip = expect.as_deref().map(|e| swiftsync_verify::parse_expect(e).unwrap_or_else(|| fail("--expect: want <height>:<64 hex digits>")));
-    let mut r = run(tip.as_ref().map(|(h, x)| (*h, x.as_str())));
+    // the claim is judged by the library (a malformed --expect is a FAIL line there, naming the grammar)
+    let mut r = run(expect.as_deref());
     if extra.iter().any(|c| !c.0) { r.verdict = Verdict::Fail; r.statement = None; }
     r.checks.splice(0..0, extra);
     let say = |s: &str| if json { eprintln!("{s}") } else { println!("{s}") };
@@ -103,18 +109,21 @@ fn main() {
         (v, Some(z)) => {
             let what = format!("tx {} is consensus-valid for block {} on tip {} and spends only coins unspent there (fee {} sat, weight {}, sigops {})",
                                z.txid_hex(), z.tip_height + 1, z.tip_hex(), z.fee, z.weight, z.sigops);
-            let ok = *v == Verdict::Ok;
+            let v = *v;
             if json {
-                println!("{}", serde_json::json!({"verdict": if ok { "OK" } else { "DEMO" }, "network": img.network, "txid": z.txid_hex(),
+                println!("{}", serde_json::json!({"verdict": v.token(), "behind": v.behind(), "network": img.network, "txid": z.txid_hex(),
                     "wtxid": z.wtxid_hex(), "next_block": z.tip_height + 1, "tip": z.tip_hex(), "fee": z.fee, "weight": z.weight, "sigops": z.sigops}));
             }
-            if ok {
-                say(&format!("ZAPP_ZEROCONF_OK: {what}"));
-            } else {
-                say(&format!("ZAPP_ZEROCONF_DEMO: {what} -- but the core chain is not shown to be the network's (a given anchor, below minimum work or the checkpoint, or the tip not compared with your own header chain)"));
-            }
+            let why = match v {
+                Verdict::Current => String::new(),
+                Verdict::Behind(n) => format!(" -- but your chain is {n} block(s) past that tip: T was valid for block {}, and the {n} block(s) since are NOT covered (one may already spend its coins, so T may conflict with a confirmed transaction): ask for a proof at your current tip", z.tip_height + 1),
+                Verdict::TipUnchecked => " -- but the tip was compared with no source: whether it is your chain's current tip, or on it at all, is not known (--expect <height>:<hash>, --mempool or --bitcoin-cli)".to_string(),
+                Verdict::NotOnYourChain => " -- but that tip is NOT in your chain (a fork, privately mined blocks, or your source is still syncing): the coins' state there says nothing about yours".to_string(),
+                _ => " -- but the core chain is not shown to be the network's (a given anchor, below minimum work or the checkpoint)".to_string(),
+            };
+            say(&format!("ZAPP_ZEROCONF_{}: {what}{why}", v.token()));
             say("  ⚠ consensus-valid now, not final and not relay policy: a conflicting transaction can still confirm first");
-            if ok { 0 } else { 2 }
+            v.exit_code()
         }
     };
     exit(code)

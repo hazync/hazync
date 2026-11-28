@@ -2,7 +2,7 @@
 # zapp-corecheck's tests (the core receipt check of every zAPP on a core proof), run from this directory (CI: the zapps
 # job runs every zapps/*/test.sh), on the real mainnet 1..200 proof and the zAPP regtest harness's real receipts
 # (scripts/zapp-regtest/receipts, image eb2cd424): the shipped build (--release, no feature) refuses them; the tests-only
-# `regtest-test` feature (dev profile: it does not compile without debug assertions) gives OK with Core's block expected,
+# `regtest-test` feature (dev profile: it does not compile without debug assertions) gives CURRENT with Core's block expected,
 # FAIL with the other branch's, DEMO for a non-zero minimum work. Then the control: a release build with it is refused.
 set -euo pipefail
 cd "$(dirname "$0")"

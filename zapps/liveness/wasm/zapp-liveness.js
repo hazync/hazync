@@ -6,9 +6,12 @@
 //   const z = await loadLiveness(fetch('./zapp-liveness.wasm'));
 //   const r = z.verifyLiveness({ network: 'mainnet', image: 'product', receipt,
 //     liveness: [{ proof, ask: '<txid>:<vout>@<h|tip>=unspent' }], expect: '<height>:<hash>' });
-//   (ask: YOUR question, claiming its answer; expect: the network's block at the proof's height from a source YOU
-//   trust, never from the fact server)
-//   r.verdict  // 'ok' | 'demo' | 'fail'; r.facts: one {ok, what} per liveness proof
+//   (ask: YOUR question, claiming its answer; expect: your tip from a source YOU trust, never from the fact server:
+//   '<height>:<hash>' your current tip, '<height>:<hash>@<tip height>' your block at the proof's height and your tip,
+//   '@<tip height>' a chain ending below it)
+//   r.verdict  // 'current' | 'behind' (r.behind blocks: an 'unspent' is as of the proof's tip) | 'tip-unchecked' |
+//              // 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
+//   r.facts: one {ok, what} per liveness proof (ok only under 'current' or 'behind')
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);

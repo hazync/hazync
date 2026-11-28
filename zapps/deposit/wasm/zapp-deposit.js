@@ -8,8 +8,13 @@
 //                               headersImageHex, headersVk, headersPin });   // the header ones for a bundle with header runs
 // Engine proofs only (27.11.2026): no engine image is published yet, so the image ids, the key files and their pins (each
 // 32-byte SHA-256 a constant the page is published with) are required.
-//   r.accepted // THE field to gate on: verdict 'ok' and the tip compared with expect (require_identity, on by default)
-//   r.verdict  // 'ok' | 'demo' | 'fail'; r.statement (null unless 'ok', or 'demo' with ask.allow_demo)
+//   r.accepted // THE field to gate on: verdict 'current' or 'behind' (the tip placed by expect; require_identity, on by
+//              // default: off, 'tip-unchecked' is accepted too)
+//   r.verdict  // 'current' | 'behind' (r.behind blocks: the deposit that much deeper in your chain) | 'tip-unchecked' |
+//              // 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"); r.statement (null unless
+//              // accepted, or under any other verdict but 'fail' with ask.allow_demo)
+//   expect     // '<height>:<hash>' your current tip, '<height>:<hash>@<tip height>' your block at the proof's tip
+//              // height and your tip, '@<tip height>' a chain that ends below it
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);
@@ -28,8 +33,8 @@ export async function loadDeposit(source) {
     /** The deposit-proof zyncAPP (docs/libzync/DEPOSIT_ZAPP.md): bundle = the JSON zapp-deposit build writes (string or
      *  object); ask = { txid (the one YOU ask about), vout?, amount?, script?, op_return?, min_depth?,
      *  min_validated_depth? (default 1), allow_pow_only_block? (needs min_validated_depth 0), expect?, max_tip_age?, require_identity? (default true),
-     *  allow_demo? (default false), network? }. Gate on `accepted` only. statement is null unless the verdict is 'ok',
-     *  or 'demo' with allow_demo (a DEMO chain is cheap to forge). Leave an option out for its default: an unknown key,
+     *  allow_demo? (default false), network? }. Gate on `accepted` only. statement is null unless accepted,
+     *  or under any other verdict but 'fail' with allow_demo (a DEMO chain is cheap to forge). Leave an option out for its default: an unknown key,
      *  or one that is null (as NaN and Infinity become in JSON), is refused. `now` defaults to this device's clock. */
     verifyDeposit({ bundle, ask, now, coreImageHex, coreVk, corePin, headersImageHex, headersVk, headersPin }) {
       const enc = new TextEncoder();

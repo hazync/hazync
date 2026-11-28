@@ -8,9 +8,11 @@
 //                                imageHex, coreImageHex, vk, pin });
 // Engine proofs only: no engine image is published yet, so imageHex (the zeroconf image), coreImageHex (the core image
 // it rests on), vk (the zeroconf image's key file) and pin (its 32-byte SHA-256, a constant the page is published with)
-// are all required. Give your CURRENT tip: OK is about the tip you pass. Consensus-valid for the next block, not
-// final and not relay policy.
-//   s.verdict ('ok' | 'demo' | 'fail'), s.checks, s.txid, s.wtxid, s.next_block, s.tip, s.fee, s.weight, s.sigops
+// are all required. Give your tip source: CURRENT is about the tip it names. Consensus-valid for the next block, not
+// final and not relay policy. expectTip: '<height>:<hash>' your current tip, '<height>:<hash>@<tip height>' your block
+// at the proof's height and your tip (BEHIND: the spends in the blocks since are NOT covered), '@<tip height>'.
+//   s.verdict ('current' | 'behind' (s.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
+//   engine/VERIFIER.md "Verdicts"), s.checks, s.txid, s.wtxid, s.next_block, s.tip, s.fee, s.weight, s.sigops
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);
@@ -31,8 +33,8 @@ export async function loadZeroconf(source) {
   const take = (p) => { const s = readString(memory, p); free_result(p); return s; };
   return {
     /** `proof` the zeroconf proof file (HZE1); `txid` the transaction you ask about, as explorers print it; `wtxid`
-     *  (optional) the wtxid of the bytes you hold; `expectTip` ('<height>:<hash>') your current tip from YOUR node's
-     *  header chain (without it, at most DEMO); `anchor` (optional) a trusted ChainState JSON the core chain was proved
+     *  (optional) the wtxid of the bytes you hold; `expectTip` ('<height>:<hash>', '<height>:<hash>@<tip
+     *  height>' or '@<tip height>') your tip from YOUR node's header chain (without it, 'tip-unchecked'); `anchor` (optional) a trusted ChainState JSON the core chain was proved
      *  from instead of genesis (then at most DEMO); `network` 'mainnet' (default) or 'signet'; `now` defaults to this
      *  device's clock (Date.now()): the module has no clock of its own and cannot bound a `now` you pass, so let a
      *  user type one only if moving time-too-new is what you mean. */

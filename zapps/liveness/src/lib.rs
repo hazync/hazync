@@ -5,7 +5,7 @@
 //! WASM's facts JSON `"liveness"`); the checks are unchanged, the entry points are this module's own.
 
 use serde::{Deserialize, Serialize};
-use swiftsync_verify::{hex, hex32, unhex, ChainState, Image, Report, Verdict, PROFILE_COINLOG};
+use swiftsync_verify::{hex, hex32, unhex, ChainState, Image, Report, TipStatus, Verdict, PROFILE_COINLOG};
 
 /// Where a producer learns a coin's fields (block files or the user's node).
 pub mod coin_source;
@@ -272,32 +272,36 @@ pub fn image_for(network: &str, image_hex: &str, coinlog: bool, product: bool) -
     zapp_corecheck::image_for(network, image_hex, coinlog, product)
 }
 
-/// What [`verify_liveness`] found: the core report (its verdict now covering the liveness checks), whether the tip was
-/// compared with the caller's `expect`, and one result per liveness fact (Ok: "<answer token>: <what is proven>").
+/// What [`verify_liveness`] found: the core report (its verdict now covering the liveness checks: CURRENT, BEHIND n,
+/// TIP UNCHECKED, NOT ON YOUR CHAIN, DEMO or FAIL, engine/VERIFIER.md "Verdicts"), what the caller's `expect` said about
+/// the tip, and one result per liveness fact (Ok: "<answer token>: <what is proven>").
 pub struct Outcome {
     pub report: Report,
-    pub tip_checked: bool,
+    /// The tip as the caller's source placed it (zapp_corecheck::CoreCheck::tip).
+    pub tip: TipStatus,
     /// The image the proof verified against (zapp_corecheck::CoreCheck::image): the one given.
     pub image: &'static Image,
     pub facts: Vec<Result<String, String>>,
 }
 
 /// The one implementation the CLI, the C ABI and the WASM module run: verify the core receipt (or .sspf bundle) with
-/// the core verifier, compare its tip with `expect` ("<height>:<hash>", the network's block from a source the CALLER
+/// the core verifier, judge its tip against `expect` (swiftsync_verify::TipClaim's grammar, from a source the CALLER
 /// trusts, never the fact server), then check each liveness fact against the verified state. A fact that does not hold,
-/// or a receipt that does not verify, is FAIL; facts on a chain whose tip was not compared are at most DEMO.
+/// or a receipt that does not verify, is FAIL; facts on a chain whose tip was compared with no source are TIP UNCHECKED,
+/// and under BEHIND n an "unspent" answer is as of the proof's tip: a spend in the n blocks since is not covered ("spent"
+/// stays true).
 /// `need_claim`: refuse a question that does not claim its answer (the C ABI and WASM return only whether claims hold).
 /// `image` carries the engine core image id and its key (zapp_corecheck::image_for, zapp_corecheck::with_key).
 pub fn verify_liveness(receipt: &[u8], image: &'static Image, anchor: Option<ChainState>, now: u64,
                        facts: &[LivenessFact], expect: Option<&str>, need_claim: bool) -> Outcome {
-    // the core receipt and the tip, as every zAPP checks them (zapp_corecheck): a wrong `expect` is a FAIL line in the
-    // report's checks, not one of the facts
+    // the core receipt and the tip, as every zAPP checks them (zapp_corecheck): the tip's line is in the report's
+    // checks, not one of the facts
     let core = zapp_corecheck::verify_core(receipt, image, anchor, now, expect);
-    let (mut rep, tip_checked, used) = (core.report, core.tip_checked, core.image);
+    let (mut rep, tip, used) = (core.report, core.tip, core.image);
     let mut out = Vec::new();
     if rep.verdict == Verdict::Fail {
-        // a receipt that did not verify (its journal is the prover's word), or a tip that is not the block the caller
-        // expects: nothing is checked against it
+        // a receipt that did not verify (its journal is the prover's word), or (under DEMO) a tip not on the caller's
+        // chain: nothing is checked against it
         for f in facts {
             out.push(Err(format!("liveness {:?}: NOT checked: the core check failed (the receipt, or its tip against expect)", f.ask)));
         }
@@ -308,13 +312,11 @@ pub fn verify_liveness(receipt: &[u8], image: &'static Image, anchor: Option<Cha
     } else if !facts.is_empty() {
         out.push(Err("no verified state to check liveness facts against".to_string()));
     }
-    if out.iter().any(|r| r.is_err()) || rep.checks.iter().any(|c| !c.0) {
+    // a failed fact, or a failed check other than the tip line (NOT ON YOUR CHAIN is its own verdict), is FAIL
+    if out.iter().any(|r| r.is_err()) || zapp_corecheck::zapp_failed(&rep, tip) {
         rep.verdict = Verdict::Fail;
     }
-    if rep.verdict == Verdict::Ok && !tip_checked && !facts.is_empty() {
-        rep.verdict = Verdict::Demo;
-    }
-    Outcome { report: rep, tip_checked, image: used, facts: out }
+    Outcome { report: rep, tip, image: used, facts: out }
 }
 
 /// The producer side (`zapp-liveness prove` / `zapp-liveness serve`): the proof for the outpoint `txid:vout` after

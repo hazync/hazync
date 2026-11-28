@@ -66,6 +66,11 @@ int main(void) {
     snprintf(q, sizeof q, "%s=unspent,value=1000000000", H);
     live("liveness_unspent", R, "b170_0_at200.hex", q, -1, NULL, ZAPP_LIVENESS_DEMO); /* low work: DEMO */
     live("liveness_unspent_expect", R, "b170_0_at200.hex", q, -1, TIP, ZAPP_LIVENESS_DEMO); /* tip matches; still low work */
+    /* the tip source's grammar (28.11.2026): under DEMO a tip in the source's chain leaves DEMO, a chain that ends below
+     * it is FAIL (the other verdicts need a chain past the minimum work: tests/verdict_paths.rs) */
+    char behind[128]; snprintf(behind, sizeof behind, "%s@212", TIP);
+    live("liveness_expect_behind", R, "b170_0_at200.hex", q, -1, behind, ZAPP_LIVENESS_DEMO);
+    live("liveness_expect_ends_below", R, "b170_0_at200.hex", q, -1, "@199", ZAPP_LIVENESS_FAIL);
     live("liveness_spent", R, "b9_0_at200.hex", "0437cd7f8525ceed2324359c2d0ba26006d92d856a9c20fa0241106ee5a597c9:0@200=spent:170:1:0", -1, NULL, ZAPP_LIVENESS_DEMO);
     snprintf(q, sizeof q, "%s=spent", H);
     live("liveness_false_claim", R, "b170_0_at200.hex", q, -1, NULL, ZAPP_LIVENESS_FAIL);

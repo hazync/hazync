@@ -4,7 +4,8 @@
 # and corrupted copies. Usage: test-assume.sh [<zapp-assume>] (default cli/target/release, after `cargo build --release --manifest-path cli/Cargo.toml`).
 # Writes zapps/assume/test-assume.out.
 # Every case prints its verdict line and exit code. A proof at 200 is below Core's minimum chainwork, so a passing
-# check is DEMO (exit 2), never OK; the line `... is the proven UTXO set` / `-assumevalid=` says the check itself held.
+# check is DEMO (exit 2) whatever the tip source says, never CURRENT (the other verdicts: tests/verdict_paths.rs
+# every_verdict_on_a_valid_chain); the line `... is the proven UTXO set` / `-assumevalid=` says the check itself held.
 # the key pin a reader gives with every key (review R1-6 #1: a key is never pinned to itself); here the fixture key's own
 # SHA-256 stands for "your own build's vk.sha256"
 pin() { sha256sum "$1" | cut -c1-64; }
@@ -80,9 +81,13 @@ run 1 "" $V assumevalid $K --block $B170 --headers $A/headers_0_200.bin $F
 run 1 "not 64 hex" $V assumevalid $K --block xyz $R
 run 1 "does not link" $V assumevalid $K --block $B170 --headers $T/hdr_time.bin $R
 # the chain identity through the other sources (zapp-common, every zAPP CLI's flags): a node that agrees (hash and
-# chainwork), one that names another block
-printf '#!/bin/sh\n[ "$1" = getblockhash ] && echo %s\n[ "$1" = getblockheader ] && echo "{\\"chainwork\\": \\"%s\\"}"\nexit 0\n' $TIP "$(printf '%054d' 0)c900c900c9" > $T/node; chmod +x $T/node
+# chainwork; its tip at 200, or 9 blocks on: DEMO either way), one that names another block, one whose chain ends below
+printf '#!/bin/sh\n[ "$1" = getblockcount ] && echo ${COUNT:-200}\n[ "$1" = getblockhash ] && echo %s\n[ "$1" = getblockheader ] && echo "{\\"chainwork\\": \\"%s\\"}"\nexit 0\n' $TIP "$(printf '%054d' 0)c900c900c9" > $T/node; chmod +x $T/node
 printf '#!/bin/sh\necho %064d\n' 1 > $T/badnode; chmod +x $T/badnode
+for c in 199 209; do printf '#!/bin/sh\nCOUNT=%s exec %s "$@"\n' $c $T/node > $T/node$c; chmod +x $T/node$c; done
+run 2 "is the proven UTXO set" $U --bitcoin-cli $T/node209 $R $A/utxo_200.dat
+run 1 "NOT ON YOUR CHAIN" $U --bitcoin-cli $T/node199 $R $A/utxo_200.dat
+run 2 "is the proven UTXO set" $U --expect 200:$TIP@209 $R $A/utxo_200.dat
 run 2 "is the proven UTXO set" $U --bitcoin-cli $T/node $R $A/utxo_200.dat
 run 1 "" $U --bitcoin-cli $T/badnode $R $A/utxo_200.dat
 run 2 "assumevalid=$TIP" $V assumevalid $K --bitcoin-cli $T/node $R

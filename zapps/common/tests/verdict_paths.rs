@@ -46,32 +46,61 @@ fn node_id(n: &Node, expect: Option<String>) -> Identity {
     Identity { expect, bitcoin_cli: Some(n.cmd()), ..Default::default() }
 }
 
-/// check_core_tip with a node: the tip AND the node's chainwork must both match the proof's for `ok`.
+/// check_core_tip with a node: the tip AND the node's chainwork must both match the proof's for CURRENT.
 #[test]
 fn core_tip_needs_the_nodes_chainwork_too() {
     let cs = state();
     let good = Node::new("good", H200, &work_200(), "200");
-    let (checks, ok) = check_core_tip(&node_id(&good, None), "mainnet", &cs);
-    assert!(ok && checks.iter().all(|c| c.0), "{checks:?}");
-    // the right block, another chainwork: not ok, and the chainwork line is the failed one
+    let t = check_core_tip(&node_id(&good, None), "mainnet", &cs);
+    assert!(t.status == TipStatus::Current && t.sources.iter().all(|c| c.0) && t.line.0, "{t:?}");
+    // the right block, another chainwork: a failed source line (FAIL), and the chainwork line is the failed one
     let other = Node::new("work", H200, &format!("{:064x}", 202u128 * 0x1_0001_0001), "200");
-    let (checks, ok) = check_core_tip(&node_id(&other, None), "mainnet", &cs);
-    assert!(!ok, "{checks:?}");
-    assert!(checks.iter().any(|c| !c.0 && c.1.contains("chainwork")), "{checks:?}");
+    let t = check_core_tip(&node_id(&other, None), "mainnet", &cs);
+    assert!(t.sources.iter().any(|c| !c.0 && c.1.contains("chainwork")), "{t:?}");
+}
+
+/// The freshness verdicts from a node (28.11.2026): its tip past the proof's is BEHIND, a chain ending below it or
+/// another block at the proof's height is NOT ON YOUR CHAIN (with no chainwork compared: another block's says nothing),
+/// and a node that cannot say its tip height is a failed source, never a verdict.
+#[test]
+fn a_nodes_tip_gives_each_verdict() {
+    let cs = state();
+    let other = format!("{}1", &H200[..63]);
+    for (tag, hash, count, want, claim) in [
+        ("cur", H200, "200", TipStatus::Current, format!("200:{H200}@200")),
+        ("behind", H200, "212", TipStatus::Behind(12), format!("200:{H200}@212")),
+        ("short", H200, "199", TipStatus::NotOnYourChain, "@199".to_string()),
+        ("fork", other.as_str(), "212", TipStatus::NotOnYourChain, format!("200:{other}@212")),
+    ] {
+        let n = Node::new(tag, hash, &work_200(), count);
+        let (x, ch) = expect_for_core(&node_id(&n, None), "mainnet", &cs);
+        assert_eq!(x.as_deref(), Some(claim.as_str()), "{tag}: {ch:?}");
+        assert!(ch.iter().all(|c| c.0), "{tag}: {ch:?}");
+        let t = check_core_tip(&node_id(&n, None), "mainnet", &cs);
+        assert_eq!(t.status, want, "{tag}: {t:?}");
+        assert_eq!(t.line.0, want != TipStatus::NotOnYourChain, "{tag}");
+        if tag == "fork" { assert!(!ch.iter().any(|c| c.1.contains("chainwork")), "no chainwork compared at another block: {ch:?}"); }
+    }
+    // control: a node whose getblockcount is not a height gives no claim and a failed line
+    let bad = Node::new("nocount", H200, &work_200(), "soon");
+    let (x, ch) = expect_for_core(&node_id(&bad, None), "mainnet", &cs);
+    assert!(x.is_none() && ch.iter().any(|c| !c.0 && c.1.contains("getblockcount")), "{x:?} {ch:?}");
 }
 
 /// expect_for_core with a node: the node is asked (not the given --expect passed through), so a node that disagrees
-/// with --expect gives no expect and a failed line, and its chainwork is compared with the proof's.
+/// with --expect gives no claim and a failed line, and its chainwork is compared with the proof's.
 #[test]
 fn expect_for_core_asks_the_node() {
     let cs = state();
     let good = Node::new("efc", H200, &work_200(), "200");
     let (x, ch) = expect_for_core(&node_id(&good, None), "mainnet", &cs);
-    assert_eq!(x.as_deref(), Some(format!("200:{H200}").as_str()));
+    assert_eq!(x.as_deref(), Some(format!("200:{H200}@200").as_str()));
     assert!(ch.iter().all(|c| c.0) && ch.iter().any(|c| c.1.contains("chainwork")), "{ch:?}");
     let other = format!("200:{}1", &H200[..63]);
     let (x, ch) = expect_for_core(&node_id(&good, Some(other)), "mainnet", &cs);
-    assert!(x.is_none() && ch.iter().any(|c| !c.0 && c.1.contains("disagree")), "{x:?} {ch:?}");
+    assert!(x.is_none() && ch.iter().any(|c| !c.0 && c.1.contains("not the block your other source names")), "{x:?} {ch:?}");
+    let (x, _) = expect_for_core(&node_id(&good, Some(format!("200:{H200}"))), "mainnet", &cs);
+    assert_eq!(x.as_deref(), Some(format!("200:{H200}@200").as_str()), "an agreeing --expect pins the node's block");
     let bad_work = Node::new("efcw", H200, "ff", "200");
     let (_, ch) = expect_for_core(&node_id(&bad_work, None), "mainnet", &cs);
     assert!(ch.iter().any(|c| !c.0 && c.1.contains("chainwork")), "{ch:?}");

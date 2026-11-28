@@ -2,7 +2,7 @@
 //! accepts it at 110) proved valid for block 111 on the regtest harness's tip 110, by the production zeroconf image
 //! (keys-z-zeroconf3) with REAL children: the core proof of block 110 (keys-rtch, a base step on native prep's
 //! state at 109) and the speculative chunk (engine/zapps/zeroconf/real_proofs.sh). Then the refusals.
-use swiftsync_verify::{hex32, ChainState, EngineKey, Image, Verdict};
+use swiftsync_verify::{hex32, ChainState, EngineKey, Image, TipStatus, Verdict};
 use zapp_zeroconf::*;
 
 const D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/engine");
@@ -13,6 +13,8 @@ const CORE_ID: &str = "2d7401595eee8ae196702fafee49057eaf1ce8627bf79dd2b04d320e2
 const TIP: &str = "2d5cc9c833f072d2744d26a9354e94111e77d05669b5004f7d68641c42ae9d53";
 const TXID: &str = "6c00b169f8895e0a7027c2f74753041f979f44d15015d12310913a3f140dbf38";
 const NOW: u64 = 1_800_000_000;
+/// the harness's tip 110 as a tip source: the caller's current tip
+static TIP110: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| format!("110:{TIP}"));
 
 fn rd(n: &str) -> Vec<u8> {
     std::fs::read(format!("{D}/{n}")).unwrap_or_else(|e| panic!("{D}/{n}: {e}"))
@@ -45,21 +47,21 @@ fn engine_zeroconf_t_at_110() {
     let anchor: ChainState = serde_json::from_slice(&rd("anchor_state_109.json")).unwrap();
     let t: serde_json::Value = serde_json::from_slice(&rd("T.json")).unwrap();
     assert_eq!(t["txid"], TXID);
-    let run = |f: &[u8], id: &str, k: &EngineKey, img: &Image, a: Option<&ChainState>, txid: &str, tip: Option<(u32, &str)>| {
+    let run = |f: &[u8], id: &str, k: &EngineKey, img: &Image, a: Option<&ChainState>, txid: &str, tip: Option<&str>| {
         verify_zeroconf(f, id, k, img, a, NOW, txid, tip)
     };
-    let r = run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, Some((110, TIP)));
+    let r = run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, Some(TIP110.as_str()));
     for (ok, s) in &r.checks {
         eprintln!("  [{}] {}", if *ok { "ok" } else { "FAIL" }, &s[..s.len().min(160)]);
     }
     assert!(r.checks.iter().all(|(ok, _)| *ok));
     assert_eq!(r.verdict, Verdict::Demo, "proved from a given anchor (109), not genesis: at best DEMO");
-    assert!(r.tip_checked);
+    assert_eq!(r.tip, TipStatus::Current);
     let z = r.statement.as_ref().unwrap();
     assert_eq!((z.tip_height, z.fee, z.weight, z.sigops), (110, 10_000, 1_031, 1), "T's fee, weight and sigops (Core's)");
     assert_eq!(z.wtxid_hex(), t["wtxid"].as_str().unwrap());
     assert_eq!(z.kind, KIND_ZEROCONF);
-    // without a tip from the caller's own chain: DEMO, never OK
+    // without a tip from the caller's own chain: DEMO (the anchor), never CURRENT
     assert_eq!(run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, None).verdict, Verdict::Demo);
 
     let refused = |r: ZeroconfReport, why: &str| {
@@ -68,8 +70,8 @@ fn engine_zeroconf_t_at_110() {
     };
     // the question: another transaction
     refused(run(&file, ZC_ID, &key, core(), Some(&anchor), &TXID.replace('6', "7"), None), "another txid");
-    // the chain: another tip, the genesis anchor claimed (the proof's is 109's), another anchor state
-    refused(run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, Some((110, &TIP.replace('d', "e")))), "another tip");
+    // the chain: another tip (under DEMO a tip not on the source's chain is FAIL), the genesis anchor claimed (the proof's is 109's), another anchor state
+    refused(run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, Some(&format!("110:{}", TIP.replace('d', "e")))), "another tip");
     refused(run(&file, ZC_ID, &key, core(), None, TXID, None), "genesis claimed: the proof rests on the anchor at 109");
     let mut a2 = anchor.clone();
     a2.height += 1;
@@ -120,29 +122,74 @@ fn statement_limits_and_wtxid() {
     let anchor: ChainState = serde_json::from_slice(&rd("anchor_state_109.json")).unwrap();
     let t: serde_json::Value = serde_json::from_slice(&rd("T.json")).unwrap();
     let wtxid = t["wtxid"].as_str().unwrap();
-    let z = verify_zeroconf(&file, ZC_ID, &key, core(), Some(&anchor), NOW, TXID, Some((110, TIP))).statement.unwrap();
-    let empty = || ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip_checked: false };
+    let z = verify_zeroconf(&file, ZC_ID, &key, core(), Some(&anchor), NOW, TXID, Some(TIP110.as_str())).statement.unwrap();
+    let empty = || ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip: TipStatus::Unchecked };
     let run = |z: &ZeroconfStatement, w: Option<&str>| {
-        check_statement(empty(), z.clone(), core(), Some(&anchor), NOW, Asked { txid: TXID, wtxid: w }, Some((110, TIP)))
+        check_statement(empty(), z.clone(), core(), Some(&anchor), NOW, Asked { txid: TXID, wtxid: w }, Some(TIP110.as_str()))
     };
     // the real statement: DEMO (given anchor), with and without its wtxid
     assert_eq!(run(&z, None).verdict, Verdict::Demo);
     assert_eq!(run(&z, Some(wtxid)).verdict, Verdict::Demo);
     // the proof through verify_zeroconf_asked: the same
-    let r = verify_zeroconf_asked(&file, ZC_ID, &key, core(), Some(&anchor), NOW, Asked { txid: TXID, wtxid: Some(wtxid) }, Some((110, TIP)));
+    let r = verify_zeroconf_asked(&file, ZC_ID, &key, core(), Some(&anchor), NOW, Asked { txid: TXID, wtxid: Some(wtxid) }, Some(TIP110.as_str()));
     assert_eq!(r.verdict, Verdict::Demo);
     // another wtxid: FAIL
     let r = run(&z, Some(&wtxid.replace('a', "b")));
     assert_eq!(r.verdict, Verdict::Fail);
     assert!(r.checks.iter().any(|(ok, s)| !ok && s.contains("wtxid")));
-    // at each limit: still fine; one above: FAIL
-    for (w, s, ok) in [(MAX_BLOCK_WEIGHT, 1, true), (MAX_BLOCK_WEIGHT + 1, 1, false), (1_031, MAX_BLOCK_SIGOPS_COST, true),
+    // at each limit: still fine; one above: FAIL. The weight's limit leaves room for a header and a minimal coinbase
+    // (review R4-3 L-1): block 111, so the BIP34 push is 2 bytes; T has a witness (its wtxid is not its txid), so the
+    // coinbase also carries the witness commitment: 760 WU; without a witness 572 WU.
+    assert_ne!(z.wtxid, z.txid, "the fixture's T carries a witness");
+    let room = MAX_BLOCK_WEIGHT - 760;
+    assert_eq!(MAX_BLOCK_WEIGHT - min_block_overhead_weight(111, true), room);
+    for (w, s, ok) in [(room, 1, true), (room + 1, 1, false), (MAX_BLOCK_WEIGHT, 1, false), (1_031, MAX_BLOCK_SIGOPS_COST, true),
                        (1_031, MAX_BLOCK_SIGOPS_COST + 1, false), (-1, 1, false), (1_031, -1, false)] {
         let r = run(&ZeroconfStatement { weight: w, sigops: s, ..z.clone() }, None);
         assert_eq!(r.verdict != Verdict::Fail, ok, "weight {w} sigops {s}: {:?}", r.checks);
+    }
+    // the same T without a witness (wtxid = txid): 572 WU of overhead, so 188 WU more room
+    let nw = ZeroconfStatement { wtxid: z.txid, ..z.clone() };
+    for (w, ok) in [(MAX_BLOCK_WEIGHT - 572, true), (MAX_BLOCK_WEIGHT - 571, false)] {
+        assert_eq!(run(&ZeroconfStatement { weight: w, ..nw.clone() }, None).verdict != Verdict::Fail, ok, "no witness, weight {w}");
     }
     // above the RELAY limits but inside a block's: reported, not refused
     let r = run(&ZeroconfStatement { weight: MAX_STANDARD_TX_WEIGHT + 1, ..z.clone() }, None);
     assert_eq!(r.verdict, Verdict::Demo);
     assert!(r.checks.iter().any(|(ok, s)| *ok && s.contains("will not relay")));
+}
+
+/// The overhead by height (review R4-3 L-1): the BIP34 push is OP_N to 16, then a push of the minimal CScriptNum.
+#[test]
+fn block_overhead_by_height() {
+    for (h, nw, w) in [(1, 572, 760), (16, 572, 760), (17, 572, 760), (127, 572, 760), (128, 576, 764), (32_767, 576, 764),
+                       (32_768, 580, 768), (970_001, 580, 768), (8_388_607, 580, 768), (8_388_608, 584, 772)] {
+        assert_eq!((min_block_overhead_weight(h, false), min_block_overhead_weight(h, true)), (nw, w), "height {h}");
+    }
+}
+
+/// Every verdict (28.11.2026) on the REAL proof's statement with its anchor made genesis's (the proof's own rests on the
+/// state at 109, which caps it at DEMO): the regtest core image has no minimum work and no checkpoint, so the tip
+/// source alone decides; a malformed source is the failing control.
+#[test]
+fn every_verdict_on_the_statement() {
+    let (file, vk) = (rd("proof.hze"), rd("vk.bin"));
+    let pin = hex32(String::from_utf8(rd("vk.sha256")).unwrap().trim()).unwrap();
+    let key = EngineKey { bytes: &vk, pin };
+    let anchor: ChainState = serde_json::from_slice(&rd("anchor_state_109.json")).unwrap();
+    let z = verify_zeroconf(&file, ZC_ID, &key, core(), Some(&anchor), NOW, TXID, None).statement.unwrap();
+    let g = ZeroconfStatement { anchor_id: hex32(core().genesis_anchor_hex).unwrap(), ..z };
+    let empty = || ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip: TipStatus::Unchecked };
+    let other = format!("110:{}", TIP.replace('d', "e"));
+    for (tip, want) in [(None, Verdict::TipUnchecked), (Some(TIP110.clone()), Verdict::Current),
+                        (Some(format!("{}@113", *TIP110)), Verdict::Behind(3)), (Some(other), Verdict::NotOnYourChain),
+                        (Some("@100".into()), Verdict::NotOnYourChain), (Some(format!("111:{TIP}")), Verdict::TipUnchecked),
+                        (Some("110:xyz".into()), Verdict::Fail)] {
+        let r = check_statement(empty(), g.clone(), core(), None, NOW, Asked { txid: TXID, wtxid: None }, tip.as_deref());
+        assert_eq!(r.verdict, want, "{tip:?}: {:?}", r.checks.last());
+        assert_eq!(r.statement.is_some(), want != Verdict::Fail, "{tip:?}");
+    }
+    // DEMO with the anchor given, whatever tip in the chain
+    let r = check_statement(empty(), z, core(), Some(&anchor), NOW, Asked { txid: TXID, wtxid: None }, Some(&format!("{}@113", *TIP110)));
+    assert_eq!(r.verdict, Verdict::Demo);
 }

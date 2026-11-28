@@ -92,7 +92,7 @@ one it prints the tip hash to compare).
 3a. **Minimum work.** `J.cum_work` must be at least Bitcoin Core v32.1's `nMinimumChainWork` for the network (mainnet
    `0x…0145ec036acc5ba740052af1a0`, at its assumevalid block 966,143; default signet `0x…1090e9dc1520`, block 321,295;
    v0.26.0 on: before it, Core v28's `0x…88e186b70e0862c193ec44d6` / `0x…25dbd66e58f`). Below it the proof is a valid chain from genesis but no
-   evidence it is the network's chain (a low-work fork costs little to mine): the verdict is DEMO (exit 2), not OK.
+   evidence it is the network's chain (a low-work fork costs little to mine): the verdict is DEMO (exit 2), never CURRENT.
 3b. **Checkpoint.** A libzync image pins one block (`prover/methods/guest/src/checkpoint.rs`): mainnet 970,000 =
    `000000000000000000014e6a…f29b5a07`, signet 325,000 = `000000057a36…e306fcd4`; none on regtest. The guest refuses any
    other block at that height, so a proof at or above it shows that its chain contains the checkpoint: a fork must
@@ -105,10 +105,13 @@ one it prints the tip hash to compare).
 7. **Chain identity.** `J.tip_hash` is the block at height `J.height` on the network's chain. The proof says the chain
    it covers is valid from genesis; which chain it is, is its tip hash (each header commits to the previous one, so the
    tip hash identifies the whole history), and a valid fork has its own. Compare it with a source you trust: your own
-   most-work header chain (`--bitcoin-cli`), a block explorer (`--mempool`: one GET of mempool.space's
-   `/api/block-height/<J.height>`, signet `/signet/api`; `--mempool-url` for another esplora API), or a hash you
-   already have (`--expect <height>:<hash>`). A mismatch is FAIL; with no comparison the OK line says the chain
-   identity was NOT checked and prints the hash to compare.
+   most-work header chain (`--bitcoin-cli`: `getblockcount`, then `getblockhash <J.height>`), a block explorer
+   (`--mempool`: mempool.space's `/api/blocks/tip/height`, then `/api/block-height/<J.height>`, signet `/signet/api`;
+   `--mempool-url` for another esplora API), or your current tip as you already have it (`--expect <height>:<hash>`,
+   or `<height>:<hash>@<tip height>` for a lower block of your chain). Where the tip stands is the verdict (28.11.2026,
+   engine/VERIFIER.md "Verdicts"): CURRENT (your source's tip), BEHIND n (in your source's chain, n blocks below its
+   tip), NOT ON YOUR CHAIN (another block at that height, or your chain ends below it); with no comparison, TIP
+   UNCHECKED, and the line prints the hash to compare. A source that fails or two that disagree is FAIL.
 8. (Retired with RISC Zero: the dev-mode `FakeReceipt` refusal. An engine proof has no dev mode; step 1 is the whole
    proof check.)
 9. `J.profile` equals the profile of the image you accept (bit 1 set means scripts and signatures were **not**
@@ -123,12 +126,19 @@ one it prints the tip hash to compare).
     on trust (HANDOVER.md §4).
 
 **Verdicts** (`swiftsync-verify` prints `SWIFTSYNC_VERIFY_*`):
-- `OK` (exit 0): every check passed on a genesis-anchored proof with enough work, at or past the checkpoint;
+- `CURRENT` (exit 0): every check passed on a genesis-anchored proof with enough work, at or past the checkpoint, and
+  step 7's source names its tip as the current one;
+- `BEHIND` (exit 3): as CURRENT, but the source's chain is n blocks further on (the line says n): a stale proof;
+- `TIP_UNCHECKED` (exit 4): as CURRENT, but no source placed the tip (step 7 not run, or `--expect` above it);
+- `NOT_ON_YOUR_CHAIN` (exit 5): every other check passed, but the tip is not in the source's chain;
 - `DEMO` (exit 2): every check passed, but the proof is checked against a supplied anchor (`--anchor`), or is below
   the minimum work or the checkpoint height;
-- `FAIL` (exit 1): any failed check, including an unreadable or malformed proof, key or anchor.
+- `FAIL` (exit 1): any failed check, including an unreadable or malformed proof, key or anchor, or a failed source.
 
-An OK verdict for an assumevalid image says so on the verdict line itself. A coin, trie or transaction fact
+These replace `OK` (exit 0 for any genesis-anchored proof with enough work, its tip compared or not) since 28.11.2026.
+
+A valid verdict (CURRENT, BEHIND, TIP UNCHECKED) for an assumevalid image says so on the verdict line itself. A coin, trie or transaction fact
 (`--coin`, `--trie`, `--journey`) is checked against the same `ChainState`, so its answer is about the chain as of
 `J.height`: a coin unspent then may have been spent since. A proof does not expire: every answer names the height
-it is about (a trie fact must be about the proof's tip), and how stale an answer may be is the application's call.
+it is about (a trie fact must be about the proof's tip), and how stale an answer may be is the application's call:
+BEHIND n says how many blocks stale it is against the source given.

@@ -1,6 +1,6 @@
 //! `zapp-hints`: the SwiftSync hints zyncAPP's CLI (docs/libzync/HINTS_ZAPP.md), a zAPP module of its own
 //! (docs/libzync/ZYNCAPPS.md §9) on the core verifier's library. Until 15.11.2026 it was `swiftsync-verify hints`;
-//! the flags, verdict lines and exit codes are unchanged.
+//! the flags are unchanged. The verdicts are the shared set since 28.11.2026 (engine/VERIFIER.md "Verdicts").
 
 use std::process::exit;
 use swiftsync_verify::Verdict;
@@ -8,7 +8,7 @@ use zapp_common::{Identity, IDENTITY_USAGE};
 
 fn usage() -> ! {
     println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: zapp-hints --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--network mainnet|signet] [--format bip|crate] {IDENTITY_USAGE} [--expect-tip <T>:<hash>] [--undo <file>] [--now <unix seconds>] <proof.hze> <hints file>");
+    eprintln!("usage: zapp-hints --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--network mainnet|signet] [--format bip|crate] {IDENTITY_USAGE} [--expect-tip <T>:<hash>[@<tip height>]] [--undo <file>] [--now <unix seconds>] <proof.hze> <hints file>");
     exit(1);
 }
 
@@ -23,7 +23,7 @@ fn esc(p: &str) -> String {
 }
 
 fn main() {
-    // Any panic is a FAIL with exit 1: the documented outcomes are 0, 2 and 1 only.
+    // Any panic is a FAIL with exit 1: the documented outcomes are 0 to 5 (Verdict::exit_code) only.
     std::panic::set_hook(Box::new(|i| {
         use std::io::Write as _;
         let _ = writeln!(std::io::stdout(), "SWIFTSYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
@@ -32,11 +32,17 @@ fn main() {
     run(std::env::args().skip(1).collect());
 }
 
-/// `zapp-hints --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--expect <H>:<hash>] [--expect-tip <T>:<hash>]
+/// `zapp-hints --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--expect <H>:<hash>] [--expect-tip <T>:<hash>[@<tip height>]]
 /// [--undo <file>] [--now <unix seconds>] <proof.hze> <hints file>`: the SwiftSync hints zyncAPP (docs/libzync/HINTS_ZAPP.md).
-/// `--expect` is block H from YOUR node's header chain; `--mempool` / `--bitcoin-cli` (zapp-common, every zAPP CLI's
-/// chain-identity flags) are asked for block H, and for the core tip when it is above H and no `--expect-tip` is given. Exit 0 OK, 2 DEMO (below minimum work or the checkpoint, or the
-/// block at H / the core tip not compared), 1 FAIL. The proof is an ENGINE (OpenVM) proof file; `--vk` is the key file
+/// `--expect` is block H from YOUR node's header chain; `--expect-tip` your tip source for the core tip T
+/// (swiftsync_verify::TipClaim's grammar: `T:hash` your current tip, `T:hash@<tip height>` your block T and your tip's
+/// height, `@<tip height>` a chain ending below T); with T = H and no `--expect-tip`, `--expect` is the tip claim too.
+/// `--mempool` / `--bitcoin-cli` (zapp-common, every zAPP CLI's chain-identity flags) are asked for block H and for the
+/// core tip (its block there and the source's tip height). The verdict and exit code (engine/VERIFIER.md "Verdicts"):
+/// 0 CURRENT (the core tip is your current tip and block H your block H), 3 BEHIND n (the core proof is n blocks behind
+/// your tip: the file for block H stands while block H stays in your chain), 4 TIP UNCHECKED (block H or the core tip
+/// not compared with your chain), 5 NOT ON YOUR CHAIN (block H or the core tip not in your chain), 2 DEMO (below minimum
+/// work or the checkpoint, or the format not compared), 1 FAIL. The proof is an ENGINE (OpenVM) proof file; `--vk` is the key file
 /// of the hints image that proved it, from your own build of that image: its SHA-256 is the pin (engine/VERIFIER.md).
 /// No engine image is published yet, so `--image`, `--vk` and `--core-image` are all required. `--network` (default
 /// mainnet) is YOUR node's network, compared with the proof's; `--format` (bip or crate) the hints format your node reads,
@@ -81,32 +87,24 @@ fn run(a: Vec<String>) -> ! {
     let core = core.unwrap();
     let vk = swiftsync_verify::read_pinned_key(vk_path.as_deref().unwrap(), vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(&esc(&e)));
     let key = swiftsync_verify::EngineKey { bytes: &vk, pin: swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default() };
-    let pe = |e: &Option<String>| e.as_deref().map(|e| {
-        let (h, x) = e.split_once(':').unwrap_or_else(|| fail("--expect <height>:<hash>"));
-        (h.parse::<u32>().unwrap_or_else(|_| fail("--expect: bad height")), x.to_string())
-    });
-    // chain identity (zapp-common): --mempool / --bitcoin-cli are asked for block H (and for the core tip when it is
-    // above H and no --expect-tip is given), which the receipt names, and their answers are checked as --expect is
+    // chain identity (zapp-common): --mempool / --bitcoin-cli are asked for block H (placement) and for the core tip T
+    // (freshness: their block T and tip height), which the receipt names; --expect must agree with their block H,
+    // --expect-tip with their block T, and the node's chainwork at T is compared with the proven one
     let (mut expect, mut extra) = (id.expect.clone(), Vec::new());
     if id.needs_lookup() {
         let pre = zapp_hints::verify_hints(&r, &f, u.as_deref(), &image, &key, &core, &ask, now, None, None);
         if let Some(z) = pre.statement.as_ref().filter(|_| pre.verdict != Verdict::Fail) {
             // the CALLER's network (review R3-4 L1): a proof for another one has already failed above
             let net = network.as_str();
-            // the proof's chainwork is the core tip's: it is block H's only when H is the tip
-            let (x, c) = zapp_common::expect_at(&id, net, z.height, (z.height == z.core_height).then_some(&z.cum_work));
+            let (x, c) = zapp_common::expect_at(&id, net, z.height, None);
             expect = x;
             extra.extend(c);
-            if z.core_height > z.height && expect_tip.is_none() {
-                let (x, c) = zapp_common::expect_at(&Identity { expect: None, ..id.clone() }, net, z.core_height, Some(&z.cum_work));
-                expect_tip = x;
-                extra.extend(c);
-            }
+            let (x, c) = zapp_common::tip_claim(&Identity { expect: expect_tip.clone(), ..id.clone() }, net, z.core_height, &z.tip_hash, Some(&z.cum_work));
+            expect_tip = x;
+            extra.extend(c);
         }
     }
-    let (e1, e2) = (pe(&expect), pe(&expect_tip));
-    let mut rep = zapp_hints::verify_hints(&r, &f, u.as_deref(), &image, &key, &core, &ask, now,
-                                                    e1.as_ref().map(|(h, x)| (*h, x.as_str())), e2.as_ref().map(|(h, x)| (*h, x.as_str())));
+    let mut rep = zapp_hints::verify_hints(&r, &f, u.as_deref(), &image, &key, &core, &ask, now, expect.as_deref(), expect_tip.as_deref());
     if extra.iter().any(|c| !c.0) { rep.verdict = Verdict::Fail; }
     rep.checks.splice(0..0, extra);
     for (ok, what) in &rep.checks { println!("  [{}] {what}", if *ok { " ok " } else { "FAIL" }); }
@@ -118,11 +116,20 @@ fn run(a: Vec<String>) -> ! {
                                esc(&files[1]), zapp_hints::format_name(z.format), z.format, z.height, z.n_counted, z.n_unspent, z.unspent_value,
                                if u.is_some() { "" } else { "; undo hashes not checked (no --undo)" });
             // every hints image is one the caller named until the Stage 4 freeze (review R3-4 M1)
-            if matches!(v, Verdict::Ok) { println!("SWIFTSYNC_VERIFY_OK: {what} (under the images you named: trust it only if you built them)"); exit(0) }
-            let why = if !rep.identity_checked { "block H not compared with your header chain (--expect, --mempool or --bitcoin-cli)" }
-                      else if format.is_none() { "the format was not compared with your node's (--format bip|crate)" }
-                      else { "the core chain is below Core's minimum work or the checkpoint, or its tip was not compared (--expect-tip)" };
-            println!("SWIFTSYNC_VERIFY_DEMO: {what} -- but {why}"); exit(2)
+            let tok = v.token();
+            let images = " (under the images you named: trust it only if you built them)";
+            match v {
+                Verdict::Current => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images}; the core tip is your current tip"),
+                Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images}; the core proof is {n} block(s) behind your tip: the file for block {} stands while block {} stays in your chain", z.height, z.height),
+                Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images} -- but block H or the core tip was not compared with your chain (--expect, --expect-tip, --mempool or --bitcoin-cli)"),
+                Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_{tok}: {what} -- but block H or the core tip is NOT in your chain (a fork, privately mined blocks, or a source still syncing): do not use this file"),
+                _ => {
+                    let why = if format.is_none() { "the format was not compared with your node's (--format bip|crate)" }
+                              else { "the core chain is below Core's minimum work or the checkpoint" };
+                    println!("SWIFTSYNC_VERIFY_{tok}: {what} -- but {why}")
+                }
+            }
+            exit(v.exit_code())
         }
     }
 }

@@ -1,15 +1,19 @@
 //! `swiftsync-verify [--network mainnet|signet] --image <hex> --vk <key file> [--anchor state.json] [--bitcoin-cli "<command>"] <proof.hze>`
 //!
 //! Checks a libzync chain proof (the chain from genesis, its coin log, and with the product image its counting trie
-//! and live-coin hash) and the facts given with it, and prints every check. Exit 0 `SWIFTSYNC_VERIFY_OK`, 2
+//! and live-coin hash) and the facts given with it, and prints every check. The verdict line and exit code
+//! (engine/VERIFIER.md "Verdicts"): 0 `SWIFTSYNC_VERIFY_CURRENT` (valid from genesis, past the checkpoint and the
+//! minimum work, and its tip is your source's current tip), 3 `SWIFTSYNC_VERIFY_BEHIND` (valid, and its tip is in your
+//! source's chain, n blocks below its tip: a stale proof), 4 `SWIFTSYNC_VERIFY_TIP_UNCHECKED` (valid, no source placed
+//! its tip), 5 `SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN` (valid blocks, its tip not in your source's chain), 2
 //! `SWIFTSYNC_VERIFY_DEMO` (a valid chain, but from a supplied anchor or below the minimum work: not shown to be the
-//! network's), 1 `SWIFTSYNC_VERIFY_FAIL` (anything else, including bad input). The SwiftSync hints file (design B) is
-//! retired: no proof takes one.
+//! network's), 1 `SWIFTSYNC_VERIFY_FAIL` (anything else, including bad input and a source that failed or disagreed).
+//! The SwiftSync hints file (design B) is retired: no proof takes one.
 //!
 //! Step 7 (the proven tip is on YOUR most-work chain) needs your node: with `--bitcoin-cli "bitcoin-cli -signet"`
-//! (any command line that accepts RPC names as arguments) it asks the node for its block at the proof's height
-//! and that block's chainwork, and fails unless both equal the proof's. Without it, the tip and work are printed
-//! for you to compare, and the verdict line says the step was not run.
+//! (any command line that accepts RPC names as arguments) it asks the node for its tip height (`getblockcount`), its
+//! block at the proof's height and that block's chainwork; the chainwork must equal the proof's when the block is the
+//! proven tip. Without a source, the tip and work are printed for you to compare, and the verdict is TIP UNCHECKED.
 //!
 //! The proof is an engine (OpenVM) proof file (`HZE1`, engine/VERIFIER.md); a RISC Zero receipt is checked with
 //! v0.27.1's verifier. `--image <hex>` is the engine image id (one you rebuilt, §5 step 9) and `--vk <file>` its
@@ -21,13 +25,17 @@
 //! `--handover <image hex>:<first height>` (repeat, oldest first): the lineage an image pins, for a reader who rebuilt
 //! one that pins any (docs/libzync/HANDOVER.md).
 //!
-//! Chain identity (is the proven chain THE network's chain?). The proof shows a valid chain from genesis; which chain
-//! it is, is the tip's hash, and a verifier compares it with a source it trusts:
-//! - `--expect <height>:<hash>`: the proof's tip must be that block (display order, as `getblockhash` prints it);
-//! - `--mempool`: ask mempool.space (one GET of /api/block-height/<height>; signet: /signet/api) for the block at the
-//!   proof's height and require it to be the tip; `--mempool-url <base>` for another esplora-compatible API;
+//! Chain identity and freshness (is the proven tip THE network's current tip?). The proof shows a valid chain from
+//! genesis; where its tip stands is a question for a source the verifier trusts:
+//! - `--expect <height>:<hash>`: your CURRENT tip (display order, as `getblockhash` prints it). The proof's tip at
+//!   that height and hash is CURRENT; another block there, or a tip below the proof's, is NOT ON YOUR CHAIN; a tip above
+//!   the proof's cannot place it alone (TIP UNCHECKED). `--expect <height>:<hash>@<tip height>` names a lower block of
+//!   your chain: the proof's tip there is BEHIND.
+//! - `--mempool`: ask mempool.space (/api/blocks/tip/height, then /api/block-height/<height>; signet: /signet/api);
+//!   `--mempool-url <base>` for another esplora-compatible API;
 //! - `--bitcoin-cli` (step 7 above), your own node.
-//! A failed identity check is FAIL. With none of them the verdict says the identity was NOT checked and prints the hash.
+//! A lookup gives BEHIND n when its chain is n blocks past the proof's tip. A source that fails, or two that disagree,
+//! is FAIL; `--expect` beside a lookup must name the lookup's block at the proof's height.
 //!
 //! `--coinlog`, `--product`: kept for old command lines. The engine image is the product build (coin log, counting
 //! trie, live-coin hash; profile bits 4-6), and the summary follows the proven profile, so neither is needed.
@@ -46,8 +54,8 @@ use swiftsync_verify::{check_bundle, hex, verify, Bundle, ChainState, Image, Inp
 
 fn usage() -> ! {
     println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: swiftsync-verify [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--coinlog] [--anchor state.json] [--bitcoin-cli \"<command>\"] [--now <unix seconds, earlier than the clock>] [--product] [--expect <height>:<block hash>] [--mempool | --mempool-url <url>] [--coin <fact.json>]... [--journey <journey.json>]... [--trie <fact.json>]... <proof.hze|bundle.sspf>");
-    eprintln!("       swiftsync-verify [--network ...] --image <hex> --vk <key file> bundle <proof.hze> <out.sspf>   (OK, or DEMO for low work only; never from an anchor)");
+    eprintln!("usage: swiftsync-verify [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--coinlog] [--anchor state.json] [--bitcoin-cli \"<command>\"] [--now <unix seconds, earlier than the clock>] [--product] [--expect <height>:<block hash>[@<tip height>]] [--mempool | --mempool-url <url>] [--coin <fact.json>]... [--journey <journey.json>]... [--trie <fact.json>]... <proof.hze|bundle.sspf>");
+    eprintln!("       swiftsync-verify [--network ...] --image <hex> --vk <key file> bundle <proof.hze> <out.sspf>   (a valid chain, or DEMO for low work only; never from an anchor)");
     exit(1);
 }
 
@@ -62,7 +70,7 @@ fn esc(p: &str) -> String {
 }
 
 fn main() {
-    // Any panic is a FAIL with exit 1: the documented outcomes are 0, 2 and 1 only.
+    // Any panic is a FAIL with exit 1: the documented outcomes are 0 to 5 (Verdict::exit_code) only.
     std::panic::set_hook(Box::new(|i| {
         use std::io::Write as _;
         let _ = writeln!(std::io::stdout(), "SWIFTSYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
@@ -187,52 +195,66 @@ fn main() {
         verify(&Inputs { receipt: &receipt_bytes, image, anchor, now })
     };
 
-    // Step 7, against the user's own node.
-    let mut tip_checked = false;
-    if let (Some(cmd), Some(cs)) = (&cli, &rep.state) {
-        match node_tip(cmd, cs.height) {
-            Err(e) => rep.checks.push((false, format!("your node's chain ({e})"))),
-            Ok((hash, work)) => {
-                let tip = display(&cs.tip_hash);
-                let pw = work_hex(&cs.cum_work);
-                rep.checks.push((hash == tip, format!("your node's block {} is the proven tip {tip} (node: {hash})", cs.height)));
-                rep.checks.push((work == pw, format!("your node's chainwork at it equals the proven cum_work {pw} (node: {work})")));
-                tip_checked = true;
-            }
-        }
-        if rep.checks.iter().any(|(ok, _)| !ok) {
-            rep.verdict = Verdict::Fail;
-        }
-    }
-
-    // Chain identity: the proven tip against a block the user trusts.
+    // Step 7 and chain identity: where the proven tip stands in a chain the user trusts. Each lookup source (your node,
+    // an explorer) gives its tip height and, when its chain reaches the proof's height, its block there; --expect alone
+    // says "my current tip is h:hash" (or h:hash@t, a lower block of a chain whose tip is t). The verdict says what
+    // they found (engine/VERIFIER.md "Verdicts"): CURRENT, BEHIND n, TIP UNCHECKED or NOT ON YOUR CHAIN.
+    let mut claim: Option<String> = None;
     if let Some(cs) = &rep.state {
         let tip = display(&cs.tip_hash);
-        if let Some(e) = &expect {
-            match swiftsync_verify::parse_expect(e) {
-                Some((h, x)) => {
-                    rep.checks.push((swiftsync_verify::identity_matches(h, &x, cs.height, &cs.tip_hash), format!("--expect: block {h} is {x}; the proof's tip is block {} {tip}{}",
-                        cs.height, if h != cs.height { " (only the tip height can be checked from the proof alone)" } else { "" })));
-                    tip_checked = true;
+        let mut lookups: Vec<swiftsync_verify::Lookup> = Vec::new();
+        let mut src_ok = true;
+        if let Some(cmd) = &cli {
+            match node_tip(cmd, cs.height) {
+                Err(e) => { rep.checks.push((false, format!("your node's chain ({e})"))); src_ok = false }
+                Ok((t, at)) => {
+                    match &at {
+                        None => rep.checks.push((true, format!("your node's tip is block {t}: it has no block {}", cs.height))),
+                        Some((hash, work)) => {
+                            rep.checks.push((true, format!("your node's tip is block {t}; its block {} is {hash}", cs.height)));
+                            // the chainwork is compared only at the proven block: another block's says nothing about this one
+                            if *hash == tip {
+                                let pw = work_hex(&cs.cum_work);
+                                if *work != pw { src_ok = false }
+                                rep.checks.push((*work == pw, format!("your node's chainwork at it equals the proven cum_work {pw} (node: {work})")));
+                            }
+                        }
+                    }
+                    lookups.push(swiftsync_verify::Lookup { source: "your node".into(), tip: t, at_height: at.map(|a| a.0) });
                 }
-                None => rep.checks.push((false, format!("--expect {e:?}: want <height>:<64 hex digits>"))),
             }
         }
         if let Some(base) = &mempool {
             let base = if base.is_empty() {
                 if image.network == "signet" { "https://mempool.space/signet/api".to_string() } else { "https://mempool.space/api".to_string() }
             } else { base.trim_end_matches('/').to_string() };
-            let url = format!("{base}/block-height/{}", cs.height);
-            let out = Command::new("curl").args(["-sf", "--max-time", "30", &url]).output();
-            match out {
-                Ok(o) if o.status.success() => {
-                    let got = String::from_utf8_lossy(&o.stdout).trim().to_lowercase();
-                    rep.checks.push((swiftsync_verify::identity_matches(cs.height, &got, cs.height, &cs.tip_hash), format!("{url} says block {} is {got:?}; the proof's tip is {tip}", cs.height)));
-                    tip_checked = true;
+            match explorer_tip(&base, cs.height) {
+                Ok((t, at)) => {
+                    rep.checks.push((true, match &at {
+                        Some(x) => format!("{base}: the tip is block {t}; block {} is {x}", cs.height),
+                        None => format!("{base}: the tip is block {t}: no block {}", cs.height),
+                    }));
+                    lookups.push(swiftsync_verify::Lookup { source: base.clone(), tip: t, at_height: at });
                 }
-                Ok(o) => rep.checks.push((false, format!("{url}: request failed ({}): chain identity not checked", o.status))),
-                Err(e) => rep.checks.push((false, format!("curl {url}: {e}"))),
+                Err(e) => { rep.checks.push((false, format!("{e}: chain identity not checked"))); src_ok = false }
             }
+        }
+        if src_ok && !lookups.is_empty() {
+            match swiftsync_verify::merge_lookups(cs.height, &lookups) {
+                Ok(c) => claim = Some(c.to_string()),
+                Err(e) => rep.checks.push((false, e)),
+            }
+            // --expect beside a lookup pins the block at its height: it must be the proof's height and the lookups' block
+            if let (Some(e), Some(c)) = (&expect, claim.clone()) {
+                let agrees = match (swiftsync_verify::parse_expect(e), swiftsync_verify::TipClaim::parse(&c)) {
+                    (Some((h, x)), Some(swiftsync_verify::TipClaim::InChain { height, hash, .. })) => h == height && x == hash,
+                    _ => false,
+                };
+                rep.checks.push((agrees, format!("--expect {e}: {}", if agrees { "the block your other source names" } else { "not the block your other source names at the proof's height (give --expect <proof height>:<hash>, or one source)" })));
+                if !agrees { claim = None }
+            }
+        } else if lookups.is_empty() && src_ok {
+            claim = expect.clone();
         }
         // zyncAPP coin facts (ZYNCAPPS.md §8) against this verified state.
         // Facts are checked only against a state whose receipt verified: on a failed receipt the journal is the
@@ -273,10 +295,9 @@ fn main() {
                 Err(e) => rep.checks.push((false, format!("--journey {}: {e}", esc(p)))),
             }
         }
-        if rep.checks.iter().any(|(ok, _)| !ok) {
-            rep.verdict = Verdict::Fail;
-        }
     }
+    // the other checks' FAIL first, then the tip line and the verdict (a failed source or fact is FAIL whatever the tip)
+    let status = swiftsync_verify::judge_report_tip(&mut rep, claim.as_deref());
 
     for (ok, what) in &rep.checks {
         println!("  [{}] {what}", if *ok { "ok" } else { "FAIL" });
@@ -305,47 +326,81 @@ fn main() {
             println!("  UTXO set at H: {} coins (Utreexo roots, UTREEXO_FORMAT.md)", cs.utxo_leaves);
         }
     }
-    // Facts about a chain whose tip nobody compared with the network: a valid chain with enough work can still be a
-    // stale branch, and a transaction "in block h" of it may have been reorged out. So facts need step 7 for OK
-    // (adversarial review, 11-03).
-    let facts_unanchored = rep.verdict == Verdict::Ok && !tip_checked && n_facts > 0;
-    if facts_unanchored {
-        rep.verdict = Verdict::Demo;
-    }
-    let step7 = if tip_checked { String::new() } else {
-        rep.state.as_ref().map_or(String::new(), |c| format!("; chain identity NOT checked: compare block {} = {} with a source you trust (--mempool, --expect, --bitcoin-cli)",
-            c.height, display(&c.tip_hash)))
-    };
-    let av = rep.state.as_ref().map_or(false, |c| c.profile & swiftsync_verify::PROFILE_ASSUMEVALID != 0);
+    // Facts about a chain whose tip nobody placed: a valid chain with enough work can still be a stale branch, and a
+    // transaction "in block h" of it may have been reorged out (adversarial review, 11-03): TIP UNCHECKED says so.
     let h = rep.state.as_ref().map_or(0, |c| c.height);
+    let tiph = rep.state.as_ref().map_or(String::new(), |c| display(&c.tip_hash));
+    let av = rep.state.as_ref().map_or(false, |c| c.profile & swiftsync_verify::PROFILE_ASSUMEVALID != 0);
     let avs = if av { " (ASSUMEVALID: scripts and signatures NOT checked)" } else { "" };
+    let facts = if n_facts > 0 { format!(", and the {n_facts} fact(s) given hold on it") } else { String::new() };
     let what = "the chain and its coin log";
+    let unchecked = format!("compare block {h} = {tiph} with a source you trust (--bitcoin-cli, --mempool, or --expect <height>:<hash> for your current tip)");
+    // under DEMO the tip is still reported: what the source said, or how to ask one
+    let tipnote = match status {
+        swiftsync_verify::TipStatus::Current => "; its tip is your source's current tip".to_string(),
+        swiftsync_verify::TipStatus::Behind(n) => format!("; its tip is in your source's chain, {n} block(s) below your source's tip"),
+        _ => format!("; tip unchecked: {unchecked}"),
+    };
     match rep.verdict {
-        Verdict::Demo if facts_unanchored => println!("SWIFTSYNC_VERIFY_DEMO: the chain and the facts check, but facts need the tip compared with the network (--mempool, --expect or --bitcoin-cli){step7}"),
-        Verdict::Ok => println!("SWIFTSYNC_VERIFY_OK: the chain above and its coin log are proven at height {h}{avs}{step7}"),
-        Verdict::Demo if rep.low_work && anchor_given => println!("SWIFTSYNC_VERIFY_DEMO: {what}: FROM THE GIVEN ANCHOR ONLY, and below Core's minimum chainwork or the pinned checkpoint{step7}"),
-        Verdict::Demo if rep.low_work => println!("SWIFTSYNC_VERIFY_DEMO: {what}: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for {}: not shown to be the network's chain{step7}", image.network),
-        Verdict::Demo => println!("SWIFTSYNC_VERIFY_DEMO: consistent with {what} FROM THE GIVEN ANCHOR ONLY -- not a proof{step7}"),
+        Verdict::Current => println!("SWIFTSYNC_VERIFY_CURRENT: the chain above and its coin log are proven at height {h}{avs}{facts}; block {h} is your source's current tip"),
+        Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_BEHIND: {n} block(s): the chain above and its coin log are proven at height {h}{avs}{facts}; your source's chain is {n} block(s) further on: a stale proof, it shows nothing after block {h}{}",
+            if n_facts > 0 { format!(" (a fact about the tip, an unspent coin or a balance, is as of block {h}: it may have changed since)") } else { String::new() }),
+        Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height {h}{avs}{facts}; whether block {h} is your chain's current tip, or on it at all, is NOT checked: {unchecked}"),
+        Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: valid blocks to height {h}, but its tip {tiph} is NOT in your source's chain (a fork, privately mined blocks, or a source still syncing): nothing that depends on the tip holds"),
+        Verdict::Demo if rep.low_work && anchor_given => println!("SWIFTSYNC_VERIFY_DEMO: {what}: FROM THE GIVEN ANCHOR ONLY, and below Core's minimum chainwork or the pinned checkpoint{tipnote}"),
+        Verdict::Demo if rep.low_work => println!("SWIFTSYNC_VERIFY_DEMO: {what}: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for {}: not shown to be the network's chain{tipnote}", image.network),
+        Verdict::Demo => println!("SWIFTSYNC_VERIFY_DEMO: consistent with {what} FROM THE GIVEN ANCHOR ONLY -- not a proof{tipnote}"),
         Verdict::Fail => println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", rep.checks.iter().filter(|(ok, _)| !ok).count()),
     }
     exit(rep.verdict.exit_code());
 }
 
-/// Ask the node for (block hash at `height`, that block's chainwork), both as the node prints them.
-fn node_tip(cmd: &str, height: u32) -> Result<(String, String), String> {
+/// Ask the node for its tip height (`getblockcount`) and, when its chain reaches `height`, (its block hash there, that
+/// block's chainwork), both as the node prints them.
+fn node_tip(cmd: &str, height: u32) -> Result<(u32, Option<(String, String)>), String> {
     let run = |extra: &[&str]| -> Result<String, String> {
         let mut parts = cmd.split_whitespace();
         let prog = parts.next().ok_or("empty --bitcoin-cli")?;
         let out = Command::new(prog).args(parts).args(extra).output().map_err(|e| format!("{prog}: {e}"))?;
         if !out.status.success() {
-            return Err(format!("{cmd} {}: {}", extra.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
+            return Err(format!("{cmd} {}: {:?}", extra.join(" "), String::from_utf8_lossy(&out.stderr).trim()));
         }
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     };
-    let hash = run(&["getblockhash", &height.to_string()])?;
+    let t = run(&["getblockcount"])?;
+    let t: u32 = t.parse().map_err(|_| format!("getblockcount gave {t:?}"))?;
+    if t < height {
+        return Ok((t, None));
+    }
+    let hash = run(&["getblockhash", &height.to_string()])?.to_lowercase();
+    if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(format!("getblockhash {height} gave {hash:?}"));
+    }
     let header: serde_json::Value = serde_json::from_str(&run(&["getblockheader", &hash])?).map_err(|e| e.to_string())?;
     let work = header["chainwork"].as_str().ok_or("getblockheader has no chainwork")?.to_string();
-    Ok((hash, work))
+    Ok((t, Some((hash, work))))
+}
+
+/// Ask an esplora-compatible API for its tip height (`/blocks/tip/height`) and, when its chain reaches `height`, its
+/// block there (`/block-height/<height>`).
+fn explorer_tip(base: &str, height: u32) -> Result<(u32, Option<String>), String> {
+    let get = |url: String| -> Result<String, String> {
+        match Command::new("curl").args(["-q", "-g", "-sf", "--max-time", "30", "--proto", "=https", "--proto-redir", "=https", "--", &url]).output() {
+            Ok(o) if o.status.success() => Ok(String::from_utf8_lossy(&o.stdout).trim().to_lowercase()),
+            Ok(o) => Err(format!("{url}: request failed ({})", o.status)),
+            Err(e) => Err(format!("curl {url}: {e}")),
+        }
+    };
+    let t = get(format!("{base}/blocks/tip/height"))?;
+    let t: u32 = t.parse().map_err(|_| format!("{base}/blocks/tip/height: not a height ({:?})", t.chars().take(40).collect::<String>()))?;
+    if t < height {
+        return Ok((t, None));
+    }
+    let x = get(format!("{base}/block-height/{height}"))?;
+    if x.len() != 64 || !x.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(format!("{base}/block-height/{height}: not a block hash ({:?})", x.chars().take(80).collect::<String>()));
+    }
+    Ok((t, Some(x)))
 }
 
 /// A hash as `getblockhash` prints it (reversed internal order).

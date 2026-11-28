@@ -133,7 +133,10 @@ def swiftsync_fields(text):
     m_tip = next((re.search(r"chain: tip ([0-9a-f]{64}) at height (\d+), cum_work 0x([0-9a-f]+)", l) for l in lines
                   if l.strip().startswith("chain: tip")), None)
     failed = any(l.strip().startswith("[FAIL]") for l in lines)
-    ok_verdict = verdict.startswith("SWIFTSYNC_VERIFY_OK") or (
+    # SWIFTSYNC_VERIFY_OK: a verifier before 28.11.2026; since then a valid chain is CURRENT / BEHIND / TIP_UNCHECKED
+    # (engine/VERIFIER.md "Verdicts"; this check compares the tip itself, below)
+    ok_verdict = verdict.startswith(("SWIFTSYNC_VERIFY_OK", "SWIFTSYNC_VERIFY_CURRENT", "SWIFTSYNC_VERIFY_BEHIND",
+                                     "SWIFTSYNC_VERIFY_TIP_UNCHECKED")) or (
         verdict.startswith("SWIFTSYNC_VERIFY_DEMO") and "a valid chain from genesis" in verdict)
     return {
         "verified": bool(ok_verdict and not failed and m_img),

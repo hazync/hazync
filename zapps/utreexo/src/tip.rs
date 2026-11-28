@@ -7,10 +7,10 @@
 //! step's core receipt `core_id` proved valid from genesis to `core_height`. Every earlier step and the base are
 //! assumptions of the newest receipt, so its verification covers them. What the guests could not know (which images to
 //! trust, the anchor, minimum work, the clock, that block `height` is the node's own) is checked here.
-use crate::{disp, image_source, network_bits, UtreexoReport, UtreexoStatement, IMAGE_BUILTIN_UNPINNED, IMAGE_CALLER,
+use crate::{image_source, network_bits, place_and_judge, UtreexoReport, UtreexoStatement, IMAGE_BUILTIN_UNPINNED, IMAGE_CALLER,
             NETWORKS, UTREEXO_IMAGE_LABEL};
 use serde::{Deserialize, Serialize};
-use swiftsync_verify::{hex, hex32, identity_matches, work_at_least, EngineKey, Image, Verdict, MAX_FUTURE_BLOCK_TIME};
+use swiftsync_verify::{hex, hex32, work_at_least, EngineKey, Image, TipStatus, Verdict, MAX_FUTURE_BLOCK_TIME};
 
 /// The tip statement's kind word ('ZU', version 2; version 1 is the base).
 pub const KIND_UTREEXO_TIP: u32 = 0x5A55_0002;
@@ -86,8 +86,8 @@ pub struct TipReport {
 /// carries no statement.
 #[allow(clippy::too_many_arguments)]
 pub fn verify_utreexo_tip_on(network: &str, receipt: &[u8], tip_image_hex: &str, key: &EngineKey, base_image_hex: &str,
-                             core_image_hex: &str, now: u64, expect_at: Option<(u32, &str)>, expect_tip: Option<(u32, &str)>) -> TipReport {
-    let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false,
+                             core_image_hex: &str, now: u64, expect_at: Option<&str>, expect_tip: Option<&str>) -> TipReport {
+    let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
                                   network: network.to_string(), image_source: hex32(tip_image_hex).as_ref().map(tip_image_source) };
     let fail = |rep: UtreexoReport| TipReport { report: rep, tip: None };
     let Some(img) = NETWORKS.contains(&network).then(|| Image::by_network(network)).flatten() else {
@@ -128,14 +128,14 @@ fn rep_check(rep: &mut UtreexoReport, ok: bool, what: impl Into<String>) -> bool
     ok
 }
 
-/// The verdict on a decoded tip statement (a pure function of it; its OK means nothing unless the receipt verified
-/// under `id` first, as [`verify_utreexo_tip_on`] does). FAIL if any check fails; OK needs block H matched
-/// (`expect_at`), the core tip matched (`expect_tip`, or T = H), minimum work and the checkpoint, and neither the tip
-/// nor the base image the unpinned built-in one; otherwise DEMO.
-pub fn judge_tip_statement(z: TipStatement, id: &[u8; 32], base: &[u8; 32], img: &Image, now: u64, expect_at: Option<(u32, &str)>,
-                           expect_tip: Option<(u32, &str)>) -> TipReport {
+/// The verdict on a decoded tip statement (a pure function of it; its verdict means nothing unless the receipt verified
+/// under `id` first, as [`verify_utreexo_tip_on`] does). FAIL if any check fails; DEMO below minimum work or the
+/// checkpoint, or under the unpinned built-in tip or base image; otherwise the tip's verdict ([`place_and_judge`]:
+/// CURRENT, BEHIND n, TIP UNCHECKED or NOT ON YOUR CHAIN).
+pub fn judge_tip_statement(z: TipStatement, id: &[u8; 32], base: &[u8; 32], img: &Image, now: u64, expect_at: Option<&str>,
+                           expect_tip: Option<&str>) -> TipReport {
     let net = img.network;
-    let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false,
+    let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
                                   network: net.to_string(), image_source: Some(tip_image_source(id)) };
     let core_words = swiftsync_verify::words(&img.method_id());
     rep_check(&mut rep, z.kind == KIND_UTREEXO_TIP, "a utreexo tip statement (kind 'ZU' 2)");
@@ -160,16 +160,10 @@ pub fn judge_tip_statement(z: TipStatement, id: &[u8; 32], base: &[u8; 32], img:
     rep_check(&mut rep, z.profile == img.profile, format!("core profile 0x{:x} == the {net} image's 0x{:x} ({})", z.profile, img.profile, swiftsync_verify::describe_profile(z.profile)));
     rep_check(&mut rep, hex32(img.genesis_anchor_hex) == Some(z.anchor_id), format!("anchored at the {net} genesis"));
     rep_check(&mut rep, z.max_time as u64 <= now.saturating_add(MAX_FUTURE_BLOCK_TIME), "time-too-new: no core block more than 2 h ahead of this clock");
-    if let Some((h, x)) = expect_at {
-        rep.identity_checked = rep_check(&mut rep, identity_matches(h, &x.to_lowercase(), z.height, &z.block_hash),
-                                         format!("block {h} is {x} (your header chain); the roots are for block {} {}", z.height, disp(&z.block_hash)));
-    }
-    let tip_ok = match expect_tip {
-        Some((h, x)) => rep_check(&mut rep, identity_matches(h, &x.to_lowercase(), z.core_height, &z.tip_hash),
-                                  format!("the core tip is block {h} {x}; the core proof's tip is block {} {}", z.core_height, disp(&z.tip_hash))),
-        None => z.core_height == z.height && rep.identity_checked,
-    };
+    // the other checks' FAIL first: the tip line's `false` is NOT ON YOUR CHAIN, its own verdict
     let failed = rep.checks.iter().any(|(ok, _)| !ok);
+    (rep.tip, rep.identity_checked) = place_and_judge(&mut rep.checks, "the roots are for", z.height, &z.block_hash, z.core_height,
+                                                      &z.tip_hash, expect_at, expect_tip);
     let enough = work_at_least(&z.cum_work, img.min_work_hex) && z.core_height >= img.checkpoint_height;
     rep.checks.push((true, (if enough { "the core chain reaches Core's minimum work and the checkpoint" } else { "the core chain is below Core's minimum work or the checkpoint" }).to_string()));
     let (src, bsrc) = (tip_image_source(id), image_source(base));
@@ -184,7 +178,7 @@ pub fn judge_tip_statement(z: TipStatement, id: &[u8; 32], base: &[u8; 32], img:
         rep.checks.push((true, format!("the base image {} is the one you named: this checker does not know its code", hex(base))));
     }
     let pinned = src != IMAGE_BUILTIN_UNPINNED && bsrc != IMAGE_BUILTIN_UNPINNED;
-    rep.verdict = if failed { Verdict::Fail } else if enough && rep.identity_checked && tip_ok && pinned { Verdict::Ok } else { Verdict::Demo };
+    rep.verdict = Verdict::judge(failed, !enough || !pinned, &rep.tip);
     rep.statement = Some(z.as_value());
     TipReport { report: rep, tip: Some(z) }
 }

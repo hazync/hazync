@@ -21,7 +21,7 @@ t "the base installs" 0 $?
 FAKE_TIP=975300 "$F" > "$W/1.log" 2>&1; t "first run publishes" 0 $?
 t "published runs" '["base_0_975278.rcpt", "run_975279_975300.rcpt"]' "$(python3 -c "import json;print(json.dumps(json.load(open('$W/www/runs.json'))['runs']))")"
 X300=$("$HERE/fake-bitcoin-cli" getblockhash 975300)
-"$V" --expect 975300:$X300 "$W/www/base_0_975278.rcpt" "$W/www/run_975279_975300.rcpt" | grep -q '^SWIFTSYNC_VERIFY_OK'
+"$V" --expect 975300:$X300 "$W/www/base_0_975278.rcpt" "$W/www/run_975279_975300.rcpt" | grep -qE '^SWIFTSYNC_VERIFY_(OK|CURRENT)'
 t "the published pair verifies to the tip 975300" 0 $?
 
 FAKE_TIP=975300 "$F" > "$W/2.log" 2>&1; t "same tip: exit 0" 0 $?

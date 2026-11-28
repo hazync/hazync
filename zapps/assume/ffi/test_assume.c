@@ -44,6 +44,11 @@ int main(void) {
     const char* H3 = "a51f51aea7cf42fc9f1ab491532de766675e983fde7166fa6273a6d6a6439d67";
     const uint8_t ZERO[32] = {0};
     run_assume("assumeutxo_200", R, "../vectors/utxo_200.dat", -1, ZERO, TIP, ZAPP_ASSUME_DEMO, H3);
+    /* the tip source's grammar (28.11.2026): under DEMO a tip in the source's chain leaves DEMO, a chain ending below it
+     * is FAIL (the other verdicts need a chain past the minimum work: tests/verdict_paths.rs) */
+    char behind[128]; snprintf(behind, sizeof behind, "%s@212", TIP);
+    run_assume("assumeutxo_200_behind", R, "../vectors/utxo_200.dat", -1, ZERO, behind, ZAPP_ASSUME_DEMO, H3);
+    run_assume("assumeutxo_200_ends_below", R, "../vectors/utxo_200.dat", -1, ZERO, "@199", ZAPP_ASSUME_FAIL, NULL);
     run_assume("assumeutxo_tampered", R, "../vectors/utxo_200.dat", 51, NULL, TIP, ZAPP_ASSUME_FAIL, NULL);
     run_assume("assumeutxo_199", R, "../vectors/utxo_199.dat", -1, NULL, NULL, ZAPP_ASSUME_FAIL, NULL);
     run_assume("assumeutxo_flipped_proof", F, "../vectors/utxo_200.dat", -1, NULL, NULL, ZAPP_ASSUME_FAIL, NULL);

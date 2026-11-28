@@ -8,12 +8,20 @@ cargo build --release --manifest-path swiftsync-verify-ffi/Cargo.toml
 cd swiftsync-verify-ffi && cc -O2 -Iinclude test.c target/release/libswiftsync_verify.a -lpthread -ldl -lm -o test && ./test
 ```
 
+The return code is the verdict (engine/VERIFIER.md "Verdicts", 28.11.2026; the CLI's exit codes):
+`SWIFTSYNC_VERIFY_CURRENT` 0, `_FAIL` 1, `_DEMO` 2, `_BEHIND` 3, `_TIP_UNCHECKED` 4, `_NOT_ON_YOUR_CHAIN` 5 (there is no
+`_OK` any more). A valid chain is CURRENT, BEHIND or NOT ON YOUR CHAIN by what `expect`, your tip source, says
+(`<height>:<hash>` your current tip, `<height>:<hash>@<tip height>` your block at the proof's height and your tip,
+`@<tip height>` a chain that ends below it), and TIP UNCHECKED without one.
+
 `test.c` runs 18 cases through the C ABI: the vectors' engine proof of mainnet 1..200 under its image id and pinned
 key (`DEMO`), the same proof as signet, against another image id, with no image id, with a key whose SHA-256 is not the
 pin, with no key, five one-change copies (proof bit, journal bit, byte appended, cut, a proof length past the end), the
 bundles (one `DEMO`, a header that lies, version 1), refusals, `swiftsync_verify` without a key (no engine image is
 published yet: `FAIL` with the reason) and `swiftsync_image_id` (NULL until one is). `test_engine.c` checks a coin fact
-on the same proof. Engine proofs only since the cutover (27.11.2026); RISC Zero receipts are checked with v0.27.1's
+on the same proof, and the tip source (`expect`) under DEMO: a tip on the source's chain leaves DEMO, one that is not
+(another block at 200, a chain ending at 199) and a malformed one are FAIL (the other verdicts need a chain past the
+minimum work: swiftsync-verify's `tests/engine.rs`, `tip_verdicts_on_the_real_proof`). Engine proofs only since the cutover (27.11.2026); RISC Zero receipts are checked with v0.27.1's
 library. `test.out` is the result at this commit. The
 result struct
 returns the proven height, tip hash (internal order), chainwork (LE) and UTXO count, so the caller can do step 7

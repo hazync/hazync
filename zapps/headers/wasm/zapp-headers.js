@@ -7,7 +7,10 @@
 //   const h = v.verifyHeaders({ receipts: [proof], imageHex, vk, pin, expect: '<height>:<hash>' });
 // Engine proofs only (27.11.2026): no engine image is published yet, so imageHex, vk (the header image's key file) and
 // pin (its 32-byte SHA-256, a constant the page is published with) are required.
-//   h.verdict, h.height, h.hash, h.chainwork, h.mmr_root
+//   h.verdict ('current' | 'behind' (h.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
+//   engine/VERIFIER.md "Verdicts"), h.height, h.hash, h.chainwork, h.mmr_root
+//   expect: '<height>:<hash>' your current tip, '<height>:<hash>@<tip height>' your block at the proof's height and your
+//   tip, '@<tip height>' a chain that ends below it
 //   v.verifyHeaders({ receipts, include: { height, hash, path } })   // and block <hash> is at <height> on that chain
 //   (path: the lines `zyncapp headers-mmr-path` prints, or the path service's /path answer)
 //   v.verifyHeaders({ receipts, include: { height, hash, path, txid, tx } })   // and transaction <txid> is in it
@@ -15,13 +18,14 @@
 //   { pos, header, raw, branch, coinbase, coinbase_branch }: the raw transaction must hash to txid, the raw coinbase
 //   and its branch pin the tree's depth. The answer's own txid is not read: an answer about another transaction fails.)
 //   READ included WITH THE VERDICT:
-//   h.included       true only when h.verdict === 'ok' and the block (and transaction) is on the chain; null if not asked
-//   h.included_demo  true when h.verdict === 'demo' (a valid chain BELOW Core's minimum work, which anyone can mine
-//                    on a cheap difficulty-1 fork, or one whose tip was not compared with a source you trust: shown,
-//                    not a claim about the network's chain) and the checks passed
-//   'ok' needs BOTH Core's minimum work and expect matched (h.identity_checked): without an expect, even the whole
-//   mainnet header chain is 'demo' (since 16.11.2026; give the tip from a source you trust, e.g. an explorer)
-//   h.inclusion      { height, hash, txid } of what was shown, or null (non-null for 'ok' and 'demo' alike)
+//   h.included       true only when h.verdict is 'current' or 'behind' (under 'behind' the block is that many blocks
+//                    deeper in your chain) and the block (and transaction) is on the chain; null if not asked
+//   h.included_demo  true under 'demo' (a valid chain BELOW Core's minimum work, which anyone can mine on a cheap
+//                    difficulty-1 fork), 'tip-unchecked' (no source placed the tip) or 'not-on-your-chain': shown, not a
+//                    claim about your chain, and the checks passed
+//   'current' needs BOTH Core's minimum work and expect naming the tip (h.identity_checked): without an expect, even
+//   the whole mainnet header chain is 'tip-unchecked' (give the tip from a source you trust, e.g. an explorer)
+//   h.inclusion      { height, hash, txid } of what was shown, or null (non-null under every verdict but 'fail')
 //   ASKING ABOUT A TRANSACTION, also check h.inclusion.txid === the txid you asked about (and height / hash): included
 //   says something was shown, inclusion says WHAT. Leave txid and tx out (not null: refused) to ask about the block alone.
 
@@ -42,8 +46,8 @@ export async function loadHeaders(source) {
     /** The header-chain zyncAPP: receipts = [first from genesis, then each run chained to the one before];
      *  expect ('<height>:<hash>') is the tip from a source you trust. `now` defaults to this device's clock.
      *  include ({ height, hash, path, txid?, tx? }): also check that this block (and transaction txid, the one asked
-     *  about, by the /tx answer tx) is on the proven chain. included is true only for verdict 'ok'; included_demo
-     *  for 'demo'; inclusion names what was shown: asking about a transaction, check inclusion.txid is the txid asked
+     *  about, by the /tx answer tx) is on the proven chain. included is true only for verdict 'current' or 'behind';
+     *  included_demo for 'demo', 'tip-unchecked' and 'not-on-your-chain'; inclusion names what was shown: asking about a transaction, check inclusion.txid is the txid asked
      *  about. txid / tx null are refused (leave both out for the block alone). */
     verifyHeaders({ receipts, now, imageHex, vk, pin, expect, include }) {
       const enc = new TextEncoder();

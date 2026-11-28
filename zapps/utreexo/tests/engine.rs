@@ -32,7 +32,8 @@ fn engine_base_100() {
     let (file, vk) = (rd("base100.hze"), rd("base100.vk"));
     let key = EngineKey { bytes: &vk, pin: hex32(BASE_PIN).unwrap() };
     let base = |f: &[u8], id: &str, k: &EngineKey, at: Option<(u32, &str)>, tip: Option<(u32, &str)>| {
-        verify_utreexo_on("mainnet", f, id, k, CORE_ID, NOW, at, tip)
+        let s = |e: Option<(u32, &str)>| e.map(|(h, x)| format!("{h}:{x}"));
+        verify_utreexo_on("mainnet", f, id, k, CORE_ID, NOW, s(at).as_deref(), s(tip).as_deref())
     };
     let r = base(&file, BASE_ID, &key, Some((100, H100)), Some((200, H200)));
     show(&r.checks);
@@ -45,7 +46,7 @@ fn engine_base_100() {
         assert_eq!(r.verdict, Verdict::Fail, "{why}");
         assert!(r.statement.is_none(), "{why}: a FAIL report carries no statement");
     };
-    // another block at 100, another core tip
+    // another block at 100, another core tip (below the minimum work, a block not on your chain is FAIL)
     refused(base(&file, BASE_ID, &key, Some((100, H150)), Some((200, H200))), "another block 100");
     refused(base(&file, BASE_ID, &key, Some((100, H100)), Some((200, H150))), "another core tip");
     // the journal (the file's tail) changed
@@ -79,7 +80,8 @@ fn engine_tip_step_150() {
     let (file, vk) = (rd("step150.hze"), rd("step150.vk"));
     let key = EngineKey { bytes: &vk, pin: hex32(TIP_PIN).unwrap() };
     let tip = |f: &[u8], base: &str, at: Option<(u32, &str)>| {
-        verify_utreexo_tip_on("mainnet", f, TIP_ID, &key, base, CORE_ID, NOW, at, Some((200, H200)))
+        let at = at.map(|(h, x)| format!("{h}:{x}"));
+        verify_utreexo_tip_on("mainnet", f, TIP_ID, &key, base, CORE_ID, NOW, at.as_deref(), Some(&format!("200:{H200}")))
     };
     let r = tip(&file, BASE_ID, Some((150, H150)));
     show(&r.report.checks);

@@ -1,11 +1,72 @@
 # Verifying engine proofs: swiftsync-verify on OpenVM (roadmap 2.4, design, 26.11.2026)
 
 Goal: the released verifiers (swiftsync-verify's CLI, its C ABI, its WASM, and corecheck) accept a proof of the
-engine chain with the same checks and the same verdicts they give a RISC Zero receipt today.
+engine chain with the same checks and the same verdicts they give a RISC Zero receipt today (the verdict set itself
+changed on 28.11.2026: "Verdicts" below).
 
 **Decided (user, 26.11.2026): the new chain is OpenVM only, re-proved from genesis; no RISC Zero proofs in it.** So the
 new verifier checks ENGINE proofs only. The frozen RISC Zero chain stays checkable with the verifier versions already
 released (roadmap 6.4); the new release does not carry RISC Zero's verifier.
+
+## Verdicts (decided 28.11.2026)
+
+A proof alone cannot know it is stale: it shows a valid chain to its own tip, and nothing about the blocks after it.
+Whether that tip is the network's CURRENT tip is a question for a tip source the reader trusts, and every reader already
+takes one (`--expect`, `--bitcoin-cli`, `--mempool` / `--mempool-url`, the headers zAPP). Until 28.11.2026 the verdict
+"OK" hid what that source said (or that none was given). It is replaced by verdicts that state the tip's freshness,
+the same in every reader: swiftsync-verify's CLI, its C ABI and WASM module, `zapps/corecheck`, and every zAPP (assume,
+deposit, headers, hints, liveness, statement, utreexo, zeroconf). One type implements it: `swiftsync_verify::Verdict`,
+`TipClaim`, `judge_tip` (`zapps/common` asks the lookup sources; `zapps/corecheck` judges a core report).
+
+| verdict | exit / C code | line token | WASM `verdict` | meaning |
+|---|---|---|---|---|
+| CURRENT | 0 | `_CURRENT` | `current` | valid from genesis, past the checkpoint and the minimum work, and its tip IS the source's current tip |
+| FAIL | 1 | `_FAIL` | `fail` | a check failed, bad input, a source that failed, or two sources that disagree (unchanged) |
+| DEMO | 2 | `_DEMO` | `demo` | a valid chain from a supplied anchor, or below the minimum work or the checkpoint (unchanged) |
+| BEHIND n | 3 | `_BEHIND` | `behind` (+ `behind`: n) | valid and past the checkpoint, and its tip is in the source's chain, n blocks below the source's tip: a stale proof, which still proves the chain to its own tip |
+| TIP UNCHECKED | 4 | `_TIP_UNCHECKED` | `tip-unchecked` | valid and past the checkpoint, but no source placed its tip (none given, or `--expect` above the proof's tip); the line says how to check it. What "OK" was without a source |
+| NOT ON YOUR CHAIN | 5 | `_NOT_ON_YOUR_CHAIN` | `not-on-your-chain` | valid blocks, but the proof's tip is not in the source's chain (a fork, privately mined blocks, or a source still syncing below it): a failure for anything that depends on the tip |
+
+Only CURRENT exits 0. A script that took exit 0 as "valid" now gets 4 for a valid chain checked against no source:
+give it a source, or accept 3 and 4 as it needs. Under DEMO the tip is still reported (on the DEMO line), and a tip not on
+the source's chain is FAIL, as any failed identity check was before. The C ABI's `SWIFTSYNC_VERIFY_OK` is gone
+(`swiftsync_verify.h`: `_CURRENT` 0 .. `_NOT_ON_YOUR_CHAIN` 5); the WASM modules' `"ok"` is gone.
+
+**What a zAPP's BEHIND means** (each reader says it in its reason): zeroconf, T's inputs are unspent as of the proof's
+tip: spends in the n blocks since are not covered; liveness, "unspent" is as of the proof's tip ("spent" stays true);
+statement, the balances are as of block h, n blocks ago; deposit, the deposit's block is in your chain and n blocks
+deeper than the proof shows; headers, hints, utreexo, assume: the statement is about the proof's chain to its tip, which
+is in yours.
+
+**The tip source grammar** (every reader's `expect` / `expect_tip` string, the C ABI's `expect`, the WASM frames'):
+
+- `<h>:<hash>`: the source's CURRENT tip is block h (what `--expect` says). The proof's tip there: CURRENT; another
+  block at h, or h below the proof's tip: NOT ON YOUR CHAIN; h above the proof's tip: TIP UNCHECKED.
+- `<h>:<hash>@<t>`: the source's block at h is `hash`, and its tip is block t >= h (what a node or explorer lookup
+  gives). The proof's tip there: CURRENT (t = h) or BEHIND t - h; another block there: NOT ON YOUR CHAIN.
+- `@<t>`: the source's chain ends at block t, below the proof's tip: NOT ON YOUR CHAIN.
+
+Anything else is FAIL. Heights are canonical decimal, hashes 64 hex digits (display order, as `getblockhash` prints).
+
+**How each source answers "is the proof's tip in your chain at height h?"**
+
+- `--bitcoin-cli`: `getblockcount` (t), then, when t >= h, `getblockhash h` (and `getblockheader` for the chainwork,
+  compared only when the block is the proof's tip: another block's chainwork says nothing about it).
+- `--mempool` / `--mempool-url`: `/blocks/tip/height` (t), then, when t >= h, `/block-height/<h>`.
+- The headers zAPP: its proven header chain is a source of the same kind (its tip height and its block at h, from the
+  MMR it proves); a caller passes its answer as `<h>:<hash>@<t>`.
+- `--expect h:hash` only says "my current tip is h:hash". **Decision:** a proof at h' < h cannot be placed in the chain
+  from that alone (a tip does not name its ancestors), so it is TIP UNCHECKED, not a guessed "BEHIND, unconfirmed", and
+  the reason names the sources that can answer (`--bitcoin-cli`, `--mempool`) or the form that does
+  (`--expect <h'>:<hash>@<h>`, the caller's own block at h' and tip height). A proof above h is NOT ON YOUR CHAIN.
+  Beside a lookup source, `--expect` must name the lookups' block at the proof's height (else FAIL: the sources disagree).
+
+Several lookup sources must agree on the block at h (and either all reach h or none); BEHIND counts from the highest tip
+any of them gives. Scripts that read the old tokens accept both (check-spine, the headers and utreexo followers,
+check-deployed-verifier); the release gate (`scripts/release_gpu_gate.py`) wants CURRENT for its `--expect` fixtures.
+Tests: `swiftsync-verify/src/lib.rs` `tip_tests`, `tests/engine.rs` `tip_verdicts_on_the_real_proof` (every verdict on the
+real 1..200 proof under a zero-work image, DEMO / FAIL under the real record), `zapps/common` and `zapps/corecheck`
+(`every_verdict_on_a_zero_work_image`), and each zAPP's own.
 
 ## What changes and what does not
 

@@ -2,7 +2,9 @@
 # The hints zAPP's tests, run from this directory (CI: the zapps job runs every zapps/*/test.sh): the library's unit
 # tests, the CLI (cli/), the C ABI alone and beside the core verifier's in one program, and the WASM module (its
 # glue, its raw frame, its sha against the README) on the engine's real hints proof in tests/data/engine (H = 200
-# over the engine chain's core proof of mainnet 1..200: DEMO, below minimum work). Engine proofs only since the cutover
+# over the engine chain's core proof of mainnet 1..200: DEMO, below minimum work, whatever the tip source says; FAIL for a
+# block H or core tip not in the source's chain. The CURRENT / BEHIND / TIP UNCHECKED / NOT ON YOUR CHAIN verdicts of a
+# chain past the minimum work are tests/engine.rs every_verdict). Engine proofs only since the cutover
 # (27.11.2026); no engine image is published yet, so every call gives the hints image id, its key and the core image.
 # the key pin a reader gives with every key (review R1-6 #1: a key is never pinned to itself); here the fixture key's own
 # SHA-256 stands for "your own build's vk.sha256"
@@ -50,17 +52,27 @@ echo "ok   --format: the file's format passes, the other FAILs (exits $fx)"
 grep -q "undo hashes not checked" "$W/out" && grep -q "is one you named, not a published one" "$W/out" \
     || { cat "$W/out"; echo "::error::the DEMO report does not say the undo hashes were not checked and the images are the caller's"; exit 1; }
 echo "ok   no --undo and caller-named images are said (review R3-4 L3, M1)"
-# the chain identity through the other sources (zapp-common, every zAPP CLI's flags). A fake node answers getblockhash
-# 200, and getblockheader with that block's chainwork (difficulty 1: 0x100010001 per block).
+# the chain identity through the other sources (zapp-common, every zAPP CLI's flags). A fake node answers getblockcount
+# ($COUNT, default 200), getblockhash 200, and getblockheader with that block's chainwork (difficulty 1: 0x100010001 per block).
 mknode() { # mknode <file> <hash at 200>
-    printf '#!/bin/sh\ncase "$1 $2" in\n "getblockhash 200") echo %s;;\n "getblockheader %s") echo "{\\"chainwork\\": \\"%064x\\"}";;\nesac\n' \
+    printf '#!/bin/sh\ncase "$1 $2" in\n "getblockcount "*) echo "${COUNT:-200}";;\n "getblockhash 200") echo %s;;\n "getblockheader %s") echo "{\\"chainwork\\": \\"%064x\\"}";;\nesac\n' \
         "$2" "$2" $((201 * 0x100010001)) > "$1"; chmod +x "$1"
 }
 mknode "$W/node" $H200
 mknode "$W/wrong" "$(printf '%064d' 1)"
 want 2 "--bitcoin-cli: a node that names block 200 as the proof does (DEMO)" "$Z" "${K[@]}" --bitcoin-cli "$W/node" $V/proof.hze $V/mainnet-200.hints
-grep -q "your node's block 200 is $H200" "$W/out" || { cat "$W/out"; echo "::error::the node's answer is not named"; exit 1; }
+grep -q "your node's block 200 is $H200" "$W/out" && grep -q "your node's tip is block 200; its block 200 is $H200" "$W/out" \
+    || { cat "$W/out"; echo "::error::the node's answers (block H, the core tip) are not named"; exit 1; }
 want 1 "--bitcoin-cli: a node that names another block 200" "$Z" "${K[@]}" --bitcoin-cli "$W/wrong" $V/proof.hze $V/mainnet-200.hints
+# freshness (28.11.2026): under DEMO a core tip in your chain, however far behind, leaves DEMO; a chain ending below it,
+# a malformed tip source, a node with no tip height are FAIL
+COUNT=207 want 2 "--bitcoin-cli: the node 7 blocks past the core tip (BEHIND under DEMO)" "$Z" "${K[@]}" --bitcoin-cli "$W/node" $V/proof.hze $V/mainnet-200.hints
+grep -q "BEHIND 7" "$W/out" || { cat "$W/out"; echo "::error::the node's tip height is not judged"; exit 1; }
+COUNT=150 want 1 "--bitcoin-cli: the node's chain ends at 150" "$Z" "${K[@]}" --bitcoin-cli "$W/node" $V/proof.hze $V/mainnet-200.hints
+COUNT=soon want 1 "--bitcoin-cli: a node with no tip height" "$Z" "${K[@]}" --bitcoin-cli "$W/node" $V/proof.hze $V/mainnet-200.hints
+want 2 "--expect H:hash@207 (BEHIND under DEMO)" "$Z" "${K[@]}" --expect 200:$H200@207 $V/proof.hze $V/mainnet-200.hints
+want 1 "--expect-tip @199" "$Z" "${K[@]}" --expect 200:$H200 --expect-tip @199 $V/proof.hze $V/mainnet-200.hints
+want 1 "--expect-tip malformed" "$Z" "${K[@]}" --expect 200:$H200 --expect-tip 200 $V/proof.hze $V/mainnet-200.hints
 cargo build --release --manifest-path ./ffi/Cargo.toml
 (cd ffi && cc -O2 -Iinclude test_hints.c "$FT/release/libzapp_hints_ffi.a" -lpthread -ldl -lm -o "$W/htest" && "$W/htest" "$V" $H200 $CORE)
 c_with_core ffi/test_with_core.c ffi/include "$FT/release" zapp_hints_ffi "$W/both"

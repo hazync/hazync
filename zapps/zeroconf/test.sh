@@ -1,7 +1,9 @@
 #!/bin/bash
 # The zeroconf zAPP's tests, run from this directory: the library on the real engine proof (tests/engine.rs), then the
 # CLI on the same proof (the regtest harness: the dev-profile build with the tests-only regtest-test feature), each
-# case with the exit code it must give (0 OK, 2 DEMO, 1 FAIL).
+# case with the exit code it must give (0 CURRENT, 3 BEHIND, 4 TIP UNCHECKED, 5 NOT ON YOUR CHAIN, 2 DEMO, 1 FAIL; the
+# fixture rests on a given anchor, so the CLI's valid answers are DEMO here: a tip source on the chain leaves DEMO, one
+# not on it is FAIL; every verdict on the statement itself is tests/engine.rs every_verdict_on_the_statement).
 # the key pin a reader gives with every key (review R1-6 #1: a key is never pinned to itself); here the fixture key's own
 # SHA-256 stands for "your own build's vk.sha256"
 pin() { sha256sum "$1" | cut -c1-64; }
@@ -27,6 +29,25 @@ want 2 "T, the tip compared (DEMO: a given anchor)"             "${B[@]}" --txid
 want 2 "T, no tip given (DEMO)"                                  "${B[@]}" --txid $TXID
 want 1 "another txid"                                            "${B[@]}" --txid "${TXID/6/7}" --expect $TIP
 want 1 "another tip"                                             "${B[@]}" --txid $TXID --expect "${TIP/d53/d54}"
+want 2 "the tip in your chain, 3 behind (DEMO: a given anchor)"  "${B[@]}" --txid $TXID --expect "$TIP@113"
+want 2 "a tip above the proof's (DEMO; unchecked)"               "${B[@]}" --txid $TXID --expect "111:${TIP#110:}"
+want 1 "a chain that ends below the proof's tip"                 "${B[@]}" --txid $TXID --expect @105
+want 1 "a malformed tip source"                                  "${B[@]}" --txid $TXID --expect 110:xyz
+cat > "$W/node" <<NODE
+#!/bin/sh
+case "\$1" in -regtest) shift;; esac
+case "\$1" in getblockcount) echo "\${COUNT:-110}";; getblockhash) echo "\${HASH:-${TIP#110:}}";;
+  getblockheader) echo '{"chainwork": "00"}';; *) exit 1;; esac
+NODE
+want 1 "your node: the proven tip, another chainwork"            "${B[@]}" --txid $TXID --bitcoin-cli "sh $W/node"
+CW=$(grep -o 'proven chainwork [0-9a-f]\{64\}' "$W/out" | grep -o '[0-9a-f]\{64\}' || true)
+[ -n "$CW" ] || { cat "$W/out"; echo "::error::no proven chainwork named"; exit 1; }
+sed -i "s/\"chainwork\": \"00\"/\"chainwork\": \"$CW\"/" "$W/node"
+want 2 "your node: the proven tip, its chainwork (DEMO: a given anchor)"  "${B[@]}" --txid $TXID --bitcoin-cli "sh $W/node"
+COUNT=113 want 2 "your node: 3 blocks on (DEMO)"                 "${B[@]}" --txid $TXID --bitcoin-cli "sh $W/node"
+HASH=0000000000000000000000000000000000000000000000000000000000000abc want 1 "your node: another block at 110" "${B[@]}" --txid $TXID --bitcoin-cli "sh $W/node"
+COUNT=105 want 1 "your node: its chain ends at 105"              "${B[@]}" --txid $TXID --bitcoin-cli "sh $W/node"
+COUNT=soon want 1 "your node: no tip height"                     "${B[@]}" --txid $TXID --bitcoin-cli "sh $W/node"
 want 1 "another core image"                                      $D/proof.hze --vk $D/vk.bin --vk-sha256 "$(pin $D/vk.bin)" --image $ZC --core-image $ZC --network regtest --anchor $D/anchor_state_109.json --txid $TXID
 want 1 "genesis claimed (no --anchor)"                           $D/proof.hze --vk $D/vk.bin --vk-sha256 "$(pin $D/vk.bin)" --image $ZC --core-image $CORE --network regtest --txid $TXID
 want 1 "another image id"                                        $D/proof.hze --vk $D/vk.bin --vk-sha256 "$(pin $D/vk.bin)" --image $CORE --core-image $CORE --network regtest --anchor $D/anchor_state_109.json --txid $TXID
@@ -40,7 +61,7 @@ WTXID=$(python3 -c "import json;print(json.load(open('$D/T.json'))['wtxid'])")
 want 2 "T with its wtxid (review R2-6 #3)"                       "${B[@]}" --txid $TXID --wtxid $WTXID --expect $TIP
 want 1 "T with another wtxid"                                    "${B[@]}" --txid $TXID --wtxid "${WTXID/a/b}" --expect $TIP
 set +e; "$Z" "${B[@]}" --txid $TXID --expect $TIP --json 2> /dev/null > "$W/j"; set -e
-python3 -c "import json,sys;j=json.load(open('$W/j'));assert j['verdict']=='DEMO' and j['txid']=='$TXID' and j['next_block']==111, j" && { n=$((n+1)); echo "ok   --json: verdict, txid, next block"; }
+python3 -c "import json,sys;j=json.load(open('$W/j'));assert j['verdict']=='DEMO' and j['behind'] is None and j['txid']=='$TXID' and j['next_block']==111, j" && { n=$((n+1)); echo "ok   --json: verdict, txid, next block"; }
 echo "ZAPP_ZEROCONF_CLI: $n cases as expected"
 # the browser module (wasm/README.md): its sha against the README, then its 23 cases on the same proof
 ./wasm/build.sh

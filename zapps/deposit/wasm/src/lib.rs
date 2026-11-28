@@ -76,10 +76,10 @@ fn parse_ask(v: &serde_json::Value) -> Result<(zapp_deposit::DepositAsk, String)
     let mut txid = v["txid"].as_str().and_then(|t| swiftsync_verify::hex32(&t.to_lowercase()))
         .ok_or("ask: txid (the transaction YOU ask about, 64 hex digits) is required")?;
     txid.reverse();
+    // the claim itself is judged by the library (swiftsync_verify::TipClaim's grammar; a malformed one is a FAIL line)
     let expect_tip = match &v["expect"] {
         serde_json::Value::Null => None,
-        x => Some(x.as_str().and_then(|e| e.split_once(':')).and_then(|(h, x)| h.parse::<i64>().ok().map(|h| (h, x.to_string())))
-            .ok_or("ask: expect is height:hash")?),
+        x => Some(x.as_str().ok_or("ask: expect is a string (<height>:<hash>, <height>:<hash>@<tip height> or @<tip height>)")?.trim().to_string()),
     };
     let network = match &v["network"] {
         serde_json::Value::Null => "mainnet".to_string(),
@@ -100,8 +100,10 @@ fn parse_ask(v: &serde_json::Value) -> Result<(zapp_deposit::DepositAsk, String)
 /// the CLI `zapp-deposit` uses. Input frame (little-endian): `[u64 now][u32 n][bundle JSON, as zapp-deposit build
 /// writes it][u32 n][ask JSON]`. The ask is the CALLER's, never the bundle's: `{"txid" (as explorers print it), "vout"?,
 /// "amount"? (sat), "script"? (hex), "op_return"? (hex payload), "min_depth"?, "min_validated_depth"? (default 1: the
-/// deposit's own block fully validated), "allow_pow_only_block"? (needs "min_validated_depth": 0), "expect"? ("height:hash" from a source the page trusts), "max_tip_age"? (s),
-/// "require_identity"? (default true: without "expect" the verdict is at best "demo"), "allow_demo"? (default false),
+/// deposit's own block fully validated), "allow_pow_only_block"? (needs "min_validated_depth": 0), "expect"? (the tip from a source the page trusts, in
+/// swiftsync_verify::TipClaim's grammar: "height:hash" the current tip, "height:hash@tip height", "@tip height"),
+/// "max_tip_age"? (s), "require_identity"? (default true: without "expect" the deposit is not accepted), "allow_demo"?
+/// (default false),
 /// "network"?}`. Any other key is refused (a FAIL verdict naming it), as the CLI refuses an unknown flag; so is a key
 /// given as null (NaN and Infinity become null in JSON): leave a key out for its default. The bundle is refused when it has a field its format does not name.
 /// Then (engine proofs only since 27.11.2026; no engine image is published yet) `[u32 n][core image id hex][u32 n][its
@@ -113,10 +115,12 @@ fn parse_ask(v: &serde_json::Value) -> Result<(zapp_deposit::DepositAsk, String)
 /// that passes a `now` of its own choosing sets what "max_tip_age" and the receipts' time checks are measured against,
 /// and is trusted for it as for "expect".
 ///
-/// Output: `accepted`, THE ONE FIELD TO GATE ON: true only when the verdict is "ok" (every check passed, the tip proof
-/// has Core's minimum chain work) and the tip was compared with "expect" (or the page set "require_identity": false).
-/// Beside it `verdict` ("ok", "demo", "fail"), `identity_checked`, `checks`, and `statement`: null unless the verdict
-/// is "ok", or "demo" with "allow_demo" (a DEMO chain is cheap to forge: a difficulty-1 fork shows the same checks),
+/// Output: `accepted`, THE ONE FIELD TO GATE ON: true only when every check passed, the tip proof has Core's minimum
+/// chain work, and the verdict is "current" or "behind" (the deposit's block is in the source's chain, under "behind"
+/// that many blocks deeper), or "tip-unchecked" when the page set "require_identity": false. Beside it `verdict`
+/// ("current", "behind" with `behind` the block count, "tip-unchecked", "not-on-your-chain", "demo", "fail";
+/// engine/VERIFIER.md "Verdicts"), `identity_checked`, `checks`, and `statement`: null unless the deposit is
+/// accepted, or with "allow_demo" under any other verdict but "fail" (a DEMO chain is cheap to forge: a difficulty-1 fork shows the same checks),
 /// with the block, the output checked, the tip, `validated_through` (the core tip), `confirmations`,
 /// `validated_confirmations` and `block_fully_validated`.
 #[no_mangle]
@@ -153,7 +157,8 @@ pub extern "C" fn verify_deposit(ptr: *const u8, len: usize) -> *const u8 {
     let hkey = hk.map(|(bytes, pin)| swiftsync_verify::EngineKey { bytes, pin });
     let rep = zapp_deposit::verify_deposit(&b, &ask, &network, image, &himage, hkey.as_ref(), now);
     ret(serde_json::json!({
-        "verdict": match rep.verdict { Verdict::Ok => "ok", Verdict::Demo => "demo", Verdict::Fail => "fail" },
+        "verdict": rep.verdict.json(),
+        "behind": rep.verdict.behind(),
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
         "accepted": rep.accepted,
         "identity_checked": rep.identity_checked,

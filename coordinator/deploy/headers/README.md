@@ -30,7 +30,7 @@ Do not let the run grow unbounded: prove a fresh base on a GPU (`run_headers_pod
 `--set-base` as the run grows. How far a run can grow before 24G is not enough has not been measured.
 
 A run is published only after `zapp-headers --expect <tip>:<the node's hash>` (the header-chain zAPP's CLI, zapps/headers) prints
-`SWIFTSYNC_VERIFY_OK` over base + run. It proves only with the published ELF (`0401a2d7`, image `de54b94f`, the MMR image of v0.27.0).
+`SWIFTSYNC_VERIFY_CURRENT` (before 28.11.2026: `SWIFTSYNC_VERIFY_OK`) over base + run. It proves only with the published ELF (`0401a2d7`, image `de54b94f`, the MMR image of v0.27.0).
 
 ## Block inclusion (the MMR)
 

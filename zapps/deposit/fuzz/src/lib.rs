@@ -76,7 +76,7 @@ pub fn refs() -> &'static Refs {
             pow(seg_txid),
             pow(seg_cbid),
             DepositAsk { vout: Some(0), amount: Some(1_000_000_000), script: unhex(HAL_SPK), ..base(t170) },
-            DepositAsk { expect_tip: Some((4031, "00000000f037ad09d0b05ee66b8c1da83030abaf909d2b1bf519c3c7d2cd3fdf".into())),
+            DepositAsk { expect_tip: Some("4031:00000000f037ad09d0b05ee66b8c1da83030abaf909d2b1bf519c3c7d2cd3fdf".into()),
                          require_identity: true, ..base(t170) },   // allow_demo: a 4,032-header chain is DEMO
         ];
         let bundles = vec![
@@ -128,7 +128,8 @@ fn run(data: &[u8]) -> Option<bool> {
     let hk = swiftsync_verify::EngineKey { bytes: HDR_VK, pin: sha2::Sha256::digest(HDR_VK).into() };
     let rep = zapp_deposit::verify_deposit(&b, &r.asks[n as usize], "mainnet", img, HDR_ID.trim(), Some(&hk), NOW);
     assert!(rep.statement.is_none() || rep.verdict != Verdict::Fail, "a statement with a FAIL verdict");
-    assert!(!rep.accepted || rep.verdict == Verdict::Ok, "accepted without an OK verdict");
+    assert!(!rep.accepted || matches!(rep.verdict, Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked),
+            "accepted without a CURRENT, BEHIND or TIP UNCHECKED verdict");
     if rep.statement.is_some() || rep.accepted {
         // compare what was parsed (defaults filled; an unknown field is refused by the parse), with the receipts as placeholders again
         let got = lower(&placeholders(&b));

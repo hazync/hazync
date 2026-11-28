@@ -26,8 +26,16 @@ r = v.verify({ ...base, expect: TIP });
 check('verify with an expected tip (the facts path, no facts)', r.verdict !== 'fail', `${r.verdict} ${r.error ?? ''}`);
 r = v.verify({ ...base, expect: '200:' + '00'.repeat(32) });
 // the refusal must be the tip comparison itself, not a frame error (the old wasm also gave 'fail', for the wrong reason)
-check('a wrong expected tip is refused, by the tip check', r.verdict === 'fail' && r.facts?.some((f) => !f.ok && /not the proof's tip/.test(f.what)),
-  `${r.verdict} ${JSON.stringify(r.facts ?? r.error)}`);
+check('a wrong expected tip is refused, by the tip check', r.verdict === 'fail' && r.checks?.some((c) => !c.ok && /^NOT ON YOUR CHAIN/.test(c.what)),
+  `${r.verdict} ${JSON.stringify(r.checks ?? r.error)}`);
+// the tip sources' grammar (28.11.2026): under DEMO (low work) a tip in the source's chain leaves demo, a chain that ends
+// below it and a malformed source are fail; the verdict names are the new set, never 'ok'
+for (const [name, e, want] of [['your tip, 12 blocks on', TIP + '@212', 'demo'], ['a chain ending at 199', '@199', 'fail'], ['a malformed source', '200:abc', 'fail']]) {
+  r = v.verify({ ...base, expect: e });
+  check(`verify, expect ${name}`, r.verdict === want, `${r.verdict} ${JSON.stringify((r.checks ?? []).filter((c) => !c.ok))}`);
+}
+r = v.verify(base);
+check('verify with no source: demo, never ok', r.verdict === 'demo' && r.behind === null, `${r.verdict} ${r.behind}`);
 const bent = { ...fact, script_pubkey: fact.script_pubkey.replace(/.$/, (c) => (c === '0' ? '1' : '0')) };
 r = v.verifyFacts({ ...base, facts: { tries: [bent] } });
 // on a DEMO chain a fact that HOLDS also reports ok:false, so assert it does not hold

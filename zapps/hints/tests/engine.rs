@@ -1,7 +1,7 @@
 //! The hints zAPP's ENGINE proof in its verifier (engine/VERIFIER.md): keys-z-hints's proof for H = 200 over keys-ch's
 //! core proof of mainnet 1..200 (engine/results/zapp_hints; `hzengine wasm-inputs` wrote the file, key and pin), with
 //! the hints and undo-hash files the host derived; then the refusals.
-use swiftsync_verify::{hex32, EngineKey, Verdict};
+use swiftsync_verify::{hex32, EngineKey, Image, TipStatus, Verdict};
 use zapp_hints::*;
 
 const D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/engine");
@@ -25,7 +25,8 @@ fn engine_hints_200() {
     let (hints, undo) = (rd("mainnet-200.hints"), rd("mainnet-200.undo"));
     let key = EngineKey { bytes: &vk, pin: hex32(&txt("vk.sha256")).unwrap() };
     let run = |f: &[u8], h: &[u8], u: Option<&[u8]>, id: &str, k: Option<&EngineKey>, core: &str, at: Option<(u32, &str)>| {
-        verify_hints(f, h, u, id, k.unwrap(), core, &HintsAsk::default(), NOW, at, None)
+        let at = at.map(|(h, x)| format!("{h}:{x}"));
+        verify_hints(f, h, u, id, k.unwrap(), core, &HintsAsk::default(), NOW, at.as_deref(), None)
     };
     let r = run(&file, &hints, Some(&undo), &id, Some(&key), CORE_ID, Some((200, H200)));
     for (ok, s) in &r.checks {
@@ -43,7 +44,7 @@ fn engine_hints_200() {
     let mut u2 = undo.clone();
     u2[0] ^= 1;
     refused(run(&file, &hints, Some(&u2), &id, Some(&key), CORE_ID, None), "an undo file that is not the proven one");
-    // the chain: another block 200
+    // the chain: another block 200 (below the minimum work, a block not on your chain is FAIL)
     refused(run(&file, &hints, None, &id, Some(&key), CORE_ID, Some((200, NOT_H200))), "another block 200");
     // the proof: a journal bit, a proof byte, another image id, a pin that is not the key's, another core image
     let mut j = file.clone();
@@ -69,7 +70,7 @@ fn engine_hints_review_r3() {
     let (file, vk, id) = (rd("proof.hze"), rd("vk.bin"), txt("image_id"));
     let (hints, undo) = (rd("mainnet-200.hints"), rd("mainnet-200.undo"));
     let key = EngineKey { bytes: &vk, pin: hex32(&txt("vk.sha256")).unwrap() };
-    let go = |ask: &HintsAsk, u: Option<&[u8]>| verify_hints(&file, &hints, u, &id, &key, CORE_ID, ask, NOW, Some((200, H200)), None);
+    let go = |ask: &HintsAsk, u: Option<&[u8]>| verify_hints(&file, &hints, u, &id, &key, CORE_ID, ask, NOW, Some(&format!("200:{H200}")), None);
     let base = go(&HintsAsk::default(), Some(&undo));
     assert_eq!(base.verdict, Verdict::Demo);
     let fmt = base.statement.as_ref().unwrap().format;
@@ -94,4 +95,58 @@ fn engine_hints_review_r3() {
     // the parsers the CLI and wasm use
     assert_eq!((parse_format("bip"), parse_format("crate"), parse_format("2"), parse_format("x")),
                (Some(libzync::hints::FORMAT_BIP), Some(libzync::hints::FORMAT_CRATE), Some(libzync::hints::FORMAT_CRATE), None));
+}
+
+/// The verdicts (28.11.2026, engine/VERIFIER.md "Verdicts") on the real proof's statement (H = T = 200), judged under the
+/// mainnet record with no minimum work and no checkpoint, re-pointed at the core image: no real proof is past the minimum
+/// work, so this is how CURRENT, BEHIND, TIP UNCHECKED and NOT ON YOUR CHAIN are reached; T > H by moving the statement's
+/// core tip. Each with a control that must not reach it.
+#[test]
+fn every_verdict() {
+    let (file, vk, id) = (rd("proof.hze"), rd("vk.bin"), txt("image_id"));
+    let hints = rd("mainnet-200.hints");
+    let key = EngineKey { bytes: &vk, pin: hex32(&txt("vk.sha256")).unwrap() };
+    let real = verify_hints(&file, &hints, None, &id, &key, CORE_ID, &HintsAsk::default(), NOW, None, None);
+    let z0 = real.statement.clone().expect("a DEMO report carries the statement");
+    let m = Image::by_network("mainnet").unwrap();
+    let zero: &'static Image = Box::leak(Box::new(Image {
+        network: m.network, method_id_hex: CORE_ID, profile: m.profile, genesis_hash_hex: m.genesis_hash_hex,
+        genesis_time: m.genesis_time, genesis_bits: m.genesis_bits, genesis_work: m.genesis_work,
+        min_work_hex: "0000000000000000000000000000000000000000000000000000000000000000", genesis_anchor_hex: m.genesis_anchor_hex,
+        checkpoint_height: 0, lineage: &[], engine_key: None,
+    }));
+    let judge = |z: &HintsStatement, fmt: bool, at: Option<String>, tip: Option<String>| {
+        let mut r = HintsReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked };
+        judge_chain(&mut r, z, zero, NOW, fmt, at.as_deref(), tip.as_deref());
+        (r.verdict, r)
+    };
+    let s = |x: &str| Some(x.to_string());
+    let (h, w) = (format!("200:{H200}"), format!("200:{NOT_H200}"));
+    // T = H: --expect alone is the tip claim
+    assert_eq!(judge(&z0, true, None, None).0, Verdict::TipUnchecked);
+    let (v, r) = judge(&z0, true, s(&h), None);
+    assert!(v == Verdict::Current && r.identity_checked, "{:?}", r.checks);
+    assert_eq!(judge(&z0, true, s(&format!("{h}@207")), None).0, Verdict::Behind(7));
+    assert_eq!(judge(&z0, true, s(&w), None).0, Verdict::NotOnYourChain);
+    assert_eq!(judge(&z0, true, None, s("@199")).0, Verdict::NotOnYourChain);
+    assert_eq!(judge(&z0, true, s(&h), s(&w)).0, Verdict::NotOnYourChain, "a wrong tip given is judged also when T = H");
+    assert_eq!(judge(&z0, true, s(&h), s("xyz")).0, Verdict::Fail, "a malformed tip source");
+    // the format not compared, or a failed check: DEMO, FAIL, whatever the tip
+    assert_eq!(judge(&z0, false, s(&h), None).0, Verdict::Demo);
+    assert_eq!(judge(&z0, false, s(&w), None).0, Verdict::Fail);
+    let mut late = z0.clone();
+    late.max_time = (NOW + 3 * 3600) as u32;
+    assert_eq!(judge(&late, true, s(&h), None).0, Verdict::Fail);
+    // T > H: the tip from its own source; block H must be placed too
+    let mut t = z0.clone();
+    t.core_height = 205;
+    t.tip_hash = [0x22; 32];
+    let th: String = t.tip_hash.iter().rev().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(judge(&t, true, s(&h), None).0, Verdict::TipUnchecked, "block H placed, the tip not");
+    assert_eq!(judge(&t, true, s(&h), s(&format!("205:{th}"))).0, Verdict::Current);
+    assert_eq!(judge(&t, true, s(&h), s(&format!("205:{th}@230"))).0, Verdict::Behind(25));
+    assert_eq!(judge(&t, true, None, s(&format!("205:{th}"))).0, Verdict::TipUnchecked, "the tip placed, block H not");
+    assert_eq!(judge(&t, true, s(&w), s(&format!("205:{th}"))).0, Verdict::NotOnYourChain, "another block H");
+    assert_eq!(judge(&t, true, s(&format!("201:{H200}")), s(&format!("205:{th}"))).0, Verdict::Fail, "block H named at another height");
+    assert_eq!(judge(&t, true, s(&h), s(&h)).0, Verdict::NotOnYourChain, "block H named as the tip: a tip below T");
 }

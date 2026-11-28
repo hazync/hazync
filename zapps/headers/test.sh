@@ -14,30 +14,49 @@ cargo test --release --manifest-path ./Cargo.toml
 wasm_crate_test ./wasm
 cargo build --release --manifest-path ./cli/Cargo.toml --bin zapp-headers
 bash test_headers_verify.sh "$T/release/zapp-headers"
-# the chain identity through the other sources (zapp-common, every zAPP CLI's flags): a node that names block 4,031 as
-# the proof does (DEMO: valid, below minimum work), one that gives no chainwork, one that names another block (FAIL)
+# the chain identity through the other sources (zapp-common, every zAPP CLI's flags): a node whose tip is block 4,031 as
+# the proof's (DEMO: valid, below minimum work), one 9 blocks on (DEMO), one that gives no chainwork, one that names
+# another block, one whose chain ends below (FAIL: under DEMO a tip not on your chain is FAIL)
 D=tests/data/engine4031; K=(--image "$(cat "$D/image_id")" --vk "$D/vk.bin" --vk-sha256 "$(pin "$D/vk.bin")")
 TIP=00000000f037ad09d0b05ee66b8c1da83030abaf909d2b1bf519c3c7d2cd3fdf
 # (block 4,031's chainwork: 4,032 blocks of difficulty 1, 0x100010001 each)
-printf '#!/bin/sh\ncase "$1" in getblockhash) echo %s;; getblockheader) echo '"'"'{"chainwork": "%064x"}'"'"';; esac\n' $TIP $((4032 * 0x100010001)) > "$T/node"; chmod +x "$T/node"
-printf '#!/bin/sh\n[ "$1" = getblockhash ] && echo %s\nexit 0\n' $TIP > "$T/nowork"; chmod +x "$T/nowork"
-printf '#!/bin/sh\necho %064d\n' 1 > "$T/badnode"; chmod +x "$T/badnode"
-set +e; "$T/release/zapp-headers" "${K[@]}" --bitcoin-cli "$T/node" $D/proof.hze > "$T/id.out"; e=$?; set -e
-[ $e = 2 ] && grep -q "your node's block 4031 is" "$T/id.out" || { cat "$T/id.out"; echo "::error::--bitcoin-cli, an agreeing node: exit $e, want 2"; exit 1; }
-set +e; "$T/release/zapp-headers" "${K[@]}" --bitcoin-cli "$T/nowork" $D/proof.hze > "$T/id.out"; e=$?; set -e
-[ $e = 1 ] || { cat "$T/id.out"; echo "::error::--bitcoin-cli, a node that gives no chainwork: exit $e, want 1"; exit 1; }
-set +e; "$T/release/zapp-headers" "${K[@]}" --bitcoin-cli "$T/badnode" $D/proof.hze > "$T/id.out"; e=$?; set -e
-[ $e = 1 ] || { cat "$T/id.out"; echo "::error::--bitcoin-cli, a node naming another block: exit $e, want 1"; exit 1; }
-# the whole chain 0..975,278 (tests/data/engine975278, proved 27.11.2026): above Core's minimum work, so OK with the
-# tip from an identity source; another tip hash FAIL
+printf '#!/bin/sh
+case "$1" in getblockcount) echo ${COUNT:-4031};; getblockhash) echo ${HASH:-%s};; getblockheader) echo '"'"'{"chainwork": "%064x"}'"'"';; esac
+' $TIP $((4032 * 0x100010001)) > "$T/node"; chmod +x "$T/node"
+printf '#!/bin/sh
+case "$1" in getblockcount) echo 4031;; getblockhash) echo %s;; esac
+exit 0
+' $TIP > "$T/nowork"; chmod +x "$T/nowork"
+hid() { # hid <exit> <what> <env...> -- <args...>: zapp-headers with env set, its exit code checked
+    local w=$1 what=$2 e; shift 2; local ev=(); while [ "$1" != -- ]; do ev+=("$1"); shift; done; shift
+    set +e; env "${ev[@]}" "$T/release/zapp-headers" "$@" > "$T/id.out"; e=$?; set -e
+    [ "$e" = "$w" ] || { cat "$T/id.out"; echo "::error::$what: exit $e, want $w"; exit 1; }
+    echo "ok   $what (exit $e)"
+}
+hid 2 "--bitcoin-cli, an agreeing node (DEMO)" X=1 -- "${K[@]}" --bitcoin-cli "$T/node" $D/proof.hze
+grep -q "your node's tip is block 4031; its block 4031 is $TIP" "$T/id.out" || { cat "$T/id.out"; echo "::error::the node's line"; exit 1; }
+hid 2 "--bitcoin-cli, a node 9 blocks on (DEMO)" COUNT=4040 -- "${K[@]}" --bitcoin-cli "$T/node" $D/proof.hze
+hid 1 "--bitcoin-cli, a node that gives no chainwork" X=1 -- "${K[@]}" --bitcoin-cli "$T/nowork" $D/proof.hze
+hid 1 "--bitcoin-cli, a node naming another block" "HASH=$(printf '%064d' 1)" -- "${K[@]}" --bitcoin-cli "$T/node" $D/proof.hze
+hid 1 "--bitcoin-cli, a node whose chain ends at 4,000" COUNT=4000 -- "${K[@]}" --bitcoin-cli "$T/node" $D/proof.hze
+hid 1 "--bitcoin-cli, a node with no tip height" COUNT=soon -- "${K[@]}" --bitcoin-cli "$T/node" $D/proof.hze
+# the whole chain 0..975,278 (tests/data/engine975278, proved 27.11.2026): above Core's minimum work, so every verdict
+# (engine/VERIFIER.md "Verdicts"): CURRENT with the tip from a source, BEHIND, TIP UNCHECKED, NOT ON YOUR CHAIN; a
+# malformed source FAIL. A follower reads "SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to <h> <hash> ".
 D=tests/data/engine975278; K=(--image "$(cat "$D/image_id")" --vk "$D/vk.bin" --vk-sha256 "$(pin "$D/vk.bin")")
 TIP=00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3
-set +e; "$T/release/zapp-headers" "${K[@]}" --expect 975278:$TIP $D/proof.hze > "$T/id.out"; e=$?; set -e
-[ $e = 0 ] && grep -q "SWIFTSYNC_VERIFY_OK: header chain from genesis to 975278 $TIP" "$T/id.out" \
+hid 0 "the whole chain, its tip your current tip: CURRENT" X=1 -- "${K[@]}" --expect 975278:$TIP $D/proof.hze
+grep -q "SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to 975278 $TIP " "$T/id.out" \
   && grep -q "MMR root bb22154abf3cf886ebcb512fc0901401fb9ae8362b9f40e6c7b09711a8ceb29a" "$T/id.out" \
-  || { cat "$T/id.out"; echo "::error::the whole chain with its tip: exit $e, want 0 (OK, RISC Zero's MMR root)"; exit 1; }
-set +e; "$T/release/zapp-headers" "${K[@]}" --expect 975278:${TIP%3}4 $D/proof.hze > "$T/id.out"; e=$?; set -e
-[ $e = 1 ] || { cat "$T/id.out"; echo "::error::the whole chain, another tip hash: exit $e, want 1"; exit 1; }
+  || { cat "$T/id.out"; echo "::error::the whole chain with its tip: not CURRENT with RISC Zero's MMR root"; exit 1; }
+hid 3 "the whole chain, 12 blocks behind your tip: BEHIND" X=1 -- "${K[@]}" --expect 975278:$TIP@975290 $D/proof.hze
+grep -q "SWIFTSYNC_VERIFY_BEHIND: header chain from genesis to 975278 $TIP .*12 block(s) further on" "$T/id.out" || { cat "$T/id.out"; echo "::error::BEHIND's line"; exit 1; }
+hid 4 "the whole chain, no source: TIP UNCHECKED" X=1 -- "${K[@]}" $D/proof.hze
+grep -q "SWIFTSYNC_VERIFY_TIP_UNCHECKED: header chain from genesis to 975278 $TIP " "$T/id.out" || { cat "$T/id.out"; echo "::error::TIP UNCHECKED's line"; exit 1; }
+hid 4 "the whole chain, your tip above it (--expect alone cannot place it): TIP UNCHECKED" X=1 -- "${K[@]}" --expect 975279:$TIP $D/proof.hze
+hid 5 "the whole chain, another tip hash: NOT ON YOUR CHAIN" X=1 -- "${K[@]}" --expect 975278:${TIP%3}4 $D/proof.hze
+hid 5 "the whole chain, your chain ends at 975,000: NOT ON YOUR CHAIN" X=1 -- "${K[@]}" --expect @975000 $D/proof.hze
+hid 1 "the whole chain, a malformed source: FAIL" X=1 -- "${K[@]}" --expect 975278:$TIP@975000 $D/proof.hze
 ./wasm/build.sh
 wasm_sha_is_the_readmes wasm/target/wasm32-unknown-unknown/release/zapp_headers_wasm.wasm wasm/README.md
 node wasm/test-headers.mjs

@@ -45,7 +45,7 @@ its record). It does not exist yet, so all of them refuse: that is the intended 
 | hazync-engine-x86_64-windows-cuda.zip | engine-windows.yml artifact | PENDING: a release step fetching it for the release commit; 2.9 (a real Windows prove) |
 | hazync-verify-x86_64-linux-gnu, .wasm, .js | release.sh step 3, package-release.sh | as before (engine verifier) |
 | hazync-zapp-<8>-x86_64-linux-gnu | build-linux-verifier.sh with the zAPP crate | built (dry run below) |
-| hazync-zapp-<8>.wasm / .js | each wasm/build.sh | zeroconf's module added 28.11.2026; the current pins (after review round 3's reader fixes, 4d71f3e9 / 57172e98): core 806c9531, hints 83aa3dce, headers 6eb5f99f, utreexo 8c4d818b, assume b5c04bbe, deposit 3c1f468d, liveness 15684135, statement 6b912526, zeroconf 174bf4fc (laptop builds; second-machine check pending); the dry run below is a dated record of the round 2 pins |
+| hazync-zapp-<8>.wasm / .js | each wasm/build.sh | zeroconf's module added 28.11.2026; the current pins (after the verdicts of 28.11.2026, 13206a7e: CURRENT / BEHIND n / TIP UNCHECKED / NOT ON YOUR CHAIN replace OK): core ed29ea19, hints 53a2ef46, headers 76a73e1b, utreexo 4b0fe466, assume d8c157f0, deposit 77a49dfe, liveness 844f86f2, statement 0e08e549, zeroconf fd6b8986 (laptop builds, 28.11.2026; second-machine check pending); before them, after review round 3's reader fixes (4d71f3e9 / 57172e98): core 806c9531, hints 83aa3dce, headers 6eb5f99f, utreexo 8c4d818b, assume b5c04bbe, deposit 3c1f468d, liveness 15684135, statement 6b912526, zeroconf 174bf4fc; the dry run below is a dated record of the round 2 pins |
 | hazync-keys-<7>.tar.gz | reproduce/engine-ids.sh EXPORT_KEYS=1 + scripts/pack-keys.sh (package-release.sh runs both) | written (zeroconf measured below); PENDING the records: the set of published images is the freeze's (reproduce/engine-release.tsv) |
 | worker, coordinator, run-workers | package-release.sh | PENDING 3.2 (engine-aware board) |
 | sign: hazync-verify-aarch64 | release-sign.yml build-aarch64-verifier | PENDING: that job still checks the RISC Zero id (marked in the workflow) |
@@ -153,7 +153,10 @@ Byte-identical (cmp), the same HZENGINE_BUILD; GLIBC_2.34 at most; the same libr
 than the sm_61..120 build (282,283,288 B). scripts/gpu_code_archs.py: every one of the 11 GPU modules holds an sm_90
 image beside the other seven; PTX compute_90 in modules 3 and 10 (compute_89 in the earlier build). Its atomics check
 cannot read module 10 (4,248 B: "a cubin with no .nv.info section") and exits 1; the earlier build's module 10 gives
-the same, so it is not new with sm_90 and is still open. Not yet run on an H100.
+the same, so it is not new with sm_90. **Fixed 28.11.2026 (ceefd83d):** module 10's images have no executable section
+(symbol tables, a call graph, relocation actions only: no kernel), and the check now accepts exactly that case; a
+cubin with code but no .nv.info still fails (control: 18 info sections hidden in a real module, refused). On the
+sm_61..120 binary the check now passes: no system-scope atomics in 79 images / PTX entries. Not yet run on an H100.
 
 The Windows build picks the new default up at its next request (engine/ci/windows-build.request); no CI run was
 started for this change.

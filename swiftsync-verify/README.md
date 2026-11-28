@@ -25,9 +25,16 @@ genesis, below Core's minimum chainwork and the pinned checkpoint).
 
 | verdict | exit | meaning |
 |---|---|---|
-| `SWIFTSYNC_VERIFY_OK` | 0 | a genesis-anchored proof with enough work: the chain printed, and every fact given, hold |
-| `SWIFTSYNC_VERIFY_DEMO` | 2 | every check passed, but from a state given with `--anchor`, below the minimum work or the checkpoint, or facts without the tip compared with the network |
-| `SWIFTSYNC_VERIFY_FAIL` | 1 | anything else, including unreadable input |
+| `SWIFTSYNC_VERIFY_CURRENT` | 0 | a genesis-anchored proof with enough work, and its tip is your source's current tip: the chain printed, and every fact given, hold |
+| `SWIFTSYNC_VERIFY_FAIL` | 1 | anything else, including unreadable input, a source that failed and two sources that disagree |
+| `SWIFTSYNC_VERIFY_DEMO` | 2 | every check passed, but from a state given with `--anchor`, or below the minimum work or the checkpoint |
+| `SWIFTSYNC_VERIFY_BEHIND` | 3 | as CURRENT, but your source's chain is n blocks further on (the line says n): a stale proof, true to its own tip; a fact about the tip (an unspent coin, a balance) is as of that block |
+| `SWIFTSYNC_VERIFY_TIP_UNCHECKED` | 4 | as CURRENT, but no source placed the tip (none given, or `--expect` above it): the line says how to check it |
+| `SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN` | 5 | valid blocks, but the tip is not in your source's chain (a fork, privately mined blocks, a source still syncing) |
+
+These replace `SWIFTSYNC_VERIFY_OK` (28.11.2026; engine/VERIFIER.md "Verdicts" has the table every reader shares and
+the tip-source grammar). `--expect <h>:<hash>` is your CURRENT tip; `--expect <h>:<hash>@<tip height>` a lower block of
+your chain and your tip's height; `--bitcoin-cli` and `--mempool` ask for both themselves.
 
 **The image and its key.** No engine image is published yet: the records go in at the Stage 4 freeze. Until then every
 call gives `--image <hex>` (the image id, SHA-256(exe || vm)) and `--vk <key file> --vk-sha256 <the key file's pin>` (its verifying key). OpenVM's
@@ -44,8 +51,9 @@ and its key". A reader rebuilds the image and takes the key from that build.
 2. the profile the image commits (scripts checked, network, coin log, trie, live-coin hash, node format 2);
 3. `anchor_id` is the network's genesis state (or the `--anchor` state, giving at most DEMO), and the lineage;
 4. the block forest has one leaf per block; `time-too-new` on this machine's clock;
-5. chain identity, with `--expect <h>:<hash>`, `--mempool` or `--bitcoin-cli "<command>"`: the proven tip is the
-   network's block at that height. Without one the tip and work are printed and the verdict line says so.
+5. chain identity and freshness, with `--expect <h>:<hash>[@<tip height>]`, `--mempool` or `--bitcoin-cli "<command>"`:
+   where the proven tip stands in your source's chain (CURRENT, BEHIND n, NOT ON YOUR CHAIN). Without one the tip and
+   work are printed and the verdict is TIP UNCHECKED.
 
 **Trie facts.** `zync-path trie coin|balance|history <state_<h>.trie> <scriptPubKey hex> [<txid> <vout>]` writes one
 from a prover run's trie snapshot; `zync-serve` serves them at `/trie/coin/<spk>/<txid>/<vout>`, `/trie/balance/<spk>`

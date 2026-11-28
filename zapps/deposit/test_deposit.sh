@@ -3,8 +3,9 @@
 # `zapp-deposit build` builds bundles for block 170's Satoshi-to-Hal transaction against the engine chain's proof of
 # mainnet 1..200 (swiftsync-verify/vectors), alone and bound to the engine's header chain 0..4,031
 # (zapps/headers/tests/data/engine4031) and to the WHOLE header chain 0..975,278 (engine975278); `zapp-deposit` checks
-# them with the caller's expectations. Bound to the whole chain (above Core's minimum work) the verdict is OK (exit 0);
-# otherwise at best DEMO (exit 2). No engine image is published yet: every call gives the image ids and keys. Usage: test_deposit.sh
+# them with the caller's expectations. Bound to the whole chain (above Core's minimum work) the verdict is the tip's
+# (engine/VERIFIER.md "Verdicts"): CURRENT 0, BEHIND 3, TIP UNCHECKED 4, NOT ON YOUR CHAIN 5; otherwise at best DEMO
+# (exit 2; under DEMO a tip source not on the chain is FAIL). No engine image is published yet: every call gives the image ids and keys. Usage: test_deposit.sh
 # [<zapp-deposit>] (default: cli/target/release). Prints every verdict line and exit code.
 # the key pin a reader gives with every key (review R1-6 #1: a key is never pinned to itself); here the fixture key's own
 # SHA-256 stands for "your own build's vk.sha256"
@@ -44,6 +45,9 @@ run 1 $V --txid $T --vout 0 --amount 999999999 $W/core.json
 run 1 $V --txid $T --vout 1 --script 76a914 $W/core.json
 run 1 $V --txid $T --vout 9 $W/core.json
 run 1 $V --txid $T --expect 199:${TIP#*:} $W/core.json
+run 2 $V $HK --txid $T --min-depth 6 --expect $TIP@4040 $W/tip.json
+run 1 $V $HK --txid $T --min-depth 6 --expect @4000 $W/tip.json
+run 1 $V $HK --txid $T --min-depth 6 --expect 4031 $W/tip.json
 run 1 $V $HK --txid $T --max-tip-age 60 $W/tip.json
 # the image ids and keys (no engine image is published yet)
 run 1 $Z --txid $T --allow-demo --no-require-identity $W/core.json
@@ -57,28 +61,37 @@ run 1 $V --txid $T --network signet $W/core.json
 run 1 $V $W/core.json
 run 1 $V --txid $T /nonexistent.json
 # the chain identity through the other sources (zapp-common, every zAPP CLI's flags): a node that names the header tip
-# as the bundle does (DEMO: below minimum work), one that names another block, gives no chainwork or another (FAIL)
-printf '#!/bin/sh\ncase "$1" in getblockhash) echo %s;; getblockheader) echo '"'"'{"chainwork": "%064x"}'"'"';; esac\n' "${TIP#*:}" $((4032 * 0x100010001)) > $W/node; chmod +x $W/node
-printf '#!/bin/sh\n[ "$1" = getblockhash ] && echo %s\nexit 0\n' "${TIP#*:}" > $W/nowork; chmod +x $W/nowork
-printf '#!/bin/sh\ncase "$1" in getblockhash) echo %s;; getblockheader) echo '"'"'{"chainwork": "00ff"}'"'"';; esac\n' "${TIP#*:}" > $W/otherwork; chmod +x $W/otherwork
-printf '#!/bin/sh\necho %064d\n' 1 > $W/badnode; chmod +x $W/badnode
+# as the bundle does (DEMO: below minimum work), one 9 blocks on (DEMO), one that names another block, gives no
+# chainwork or another, or whose chain ends below the tip (FAIL)
+printf '#!/bin/sh\ncase "$1" in getblockcount) echo ${COUNT:-4031};; getblockhash) echo %s;; getblockheader) echo '"'"'{"chainwork": "%064x"}'"'"';; esac\n' "${TIP#*:}" $((4032 * 0x100010001)) > $W/node; chmod +x $W/node
+printf '#!/bin/sh\ncase "$1" in getblockcount) echo 4031;; getblockhash) echo %s;; esac\nexit 0\n' "${TIP#*:}" > $W/nowork; chmod +x $W/nowork
+printf '#!/bin/sh\ncase "$1" in getblockcount) echo 4031;; getblockhash) echo %s;; getblockheader) echo '"'"'{"chainwork": "00ff"}'"'"';; esac\n' "${TIP#*:}" > $W/otherwork; chmod +x $W/otherwork
+printf '#!/bin/sh\ncase "$1" in getblockcount) echo 4031;; *) echo %064d;; esac\n' 1 > $W/badnode; chmod +x $W/badnode
 run 2 $V $HK --txid $T --min-depth 6 --bitcoin-cli $W/node $W/tip.json
+run 2 env COUNT=4040 $V $HK --txid $T --min-depth 6 --bitcoin-cli $W/node $W/tip.json
+run 1 env COUNT=4000 $V $HK --txid $T --min-depth 6 --bitcoin-cli $W/node $W/tip.json
 run 1 $V $HK --txid $T --min-depth 6 --bitcoin-cli $W/badnode $W/tip.json
 run 1 $V $HK --txid $T --min-depth 6 --bitcoin-cli $W/nowork $W/tip.json
 run 1 $V $HK --txid $T --min-depth 6 --bitcoin-cli $W/otherwork $W/tip.json
 head -c 500 /dev/urandom > $W/junk.json; run 1 $V --txid $T $W/junk.json
 # bound to the WHOLE header chain 0..975,278 (zapps/headers/tests/data/engine975278, proved 27.11.2026): above Core's
-# minimum work, so OK with the tip from a source the caller trusts; asking past the burial, another tip, the 4,031
-# chain's key for this proof, or the 4,031 chain's path: FAIL; --no-require-identity (the caller compares the tip
-# itself): OK, as documented
+# minimum work, so CURRENT (accepted) with the tip from a source the caller trusts, BEHIND (accepted, the deposit
+# deeper) with a tip past it, TIP UNCHECKED (not accepted) without one, NOT ON YOUR CHAIN for another tip hash or a
+# chain that ends below; asking past the burial, the 4,031 chain's key for this proof, the 4,031 chain's path, or a
+# malformed source: FAIL; --no-require-identity (the caller compares the tip itself): TIP UNCHECKED and accepted
 G=zapps/headers/tests/data/engine975278; GK="--headers-image $(cat $G/image_id) --headers-vk $G/vk.bin --headers-vk-sha256 $(pin $G/vk.bin)"
 GTIP=975278:00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3
 run 0 $MK $GK --txid $T --headers $G/proof.hze --tip-path $G/mmr_path_200_tip975278.txt -o $W/whole.json
 run 0 $V $GK --txid $T --vout 0 --amount 1000000000 --min-depth 975109 --min-validated-depth 31 --expect $GTIP $W/whole.json
 run 1 $V $GK --txid $T --min-depth 975110 --expect $GTIP $W/whole.json
-run 1 $V $GK --txid $T --min-depth 6 --expect 975278:${GTIP: -64:63}4 $W/whole.json
+run 3 $V $GK --txid $T --vout 0 --amount 1000000000 --min-depth 975109 --expect $GTIP@975290 $W/whole.json
+run 4 $V $GK --txid $T --min-depth 6 $W/whole.json
+run 4 $V $GK --txid $T --min-depth 6 --expect 975279:${GTIP#*:} $W/whole.json
+run 5 $V $GK --txid $T --min-depth 6 --expect 975278:${GTIP: -64:63}4 $W/whole.json
+run 5 $V $GK --txid $T --min-depth 6 --expect @975000 $W/whole.json
+run 1 $V $GK --txid $T --min-depth 6 --expect $GTIP@975000 $W/whole.json
 run 1 $V $HK --txid $T --min-depth 6 --expect $GTIP $W/whole.json
-run 0 $V $GK --txid $T --min-depth 6 --no-require-identity $W/whole.json   # documented: OK without a tip source
+run 4 $V $GK --txid $T --min-depth 6 --no-require-identity $W/whole.json   # documented: TIP UNCHECKED, accepted
 run 1 $MK $GK --txid $T --headers $G/proof.hze --tip-path $H/mmr_path_200_tip4031.txt -o $W/none.json
 echo "test_deposit.sh: $((N-BAD))/$N as expected"
 [ "$N" -gt 0 ] && [ "$BAD" = 0 ]

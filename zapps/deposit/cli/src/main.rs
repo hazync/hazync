@@ -1,6 +1,5 @@
 //! `zapp-deposit`: the deposit-proof zyncAPP's CLI (docs/libzync/DEPOSIT_ZAPP.md), a zAPP module of its own
-//! (docs/libzync/ZYNCAPPS.md §9). Until 15.11.2026 the check was `swiftsync-verify deposit` and the builder `zync-deposit`;
-//! flags, verdict lines and exit codes are unchanged.
+//! (docs/libzync/ZYNCAPPS.md §9). Until 15.11.2026 the check was `swiftsync-verify deposit` and the builder `zync-deposit`.
 //!
 //!   zapp-deposit --txid <txid> [--vout <n>] [--amount <sat>] [--script <hex>] [--op-return <hex>] [--min-depth <n>]
 //!                [--min-validated-depth <n>] [--allow-pow-only-block] [--expect <height>:<hash>] [--mempool | --mempool-url <base>]
@@ -11,11 +10,15 @@
 //! `--image` / `--vk`: the engine core image id and its key; `--headers-image` / `--headers-vk`: the header-chain image and
 //! its key, for a bundle with header runs. No engine image is published yet: every key is pinned by the caller (--vk-sha256,
 //! --headers-vk-sha256), never to itself (review R1-6 #1).
-//!       check a deposit proof against YOUR expectations. Exit 0 ACCEPTED (verdict OK: every check passed, the tip
-//!       proof has Core's minimum chain work, and the tip was compared with --expect / --mempool / --bitcoin-cli),
-//!       2 DEMO (valid, but below the minimum work or the core checkpoint, or the tip not compared: NOT a deposit to
-//!       credit; the statement is printed only with --allow-demo), 1 FAIL. --no-require-identity: OK without a tip
-//!       source (a caller that compares the tip by other means says so explicitly). --min-validated-depth: default 1 (the
+//!       check a deposit proof against YOUR expectations. Verdicts and exit codes (engine/VERIFIER.md "Verdicts"):
+//!       0 `SWIFTSYNC_VERIFY_CURRENT: ACCEPTED` (every check passed, the tip proof has Core's minimum chain work, and
+//!       its tip is your source's current tip: --expect / --mempool / --bitcoin-cli), 3 `SWIFTSYNC_VERIFY_BEHIND:
+//!       ACCEPTED` (the tip is in your source's chain, n blocks below its tip: the deposit's block is in your chain, n
+//!       blocks deeper than the proof shows), 4 `SWIFTSYNC_VERIFY_TIP_UNCHECKED` (no tip source: NOT accepted, the
+//!       statement withheld unless --allow-demo), 5 `SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN` (the tip is not in your
+//!       source's chain: NOT accepted), 2 DEMO (valid, but below the minimum work or the core checkpoint: NOT a deposit
+//!       to credit; the statement is printed only with --allow-demo), 1 FAIL. --no-require-identity: TIP UNCHECKED is
+//!       ACCEPTED too (exit 4: a caller that compares the tip by other means says so explicitly). --min-validated-depth: default 1 (the
 //!       deposit's own block fully validated, its burial may be proof of work only); a block above the core tip takes
 //!       --allow-pow-only-block AND --min-validated-depth 0.
 //!   zapp-deposit build --core <core.hze> --image <hex> --vk <key file> --vk-sha256 <hex> --history <history.bin> [--headers <proof.hze>]...
@@ -233,21 +236,19 @@ fn verify_main(a: Vec<String>) -> ! {
     let now = match now { Some(t) if t <= clock => t, Some(_) => fail("--now must not be later than this clock"), None => clock };
     let b: DepositBundle = serde_json::from_slice(&std::fs::read(&file).unwrap_or_else(|e| fail(&format!("{}: {e}", esc(&file)))))
         .unwrap_or_else(|e| fail(&format!("{}: not a deposit bundle ({e})", esc(&file))));
-    // chain identity (zapp-common): --mempool / --bitcoin-cli are asked for the block at the tip the depth is counted to
-    // (the header chain's, or the core proof's), which the bundle gives, and their answer is checked as --expect is
-    let parse = |e: &str| -> (i64, String) {
-        let (h, x) = e.split_once(':').unwrap_or_else(|| fail("--expect <height>:<hash>"));
-        (h.parse().unwrap_or_else(|_| fail("--expect: bad height")), x.to_string())
-    };
+    // chain identity and freshness (zapp-common): --mempool / --bitcoin-cli are asked for their tip height and the block
+    // at the tip the depth is counted to (the header chain's, or the core proof's), which the bundle gives; their claim
+    // is judged by the library, as --expect is (a malformed one is a FAIL line there)
     let mut extra = Vec::new();
-    ask.expect_tip = id.expect.as_deref().map(parse);
+    ask.expect_tip = id.expect.clone();
     if id.needs_lookup() {
         // the tip to ask the sources about (read only for that: the statement is not used)
         let pre = verify_deposit(&b, &DepositAsk { expect_tip: None, require_identity: false, allow_demo: true, ..ask.clone() },
                                  &network, image, &himage, hkey.as_ref(), now);
         if let Some(s) = pre.statement.as_ref().filter(|_| pre.verdict != Verdict::Fail) {
-            let (x, c) = zapp_common::expect_at(&id, &network, s.tip_height as u32, Some(&s.tip_work));
-            ask.expect_tip = x.as_deref().map(parse);
+            let h = u32::try_from(s.tip_height).unwrap_or_else(|_| fail("the proven tip height is not a block height"));
+            let (x, c) = zapp_common::tip_claim(&id, &network, h, &s.tip_hash, Some(&s.tip_work));
+            ask.expect_tip = x;
             extra = c;
         }
     }
@@ -262,25 +263,38 @@ fn verify_main(a: Vec<String>) -> ! {
         rep.checks.insert(0, c);
     }
     for (ok, what) in &rep.checks { println!("  [{}] {what}", if *ok { " ok " } else { "FAIL" }); }
-    if rep.verdict == Verdict::Demo && rep.statement.is_none() {
-        println!("SWIFTSYNC_VERIFY_DEMO: deposit NOT accepted: valid checks, but {}; the statement is withheld (--allow-demo shows it)",
-                 if rep.checks.iter().any(|c| c.1.starts_with("chain identity NOT checked")) { "the tip was not compared with a source you trust" }
-                 else { "the chain is below Core's minimum chain work or the core proof's checkpoint: a cheap fork can show this" });
-        exit(2)
+    let code = rep.verdict.exit_code();
+    let no_id = "the tip was not compared with a source you trust (--expect <height>:<hash>, --mempool or --bitcoin-cli)";
+    let not_on = "the tip is NOT in your source's chain (a fork, privately mined blocks, or a source still syncing): the deposit's block is not shown to be in yours";
+    if rep.verdict != Verdict::Fail && rep.statement.is_none() {
+        let why = match rep.verdict {
+            Verdict::TipUnchecked => no_id,
+            Verdict::NotOnYourChain => not_on,
+            _ => "the chain is below Core's minimum chain work or the core proof's checkpoint: a cheap fork can show this",
+        };
+        println!("SWIFTSYNC_VERIFY_{}: deposit NOT accepted: valid checks, but {why}; the statement is withheld (--allow-demo shows it)", rep.verdict.token());
+        exit(code)
     }
     match (&rep.verdict, &rep.statement) {
         (Verdict::Fail, _) | (_, None) => { println!("SWIFTSYNC_VERIFY_FAIL: deposit: {} check(s) failed", rep.checks.iter().filter(|c| !c.0).count()); exit(1) }
         (v, Some(s)) => {
             let out = s.output.as_ref().map(|(n, v, spk)| format!(", output {n} = {v} sat to {}", hex(spk))).unwrap_or_default();
-            let ident = if ask.expect_tip.is_some() { "" } else { "; chain identity NOT checked (give --expect <height>:<hash>, --mempool or --bitcoin-cli: a source you trust)" };
             let what = format!("deposit: transaction {}{out} is in block {} {}, {} confirmation(s) as of tip {} {} (chainwork {}); \
-                                FULLY VALIDATED from genesis through block {} ({} of those confirmations){}{ident}",
+                                FULLY VALIDATED from genesis through block {} ({} of those confirmations){}",
                 disp(&s.txid), s.height, disp(&s.block_hash), s.confirmations, s.tip_height, disp(&s.tip_hash), disp(&s.tip_work),
                 s.validated_through, s.validated_confirmations,
                 if s.block_fully_validated { if s.confirmations > s.validated_confirmations { "; blocks above it: PROOF OF WORK ONLY" } else { "" } }
                 else { "; THE BLOCK ITSELF IS ABOVE THE FULLY VALIDATED TIP: PROOF OF WORK ONLY" });
-            if rep.accepted && matches!(v, Verdict::Ok) { println!("SWIFTSYNC_VERIFY_OK: ACCEPTED: {what}"); exit(0) }
-            println!("SWIFTSYNC_VERIFY_DEMO: NOT accepted (below Core's minimum chain work or the checkpoint, or the tip not compared): {what}"); exit(2)
+            let t = v.token();
+            match (v, rep.accepted) {
+                (Verdict::Current, true) => println!("SWIFTSYNC_VERIFY_{t}: ACCEPTED: {what}; the tip is your source's current tip"),
+                (Verdict::Behind(n), true) => println!("SWIFTSYNC_VERIFY_{t}: ACCEPTED: {what}; your source's chain is {n} block(s) further on: the deposit's block is in your chain, {n} block(s) deeper ({} confirmation(s) as of your tip)", s.confirmations + u64::from(*n)),
+                (Verdict::TipUnchecked, true) => println!("SWIFTSYNC_VERIFY_{t}: ACCEPTED (--no-require-identity): {what}; chain identity NOT checked: you compare the tip yourself"),
+                (Verdict::TipUnchecked, _) => println!("SWIFTSYNC_VERIFY_{t}: NOT accepted ({no_id}): {what}"),
+                (Verdict::NotOnYourChain, _) => println!("SWIFTSYNC_VERIFY_{t}: NOT accepted ({not_on}): {what}"),
+                _ => println!("SWIFTSYNC_VERIFY_DEMO: NOT accepted (below Core's minimum chain work or the checkpoint): {what}"),
+            }
+            exit(code)
         }
     }
 }

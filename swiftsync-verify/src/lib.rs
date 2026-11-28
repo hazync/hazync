@@ -365,22 +365,259 @@ pub fn block_path(hashes: &[BlockEntry], height: u32) -> Option<Vec<[u8; 32]>> {
     Some(path)
 }
 
+/// What a reader says about a proof (engine/VERIFIER.md "Verdicts", decided 28.11.2026). A proof alone cannot know it is
+/// stale: whether its tip is the network's CURRENT tip is a question for a tip source the reader trusts (`--expect`,
+/// `--bitcoin-cli`, `--mempool`, the headers zAPP), so the verdict of a valid chain says what that source said.
+///
+/// - `Current`: valid from genesis, past the checkpoint and the minimum work, and its tip IS the source's current tip.
+/// - `Behind(n)`: as `Current`, but the source's chain is `n` blocks further on: the proof's tip is in the source's
+///   chain at a lower height. A stale proof: it still proves the chain to its own tip, and nothing after it.
+/// - `TipUnchecked`: valid and past the checkpoint, but no source placed its tip (none given, or one that cannot
+///   answer: an `--expect` above the proof's height).
+/// - `NotOnYourChain`: valid blocks, but the proof's tip is not in the source's chain (a fork, privately mined blocks,
+///   or a source still syncing below it). A failure for anything that depends on the tip.
+/// - `Demo`: a valid chain from a supplied anchor, or below the minimum work or the checkpoint.
+/// - `Fail`: anything else (a check failed, bad input, a source that failed or disagreed with another).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
-    Ok,
+    Current,
+    Behind(u32),
+    TipUnchecked,
+    NotOnYourChain,
     Demo,
     Fail,
 }
 
 impl Verdict {
-    /// The documented exit codes: 0, 2, 1.
+    /// The documented exit codes (engine/VERIFIER.md "Verdicts"): CURRENT 0, FAIL 1, DEMO 2, BEHIND 3,
+    /// TIP UNCHECKED 4, NOT ON YOUR CHAIN 5. Only CURRENT is 0.
     pub fn exit_code(self) -> i32 {
         match self {
-            Verdict::Ok => 0,
-            Verdict::Demo => 2,
+            Verdict::Current => 0,
             Verdict::Fail => 1,
+            Verdict::Demo => 2,
+            Verdict::Behind(_) => 3,
+            Verdict::TipUnchecked => 4,
+            Verdict::NotOnYourChain => 5,
         }
     }
+
+    /// The suffix of a CLI's verdict line (`<PREFIX>_<token>: ...`): CURRENT, BEHIND, TIP_UNCHECKED, NOT_ON_YOUR_CHAIN,
+    /// DEMO, FAIL.
+    pub fn token(self) -> &'static str {
+        match self {
+            Verdict::Current => "CURRENT",
+            Verdict::Behind(_) => "BEHIND",
+            Verdict::TipUnchecked => "TIP_UNCHECKED",
+            Verdict::NotOnYourChain => "NOT_ON_YOUR_CHAIN",
+            Verdict::Demo => "DEMO",
+            Verdict::Fail => "FAIL",
+        }
+    }
+
+    /// The verdict as a WASM module's JSON `verdict` names it: "current", "behind", "tip-unchecked",
+    /// "not-on-your-chain", "demo", "fail" (a BEHIND count is the JSON's `behind`, [`Verdict::behind`]).
+    pub fn json(self) -> &'static str {
+        match self {
+            Verdict::Current => "current",
+            Verdict::Behind(_) => "behind",
+            Verdict::TipUnchecked => "tip-unchecked",
+            Verdict::NotOnYourChain => "not-on-your-chain",
+            Verdict::Demo => "demo",
+            Verdict::Fail => "fail",
+        }
+    }
+
+    /// As a person reads it: "CURRENT", "BEHIND 12", "TIP UNCHECKED", "NOT ON YOUR CHAIN", "DEMO", "FAIL".
+    pub fn name(self) -> String {
+        match self {
+            Verdict::Behind(n) => format!("BEHIND {n}"),
+            v => v.token().replace('_', " "),
+        }
+    }
+
+    /// `Some(n)` for `Behind(n)`, else None (the JSON's `behind`).
+    pub fn behind(self) -> Option<u32> {
+        match self {
+            Verdict::Behind(n) => Some(n),
+            _ => None,
+        }
+    }
+
+    /// A valid chain from genesis past the checkpoint and the minimum work, whatever its tip: CURRENT, BEHIND or
+    /// TIP UNCHECKED (today's facts hold on it; NOT ON YOUR CHAIN, DEMO and FAIL are not).
+    pub fn is_valid(self) -> bool {
+        matches!(self, Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked)
+    }
+
+    /// The verdict a reader gives: `failed` (any check other than the tip's failed), `demo` (a supplied anchor, below the
+    /// minimum work or the checkpoint, or another reason of the reader's for DEMO), and what the tip source said.
+    /// A malformed or self-contradicting source is FAIL. Under DEMO a tip that is not on the source's chain is FAIL, as
+    /// any failed identity check was before 28.11.2026; any other tip leaves DEMO.
+    pub fn judge(failed: bool, demo: bool, tip: &TipStatus) -> Verdict {
+        match (failed, demo, tip) {
+            (true, _, _) | (_, _, TipStatus::Malformed) => Verdict::Fail,
+            (_, true, TipStatus::NotOnYourChain) => Verdict::Fail,
+            (_, true, _) => Verdict::Demo,
+            (_, false, TipStatus::Current) => Verdict::Current,
+            (_, false, TipStatus::Behind(n)) => Verdict::Behind(*n),
+            (_, false, TipStatus::Unchecked) => Verdict::TipUnchecked,
+            (_, false, TipStatus::NotOnYourChain) => Verdict::NotOnYourChain,
+        }
+    }
+}
+
+/// What a tip source said, as every reader takes it (its `expect` / `expect_tip` string, the C ABI's and the WASM frames'
+/// too): one grammar, so a CLI's lookups and a caller's own source mean the same.
+///
+/// - `<h>:<hash>`: the source's CURRENT tip is block h, `hash` (display order, as `getblockhash` prints it). What
+///   `--expect` gives.
+/// - `<h>:<hash>@<t>`: the source's block at h is `hash`, and its tip is block t (t >= h). What a node
+///   (`getblockhash h`, `getblockcount`) or an explorer (`/block-height/h`, `/blocks/tip/height`) gives.
+/// - `@<t>`: the source's chain ends at block t: it has no block above t.
+///
+/// Heights are canonical decimal ([`canonical_decimal`]); a hash is exactly 64 hex digits, either case.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TipClaim {
+    Tip { height: u32, hash: String },
+    InChain { height: u32, hash: String, tip: u32 },
+    Ends { tip: u32 },
+}
+
+impl TipClaim {
+    /// None unless `s` is one of the three forms exactly (a block at h above the tip t is refused: it contradicts itself).
+    pub fn parse(s: &str) -> Option<TipClaim> {
+        let s = s.trim();
+        let num = |h: &str| canonical_decimal(h).then(|| h.parse::<u32>().ok()).flatten();
+        match s.split_once('@') {
+            Some(("", t)) => Some(TipClaim::Ends { tip: num(t)? }),
+            Some((e, t)) => {
+                let (height, hash) = parse_expect(e)?;
+                let tip = num(t)?;
+                (tip >= height).then_some(TipClaim::InChain { height, hash, tip })
+            }
+            None => parse_expect(s).map(|(height, hash)| TipClaim::Tip { height, hash }),
+        }
+    }
+}
+
+impl std::fmt::Display for TipClaim {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            TipClaim::Tip { height, hash } => write!(f, "{height}:{hash}"),
+            TipClaim::InChain { height, hash, tip } => write!(f, "{height}:{hash}@{tip}"),
+            TipClaim::Ends { tip } => write!(f, "@{tip}"),
+        }
+    }
+}
+
+/// What [`judge_tip`] found: the tip's status as a source placed it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TipStatus {
+    /// The proof's tip is the source's current tip.
+    Current,
+    /// The proof's tip is in the source's chain, this many blocks below its tip.
+    Behind(u32),
+    /// No source, or one that cannot place the tip.
+    Unchecked,
+    /// The proof's tip is not in the source's chain.
+    NotOnYourChain,
+    /// The claim is not in the grammar, or is about another height than a lookup must be.
+    Malformed,
+}
+
+/// How a reader with no source, or one that cannot place the tip, tells its user to check it.
+pub const TIP_HOW: &str = "give a source that can place it: --bitcoin-cli (your node) or --mempool (an explorer), or \
+--expect <height>:<hash> for your current tip";
+
+/// What a tip source said about a proof's tip `tip` (internal byte order) at `height`, judged: the status and one check
+/// line saying why. The line's `ok` is false for NOT ON YOUR CHAIN and for a malformed claim; a reader computes its
+/// other checks' FAIL before it adds this line ([`Verdict::judge`]).
+pub fn judge_tip(height: u32, tip: &[u8; 32], claim: Option<&str>) -> (TipStatus, (bool, String)) {
+    let mut r = *tip;
+    r.reverse();
+    let shown: String = r.iter().map(|b| format!("{b:02x}")).collect();
+    let Some(c) = claim.map(str::trim).filter(|c| !c.is_empty()) else {
+        return (TipStatus::Unchecked, (true, format!("TIP UNCHECKED: the proof's tip is block {height} {shown}, compared with no \
+source: whether it is the network's current tip, or on your chain at all, is not known; {TIP_HOW}")));
+    };
+    let Some(claim) = TipClaim::parse(c) else {
+        return (TipStatus::Malformed, (false, format!("tip source {c:?}: want <height>:<hash>, <height>:<hash>@<tip height> \
+or @<tip height>")));
+    };
+    let not_on = |why: String| (TipStatus::NotOnYourChain, (false, format!("NOT ON YOUR CHAIN: {why}")));
+    match claim {
+        TipClaim::Tip { height: h, hash } if h == height && hash == shown =>
+            (TipStatus::Current, (true, format!("CURRENT: your tip is block {h} {hash}, the proof's tip"))),
+        TipClaim::Tip { height: h, hash } if h == height =>
+            not_on(format!("your tip is block {h} {hash}; the proof's tip is block {height} {shown}, another block at that height")),
+        TipClaim::Tip { height: h, .. } if h < height =>
+            not_on(format!("your tip is block {h}; the proof's tip is block {height} {shown}, above it (a fork, privately \
+mined blocks, or your source has not seen them yet)")),
+        TipClaim::Tip { height: h, hash } => (TipStatus::Unchecked, (true, format!("TIP UNCHECKED: your tip is block {h} {hash}, \
+{} block(s) above the proof's tip, block {height} {shown}: a tip alone cannot say whether block {height} is in your chain; \
+{TIP_HOW} (<height>:<hash>@<tip height> names a lower block of your chain)", h - height))),
+        TipClaim::InChain { height: h, .. } if h != height => (TipStatus::Malformed, (false, format!("tip source {c:?} is \
+about block {h}; the proof's tip is block {height}: a lookup must be about the proof's height"))),
+        TipClaim::InChain { hash, tip: t, .. } if hash != shown =>
+            not_on(format!("your source's block {height} is {hash} (its tip block {t}); the proof's tip is {shown}, another \
+block at that height")),
+        TipClaim::InChain { tip: t, .. } if t == height =>
+            (TipStatus::Current, (true, format!("CURRENT: your source's tip is block {height} {shown}, the proof's tip"))),
+        TipClaim::InChain { tip: t, .. } => (TipStatus::Behind(t - height), (true, format!("BEHIND {}: the proof's tip, block \
+{height} {shown}, is in your source's chain, whose tip is block {t}: the proof shows the chain to block {height} and \
+nothing after it", t - height))),
+        TipClaim::Ends { tip: t } if t < height => not_on(format!("your source's chain ends at block {t}; the proof's tip is \
+block {height} {shown}, above it (a fork, privately mined blocks, or your source is still syncing)")),
+        TipClaim::Ends { tip: t } => (TipStatus::Malformed, (false, format!("tip source {c:?}: a chain ending at block {t} \
+has a block {height}: ask it for that block"))),
+    }
+}
+
+/// A verified report's tip judged against a source's `claim` ([`TipClaim`]'s grammar; None: no source): its other
+/// checks' FAIL taken first, the tip line added, the verdict set by [`Verdict::judge`]. What the core CLI, its C ABI, its
+/// WASM module and every zAPP resting on a core proof do with a report. A report with no state stays FAIL.
+pub fn judge_report_tip(rep: &mut Report, claim: Option<&str>) -> TipStatus {
+    let failed = rep.verdict == Verdict::Fail || rep.failed();
+    let demo = rep.verdict == Verdict::Demo;
+    let Some(cs) = rep.state.as_ref() else {
+        rep.verdict = Verdict::Fail;
+        return TipStatus::Unchecked;
+    };
+    let (status, line) = judge_tip(cs.height, &cs.tip_hash, claim);
+    rep.checks.push(line);
+    rep.verdict = Verdict::judge(failed, demo, &status);
+    status
+}
+
+/// One lookup source's answer for a proof at `height`: its tip height, and its block at `height` (None: its chain ends
+/// below). [`merge_lookups`] turns several into one [`TipClaim`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lookup {
+    pub source: String,
+    pub tip: u32,
+    pub at_height: Option<String>,
+}
+
+/// The sources' answers as one claim: every source that has a block at `height` must name the same one, and either
+/// all have it or none (a source whose chain ends below a block another has is a disagreement, not a verdict); the
+/// tip is the highest any source gives (so BEHIND counts from the newest tip seen). Err: no answer, or they disagree.
+pub fn merge_lookups(height: u32, answers: &[Lookup]) -> Result<TipClaim, String> {
+    let first = answers.first().ok_or("no source answered")?;
+    let tip = answers.iter().map(|a| a.tip).max().unwrap_or(first.tip);
+    for a in answers {
+        if a.at_height.is_none() && a.tip >= height {
+            return Err(format!("{}: its tip is block {}, but it gave no block {height}", a.source, a.tip));
+        }
+        if a.at_height != first.at_height {
+            let say = |l: &Lookup| l.at_height.as_ref().map_or(format!("its chain ends at block {}", l.tip), |x| format!("block {height} is {x}"));
+            return Err(format!("{} says {}, {} says {}: the sources disagree", first.source, say(first), a.source, say(a)));
+        }
+    }
+    Ok(match &first.at_height {
+        Some(hash) => TipClaim::InChain { height, hash: hash.clone(), tip },
+        None => TipClaim::Ends { tip },
+    })
 }
 
 pub struct Report {
@@ -593,12 +830,14 @@ fn statement_checks(inp: &Inputs, m: &[u8; 32], journal: &Journal, mut rep: Repo
         if past_checkpoint { ": the chain contains the pinned checkpoint block" } else { " -- the pinned checkpoint is not reached: verdict at best DEMO" })));
     let enough_work = enough_work && past_checkpoint;
     rep.low_work = !enough_work;
+    // The tip is not compared here: no source is given to `verify`. A valid chain is TIP UNCHECKED until a reader
+    // judges its tip against a source ([`judge_tip`], [`Verdict::judge`]).
     rep.verdict = if rep.failed() {
         Verdict::Fail
     } else if inp.anchor.is_some() || !enough_work {
         Verdict::Demo
     } else {
-        Verdict::Ok
+        Verdict::TipUnchecked
     };
     rep.state = Some(cs);
     rep
@@ -1976,10 +2215,11 @@ impl Bundle {
         })
     }
 
-    /// Build a bundle from a receipt; fails unless the receipt verifies (OK or DEMO) for `img`.
+    /// Build a bundle from a receipt; fails unless the receipt verifies (TIP UNCHECKED: no tip is compared here, or DEMO
+    /// for low work) for `img`.
     pub fn make(receipt: &[u8], img: &'static Image, anchor: Option<ChainState>, now: u64) -> Result<Bundle, String> {
         let rep = verify(&Inputs { receipt, image: img, anchor: anchor.clone(), now });
-        // Ok, or Demo only for low work on a chain from genesis (a valid chain, e.g. a signet test range). Never an
+        // TipUnchecked, or Demo only for low work on a chain from genesis (a valid chain, e.g. a signet test range). Never an
         // anchored proof: the bundle's reader would have to trust the same anchor.
         let anchored = anchor.is_some();
         if rep.verdict == Verdict::Fail || (rep.verdict == Verdict::Demo && (anchored || !rep.low_work)) {
@@ -2065,5 +2305,93 @@ impl Image {
             return Err(format!("the verifying key is not the image's pinned key (its SHA-256 is {}, the pin {})", hex(&got), hex(pin)));
         }
         Ok(self.with_engine_key_unchecked(bytes))
+    }
+}
+
+/// The tip verdicts (28.11.2026): every claim form, every status, and the verdict each gives, with a control per
+/// status that must not reach it.
+#[cfg(test)]
+mod tip_tests {
+    use super::*;
+    const H200: &str = "000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320";
+    fn tip() -> [u8; 32] {
+        let mut t = hex32(H200).unwrap();
+        t.reverse();
+        t
+    }
+    fn st(c: &str) -> TipStatus {
+        judge_tip(200, &tip(), Some(c)).0
+    }
+    fn other() -> String {
+        format!("{}1", &H200[..63])
+    }
+
+    #[test]
+    fn the_claim_grammar() {
+        assert_eq!(TipClaim::parse(&format!("200:{H200}")), Some(TipClaim::Tip { height: 200, hash: H200.into() }));
+        assert_eq!(TipClaim::parse(&format!("200:{}@212", H200.to_uppercase())), Some(TipClaim::InChain { height: 200, hash: H200.into(), tip: 212 }));
+        assert_eq!(TipClaim::parse("@199"), Some(TipClaim::Ends { tip: 199 }));
+        for bad in ["", "@", "@+1", "@01", &format!("200:{H200}@199"), &format!("200:{H200}@"), &format!("0200:{H200}"), "200:xyz", &format!("200:{H200}@2@3")] {
+            assert_eq!(TipClaim::parse(bad), None, "{bad:?}");
+        }
+        for c in [format!("200:{H200}"), format!("200:{H200}@212"), "@7".to_string()] {
+            assert_eq!(TipClaim::parse(&c).unwrap().to_string(), c);
+        }
+    }
+
+    #[test]
+    fn every_status() {
+        assert_eq!(st(&format!("200:{H200}")), TipStatus::Current);
+        assert_eq!(st(&format!("200:{H200}@200")), TipStatus::Current);
+        assert_eq!(st(&format!("200:{H200}@212")), TipStatus::Behind(12));
+        // controls: the same forms with another block at 200, or a chain that ends below it
+        assert_eq!(st(&format!("200:{}", other())), TipStatus::NotOnYourChain);
+        assert_eq!(st(&format!("200:{}@212", other())), TipStatus::NotOnYourChain);
+        assert_eq!(st("@199"), TipStatus::NotOnYourChain);
+        assert_eq!(st(&format!("199:{H200}")), TipStatus::NotOnYourChain, "a tip below the proof's");
+        assert_eq!(st(&format!("201:{}", other())), TipStatus::Unchecked, "a tip above: --expect alone cannot place it");
+        assert_eq!(judge_tip(200, &tip(), None).0, TipStatus::Unchecked);
+        assert_eq!(judge_tip(200, &tip(), Some("  ")).0, TipStatus::Unchecked);
+        assert_eq!(st(&format!("199:{H200}@212")), TipStatus::Malformed, "a lookup about another height");
+        assert_eq!(st("@200"), TipStatus::Malformed, "a chain that reaches 200 has a block 200");
+        assert_eq!(st("200:abc"), TipStatus::Malformed);
+        // the line's ok: false exactly for NOT ON YOUR CHAIN and a malformed claim
+        for (c, ok) in [(format!("200:{H200}@212"), true), ("@1".into(), false), ("x".into(), false), (format!("201:{H200}"), true)] {
+            assert_eq!(judge_tip(200, &tip(), Some(&c)).1 .0, ok, "{c}");
+        }
+        assert!(judge_tip(200, &tip(), Some(&format!("200:{H200}@212"))).1 .1.starts_with("BEHIND 12:"));
+    }
+
+    #[test]
+    fn verdicts_and_exit_codes() {
+        use TipStatus::*;
+        assert_eq!(Verdict::judge(false, false, &Current), Verdict::Current);
+        assert_eq!(Verdict::judge(false, false, &Behind(3)), Verdict::Behind(3));
+        assert_eq!(Verdict::judge(false, false, &Unchecked), Verdict::TipUnchecked);
+        assert_eq!(Verdict::judge(false, false, &NotOnYourChain), Verdict::NotOnYourChain);
+        assert_eq!(Verdict::judge(false, false, &Malformed), Verdict::Fail);
+        for t in [Current, Behind(3), Unchecked, NotOnYourChain] {
+            assert_eq!(Verdict::judge(true, false, &t), Verdict::Fail, "a failed check is FAIL whatever the tip");
+        }
+        assert_eq!(Verdict::judge(false, true, &Current), Verdict::Demo);
+        assert_eq!(Verdict::judge(false, true, &Unchecked), Verdict::Demo);
+        assert_eq!(Verdict::judge(false, true, &NotOnYourChain), Verdict::Fail, "DEMO with a tip not on your chain: FAIL, as before");
+        let all = [Verdict::Current, Verdict::Fail, Verdict::Demo, Verdict::Behind(1), Verdict::TipUnchecked, Verdict::NotOnYourChain];
+        assert_eq!(all.map(|v| v.exit_code()), [0, 1, 2, 3, 4, 5]);
+        assert_eq!(all.map(|v| v.name()), ["CURRENT", "FAIL", "DEMO", "BEHIND 1", "TIP UNCHECKED", "NOT ON YOUR CHAIN"].map(String::from));
+        assert_eq!(all.map(|v| v.json()), ["current", "fail", "demo", "behind", "tip-unchecked", "not-on-your-chain"]);
+        assert_eq!(all.map(|v| v.is_valid()), [true, false, false, true, true, false]);
+    }
+
+    #[test]
+    fn lookups_merge() {
+        let l = |s: &str, t: u32, h: Option<&str>| Lookup { source: s.into(), tip: t, at_height: h.map(String::from) };
+        assert_eq!(merge_lookups(200, &[l("node", 212, Some(H200)), l("explorer", 213, Some(H200))]),
+                   Ok(TipClaim::InChain { height: 200, hash: H200.into(), tip: 213 }));
+        assert_eq!(merge_lookups(200, &[l("node", 150, None), l("explorer", 199, None)]), Ok(TipClaim::Ends { tip: 199 }));
+        assert!(merge_lookups(200, &[l("node", 212, Some(H200)), l("explorer", 212, Some(&other()))]).unwrap_err().contains("disagree"));
+        assert!(merge_lookups(200, &[l("node", 212, Some(H200)), l("explorer", 199, None)]).unwrap_err().contains("disagree"));
+        assert!(merge_lookups(200, &[l("node", 212, None)]).is_err(), "a tip above 200 with no block 200");
+        assert!(merge_lookups(200, &[]).is_err());
     }
 }

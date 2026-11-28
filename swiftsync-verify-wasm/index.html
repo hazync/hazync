@@ -19,7 +19,7 @@
   button { font: inherit; font-weight: 600; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--fg); background: var(--fg); color: var(--bg); cursor: pointer; justify-self: start; }
   #out { margin-top: 24px; }
   .verdict { font-weight: 700; font-size: 1.1rem; padding: 10px 12px; border-radius: 8px; border: 1px solid currentColor; }
-  .v-ok { color: var(--ok); } .v-demo { color: var(--demo); } .v-fail { color: var(--bad); }
+  .v-current { color: var(--ok); } .v-behind, .v-tip-unchecked, .v-demo { color: var(--demo); } .v-not-on-your-chain, .v-fail { color: var(--bad); }
   ul.checks { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 4px; }
   ul.checks li { font-family: ui-monospace, monospace; font-size: .82rem; overflow-wrap: anywhere; }
   .ok { color: var(--ok); } .fail { color: var(--bad); }
@@ -51,6 +51,9 @@
     <label>Key pin <span>the key file's SHA-256, from the same source as the image id (never computed from the file above)</span>
       <input type="text" id="pin" placeholder="64 hex digits" spellcheck="false" required>
     </label>
+    <label>Your tip <span>optional, from a source you trust: <code>height:hash</code> of your current tip, or <code>height:hash@tip height</code> (your block at the proof's height, and your tip's height). Without it the verdict is TIP UNCHECKED</span>
+      <input type="text" id="tip" placeholder="200:0000…@212" spellcheck="false">
+    </label>
     <label>Anchor state <span>optional: a trusted mid-chain state (JSON); the verdict is then at most DEMO</span>
       <input type="file" id="anchor">
     </label>
@@ -74,14 +77,18 @@ $('f').addEventListener('submit', async (e) => {
   const pin = hex32($('pin').value.trim());
   if (!pin) { $('out').textContent = 'The key pin is 64 hex digits.'; return; }
   const r = v.verify({ network: $('network').value, image: $('img').value, receipt: await bytes($('receipt')),
-    imageHex: $('image').value.trim(), vk: await bytes($('vk')), pin, anchorJson: anchor ? new TextDecoder().decode(anchor) : '' });
-  const words = { ok: 'OK: the chain below and its coin log are proven', demo: 'DEMO: a valid chain, but from the given anchor or below the minimum work: not shown to be the network\'s', fail: 'FAIL' };
+    imageHex: $('image').value.trim(), vk: await bytes($('vk')), pin, anchorJson: anchor ? new TextDecoder().decode(anchor) : '',
+    expect: $('tip').value.trim() });
+  const words = { current: 'CURRENT: the chain below and its coin log are proven, to your current tip',
+    behind: `BEHIND ${r.behind}: the chain below is proven, but your chain is ${r.behind} block(s) further on: a stale proof`,
+    'tip-unchecked': 'TIP UNCHECKED: the chain below and its coin log are proven; whether its tip is on your chain is not checked (give your tip)',
+    'not-on-your-chain': 'NOT ON YOUR CHAIN: valid blocks, but the tip is not in your chain', demo: 'DEMO: a valid chain, but from the given anchor or below the minimum work: not shown to be the network\'s', fail: 'FAIL' };
   let html = `<div class="verdict v-${r.verdict}">${esc(words[r.verdict])}</div><ul class="checks">`;
   for (const c of r.checks) html += `<li class="${c.ok ? 'ok' : 'fail'}">[${c.ok ? 'ok' : 'FAIL'}] ${esc(c.what)}</li>`;
   html += '</ul>';
   if (r.height != null) {
     html += `<dl><dt>height</dt><dd>${r.height}</dd><dt>tip</dt><dd>${esc(r.tip)}</dd><dt>chainwork</dt><dd>${esc(r.chainwork)}</dd><dt>UTXO set at H</dt><dd>${r.utxo_leaves} coins</dd><dt>profile</dt><dd>${esc(r.profile)}</dd></dl>`;
-    html += '<p class="note">One check is yours: the tip above must be the block at this height on your own node, with this chainwork (proposal §5 step 7).</p>';
+    if (r.verdict !== 'current' && r.verdict !== 'behind') html += '<p class="note">One check is yours: the tip above must be the block at this height on your own node, with this chainwork (proposal §5 step 7).</p>';
   }
   $('out').innerHTML = html;
 });

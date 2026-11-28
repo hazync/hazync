@@ -187,20 +187,30 @@ WASM frame's network field), never the proof, and a proof of another network is 
 profile must be that network's); the engine proof verifies under the utreexo image the caller names (`--image`)
 and its pinned key (`--vk`: the key file's SHA-256 is the pin; engine/VERIFIER.md), `done = 1` and `to = H`, `self_id` = that id, one root per set bit of `leaves`, zero lineage (one core
 image since genesis: a handover lineage is refused, even the image's own), the core image, profile and anchor are
-that network's trusted ones (swiftsync-verify's `Image` table, used as a library), `max_time <= now + 7200`; OK
-additionally needs **block H from the node's own header chain** (`--expect`, or `--mempool` / `--bitcoin-cli` asked
-for block H), the core tip too when T > H (`--expect-tip`; a tip that is given is compared also when T = H; with
-`--mempool` / `--bitcoin-cli` block T is asked as well, must agree with a given `--expect-tip`, and the node's
-chainwork at T is compared with the proven one), and minimum work plus the checkpoint; otherwise DEMO. The core image
-is the caller's too (`--core-image`): no engine image is published yet, so there is no built-in one, and the checks and
-the OK line say the checker does not know the code of an image it was given. A FAIL report carries no statement.
+that network's trusted ones (swiftsync-verify's `Image` table, used as a library), `max_time <= now + 7200`; any of
+these failing is FAIL. Below minimum work or the checkpoint, or under the unpinned built-in utreexo image, it is DEMO.
+Otherwise the verdict (engine/VERIFIER.md "Verdicts", 28.11.2026; `zapp_utreexo::place_and_judge`) says where the proof
+sits in the node's chain: **block H from the node's own header chain** (`--expect`, or `--mempool` / `--bitcoin-cli`
+asked for block H) places the roots' block, and the node's tip source judges the core tip T (`--expect-tip` in the
+shared grammar: `T:hash` the current tip, `T:hash@<tip height>` block T and the tip's height, `@<tip height>` a chain
+ending below T; a tip that is given is judged also when T = H, and with T = H and no `--expect-tip`, `--expect` is the
+tip claim; with `--mempool` / `--bitcoin-cli` block T and the source's tip height are asked, a given `--expect-tip`
+must name their block T, and the node's chainwork at T is compared with the proven one). CURRENT: T is the node's
+current tip and block H its block H; BEHIND n: T is in the node's chain n blocks below its tip (the roots for block H
+stand while block H stays in the node's chain: the normal case for a follower, whose H and T trail the tip); TIP
+UNCHECKED: block H or T not compared; NOT ON YOUR CHAIN: block H or T not in the node's chain. The core image is the
+caller's too (`--core-image`): no engine image is published yet, so there is no built-in one, and the checks and the
+verdict line say the checker does not know the code of an image it was given. A FAIL report carries no statement.
 
-**The CLI's output.** Check lines and the verdict line on stdout, exit 0 OK, 2 DEMO, 1 FAIL or a usage error (an
-unknown flag, a flag without its value, not exactly one proof). With `--json` or `--floresta`, stdout carries only
-that output (the checks go to stderr; `---` between the two when both are asked), and only on OK, or on DEMO with
-`--allow-demo`; the JSON has `verdict`, `network` (the one checked), `identity_checked` and `image_source`
-(`"caller"` for the id named with `--image`, whose code the checker does not know, and the OK line says so; once an
-image is published, `"builtin-pinned"`), and the `--floresta` source starts with a comment line naming the network.
+**The CLI's output.** Check lines and the verdict line on stdout (`ZAPP_UTREEXO_<VERDICT>: <network> Utreexo accumulator
+(Floresta's) after block <H> <hash> ...`), exit 0 CURRENT, 3 BEHIND, 4 TIP UNCHECKED, 5 NOT ON YOUR CHAIN, 2 DEMO, 1 FAIL
+or a usage error (an unknown flag, a flag without its value, not exactly one proof). With `--json` or `--floresta`,
+stdout carries only that output (the checks go to stderr; `---` between the two when both are asked), and only on
+CURRENT or BEHIND, or on TIP UNCHECKED or DEMO with `--allow-demo` (never on NOT ON YOUR CHAIN); the JSON has `verdict`
+("current", "behind", "tip-unchecked", "demo"), `behind` (the block count under BEHIND, else null), `network` (the one
+checked), `identity_checked` and `image_source` (`"caller"` for the id named with `--image`, whose code the checker
+does not know, and the verdict line says so; once an image is published, `"builtin-pinned"`), and the `--floresta`
+source starts with a comment line naming the network.
 
 ## 5. Host and module layout
 
@@ -597,7 +607,8 @@ GB) in one step, holding both tables while it rehashes (ESTIMATE ~14 GB for the 
 Floresta polls `latest.json` (it is a hint, not trusted), downloads the receipt by name, checks its sha256 and then the
 receipt itself (§10.7). Every value in the JSON is also in the receipt's journal; a node must take them from there.
 
-**Replacing.** A step is published only after `zapp-utreexo verify` says OK with the node's own hashes at H and at T
+**Replacing.** A step is published only after `zapp-utreexo verify` says CURRENT or BEHIND (block H and T in the node's
+chain; T trails the node's tip, so BEHIND is the normal case) with the node's own hashes at H and at T
 (DEMO is accepted only with `ALLOW_DEMO=1`, as long as every proof is DEMO: below minimum work).
 Each proven height is a state directory `state/<H>-<hash>/` (`rcpt`, `meta`); `latest` and `base` are symlinks to one,
 switched by a single rename (review L2). The last `KEEP` = 12 states below `latest` are kept for reorgs; a failed step, a step that
@@ -633,12 +644,13 @@ journal's kind word):
 3. `core_id` and `base_core_id` = the core image the node names (`--core-image`); the core profile and the genesis anchor are that
    image's; the core lineage zero or the image's own; `max_time` not more than 2 h ahead of the node's clock;
 4. **block H's hash = the node's own header chain's** at H (`--expect`, or `--bitcoin-cli` / `--mempool`), and the core
-   tip T (> H) the node's too (`--expect-tip`); Core's minimum work and checkpoint at T;
+   tip T (> H) in the node's chain (`--expect-tip`, or the lookups' block T and tip height: CURRENT or BEHIND n); Core's
+   minimum work and checkpoint at T;
 5. the node's own freshness rule (Floresta's: H a few blocks below its tip; not the checker's business);
 6. then load: `Stump { leaves, roots }` with every 32-zero-byte root as `BitcoinNodeHash::Empty` (§1), and
    `mark_chain_as_assumed(stump, block_hash)` as for a compiled-in `AssumeUtreexoValue` (§2).
 
-OK needs 1-4. Until engine images are published, the node names all three images (ones it rebuilt or trusts) and the
+CURRENT or BEHIND needs 1-4 (§4's verdicts). Until engine images are published, the node names all three images (ones it rebuilt or trusts) and the
 key; a published image will be built in and pinned (an unpinned built-in id caps the verdict at DEMO). `--json` adds `mode: "tip"`, `steps`, `from`, `base_height`, `base_image`; `--floresta`
 prints the same `AssumeUtreexoValue` source as for a base.
 
@@ -703,6 +715,11 @@ dels × 260,000 + (adds + dels) × 23,800: 930,000 ≈ 7,078 × 260 k + 16,431 �
   core id ("no receipt found to resolve assumption"); from a STEP (prev kind 2), 4 on 10,000 → 15,000 under the core
   state at 100,000 (a spent value, the first prev field, the previous journal, the kind). A tamper with nothing to
   tamper (dropping a link header when H = T) is a host error, never a pass.
+- The verdicts (28.11.2026, engine/VERIFIER.md "Verdicts"): `tests/verdict_paths.rs` (`block_h_and_the_core_tip`) and
+  `tests/tip_verdict_paths.rs` (`tip_verdicts`) reach CURRENT, BEHIND, TIP UNCHECKED and NOT ON YOUR CHAIN from built
+  statements, T = H and T > H, with controls (another block at H or T, a chain ending below T, block H at another height
+  or not named, a malformed source, DEMO with a tip not on the chain = FAIL); `test.sh` (47 CLI cases) and the WASM
+  test add the tip sources on the real proofs under DEMO. Earlier entries below say OK for what is now CURRENT.
 - `zapps/utreexo` `tests/tip_verdict_paths.rs` (feature `tip`): OK reachable on both networks from a built statement;
   each of 14 checks fails alone; DEMO below minimum work, with T > H and no tip named, with block H not named, with the
   unpinned base image; the `AssumeUtreexoValue` source of a tip statement.

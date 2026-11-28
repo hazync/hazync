@@ -10,7 +10,7 @@
 
 pub mod p2pk;
 
-use swiftsync_verify::{check_trie_fact, hex, unhex, ChainState, TrieFact, PROFILE_SIGNET};
+use swiftsync_verify::{check_trie_fact, hex, unhex, ChainState, TipStatus, TrieFact, Verdict, PROFILE_SIGNET};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
@@ -159,7 +159,7 @@ fn field_ok(what: &str, s: &str) -> Result<(), String> {
 /// characters, Unicode line / paragraph separators, bidirectional and other format characters) written as its escape;
 /// quotes and backslashes as they are, so a line that already quotes a value with `{:?}` reads the same. Text that came
 /// from a statement (or from a library that echoes it) goes through this before it reaches a terminal or a log: a
-/// signature holding "\nZAPP_STATEMENT_OK: ..." printed raw put a forged verdict line on the CLI's stdout (review 11-18).
+/// signature holding "\nZAPP_STATEMENT_CURRENT: ..." printed raw put a forged verdict line on the CLI's stdout (review 11-18).
 pub fn printable(s: &str) -> String {
     s.chars().map(|c| match c {
         '"' | '\'' | '\\' => c.to_string(),
@@ -357,6 +357,23 @@ pub fn check_statement(cs: &ChainState, undo_from: u32, st: &Statement, ch: &Cha
 /// The recency check (`--max-age`): block `h` is at most `max_age` blocks behind the network's tip `tip` (from a source
 /// the checker trusts). A statement is about block H; its coins may have moved in any block since, so how old H may be
 /// is the checker's policy, and this is where it is applied. Ok: the line saying so.
+/// The statement's verdict, as the CLI and the WASM module give it (engine/VERIFIER.md "Verdicts"): `failed` (the core
+/// check, a source, the age or the statement failed, NOT counting the NOT ON YOUR CHAIN tip line), `core_demo` (the core
+/// report is DEMO: below the minimum work or the checkpoint), `challenged` (the statement was compared with the
+/// verifier's purpose and nonce: without that it may be an old one shown again, DEMO), and the tip as the source placed
+/// it. CURRENT: block H is the source's current tip; BEHIND n: H is in its chain n blocks below its tip, the balances as
+/// of H, n blocks ago (`--max-age` bounds n); TIP UNCHECKED: no source placed H. Returns the verdict and, under DEMO, why.
+pub fn statement_verdict(failed: bool, core_demo: bool, challenged: bool, tip: &TipStatus) -> (Verdict, Vec<&'static str>) {
+    let v = Verdict::judge(failed, core_demo || !challenged, tip);
+    let mut why = Vec::new();
+    if v == Verdict::Demo {
+        if core_demo { why.push("the chain is below Core's minimum chainwork or the pinned checkpoint"); }
+        if !challenged { why.push("the statement was not compared with your challenge (purpose and nonce): it may be an old one shown again"); }
+        if *tip == TipStatus::Unchecked { why.push("the tip was not compared with a source you trust (expect, --mempool, --bitcoin-cli)"); }
+    }
+    (v, why)
+}
+
 pub fn check_age(h: u32, tip: u32, max_age: u32) -> Result<String, String> {
     if tip < h {
         return Err(format!("the network's tip {tip} is below the statement's block {h}: that source is behind the proof"));
@@ -533,6 +550,36 @@ mod tests {
         assert!(check_statement(&cs, uf, &t, &ASK).unwrap_err().contains("sum to 0"));
     }
 
+    /// Every verdict (28.11.2026) of a statement that holds on the real state, by what a tip source says of its tip
+    /// (swiftsync_verify::judge_tip on the real tip, block 200) on a chain past the minimum work (core_demo false), and
+    /// the controls: a failed check is FAIL under every source, an unchallenged statement or low work is DEMO, and under
+    /// DEMO a tip not on the source's chain is FAIL.
+    #[test]
+    fn every_statement_verdict() {
+        let (cs, uf) = real();
+        let (k1, k2) = (key(), key());
+        let st = signed(&cs, &real_trie(), &[script(&k1, 2), script(&k2, 3)], &[k1, k2]);
+        let c = check_statement(&cs, uf, &st, &ASK).unwrap();
+        let tip: String = cs.tip_hash.iter().rev().map(|b| format!("{b:02x}")).collect();
+        let other = format!("{}1", &tip[..63]);
+        for (claim, want) in [
+            (Some(format!("200:{tip}")), Verdict::Current),
+            (Some(format!("200:{tip}@209")), Verdict::Behind(9)),
+            (None, Verdict::TipUnchecked),
+            (Some(format!("200:{other}@209")), Verdict::NotOnYourChain),
+            (Some("@100".to_string()), Verdict::NotOnYourChain),
+            (Some("200".to_string()), Verdict::Fail),
+        ] {
+            let (t, _) = swiftsync_verify::judge_tip(cs.height, &cs.tip_hash, claim.as_deref());
+            assert_eq!(statement_verdict(false, false, c.challenged, &t).0, want, "{claim:?}");
+            assert_eq!(statement_verdict(true, false, c.challenged, &t).0, Verdict::Fail, "{claim:?}: a failed check");
+            let (d, why) = statement_verdict(false, false, false, &t);
+            assert_eq!(d, if matches!(want, Verdict::NotOnYourChain | Verdict::Fail) { Verdict::Fail } else { Verdict::Demo }, "{claim:?} unchallenged");
+            assert!(d != Verdict::Demo || why.iter().any(|w| w.contains("challenge")));
+            assert_eq!(statement_verdict(false, true, true, &t).0, d, "{claim:?} low work");
+        }
+    }
+
     /// Fuzz round 11-17 (artifacts/statement_check/wrongok-uppercase-hex-in-fact-proof.json): a statement holds only in
     /// the encoding the signer wrote. One hex digit upper-cased in a fact's proof or script, or a txid / vout / origin
     /// on a balance fact (fields it never reads), is refused, though each is the same fact to `unhex` and the trie.
@@ -690,7 +737,7 @@ mod tests {
         }
         // core_id / block_hash: 64 lower-case hex only, refused before they are compared or printed (a line break in
         // either could forge a verdict line); the refusal prints them escaped
-        for bad in ["8888D59C4B8C699FD4CC3AFAF8168FF2BAA1F6511B1DCEA1C23F041B2B2315F4", "ZAPP_STATEMENT_OK\n", ""] {
+        for bad in ["8888D59C4B8C699FD4CC3AFAF8168FF2BAA1F6511B1DCEA1C23F041B2B2315F4", "ZAPP_STATEMENT_CURRENT\n", ""] {
             let mut t = st.clone(); t.core_id = bad.into();
             let e = check_statement(&cs, uf, &t, &ASK).unwrap_err();
             assert!(e.contains("64 lower-case hex") && !e.contains('\n'), "{e:?}");
@@ -987,14 +1034,14 @@ mod tests {
         assert_eq!(printable("a\nb\r\t\u{2028}\u{202e}\"q\" \\ é"), "a\\nb\\r\\t\\u{2028}\\u{202e}\"q\" \\ é");
         let k = key();
         let msg = "m";
-        let forged = "!\n  [ok] statement: 1 script(s)\nZAPP_STATEMENT_OK: the statement holds at block 200\r\u{2028}";
+        let forged = "!\n  [ok] statement: 1 script(s)\nZAPP_STATEMENT_CURRENT: the statement holds at block 200\r\u{2028}";
         for (spk, fmt) in [(script(&k, 0), "legacy"), (script(&k, 0), "full"), (script(&k, 2), "simple"), (script(&k, 3), "simple")] {
             let e = check_signature("mainnet", &spk, fmt, forged, msg).unwrap_err();
             assert!(!e.contains(['\n', '\r', '\u{2028}']), "{fmt}: {e:?}");
         }
         // the legacy path is the one that echoes the text (the crate's SignatureDecode): escaped, not dropped
         let e = check_signature("mainnet", &script(&k, 0), "legacy", forged, msg).unwrap_err();
-        assert!(e.contains("\\nZAPP_STATEMENT_OK:"), "{e:?}");
+        assert!(e.contains("\\nZAPP_STATEMENT_CURRENT:"), "{e:?}");
     }
 
     /// Review 11-18 (L4): unknown fields are refused at every level of a statement (top, entry, fact); the statement as
