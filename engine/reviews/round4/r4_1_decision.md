@@ -74,7 +74,36 @@ I did not prove a relaxed DAG; that needs an IR prover for a relaxed key. I did 
 
 ### 3. The fix holds a real aggregate and refuses the forgery
 
-RESULT_CORE
+The script is engine/reviews/round4/r4_1_test.sh, parts C to E.
+
+**The fixed core image** was assembled from the branch and built with the pinned lock on the rt29 keys:
+- image id `9bc551f8faade316128eea77e3bf627fd493da6a0de71d0f880e70ad998e06da`;
+- exe `6f874061…`;
+- vm `00e00077…`, unchanged, as expected.
+
+**Honest run: blocks 1..2 from genesis** through the product host (/root/c8w/host_mainnet). Every in-guest
+verification went through the new fold. This checks that the guest's Poseidon2 fold matches OpenVM's bit for bit; a
+mismatch would have failed the deferral lookup.
+
+| step | time | children verified in-guest |
+|---|---|---|
+| b1_trie | 191.5 s | 0 |
+| b1_agg | 436.1 s | **1** |
+| b2_trie | 187.2 s | 0 |
+| b2_agg | 438.4 s | **2** |
+
+- `LZ_PROVE_RANGE_DONE 1..=2 in 1424 s` (4 cores).
+- `libzync-verify` on block_1 and block_2: every check `[ok]`, verdict DEMO (expected below the checkpoint), anchor genesis.
+
+**Forged run: block 1 on the fixed image, `HZ_R41_FORGE=1`** (the attacker of section 2):
+- b1_trie proved (194.8 s; no children).
+- b1_agg was **refused**: `hzengine serve` exited 101. The guest's `CALL` asked for the input commitment it folded
+  with the real DAG commitment, and the attacker's deferral state holds only the forged fold. The lookup failed at
+  O/crates/vm/src/arch/deferral.rs:63 (`get_input`: `Option::unwrap()` on `None`). No proof was produced
+  (`libzync-prove-range` rc 101).
+- **This is not merely a host-side lookup failure.** An attacker who also inserted that key would still need a deferral
+  proof whose input commitment is the honest fold. That needs a verify-stark proof whose cached commitment is the real
+  DAG commitment, so the child must have been checked under the real constraints.
 
 ## The fix (branch `r4-1-dag-binding`)
 
