@@ -87,7 +87,10 @@ compile; its std::array / member-assignment rewrites and the target-conditional 
 msvc_builtins.h, MSVC-only, is not used). The patched crates are [patch] path entries, the lock with them is pinned
 (reproduce/engine-locks/hzengine-release.Cargo.lock: engine/host/Cargo.lock minus the 58 patched crates' git sources),
 re-derived in every build and refused when it differs (`--pin-lock` re-pins); cargo --locked. CUDA_ARCH
-61,70,75,80,86,89,90,120 (engine-windows.yml's default) plus PTX for 120; the CUDA runtime is linked statically.
+61,70,75,80,86,89,90,120 (engine-windows.yml's default; sm_90, the H100, added 28.11.2026) plus PTX for the
+"highest" arch, which openvm-cuda-builder picks as the largest STRING (`cuda_archs.iter().max()`), so compute_90 now and
+compute_89 before, never compute_120 (read from both binaries with scripts/gpu_code_archs.py; only 2 of the 11 GPU
+modules carry PTX at all); the CUDA runtime is linked statically.
 
 Three causes of different bytes found and fixed, each measured:
 - **jemalloc's configure probes the build machine** (tikv-jemalloc-sys): the laptop (48-bit virtual addresses) and
@@ -131,8 +134,29 @@ pin is refused; an HZENGINE_DIR whose HZENGINE_BUILD names another commit, or wh
 SHA256SUMS, is refused; the good ones stage.
 
 Left: a proof with the CUDA build on a real card (release.sh step 4b, the gate's cards; Pascal: the 1080 Ti),
-release.sh's step that runs this script (its engine build step, still refused at preflight), a third machine; whether
-to add sm_90 (H100: no SASS today, and the PTX is compute_120's, which an sm_90 card cannot JIT) is the user's call.
+release.sh's step that runs this script (its engine build step, still refused at preflight), a third machine.
+
+## + sm_90 (H100), 28.11.2026
+
+My decision 28.11.2026: the CUDA builds carry sm_90 SASS for the H100 (CUDA_ARCH 61,70,75,80,86,89,90,120, in
+reproduce/hzengine-release.sh and engine-windows.yml's default and fallback). sm_90 compiles with CUDA 12.9.1 and
+OpenVM's kernels with no change to them. **The sm_61..120 hashes above are superseded** for the CUDA asset (the CPU
+asset does not depend on the arch list and was not rebuilt).
+
+Measured at f6db3200, the laptop (CARGO_BUILD_JOBS=6, VARIANTS=cuda), two builds each from an empty target:
+
+| asset | sha256 | bytes | build 1 | build 2 |
+|---|---|---|---|---|
+| hazync-engine-x86_64-linux-gnu-cuda | 80a8900108d35bf215b993865c683efdb8071c4b49387bff24e73ee1ff82325a | 288,992,992 | done at 1,016 s | done at 744 s |
+
+Byte-identical (cmp), the same HZENGINE_BUILD; GLIBC_2.34 at most; the same libraries as before. 6,709,704 B larger
+than the sm_61..120 build (282,283,288 B). scripts/gpu_code_archs.py: every one of the 11 GPU modules holds an sm_90
+image beside the other seven; PTX compute_90 in modules 3 and 10 (compute_89 in the earlier build). Its atomics check
+cannot read module 10 (4,248 B: "a cubin with no .nv.info section") and exits 1; the earlier build's module 10 gives
+the same, so it is not new with sm_90 and is still open. Not yet run on an H100.
+
+The Windows build picks the new default up at its next request (engine/ci/windows-build.request); no CI run was
+started for this change.
 
 ## The packaging dry run (laptop, 28.11.2026, `OUT=<scratch> scripts/package-release.sh` at e6926fb9)
 
