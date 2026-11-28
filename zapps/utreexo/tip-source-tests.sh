@@ -26,10 +26,31 @@ UID_=$(python3 -c "import json,hashlib;i=json.load(open('$KU/image.json'));print
 xec () { "$E" execute --dir "$1" --input "$2" --self-id-at 0 --journal "$3" --log "$4" > "$4.exec" 2>&1; echo $?; }
 got () { python3 "$S/utreexo_stmt.py" "$1" "$2" | grep -o "roots=[^ ]*" | cut -d= -f2; }
 why () { sed 's/\x1b\[[0-9;]*m//g' "$1" 2>/dev/null | grep -a -A1 "panicked at" | grep -av "panicked at\|^--$" | head -1 | cut -c1-200; }
-# tip <prev journal> <H> <state> <name> [zyncapp flags...]: stream then execute; prints "<host rc> <engine rc>"
+# commit <cache file> <host log> <journal> <previous height>: the zAPP host saves the source's state at H as <cache>.pending
+# and, in the RISC Zero flow, renamed it into place only after checking the guest's statement against its own replay
+# (the same roots, leaves, block, height and previous height; zyncapp before C8 step 2). The engine host writes the
+# stream and stops, so that check and the rename are done here, on the EXECUTED journal, as the RISC Zero flow did in
+# its execute mode (a follower does it on the proof's statement: ROADMAP 3.4). Prints "committed" or why not.
+commit () { local c=$1 log=$2 j=$3 p=$4
+  [ -f "$c.pending" ] || { echo "no-pending"; return; }
+  local want got
+  want="$(grep -h -o "expect leaves=[0-9]* roots=[^ ]* block=[0-9a-f]*" "$log" | head -1 | sed 's/^expect //') from=$p"
+  got=$(python3 "$S/utreexo_stmt.py" tip "$j" | python3 -c "import sys;d=dict(x.split('=',1) for x in sys.stdin.read().split());print(f\"leaves={d['leaves']} roots={d['roots']} block={d['block']} from={d['from']}\")")
+  [ "$want" = "$got" ] || { echo "statement-differs"; return; }
+  mv -f "$c.pending" "$c" && echo "committed"; }
+# tip <prev journal> <H> <state> <name> [zyncapp flags...]: stream, execute, then (when it kept a cache) the commit of the
+# pending cache on the checked statement; prints "<host rc> <engine rc>", plus " cache-not-committed:<why>" when a kept
+# cache could not be committed (so a "0 0" check fails on it)
 tip () { local pj=$1 h=$2 s=$3 n=$4; shift 4
   "$Z" utreexo-tip-prove "$B" "$pj" "$h" "$s" "$W/$n" --stream "$W/$n.bin" --base-id "$UID_" "$@" > "$W/$n.log" 2>&1; local hr=$?
-  local er=-; [ $hr = 0 ] && er=$(xec "$KT" "$W/$n.bin" "$W/$n.journal" "$W/$n.glog"); echo "$hr $er"; }
+  local er=-; [ $hr = 0 ] && er=$(xec "$KT" "$W/$n.bin" "$W/$n.journal" "$W/$n.glog")
+  local c="" a prevh
+  prevh=$(python3 "$S/utreexo_stmt.py" "$( [ "$pj" = "$J" ] && echo base || echo tip)" "$pj" | sed -n 's/^height=\([0-9]*\) .*/\1/p')
+  for a in "$@"; do [ "${prev_a:-}" = --cache ] && [ -z "$c" ] && c=$a; [ "${prev_a:-}" = --cache-out ] && c=$a; prev_a=$a; done; prev_a=
+  local cm=""
+  if [ "$er" = 0 ] && [ -n "$c" ]; then local r; r=$(commit "$c" "$W/$n.log" "$W/$n.journal" "$prevh"); echo "$r" > "$W/$n.commit"
+    [ "$r" = committed ] || cm=" cache-not-committed:$r"; fi
+  echo "$hr $er$cm"; }
 fails=0
 t () { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1 (got '$3', want '$2')"; fails=$((fails + 1)); fi; }
 field () { grep -h -o "$1 .*" "$2" | head -1 | grep -o " $3=[^ ]*" | cut -d= -f2; }
