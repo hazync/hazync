@@ -153,7 +153,10 @@ Byte-identical (cmp), the same HZENGINE_BUILD; GLIBC_2.34 at most; the same libr
 than the sm_61..120 build (282,283,288 B). scripts/gpu_code_archs.py: every one of the 11 GPU modules holds an sm_90
 image beside the other seven; PTX compute_90 in modules 3 and 10 (compute_89 in the earlier build). Its atomics check
 cannot read module 10 (4,248 B: "a cubin with no .nv.info section") and exits 1; the earlier build's module 10 gives
-the same, so it is not new with sm_90 and is still open. Not yet run on an H100.
+the same, so it is not new with sm_90. **Fixed 28.11.2026 (ceefd83d):** module 10's images have no executable section
+(symbol tables, a call graph, relocation actions only: no kernel), and the check now accepts exactly that case; a
+cubin with code but no .nv.info still fails (control: 18 info sections hidden in a real module, refused). On the
+sm_61..120 binary the check now passes: no system-scope atomics in 79 images / PTX entries. Not yet run on an H100.
 
 The Windows build picks the new default up at its next request (engine/ci/windows-build.request); no CI run was
 started for this change.
