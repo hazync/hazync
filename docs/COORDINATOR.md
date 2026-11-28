@@ -13,11 +13,12 @@ The **board coordinator** is a long-lived service that hands out proving work (b
 receipts, keeps the board and scoreboard, takes payment for sponsored blocks and serves proofs and witness
 bundles. It never proves and needs no GPU.
 
-> Not to be confused with the **segment coordinator** ([`OPERATIONS.md`](OPERATIONS.md)): an ephemeral
-> `seg-serve` process that splits ONE block's proof across machines, lives for one prove and needs a GPU.
-> The two share no code.
+> Not to be confused with the RISC Zero chain's **segment coordinator** ([`OPERATIONS.md`](OPERATIONS.md)): an
+> ephemeral `seg-serve` process that split ONE block's proof across machines. It went with CUTOVER C8 (28.11.2026):
+> the engine proves a block on every GPU of one machine (`HAZYNC_ENGINE_GPUS`), so `hazync run --distributed`
+> (mode 6) has nothing to drive.
 
-It is **not a trust anchor**: a receipt verifies against `METHOD_ID` whoever coordinated it, so losing a
+It is **not a trust anchor**: a proof verifies against its image id whoever coordinated it, so losing a
 coordinator loses the work queue and the scoreboard, never the validity of anything proved. Anyone can stand
 up another and provers can point at it. Duplicate work between coordinators is waste, never fault.
 
@@ -28,6 +29,17 @@ same `coordinator/server.py` with `HAZYNC_LIBZYNC=1`, restarted from genesis und
 folds, the genesis-anchored spine, the leaderboard, sponsorships and the sponsor bot all carry over; what differs
 is in §1a. Hazync v1's board (frontier 144,769) is kept read-only as the record. Much of §3 (the archive node,
 the bridge, its bundles) describes v1's board and is marked so.
+
+**The engine (28.11.2026).** The board above is the RISC Zero chain's: its proving stopped on 26.11.2026
+(engine/ROADMAP.md 5.4) and it stays up read-only until the cutover (ROADMAP 6.3). On this branch the host is engine
+only (CUTOVER C8, [`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)). The coordinator needs no code change for it:
+every proof operation is a host command, which the host answers on the engine (proving with `HAZYNC_ENGINE` +
+`HAZYNC_ENGINE_KEYS`, verifying HZE1 under the pinned key with `HAZYNC_ENGINE_VK` + `HAZYNC_ENGINE_VK_PIN`;
+[`../engine/BOARD_ENGINE.md`](../engine/BOARD_ENGINE.md) lists every path and whether it is ready). Where this page says
+"receipt", an engine board's proof is an HZE1 file. Measured: the real coordinator and worker on hazync-coord's CPU,
+mainnet 1..8, 8 leaves (414-432 s each) and 7 folds (271 s each), the spine to [1..8], check-proofs 15/15
+(engine/results/board_dryrun). The engine board's unit (`coordinator/deploy/engine/hazync-engine-coordinator.service`,
+port 8920) is written and not installed: the next release deploys it, with its own image, from genesis.
 
 ## 1a. A libzync coordinator (`HAZYNC_LIBZYNC=1`)
 
@@ -159,8 +171,9 @@ Easy-to-misread startup failures:
 `CLAIM_TTL` recovers work from a prover that dies mid-block: too short and slow provers lose work, too long
 and a dead prover's blocks sit idle. A claim that never beats is released after `CLAIM_GRACE` (600 s).
 
-A prover needs **your guest**: `hazync selftest` compares its `METHOD_ID` with your `/api/meta`,
-`run-workers.sh` refuses to start on a mismatch, and the coordinator rejects other guests' receipts.
+A prover needs **your guest**: `hazync selftest` compares its image id (`host method-id`) with your `/api/meta`,
+`run-workers.sh` refuses to start on a mismatch, and the coordinator rejects other guests' proofs. On the engine the
+image id is the key directory's (or the board key's), never a constant in the host.
 Otherwise it needs only a witness bundle per block. A coordinator on a different guest is a different board.
 
 ## 4. Sponsorship
@@ -393,11 +406,15 @@ caught: look-alike letters from other scripts (Cyrillic `о`). Also refused: ord
 retires early 2027): `POST /v2/pods`, `cloud: SECURE`, 1 GPU, RTX 4090
 falling back to A40 (4090 community hosts often never expose public SSH), image
 `runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04`, port 22, 40 GB disk, named
-`hz-sponsor-<run>-<n>`. Boot: download the Latest release's worker, run script and CUDA host; check against
+`hz-sponsor-<run>-<n>`. Boot (the RISC Zero board's): download the Latest release's worker, run script and CUDA host; check against
 PGP-verified `SHA256SUMS.txt`; GPU smoke (#261: on a v1 board `prove-block`; on a libzync board the pod proves
 block 1 from `leaf_1.bin`, which the bot ships and the pruner keeps, and `verify-any range_1.bin 1` must print
 `RANGE-OK lo=1 hi=1`); program ID vs `/api/meta`. Heights then run
-one after another; progress is read from the coordinator.
+one after another; progress is read from the coordinator. With `HAZYNC_SPONSOR_ENGINE=1` (an engine board, also
+`HAZYNC_LIBZYNC=1`) the boot takes the release's CPU host, the CUDA `hzengine` and `hazync-keys-core.tar.gz` from the
+signed manifest, installs the CUDA 12.9 runtime if missing, and requires SHA_OK, KEYS_OK, CUDART_OK, GPU_OK and the
+engine image id; tested on a simulated pod only (`coordinator/test_sponsor_engine.py`), not yet on a real one
+(engine/BOARD_ENGINE.md).
 
 **Cost log** (`SPONSOR_BOT_DB`, default `bot.db`): `sponsor_work` (one row per block: sponsorship, height,
 pod, GPU, price, times, seconds, estimated dollars, outcome `proven`/`stalled`/`failed`/`cancelled`; seconds
@@ -474,6 +491,6 @@ body/path/query, replay, stale, proxied, non-loopback, no key, forbidden transit
 
 ## Related
 
-[`COORDINATOR_REFERENCE.md`](COORDINATOR_REFERENCE.md) · [`libzync/LIBZYNC.md`](libzync/LIBZYNC.md) · [`OPERATIONS.md`](OPERATIONS.md) (segment coordinator, fleets) ·
+[`COORDINATOR_REFERENCE.md`](COORDINATOR_REFERENCE.md) · [`libzync/LIBZYNC.md`](libzync/LIBZYNC.md) · [`OPERATIONS.md`](OPERATIONS.md) (workers; the RISC Zero segment coordinator and fleets, a record) ·
 [`../SECURITY.md`](../SECURITY.md) · [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md) · [`history/SPEC_CORE.md`](history/SPEC_CORE.md) (CORE design
 history: `history/HAZYNC_ARCHITECTURE.md`) · hazync#69 (federation design) · `coordinator/deploy/RUNBOOK.md`

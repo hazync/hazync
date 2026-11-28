@@ -1,5 +1,13 @@
 # Header chain at the tip (hazync.org/headers/)
 
+**Engine note (28.11.2026).** This page is the RISC Zero follower as deployed on hazync-proof (image `de54b94f`,
+v0.27.0's MMR image): a dated record. On this branch the zAPP host writes engine streams only (CUTOVER C8 step 2,
+engine/C8_PLAN.md), so the script's `zyncapp headers-prove` no longer exists here, and `test/test_follow.sh` drives the
+removed path. The engine follower is ROADMAP 3.4 (engine/STAGE3.md), not built yet; the next release deploys it. On the
+engine the whole chain 0..975,278 is one proof: 266.2 s on one RTX PRO 6000 Blackwell Workstation Edition (RISC Zero:
+5,969.5 s on the same SKU), the same end hash, chain work and MMR root `bb22154a…` (engine/results/zapp_headers), and
+`zapps/headers/tests/data/engine975278` is that proof (HZE1, 323,287 bytes).
+
 `hazync-headers-follow` keeps the header-chain zyncAPP proof at Bitcoin's tip. The page reads two receipts:
 
 - **the base**, genesis..B, proved once on a GPU (`experimental/libzync-bench/headers/run_headers_pod.sh`; the

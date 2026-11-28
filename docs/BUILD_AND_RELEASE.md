@@ -6,6 +6,35 @@ engine) on **RISC Zero 3.1.0** (`risc0-zkvm` 3.1.0, circuits 4.1.0). Merged from
 `RELEASE_PROCESS.md` (September 2026); the parts marked **v1** are the record of Hazync v1 (the original "CORE"
 design, last released as v0.22.1) and are kept as history, not as instructions.
 
+**The engine (28.11.2026).** Everything below is the RISC Zero releases' flow, v0.23.0 to v0.27.1 (the last), kept
+as their record. Since CUTOVER C8 ([`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)) this branch builds no RISC Zero
+guest, prover or verifier, so the RISC Zero steps of `release.sh` (the embedded guest, `LIBZYNC_IDS`, the CUDA product
+host, `check-dist.sh`, `check-release-verifiers.sh` on receipts) cannot run, and `release.sh` refuses at preflight
+until its engine steps are written. No engine release has been cut. I go through its contents before it is
+([`../engine/RELEASE_PLAN.md`](../engine/RELEASE_PLAN.md): decided 27.11.2026, after many audits and reviews, Windows
+in, the full package, v1.0.0 if the reviews go well; 28.11.2026, no CUDA build of the product host: `hzengine`
+proves). What exists on the branch ([`../engine/RELEASE_TOOLING.md`](../engine/RELEASE_TOOLING.md)):
+
+- **Images.** An engine image id is SHA-256(exe || vm). `reproduce/engine-ids.sh` builds the images in
+  `reproduce/engine.Dockerfile`; the laptop and hazync-coord agree byte for byte (engine/results/reproduce_engine).
+  Nothing is published before the Stage 4 freeze, which writes `reproduce/engine-release.tsv` (name, network, image
+  id, key pin per image). Every release check reads that file and refuses without it.
+- **Assets.** `scripts/release-assets.txt` holds the engine list, a proposal: the product host (CPU, Linux and
+  Windows) as the driver, `hzengine` (Linux CPU and CUDA, the Windows CUDA zip), the key tarballs
+  `hazync-keys-<image>.tar.gz`, the core verifier (CLI, wasm, glue), every zAPP's CLI and browser module, the worker,
+  coordinator and launcher. Lines marked PENDING there have no build route yet. `scripts/package-release.sh` dry run
+  (laptop, 28.11.2026): exit 0 in 35 min 11 s, 27 files staged, the rest skipped each with its reason.
+- **The real-GPU gate** is the engine's: `scripts/release_gpu_gate.py` and `release-gpu-gate-pod.sh` prove the
+  `GATE` entries of [`../engine/gpu-gate/`](../engine/gpu-gate/README.md) with the release's own `hzengine` CUDA build
+  and key tarballs, and the laptop verifies each with the staged verifier under its record (a tampered copy must
+  fail); Windows: `release-gpu-gate-windows.ps1` with `hzengine.exe`. Its fixtures are made from the frozen image, so
+  until then it refuses ("Nothing to gate"). Reference times (information only): the whole header chain in 268.0 s on
+  an RTX PRO 6000 Blackwell Workstation Edition and 722.0 s on an RTX A6000 (engine/results/zapp_headers).
+- **Still to write**, each with its reason in RELEASE_TOOLING.md: `release.sh` steps 2, 2b and 4 (the engine builds
+  and identity checks); a reproducible container build of `hzengine` CPU and CUDA with the engine/ci patches; the
+  key-file export; the aarch64 verifier job; the Windows driver host and installer (ROADMAP 2.9);
+  `prover/build-release.sh` as the engine driver host's build (C8 step 5).
+
 ⚠ **Hazync v1 (CORE) was retired from the active tree on 2026-11-09** ([`../history/README.md`](../history/README.md)).
 The v1 verifiers (`verifier/`, `verifier-ffi/`, `verifier-wasm/`), the SNARK fixtures (`prover/testdata/snark/`)
 and `scripts/rebaseline-id.sh` named below are now under `history/` at those paths, the host is libzync-only, and
@@ -427,6 +456,9 @@ Proving the CUDA hosts on real GPUs is no longer a post-release chore: `release.
 
 #### The real-GPU gate (`scripts/release-gpu-gate.sh`)
 
+> RISC Zero record (v0.27.1). The engine's gate replaces it on this branch: the note at the top of this page and
+> [`../engine/gpu-gate/README.md`](../engine/gpu-gate/README.md).
+
 **Why.** v0.26.1 and v0.27.0 published a Linux CUDA host that segfaulted on its first GPU step on an RTX PRO 6000
 (gdb: `cuStreamSynchronize` ← `stream_t::Dmalloc`, non-pooled branch ← `NTTParameters` ← `sppark_init`), while
 v0.26.0 proved the same block on the same pod. The release box has no GPU, so every check before publishing read
@@ -601,12 +633,14 @@ until the next release replaces them.
 
 #### Why a release build is clean (`prover/build-release.sh`)
 
+> RISC Zero record: `vendor/sppark` and the vendored RISC Zero crates left the workspace with C8 step 4f.
+
 v0.26.1's and v0.27.0's crash was a **warm target**: #727 changed `vendor/sppark/sppark/util/gpu_t.cuh` (`stream_t`
 gained members) and `all_gpus.cpp`, and the release box reused `prover/target`. Vendored, sppark's `build.rs` watched
 nothing (its `rerun-if-changed` lines only ran in sppark's own repo layout, and its `rerun-if-env-changed` lines
 switched off cargo's "re-run on any package change"), so `libsppark_cuda.a`, which constructs every `stream_t`, was
 never rebuilt, while `risc0-sys` (whose builder watches its include directories) recompiled `supra/ntt.cu` against
-the new header: one binary, two `stream_t` layouts. `scripts/test-build-rerun.sh` reproduces this with real cargo.
+the new header: one binary, two `stream_t` layouts. `scripts/test-build-rerun.sh` reproduced this with real cargo (deleted with C8 step 5).
 Two fixes, each sufficient alone:
 
 - **The vendored build scripts watch their headers** (`HAZYNC_RERUN_ON_HEADERS`): sppark watches its header tree;

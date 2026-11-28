@@ -1,5 +1,10 @@
 # Board reset to 46666b6f (v0.26.0)
 
+> **Record (28.11.2026).** The reset was carried out: the box has run `46666b6f` from genesis since 16.11.2026
+> ([`../RUNBOOK.md`](../RUNBOOK.md)); the plan below is kept as written. It is a RISC Zero board's procedure: that chain's
+> proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4), and the engine board, which starts from genesis on its own
+> image, is deployed with the next release ([`../../../engine/BOARD_ENGINE.md`](../../../engine/BOARD_ENGINE.md)).
+
 > ⏰ **NOT DONE YET.** This is the plan for the box `hazync-proof`, written on 2026-11-15 from the repo at `1b4ac3db`
 > and a read-only survey of the box, and revised after a review of #733. Nothing here runs by itself: each step is
 > done by hand, in order, and each ends with a check. A step whose check fails stops the reset; its rollback is under it.

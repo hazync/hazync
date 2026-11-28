@@ -4,8 +4,8 @@
 publishes (`../headers/`), so the Block check on hazync.org/headers/ can show that block X at height h, or a
 transaction in it, is on the proven chain from genesis.
 
-**It is untrusted by design.** The browser verifies the published receipts itself, then checks every answer against
-the MMR peaks those receipts commit to (`verifyHeaders({..., include})`, the same checks as `zapp-headers
+**It is untrusted by design.** The browser verifies the published proofs itself, then checks every answer against
+the MMR peaks those proofs commit to (`verifyHeaders({..., include})`, the same checks as `zapp-headers
 --include ... --tx <txid>:<answer.json>`; the header-chain zAPP, `zapps/headers`):
 
 - **`/path`**: the hash the READER asked about (not the answer's `hash`), at the height asked, with the answer's
@@ -20,6 +20,10 @@ the MMR peaks those receipts commit to (`verifyHeaders({..., include})`, the sam
 needs. A lying service can refuse or answer wrongly, and the page says "refused"; it cannot make a block or a
 transaction look included. It only saves the browser from holding a million block hashes. In the browser, read
 `included` with the verdict: it is true only for an `ok` chain; `included_demo` says the same for a `demo` one.
+
+**Engine note (28.11.2026).** The service reads only the node and the follower's published tip; it runs no prover, so
+it is the same on the engine. The engine's header proof commits the same MMR peaks (root `bb22154a…` at 975,278,
+engine/results/zapp_headers). What it serves next to changes with the engine follower (ROADMAP 3.4, not built yet).
 
 ## What it serves
 
@@ -36,7 +40,7 @@ answer is exactly what `zapp-headers --tx <txid>:<file>` and `include.tx` (with 
 transaction asked about) in the browser read.
 
 The MMR is at the tip the follower **published** (`$HEADERS_DIR/published`), never the node's newest block, so a path
-leads to the peaks of the receipts the page reads. It is rebuilt from the node's block hashes (batched JSON-RPC,
+leads to the peaks of the proofs the page reads. It is rebuilt from the node's block hashes (batched JSON-RPC,
 cookie auth) and cached in `$STATE_DIR/hashes.bin`; a restart reads the cache. New hashes are taken only with their
 80-byte headers, LINKED (each hashes to its hash and names the one before, down to the last held hash), so a reorg
 during a fetch is seen as a break and the range is fetched again, rather than leaving old-branch hashes in the middle.
@@ -124,5 +128,5 @@ The page's CSP is `connect-src 'self'`, so the service must be same-origin: **`h
   range fetched again, block 37's path (over the reorged 120) equal to the reference.
 
 With `HEADERS_RECEIPTS=<0..100>:<101..200> HEADERS_IMAGE=<id> VERIFY=<zapp-headers>` it also verifies the
-service's answers with the real verifier against receipts of the MMR image, with `--tx <the asked txid>:<answer>`,
+service's answers with the real verifier against proofs (`HEADERS_RECEIPTS`: RISC Zero receipts of the MMR image `de54b94f`), with `--tx <the asked txid>:<answer>`,
 and refuses the service's answer for block 170's coinbase given as the answer for the asked transaction.

@@ -1,5 +1,11 @@
 # Utreexo roots near the tip (for Floresta) — NOT DEPLOYED
 
+**Engine note (28.11.2026).** This page is the RISC Zero follower (base image `00b2d1e8`): a dated record. On this
+branch the zAPP host writes engine streams only and every `*-prove` needs `--stream` (CUTOVER C8 step 2,
+engine/C8_PLAN.md), so the script's `zyncapp utreexo-tip-prove` call, its check and `test/test_follow.sh` drive a path
+that no longer exists here. The engine follower is ROADMAP 3.4 (engine/STAGE3.md), not built yet; the next release
+deploys it. The utreexo base and tip guests prove on the engine (engine/results/zapp_utreexo; docs/libzync/UTREEXO_ZAPP.md).
+
 `hazync-utreexo-follow` keeps the utreexo zyncAPP's proof a few blocks below Bitcoin's tip (docs/libzync/UTREEXO_ZAPP.md
 §10). It serves ONE receipt, the newest: Floresta's accumulator (roots, leaf count) after block
 H = min(node tip − MARGIN, the core proof's height, last + MAX_STEP). Each update is a step that verifies the previous

@@ -7,16 +7,23 @@ hold, the OK verdict, reorgs). It was the merge gate of #726 (block check), #740
 values, the dev-mode execution and the prepared (not run) GPU batch. The zAPP runner (`run.sh`, plan §3.2 "The run")
 is a later step: it needs the `regtest-test` image in `zapps/corecheck` (below).
 
+**Engine note (28.11.2026).** The chain, the block files, the oracle and `check.sh` (the CI path) do not depend on a
+prover and stand as they are. Everything below that runs or reads a proof is a RISC Zero record: `receipts/` holds
+RISC Zero receipts (image `eb2cd424…`), the zAPPs' OK-verdict scripts that read them (each zAPP's `test-regtest.sh`)
+were deleted with CUTOVER C4 (engine/CUTOVER.md), and `execute.sh` and `gpu/pod/run.sh` use `HAZYNC_RESUME`, which the
+engine-only host refuses since C8 step 4 (engine/C8_PLAN.md). The harness's engine re-prove (a regtest engine image,
+the batch on the engine) is queued and not built; the measurements in "Execution" and "GPU batch" are RISC Zero's.
+
 | file | what | needs |
 |---|---|---|
 | `gen_chain.py` | builds the chain with Bitcoin Core's own `test_framework`, every block submitted to a Core node, which must accept it | Core 28.0 `bitcoind`, a Core v28.0 tree |
 | `export.py` | replays `chain/raw.txt` into a fresh node; writes `blocks/` (via `prover/fetch_block_rpc.py`) and `oracle/` from the node alone | `bitcoind` only |
 | `regen.sh` | generator and export twice from nothing, refused unless byte-identical; installs `chain/ blocks/ oracle/ SHA256SUMS` | both |
 | `check.sh` | **the CI path**: replay, every block file and oracle file must equal the committed one (sha-pinned Core 28.0 tarball) | `bitcoind`, Python 3 |
-| `execute.sh` | the chain through a regtest host in dev mode, staged as the GPU batch (A, a refused control, B) | a regtest host |
-| `extract_guest.py` | the regtest guest program out of CI's `host_reg` (the regtest image is not published) | the host binary |
+| `execute.sh` | (RISC Zero record) the chain through a regtest host in dev mode, staged as the GPU batch (A, a refused control, B) | a regtest host |
+| `extract_guest.py` | (RISC Zero record) the regtest guest program out of CI's `host_reg` (the regtest image is not published) | the host binary |
 | `oracle_node.py` | a stand-in `bitcoin-cli -regtest` for the zAPP tests: Core's answers on branch a or b, from `blocks/` and `oracle/` only; `gettxout` without `include_mempool=false` refused | Python 3 |
-| `gpu/` | the GPU batch: `mkbundle.sh`, `gpu_run.sh` (⚠ spends money), `pod/` | see "GPU batch" |
+| `gpu/` | (RISC Zero record) the GPU batch: `mkbundle.sh`, `gpu_run.sh` (⚠ spends money), `pod/` | see "GPU batch" |
 
 Core is 28.0, as the CI rig (`adversarial.yml` libzync-rig: tarball sha256 `7fe294b0…`, `test_framework` from tag
 v28.0), started with `-regtest -testactivationheight=bip34@110` (the regtest guest's BIP34 height, `libzync/src/net.rs`).
@@ -80,7 +87,7 @@ output). At 105 the repeated coinbase is one coin in Core's set (`gettxout` heig
 the committed chain and reproduces all 115 block files and 16 oracle files byte for byte; its control (one oracle value
 changed by 1 sat, SHA256SUMS updated so only the replay can catch it) fails.
 
-## Receipts (`receipts/`, the GPU batch's keep set, MEASURED 16.11.2026)
+## Receipts (`receipts/`, the GPU batch's keep set, MEASURED 16.11.2026; RISC Zero)
 
 The real proofs of `gpu/RESULT_gpu_eb2cd424.txt` (RISC0_DEV_MODE unset, one RTX PRO 6000), as plan §3.2 keeps them,
 1.4 MB, every file in `receipts/SHA256SUMS` (`cd receipts && sha256sum -c SHA256SUMS`): `a/block_<104|105|110|112>.rcpt`

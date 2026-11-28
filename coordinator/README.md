@@ -9,11 +9,23 @@ The web **coordinates**; a contributor's **local GPU + CLI** does the proving. T
 runs the prover.
 
 > **The live board runs this server in Hazync v2 (libzync) mode since 2026-11-12** (`HAZYNC_LIBZYNC=1`, image
-> `8888d59c`): the unit is `deploy/libzync/hazync-lz-coordinator.service`, the bundles it serves are the board pass's
+> `8888d59c`, `46666b6f` since the v0.26.0 reset): the unit is `deploy/libzync/hazync-lz-coordinator.service`, the bundles it serves are the board pass's
 > `leaf_<n>.bin`, and there is no bridge. How the live board is deployed and checked:
 > [`deploy/RUNBOOK.md`](deploy/RUNBOOK.md) § "The live board: Hazync v2". The rest of this page was written for the
 > v1 (CORE) board; where v2 differs it says so. The generated settings and endpoint list is
 > [`../docs/COORDINATOR_REFERENCE.md`](../docs/COORDINATOR_REFERENCE.md).
+
+> **Engine note (28.11.2026).** That board is the RISC Zero chain's; its proving stopped on 26.11.2026
+> (engine/ROADMAP.md 5.4) and it stays up read-only until the cutover (ROADMAP 6.3). On this branch the host is engine
+> only (CUTOVER C8, [`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)), and this server needs no code change for it: every
+> proof operation is a host command (`prove-range-bridge`, `fold-range`, `verify-any`, `method-id`), which the host
+> answers on the engine, with `HAZYNC_ENGINE` + `HAZYNC_ENGINE_KEYS` to prove and `HAZYNC_ENGINE_VK` +
+> `HAZYNC_ENGINE_VK_PIN` to verify ([`../engine/BOARD_ENGINE.md`](../engine/BOARD_ENGINE.md)). A proof file is HZE1
+> where this page says "receipt". Dry run: mainnet 1..8 on hazync-coord's CPU through the real coordinator and worker,
+> 8 leaves (414-432 s each) and 7 folds (271 s each), the spine to [1..8], check-proofs 15/15
+> (engine/results/board_dryrun). The engine board's unit is `deploy/engine/hazync-engine-coordinator.service` (port
+> 8920, not installed): it is what the next release deploys. Gone with C8: the host's `seg-serve` / `seg-connect`, which
+> `hazync run --distributed` (mode 6) drove, and the RISC Zero segment ladder (`seg-po2` answers `engine`).
 
 ```
   pick/claim a range ──► witnesses auto-fetched ──► hazync prove (your GPU) ──► sign ──► hazync submit
@@ -110,9 +122,9 @@ into one with `fold-range`. You need no node of your own and no local witness da
   height, not a rolling window**: `check-retention.py` is a nightly gate that walks every height the
   board calls proven and fails if any one of them cannot be handed over on its own. It has caught a
   real regression before — an earlier fold path discarded the per-block leaves after folding, leaving
-  800 blocks with no individual receipt. (Receipts run ~0.2–1.7 MB each, so this is archive-scale by
-  construction; a `verify-anywhere` Groth16 wrap is the later upgrade so a proof checks with no RISC0
-  runtime.)
+  800 blocks with no individual receipt. (RISC Zero receipts ran ~0.2–1.7 MB each; the engine's proof of mainnet
+  1..200 is 275,183 bytes: `docs/libzync/PROOF_BUNDLE.md`. The RISC Zero board's planned Groth16 wrap is moot on the engine: its
+  proofs check with the engine verifier alone, in the CLI and the browser.)
 - `POST /api/spine` also records the absorption in `submissions`, so spine work shows in the board's
   Recent work feed under its contributor's handle (#114). It deliberately does **not** increment
   `contributors.blocks`: that column means blocks of chain covered, and an absorption covers nothing

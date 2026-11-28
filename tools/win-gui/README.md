@@ -3,6 +3,15 @@
 A window that runs the prover, for people who do not use a terminal. It drives Hazync v2 (the libzync engine):
 the canonical image it checks for is v0.26.0's mainnet `46666b6f…` (`supervisor.py`, `CANONICAL_METHOD_ID`).
 
+> **The engine (28.11.2026).** Everything below but § "On the engine" is the RISC Zero app as released up to v0.27.1.
+> The engine path (host.exe drives, hzengine.exe proves) is in the code and its headless tests (`test_engine.py`), and
+> is NOT released yet: the Windows prover joins the next release (ROADMAP 2.9). Measured with `hzengine.exe` on Windows,
+> outside the app: the whole header chain on one GTX 1080 Ti in 3,894.2 s and block 976,379 across six in 405.6 s,
+> both verified on Linux (engine/results/pascal_1080ti). Still to do before the release (engine/WINDOWS_TEST.md): the
+> app on a real card, the segment-size controls (RISC Zero's table; the engine takes `HZ_SEG_MEM_GB`), the CPU
+> sentence and `CPU_BLOCK1_S` (RISC Zero's block-1 figure), and `CANONICAL_ENGINE_IMAGE_ID` / the key pin, which follow
+> the published records at the Stage 4 freeze.
+
 ```
 python hazync_gui.py
 ```
@@ -391,7 +400,7 @@ proof to the engine. The app keeps one prover path, host.exe, and finds the engi
 
 A host.exe with nothing beside it is a RISC Zero host and is handled exactly as before. Tests: `python3
 test_engine.py` (and `--control`, the app without the engine path, which must fail). What a real Windows card still
-has to show: engine/WINDOWS_TEST.md.
+has to show: engine/WINDOWS_TEST.md (hzengine.exe itself has proved on Windows: the note at the top).
 
 ## Getting the prover
 

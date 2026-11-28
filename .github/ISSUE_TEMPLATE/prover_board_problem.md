@@ -3,9 +3,10 @@ name: Board or prover problem
 about: A worker that fails, stalls or is rejected, or a board that looks wrong
 ---
 
-<!-- Most rejections are a guest id that differs from the coordinator's: the board takes only image
-     46666b6f (release v0.26.0; 8888d59c for v0.24.0 and v0.25.0), and a run-workers.sh loop started on an older release must be
-     restarted. Run `hazync-worker selftest` first and include its output. CONTRIBUTING.md
+<!-- The board at api.hazync.org runs the RISC Zero chain, which stopped on 26.11.2026 (engine/ROADMAP.md 5.4): it
+     takes no new proofs, and its proofs stay checkable with v0.27.1. The engine board comes with the next release.
+     On the engine, most rejections are an image id that differs from the coordinator's (`method-id` on both sides).
+     Run `hazync-worker selftest` first and include its output. CONTRIBUTING.md
      ("If something breaks", "Several workers on one key") covers the common cases. -->
 
 **What happened**
@@ -13,9 +14,9 @@ about: A worker that fails, stalls or is rejected, or a board that looks wrong
 
 **Versions**
 - `hazync-worker` release (`grep '^VERSION' hazync-worker`):
-- Your guest id (`hazync-host-x86_64-linux-gnu-cuda method-id`, the CPU host, or `host.exe method-id` on Windows):
-- Coordinator's guest id (`curl -s https://api.hazync.org/api/meta`):
-- Segment size (`<host> seg-po2`, and `HAZYNC_SEG_PO2` if you set it):
+- Your image id (`<host> method-id` with your `HAZYNC_ENGINE_KEYS`, or `host.exe method-id` on Windows):
+- Coordinator's image id (`curl -s <coordinator>/api/meta`):
+- `hzengine` build (CPU or CUDA, where it came from) and `HAZYNC_ENGINE_GPUS` if you set it:
 
 **Machine**
 - OS (Linux, Windows native, Windows via WSL2):

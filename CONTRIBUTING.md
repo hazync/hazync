@@ -9,6 +9,16 @@
 > verifies v1 proofs, and its documents are in [`docs/history/`](docs/history/README.md). Release v0.23.0 is
 > **withdrawn**: do not use it (see [`CHANGELOG.md`](CHANGELOG.md)).
 
+> **The engine (28.11.2026).** This guide is for the board above, the RISC Zero chain's. Its proving stopped on
+> 26.11.2026 (engine/ROADMAP.md 5.4): the pass that prepares new blocks to prove is off, and the board stays up,
+> read-only, until the move to the engine. Hazync now proves on OpenVM (the engine: [`engine/ENGINE.md`](engine/ENGINE.md));
+> the code on the `engine/openvm` branch is engine only (CUTOVER C8, [`engine/C8_PLAN.md`](engine/C8_PLAN.md)). The
+> next release ships the engine provers and verifiers and moves the board to it, from genesis on its own image; this
+> guide is rewritten with it. Until then: v0.27.1 is the last RISC Zero release, and its verifiers keep checking the
+> board's proofs. What changes for a contributor, as built and tested on the branch: the worker and launcher stay;
+> proving is `hzengine` (CPU, or CUDA 12.9), driven by the product host, with the image's key files
+> ([`engine/BOARD_ENGINE.md`](engine/BOARD_ENGINE.md)); a block is proved on all the GPUs of one machine.
+
 You prove one block of Bitcoin's history on your own machine, sign it, and submit it. Your name goes on the board at https://hazync.org/, and the proof is public for anyone to download and check. This guide takes you from nothing to your first proof.
 
 ## What you need
@@ -31,6 +41,11 @@ Blackwell card under Windows, or use the WSL2 route below, which runs the Linux 
 ### Windows
 
 The installer, or two routes by hand that prove on an NVIDIA card.
+
+> On the engine (the next release; ROADMAP 2.9): `hzengine.exe` (CUDA, sm_61 to sm_120) has proved the whole header
+> chain on one GTX 1080 Ti under Windows in 3,894.2 s and block 976,379 across six of them in 405.6 s, both verified on
+> Linux (engine/results/pascal_1080ti). The app and the installer below are still the RISC Zero release's; their
+> engine form is not released yet (engine/WINDOWS_TEST.md).
 
 **Most people: the installer.** Download `hazync-setup-x86_64-windows.exe` from the
 [latest release](https://github.com/hazync/hazync/releases/latest) (its sha256 is in the PGP-signed `SHA256SUMS.txt`)
@@ -363,13 +378,15 @@ You never have to trust the party. The spine — every block from genesis to N i
 Check the spine with the standalone verifier, no GPU and no build:
 
 ```
-curl -LO https://github.com/hazync/hazync/releases/latest/download/hazync-verify-x86_64-linux-gnu
+curl -LO https://github.com/hazync/hazync/releases/download/v0.27.1/hazync-verify-x86_64-linux-gnu
 chmod +x hazync-verify-x86_64-linux-gnu
 curl -fLOJ https://api.hazync.org/api/spine/proof     # -J: lands as hazync-spine-1-<N>.hzk
 ./hazync-verify-x86_64-linux-gnu --network mainnet --product hazync-spine-1-*.hzk
 ```
 
-(Check the verifier binary itself first with the SHA256 + PGP steps in [`SECURITY.md`](SECURITY.md#verifying-releases).)
+(Check the verifier binary itself first with the SHA256 + PGP steps in [`SECURITY.md`](SECURITY.md#verifying-releases).
+The board's proofs are RISC Zero receipts, so take v0.27.1's verifier, the last RISC Zero release: the next
+release's verifier reads engine proofs only.)
 
 The verifier has three answers. `SWIFTSYNC_VERIFY_OK` (exit 0): a proof from genesis with Bitcoin's minimum chain
 work. **`SWIFTSYNC_VERIFY_DEMO` (exit 2): every check passed, but the chain proved so far is below the minimum work
@@ -378,7 +395,8 @@ work. **`SWIFTSYNC_VERIFY_DEMO` (exit 2): every check passed, but the chain prov
 [`swiftsync-verify/README.md`](swiftsync-verify/README.md) has every option. The same verifier runs in a browser
 (`hazync-verify.wasm`) and on hazync.org.
 
-The `.hzk` is a **binary receipt** (a RISC Zero proof, a few hundred KB), not text. A single block's proof from
+The `.hzk` is a **binary receipt** (a RISC Zero proof, a few hundred KB; an engine proof is an HZE1 file, 275,183
+bytes for mainnet 1..200, [`docs/libzync/PROOF_BUNDLE.md`](docs/libzync/PROOF_BUNDLE.md)), not text. A single block's proof from
 `/api/proof/<block>` is not anchored at genesis on its own (it starts from the state before its block), so the
 standalone verifier checks it only for block 1. For any other block, the prover host (Step 1) checks it with
 `verify-any`, given that block's **leaf bundle** (the state before the block), which the board serves at

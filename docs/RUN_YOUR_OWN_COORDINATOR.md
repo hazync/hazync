@@ -4,10 +4,21 @@
 > has run since 2026-11-12. The guide for a Hazync v1 coordinator (archive bridge, witness bundles,
 > `reproduce/METHOD_ID`) is kept in [`history/RUN_YOUR_OWN_COORDINATOR.md`](history/RUN_YOUR_OWN_COORDINATOR.md).
 
-> **Two different things are called "coordinator" in this project.** This page is about the **board
+> **Engine note (28.11.2026).** The commands and ids below are the RISC Zero board's (v0.26.0 to v0.27.1, image
+> `46666b6f`). That chain's proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4). On this branch the host is engine
+> only (CUTOVER C8, [`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)) and the engine board is what the next release
+> deploys; this page is rewritten for it then. What changes, from [`../engine/BOARD_ENGINE.md`](../engine/BOARD_ENGINE.md):
+> the same pieces and the same `server.py`; the host is the engine's driver (`prover/build-release.sh`, no guest
+> inside), proving through `hzengine` with `HAZYNC_ENGINE` + `HAZYNC_ENGINE_KEYS`, verifying HZE1 proofs under the
+> release's pinned key with `HAZYNC_ENGINE_VK` + `HAZYNC_ENGINE_VK_PIN`; `method-id` prints that key's image. No engine
+> image is published yet (the Stage 4 freeze), so there is no id to check against today. The units are
+> [`../coordinator/deploy/engine/`](../coordinator/deploy/engine/) (prep and fetch installed on hazync-proof; the
+> coordinator unit, port 8920, written and not installed).
+
+> **Two different things were called "coordinator" in this project.** This page is about the **board
 > coordinator**: the long-lived service that hands out blocks, verifies submissions and keeps the board. It never
-> proves and needs no GPU. The **segment coordinator** ([`OPERATIONS.md`](OPERATIONS.md)) splits one block's proof
-> across machines; the two share no code.
+> proves and needs no GPU. The RISC Zero chain's **segment coordinator** ([`OPERATIONS.md`](OPERATIONS.md)) split one
+> block's proof across machines; it went with C8 (the engine proves a block on the GPUs of one machine).
 
 A coordinator hands out proving work and keeps the board. It is **not a trust anchor**, and cannot forge a proof
 (below): losing one loses the work queue and the scoreboard, never the validity of anything proved. Anyone can
@@ -169,6 +180,8 @@ Workers find the coordinator through `COORD_URL` (default `https://api.hazync.or
 export COORD_URL=https://coord.example     # or http://127.0.0.1:8900 on the same box
 ./hazync selftest                          # host present, its image id matches your /api/meta, can verify a real proof
 HAZYNC_HOST=/path/to/hazync-host-x86_64-linux-gnu-cuda ./hazync-run-workers.sh 4
+# on an engine board (the next release): the CPU host drives the CUDA hzengine
+# HAZYNC_HOST=<host> HAZYNC_ENGINE=<hzengine> HAZYNC_ENGINE_KEYS=<keys dir> HAZYNC_ENGINE_VK_PIN=<pin> ./hazync-run-workers.sh 4
 ```
 
 `hazync-run-workers.sh` (`coordinator/run-workers.sh`) refuses to start when the host's image id differs from the
@@ -179,7 +192,7 @@ full is [`../CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 ## Why it cannot forge a proof
 
-- **A receipt verifies against the image id, whoever coordinated it.** Users check the board's proofs with the
+- **A proof verifies against the image id, whoever coordinated it.** Users check the board's proofs with the
   verifier (`swiftsync-verify`, released as `hazync-verify-*`), against the published id and the pinned genesis
   anchor ([`SOUNDNESS.md`](SOUNDNESS.md)). A coordinator has no key or input that changes that answer.
 - **The coordinator only verifies.** It runs `host verify-any <receipt> <lo>`; it never proves. A range starting at

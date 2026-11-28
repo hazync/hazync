@@ -1,5 +1,9 @@
 # Switching the board to Hazync v2 (libzync)
 
+> **Record (28.11.2026).** A RISC Zero board's switch, kept as written. That chain's proving stopped on 26.11.2026
+> (engine/ROADMAP.md 5.4); the move to the engine board is ROADMAP 6.3, with the next release
+> ([`../../../engine/BOARD_ENGINE.md`](../../../engine/BOARD_ENGINE.md)).
+
 > ✅ **DONE on 2026-11-12.** Steps 0 to 6 were carried out on the coordinator box (hazync-proof) and step 7 (the
 > website) is done. `api.hazync.org` is now the Hazync v2 board (the libzync engine, image `8888d59c`), restarted
 > from genesis. The Hazync v1 (CORE) board's data and proofs are kept read-only as the record. The real switch found

@@ -6,14 +6,16 @@
      you ran, or why none applies. Measured numbers say what, on what, and what is still unmeasured. -->
 
 
-## METHOD_ID impact
-- [ ] Touches nothing a guest compiles: no change under `prover/methods/` or `prover/zyncapps/`, none in a
-      crate or `#[path]`-included file listed by `scripts/check-guest-inputs.sh` / `reproduce/METHOD_ID`, and no
-      change to the risc0 crates or the guest toolchain
-- [ ] Changes a guest, or the risc0 crates or toolchain it links (v0.24.0's risc0 3.1.0 bump moved every id with
-      no guest source change). Even a comment moves the id. Say why this is worth a re-baseline and
-      re-pin the published images (`reproduce/pin-libzync-ids.py`, which writes `reproduce/LIBZYNC_IDS`),
-      then `reproduce/METHOD_ID`, `reproduce/GUEST_ELF_SHA256` and `scripts/lineage.sh --write`
+## Image id impact
+<!-- Since CUTOVER C8 (28.11.2026) every image is an engine (OpenVM) image: id = SHA-256(exe || vm), built by
+     reproduce/engine-ids.sh. No engine image is published yet (the Stage 4 freeze, engine/ROADMAP.md 4.1);
+     the RISC Zero pins in reproduce/ (METHOD_ID, LIBZYNC_IDS) are v0.27.1's record. -->
+- [ ] Touches nothing a guest compiles: no change under `prover/methods/guest/`, `prover/zyncapps/methods/`,
+      `libzync/`, `coinbase-smt/`, `engine/guest/`, `engine/zapps/`, `engine/platform/`, `patches/` or
+      `reproduce/engine-locks`, nor to the OpenVM version or the guest toolchain
+- [ ] Changes a guest or what it links. Even a comment moves the id. Say why, and give the ids before and after
+      from `reproduce/engine-ids.sh` for the images it touches (`IMAGES="core ..."`); after the freeze, a published
+      image's record is re-pinned only with a release
 
 ## Docs
 - [ ] Docs updated, or not needed because:

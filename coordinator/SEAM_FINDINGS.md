@@ -78,10 +78,11 @@ python3 parse_fuzz.py 300000    # untrusted-input handlers — expect "0 finding
 ## Hazync v2 (a libzync coordinator)
 
 This fuzzing (2026-07) was done for Hazync v1's boundary metadata. The v2 board (`HAZYNC_LIBZYNC=1`) runs the same
-`_frontier_chain`, but a libzync host's `verify-any` reports **link digests** as the tips (`in_tip` = the receipt's
+`_frontier_chain`, but a libzync host's `verify-any` reports **link digests** as the tips (`in_tip` = the proof's
 `anchor_id`, the digest of the state before `lo`; `out_tip` = the digest of its own end state), and it is told the
 claimed `lo` and checks it: the state before `lo` is genesis for `lo = 1`, else the `prev` of `leaf_<lo>.bin`
-(`prover/host/src/lz_coord.rs`). A join's guest requires the right range's anchor to be the left's state, so two
+(`prover/host/src/lz_coord.rs`; since CUTOVER C8, 28.11.2026, the same command checks an engine
+proof, HZE1, under the pinned key, and prints the same line: engine/BOARD_ENGINE.md). A join's guest requires the right range's anchor to be the left's state, so two
 ranges chain on the board exactly when they would join. ⚠ A libzync host prints `range_work=0`
 (`lz_coord.rs`), so the most-work rule below does not arbitrate between v2 chains; that case has not been analysed
 here. The harness has not been re-run against v2-shaped rows.
@@ -91,7 +92,7 @@ here. The harness has not been re-run against v2-shaped rows.
 - This fuzzes the **chaining logic only**. It assumes the boundary digest from `verify-any` is a
   faithful, collision-resistant commitment to the full boundary (UTXO roots + difficulty + MTP +
   tip). That assumption is the Rust host's / guest's job and is **not** tested here — verifying it
-  needs real receipts (the prover), out of scope for a GPU-less pass. If the digest under-binds
+  needs real proofs (the prover), out of scope for a GPU-less pass. If the digest under-binds
   (e.g. omits a field), this harness would not see it; that is the single most important thing left
   to check on this boundary.
 - The genesis range's `in_bhash` is taken as pinned by `verify-any` (`assert_genesis_in_boundary`);

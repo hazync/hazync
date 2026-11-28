@@ -18,6 +18,22 @@ release binaries; [`history/README.md`](../history/README.md) lists what was rem
 [`prover/README.md`](../prover/README.md), and libzync's GPU scripts in `experimental/libzync-bench/gpu/`. The rest of
 this page is the reference for the v1 (CORE) board, which was retired on 2026-11-12.
 
+**The engine (28.11.2026).** Everything on this page is RISC Zero's: v1 (CORE) and the v2 (libzync) board, whose
+proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4; it stays up read-only until the cutover, ROADMAP 6.3). On this
+branch the host is the engine's driver only (CUTOVER C8, [`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)): proving is
+`hzengine` (OpenVM; [`../engine/ENGINE.md`](../engine/ENGINE.md)), and the RISC Zero prover, receipts, segments,
+`seg-serve` / `seg-connect`, the segment ladder and the Groth16 wrap are gone. What that means here:
+
+- §0 and §3 (the board and its workers): the same worker and launcher, configured for the engine by environment
+  (`HAZYNC_ENGINE`, `HAZYNC_ENGINE_KEYS`, `HAZYNC_ENGINE_VK_PIN`; [`../engine/BOARD_ENGINE.md`](../engine/BOARD_ENGINE.md));
+  the engine board is what the next release deploys, not what runs now. Its dry run: mainnet 1..8 on hazync-coord's
+  CPU, 8 leaves at 414-432 s each, 7 folds at 271 s each (engine/results/board_dryrun).
+- §1, §2, §4, §5 and §6.4: RISC Zero records. The fleet and tip tools they name (`tip_smoke.py` and its siblings,
+  `tools/milestone/`) were removed with C8; the engine's tip path is `coordinator/tip_engine.py` (one multi-GPU pod;
+  tested on simulated pods, the live GPU run waits for the engine prep to reach the tip: engine/STAGE3.md 3.1).
+- Engine GPU numbers are in `engine/results/` (for example block 976,379 in 38.6 s on 4x RTX PRO 6000 Blackwell
+  Server Edition, `prove-block`: engine/results/gpu_blackwell_4x_969122); none from this page carries over.
+
 New to proving: [`CONTRIBUTING.md`](../CONTRIBUTING.md) first. Concepts: [`libzync/LIBZYNC.md`](libzync/LIBZYNC.md).
 Board coordinator: [`COORDINATOR.md`](COORDINATOR.md). Soundness: [`SECURITY.md`](history/SECURITY_MODEL_CORE.md). Builds and
 releases: [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md).
@@ -28,8 +44,8 @@ over measured inputs. UNKNOWN = nobody has measured it.
 ⚠ **Never quote a fleet size without its framing, its card and its po2. Measure before quoting** — every
 number in [§7](#7-superseded-numbers--do-not-quote) was once someone's confident summary.
 
-⚠ **Two things are called "coordinator".** The **board coordinator** (`coordinator/server.py`) hands out
-blocks and verifies submitted proofs; it never proves. The **segment coordinator** is the `seg-serve`
+⚠ **Two things were called "coordinator".** The **board coordinator** (`coordinator/server.py`) hands out
+blocks and verifies submitted proofs; it never proves. The RISC Zero **segment coordinator** (gone with C8) was the `seg-serve`
 process that executes one guest run, pushes work to `seg-connect` workers and assembles the result; it
 lives for one prove. They share no code.
 
@@ -400,6 +416,11 @@ verify. Process: [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md), `scripts/releas
 
 ### 3.1 Quick start: one box, one GPU
 
+> The commands in §3 are the RISC Zero board's release (v0.27.1: the CUDA product host). An engine worker (the next
+> release) runs the CPU product host as the driver with the CUDA `hzengine` and the image's keys:
+> `HAZYNC_HOST=<host> HAZYNC_ENGINE=<hzengine> HAZYNC_ENGINE_KEYS=<keys dir> HAZYNC_ENGINE_VK_PIN=<pin> ./run-workers.sh 2`;
+> the launcher checks the engine settings and the key files before anything is claimed (engine/BOARD_ENGINE.md).
+
 ```
 # 1. download prover, CLI and launcher keeping asset names; verify (../SECURITY.md#verifying-releases)
 ./hazync id yourname
@@ -588,6 +609,9 @@ Still stuck: issue with the **Board or prover problem** template, `hazync selfte
 
 ## 4. The GPU fleet (RunPod)
 
+> RISC Zero record: `tip_smoke.py` and `tools/milestone/` were removed with CUTOVER C8 (28.11.2026); the engine's
+> pod tools are `coordinator/tip_engine.py`, `coordinator/fold_rent.py` and `engine/scripts/pod/`.
+
 `coordinator/tip_smoke.py` rents pods, stages prover and block, runs the gates, proves, harvests evidence
 and releases the pods. Orchestration for the 544.0 s run: `tools/milestone/`.
 
@@ -657,6 +681,9 @@ soundness.**
   `rundir/measurements.json`, a row in `fleet-economics.jsonl`.
 
 ## 5. Tip runs
+
+> RISC Zero record (the tools named here were removed with C8). The engine's tip path: `coordinator/tip_engine.py`,
+> engine/STAGE3.md 3.1.
 
 Proving blocks **as the chain mines them**, with real money.
 

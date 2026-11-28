@@ -8,6 +8,18 @@
 > (retargeted at the v2 board) and because it is the record of how the v1 board was built. The switch itself, and
 > what it found, is [`libzync/SWITCH.md`](libzync/SWITCH.md).
 
+> **Engine note (28.11.2026).** Everything on this page is the RISC Zero board, including the "live" v2 board below.
+> Its proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4: the board pass, the paper prep and the sponsor bot are off);
+> the coordinator, zync-serve, the header follower and API, the checks and the backups stay up, read-only, until the
+> cutover (ROADMAP 6.3). Its proofs stay checkable with v0.27.1, the last RISC Zero release. This branch is engine only
+> (CUTOVER C8, [`../../engine/C8_PLAN.md`](../../engine/C8_PLAN.md)): the coordinator and the worker keep their shape,
+> because every proof operation is a host command and the host now answers them on the engine
+> ([`../../engine/BOARD_ENGINE.md`](../../engine/BOARD_ENGINE.md)). The engine board is what the next release deploys,
+> not what runs now. On hazync-proof today only the engine prep runs ([`engine/`](engine/): `hazync-engine-fetch`,
+> `hazync-engine-prep`, node format 2 from genesis; at block 394,000 on 28.11.2026 evening, engine/ROADMAP.md 3.3); the
+> engine coordinator unit (`engine/hazync-engine-coordinator.service`, port 8920) is written and NOT installed. Its
+> runbook replaces the v2 section below with Stage 3 ([`../../engine/STAGE3.md`](../../engine/STAGE3.md)).
+
 ## The live board: Hazync v2 (since 2026-11-12)
 
 One box, **hazync-proof** (server 1), runs the board. There is no bridge in v2: a prep pass on the same box writes one

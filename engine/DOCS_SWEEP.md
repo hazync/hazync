@@ -56,30 +56,33 @@ no record. 81 files of the 145.
 
 | file | lines | state |
 |---|---|---|
-| docs/BUILD_AND_RELEASE.md | 77 | ☐ |
-| docs/OPERATIONS.md | 68 | ☐ |
-| coordinator/deploy/libzync/RESET_v026.md | 63 | ☐ |
-| coordinator/deploy/RUNBOOK.md | 40 | ☐ |
-| CONTRIBUTING.md | 39 | ☐ |
-| scripts/zapp-regtest/README.md | 18 | ☐ |
-| coordinator/README.md | 18 | ☐ |
-| coordinator/deploy/libzync/SWITCH.md | 17 | ☐ |
-| tools/win-gui/README.md | 15 | ☐ |
-| docs/COORDINATOR_REFERENCE.md | 15 | ☐ |
-| coordinator/deploy/headers/README.md | 13 | ☐ |
-| coordinator/deploy/utreexo/README.md | 11 | ☐ |
-| docs/COORDINATOR.md | 9 | ☐ |
-| prover/README.md | 8 | ☐ |
-| docs/RUN_YOUR_OWN_COORDINATOR.md | 6 | ☐ |
-| coordinator/deploy/headers-api/README.md | 6 | ☐ |
-| tools/milestone/README.md | 5 | ☐ |
-| prover/host/tests/data/risc0_vectors/README.md | 2 | ☐ |
-| coordinator/SEAM_FINDINGS.md | 2 | ☐ |
-| .github/pull_request_template.md | 2 | ☐ |
-| .github/ISSUE_TEMPLATE/bug_report.md | 2 | ☐ |
-| prover/testdata/libzync/README.md | 1 | ☐ |
-| coordinator/deploy/dropins/README.md | 1 | ☐ |
-| .github/ISSUE_TEMPLATE/prover_board_problem.md | 1 | ☐ |
+| docs/BUILD_AND_RELEASE.md | 77 | ◐ engine section at the top (C8 state, images and engine-release.tsv, the asset proposal, the engine GPU gate, what is still to write); the RISC Zero gate and clean-build sections labelled records. The flow (§2, §3) is rewritten when release.sh has its engine steps (3.6) and the release is cut (6.1) |
+| docs/OPERATIONS.md | 68 | ◐ engine note (what is RISC Zero, the engine worker settings, the dry run, where the engine GPU numbers are); §3.1 engine worker line; §4/§5 marked records (tip_smoke, tools/milestone removed). §0/§3 rewritten when the engine board is deployed (6.3); the "current release" line (check-versions.sh) stays v0.27.1 until then |
+| coordinator/deploy/libzync/RESET_v026.md | 63 | ✅ record note (the reset was done 16.11.2026; RISC Zero board; the engine board is the next release) |
+| coordinator/deploy/RUNBOOK.md | 40 | ◐ engine note: the whole page is the RISC Zero board (proving stopped 26.11, read-only until 6.3), what runs of the engine on hazync-proof (prep only; coordinator unit not installed). The v2 section is replaced by the engine board's runbook with Stage 3 / 6.3 |
+| CONTRIBUTING.md | 39 | ◐ engine note (board stopped, engine next release), the Windows engine measurements, the board-proof check pinned to v0.27.1's verifier (the next one reads engine proofs only). Rewritten for the release that moves the board (6.1/6.3) |
+| scripts/zapp-regtest/README.md | 18 | ✅ engine note: chain, oracle and check.sh unchanged; receipts/, execute.sh, gpu/ labelled RISC Zero records; the engine re-prove is queued, not built |
+| coordinator/README.md | 18 | ✅ engine note (no code change needed, the env, the dry run, the unit not installed, what went with C8); Groth16 sentence fixed. The MVP status section is a dated record |
+| coordinator/deploy/libzync/SWITCH.md | 17 | ✅ record note |
+| tools/win-gui/README.md | 15 | ◐ engine note at the top (the engine path is in the code and tests, not released; hzengine.exe measured on Windows on the 1080 Ti; what is left: the app on a real card, segment controls, CPU sentence, image id / pin at the freeze). Rewritten with 2.9 and the release |
+| docs/COORDINATOR_REFERENCE.md | 15 | ◐ generated (scripts/gen-coordinator-reference.py from the code): not hand-edited. Its RISC Zero wording (segment watchdog settings, mode 6, receipts) changes with the code and the generator (C8 step 5 callers, in progress 28.11.2026) |
+| coordinator/deploy/headers/README.md | 13 | ✅ engine note: a RISC Zero follower record (zyncapp headers-prove gone with C8 step 2); the engine follower is 3.4; the engine header proof's measured numbers |
+| coordinator/deploy/utreexo/README.md | 11 | ✅ engine note: a RISC Zero follower record (the tip-prove call without --stream gone with C8 step 2); the engine follower is 3.4 |
+| docs/COORDINATOR.md | 9 | ✅ engine paragraph in §1 (no code change, env, BOARD_ENGINE, dry run, unit not installed), segment coordinator gone, image id wording, the sponsor bot's engine boot (simulated pod only) |
+| prover/README.md | 8 | ✅ (rewritten with C8 step 6) |
+| docs/RUN_YOUR_OWN_COORDINATOR.md | 6 | ◐ engine note (what changes, no published image yet, deploy/engine units), the engine worker line. Rewritten with the release (no engine id to check against until the freeze) |
+| coordinator/deploy/headers-api/README.md | 6 | ✅ engine note (no prover in the service; same MMR peaks on the engine) |
+| tools/milestone/README.md | 5 | ✅ deleted with tools/milestone/ (C8: the RISC Zero milestone fleet scripts, replaced by tip_engine.py) |
+| prover/host/tests/data/risc0_vectors/README.md | 2 | ✅ deleted with the RISC Zero receipt tests (C8 step 4) |
+| coordinator/SEAM_FINDINGS.md | 2 | ✅ (receipt -> proof; verify-any on the engine prints the same line) |
+| .github/pull_request_template.md | 2 | ✅ "Image id impact": the engine guest inputs and reproduce/engine-ids.sh; no published engine image before the freeze |
+| .github/ISSUE_TEMPLATE/bug_report.md | 2 | ✅ (RISC Zero problems: reproduce with v0.27.1) |
+| prover/testdata/libzync/README.md | 1 | ✅ (who reads it now; gpu-gate/ labelled the RISC Zero gate's record) |
+| coordinator/deploy/dropins/README.md | 1 | ✅ no change: its one match is the drop-in file name hazync-coordinator-backup-receipts.conf |
+| .github/ISSUE_TEMPLATE/prover_board_problem.md | 1 | ✅ (the live board is stopped; image ids from method-id with the engine keys; hzengine build instead of the segment size) |
+
+Group B done 28.11.2026 (notes and corrections; nothing rewritten that describes a deployment not yet made). Checks:
+scripts/check-versions.sh, gen-coordinator-reference.py --check and every relative link of the changed files.
 
 ## C. hazync.org (hazync-web): 21 pages + 404
 
