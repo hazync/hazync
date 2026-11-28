@@ -29,6 +29,11 @@ its record). It does not exist yet, so all of them refuse: that is the intended 
 | scripts/release_gpu_gate.py, release-gpu-gate-pod.sh | the engine gate: hzengine + key tarballs pushed to each pod; GATE entries `block` (prove-block) and `headers` (prove), each packed to HZE1; the laptop verifies each with the staged verifier for its kind under the record; tamper control per verifier; times against the measured reference on the same card (information only: 268.0 s headers on the RTX PRO 6000 Blackwell Workstation Edition, 722.0 s on the RTX A6000; the reference cards are now first in the card lists) |
 | scripts/release-gpu-gate-windows.ps1 | hzengine.exe: unpacks the key tarball and the b170 export with tar.exe, prove-block, pack; `-SegMemGb` / HZ_SEG_MEM_GB replace the RISC Zero segment table |
 | .github/workflows/release-sign.yml | identity: each key tarball = its record (image.json's id, vk.bin's pin); core verifiers carry the core id; the Windows zip holds one hzengine.exe; the tag's engine-release.tsv is checked out |
+| reproduce/hzengine.Dockerfile, hzengine-release.sh, hzengine-nvcc.sh, engine-locks/hzengine-release.Cargo.lock | the release build of hzengine, CPU and CUDA 12.9 (below, "The hzengine release build") |
+| engine/host (`hzengine key`) | the image's key file vk.bin from agg.vk + baseline.json, no proof needed: the bytes `pack --key` writes (one function, `key_bytes`, for both); checks image.json against the baseline |
+| reproduce/engine-ids.sh | EXPORT_KEYS=1: each image's seven key files, its hazync-keys-<image>.tar.gz and an ENGINE_KEYS line in engine-release.tsv's format; DOCKER_CPUS caps the container |
+| scripts/pack-keys.sh | the key tarball, one packer for engine-ids.sh and package-release.sh: the seven plain names, sorted, owner 0, mode 0644, mtime 0, GNU format, gzip -9 -n |
+| scripts/package-release.sh (28.11, second round) | keys: from engine-ids.sh EXPORT_KEYS=1 (into $OUT/.engine-keys) or ENGINE_KEYS_ROOT = such a run's output; hzengine: from reproduce/hzengine-release.sh (into $OUT/.hzengine) or HZENGINE_DIR = such a run's output, refused unless its HZENGINE_BUILD names this commit and its SHA256SUMS match. HZENGINE_CPU / HZENGINE_CUDA (a hand-given binary) are gone |
 | tests | test_release_gpu_gate.py, test-release-gpu-gate.sh, test-release-gpu-gate-windows.sh, test-release-sign.sh updated (synthetic records and fixtures); all pass, every control fails |
 
 ## The asset list (scripts/release-assets.txt)
@@ -36,12 +41,12 @@ its record). It does not exist yet, so all of them refuse: that is the intended 
 | assets | build route | state |
 |---|---|---|
 | hazync-host-x86_64-linux-gnu | prover/build-release.sh cpu (release.sh step 2) | PENDING cutover C8 (RISC Zero backend removed first); the CUDA product host is dropped (proving is hzengine's): to confirm |
-| hazync-engine-x86_64-linux-gnu, -cuda | none reproducible; package-release.sh stages a given binary | PENDING: a container build of hzengine CPU + CUDA on the hosts' glibc floor, WITH engine/ci/stark-backend-pascal.patch (and any other engine/ci patch that is not MSVC-only) applied as engine/ci/openvm-patches.sh does on Windows: without it a Pascal card fails on Linux too (the 8 TB VPMM reservation, the 64 KB shared-memory kernel, and the unfused path's race; engine/results/pascal_1080ti) |
+| hazync-engine-x86_64-linux-gnu, -cuda | reproduce/hzengine-release.sh (package-release.sh runs it) | built and byte-reproducible on two machines (below); not yet proved with on a GPU (the real-GPU gate, release.sh step 4b) |
 | hazync-engine-x86_64-windows-cuda.zip | engine-windows.yml artifact | PENDING: a release step fetching it for the release commit; 2.9 (a real Windows prove) |
 | hazync-verify-x86_64-linux-gnu, .wasm, .js | release.sh step 3, package-release.sh | as before (engine verifier) |
 | hazync-zapp-<8>-x86_64-linux-gnu | build-linux-verifier.sh with the zAPP crate | built (dry run below) |
 | hazync-zapp-<8>.wasm / .js | each wasm/build.sh | zeroconf's module added 28.11.2026; the current pins (after review round 3's reader fixes, 4d71f3e9 / 57172e98): core 806c9531, hints 83aa3dce, headers 6eb5f99f, utreexo 8c4d818b, assume b5c04bbe, deposit 3c1f468d, liveness 15684135, statement 6b912526, zeroconf 174bf4fc (laptop builds; second-machine check pending); the dry run below is a dated record of the round 2 pins |
-| hazync-keys-<7>.tar.gz | package-release.sh from ENGINE_KEYS_ROOT | PENDING: reproduce/engine-ids.sh does not export the key files or vk.bin (`hzengine pack --key`); the set of published images is the freeze's |
+| hazync-keys-<7>.tar.gz | reproduce/engine-ids.sh EXPORT_KEYS=1 + scripts/pack-keys.sh (package-release.sh runs both) | written (zeroconf measured below); PENDING the records: the set of published images is the freeze's (reproduce/engine-release.tsv) |
 | worker, coordinator, run-workers | package-release.sh | PENDING 3.2 (engine-aware board) |
 | sign: hazync-verify-aarch64 | release-sign.yml build-aarch64-verifier | PENDING: that job still checks the RISC Zero id (marked in the workflow) |
 | sign: hazync-setup-x86_64-windows.exe | windows-installer.yml | PENDING 2.9: the Windows app (tools/win-gui) drives the RISC Zero host |
@@ -67,9 +72,67 @@ its record). It does not exist yet, so all of them refuse: that is the intended 
 | python3 scripts/test_release_gpu_gate.py | 0 failures; `--control` fails (18) as it must |
 | scripts/test-release-gpu-gate.sh | 0 failures; `--control` fails (28) |
 | scripts/test-release-gpu-gate-windows.sh | 0 failures, including the real Windows PowerShell 5.1 runs under WSL (a fake hzengine.exe; tar.exe unpacking; exit 3 and a hang recorded); without PowerShell (as CI): 0 failures; `--control` fails (9 with PowerShell, 2 without) |
-| scripts/test-release-sign.sh | PASS; `--control` fails (8) |
+| scripts/test-release-sign.sh | PASS (28.11, second round: + tarballs made by scripts/pack-keys.sh pass the signing check, the packer's bytes do not depend on mode / time / umask, it refuses a directory without vk.bin); `--control` fails (13) |
 | scripts/test-release-attest.sh, test-release-ci-gate.sh, test-glibc-floor.sh | unchanged, pass |
 | shellcheck -S warning on every changed shell file | clean |
+
+## The hzengine release build (28.11.2026)
+
+`reproduce/hzengine-release.sh [--out DIR] [--rev REV]` builds hzengine from `git archive` of a commit in
+reproduce/hzengine.Dockerfile: ubuntu:22.04 by digest (apt from a dated snapshot, gcc 11), Rust 1.97.1, CUDA 12.9.1 from
+NVIDIA's redistributable archives by SHA-256 (nvcc 12.9.86, cudart 12.9.79, cccl 12.9.27). OpenVM and stark-backend
+v2.1.0 come from engine/scripts/openvm_src.sh at the pinned commits with EVERY engine/ci/*.patch applied (none is
+MSVC-only in content: stark-backend-pascal.patch; openvm-msvc.patch's histogram.cuh, without which sm_61 does not
+compile; its std::array / member-assignment rewrites and the target-conditional build.rs flag are portable;
+msvc_builtins.h, MSVC-only, is not used). The patched crates are [patch] path entries, the lock with them is pinned
+(reproduce/engine-locks/hzengine-release.Cargo.lock: engine/host/Cargo.lock minus the 58 patched crates' git sources),
+re-derived in every build and refused when it differs (`--pin-lock` re-pins); cargo --locked. CUDA_ARCH
+61,70,75,80,86,89,120 (engine-windows.yml's default) plus PTX for 120; the CUDA runtime is linked statically.
+
+Three causes of different bytes found and fixed, each measured:
+- **jemalloc's configure probes the build machine** (tikv-jemalloc-sys): the laptop (48-bit virtual addresses) and
+  hazync-coord (57-bit) built different allocators (.bss 2,140,528 vs 305,520 B, every code section shifted). Pinned
+  JEMALLOC_SYS_WITH_LG_VADDR=48 (jemalloc's own x86_64 default without the probe; Linux gives a process 47-bit
+  addresses unless it asks), LG_PAGE=12, LG_HUGEPAGE=21.
+- **rustc's ThinLTO between hzengine's 16 codegen units** names promoted functions `.llvm.<module hash>`, and two of
+  those hashes changed from build to build with identical machine code (three CPU builds, three different
+  .symtab/.strtab and build-ids, every other section the same). The release build puts hzengine's own crate in one
+  codegen unit (`--config profile.release.package.hazync-engine.codegen-units=1`; the dependencies keep the profile).
+- **nvcc**: its temporaries are named after its pid (tmpxft_<pid>_...), which reaches each host object (2 bytes for a
+  one-kernel file), and it draws random numbers for generated names (the 7,610-byte __nv_module_id and both fatbin
+  sections differed). reproduce/hzengine-nvcc.sh, the image's nvcc, gives each compile its own keep directory and its
+  output path as `--frandom-seed`.
+
+Measured at bcb5ea32 (28.11.2026), the laptop (16 cores, CARGO_BUILD_JOBS=4) and hazync-coord (DOCKER_CPUS=8,
+CARGO_BUILD_JOBS=8), each from an empty target:
+
+| asset | sha256 | bytes | laptop (time from the start) | hazync-coord |
+|---|---|---|---|---|
+| hazync-engine-x86_64-linux-gnu | 3b4f43dbb47032aa41555e22264c76dd3b51d62b076b21438b4038bedcdb07a2 | 252,380,776 | done at 303 s | done at 290 s |
+| hazync-engine-x86_64-linux-gnu-cuda | 447f35652d03ae752e491e3aa3bba2d9f77152993be5c834196aafa7981e80ad | 282,283,288 | done at 877 s | done at 952 s |
+
+Both identical on both machines; both need GLIBC_2.34 at most (check-glibc-floor.sh). The CPU build needs libc, libm,
+libgcc_s; the CUDA build also libstdc++ and the driver's libcuda.so.1, no CUDA toolkit library. The CPU build runs
+(`--help`). The CUDA build cannot run without a device (openvm-cuda-common's start-up constructor aborts against the
+driver stub), so the container checks only that the loader resolves every library. Before the three fixes the two
+machines' builds differed (CPU 278,234,568 vs 278,234,920 B); the sizes now differ from those because of the one
+codegen unit.
+
+A third build (laptop, CARGO_BUILD_JOBS=6, at f088e6df) gave the same two hashes.
+
+**The key export** (`IMAGES=zeroconf EXPORT_KEYS=1 reproduce/engine-ids.sh`, f088e6df): zeroconf image 132969d8 (its
+recorded id), key pin a43cdee1a1ed57de260d60c380d824a29c396a2677a3f2cefbb8772ec2cc29c0 (vk.bin 96,425 B),
+hazync-keys-zeroconf.tar.gz d3eb6d44f435d1eadfcfd0d98a2920586908a406ef7ffe47665f9b9c0ddd8958 (1,217,717 B: the seven
+files, mode 0644, owner 0, mtime 0), the same on the laptop (434 s) and on hazync-coord (DOCKER_CPUS=8, 285 s), and the
+same again when scripts/pack-keys.sh packs the exported directory outside the container. That `hzengine key` writes
+the bytes `pack --key` writes rests on the shared function (key_bytes), not on a measured pair: no packed zeroconf
+proof was at hand. package-release.sh's two new blocks, run alone: a key directory whose vk.bin is not the record's
+pin is refused; an HZENGINE_DIR whose HZENGINE_BUILD names another commit, or whose binary no longer matches its
+SHA256SUMS, is refused; the good ones stage.
+
+Left: a proof with the CUDA build on a real card (release.sh step 4b, the gate's cards; Pascal: the 1080 Ti),
+release.sh's step that runs this script (its engine build step, still refused at preflight), a third machine; whether
+to add sm_90 (H100: no SASS today, and the PTX is compute_120's, which an sm_90 card cannot JIT) is the user's call.
 
 ## The packaging dry run (laptop, 28.11.2026, `OUT=<scratch> scripts/package-release.sh` at e6926fb9)
 

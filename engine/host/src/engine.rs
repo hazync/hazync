@@ -587,6 +587,30 @@ pub fn pack(dir: &Path, proof_path: &Path, out: &Path, key_out: Option<&Path>) -
     Ok(())
 }
 
+/// The image's key file (what `pack --key` writes and every reader pins) and its SHA-256, the pin: one function for
+/// both, so the published key is the packed proofs' key byte for byte.
+pub fn key_bytes(mvk: &MultiStarkVerifyingKey<SC>, baseline: VerificationBaseline) -> Result<(Vec<u8>, [u8; 32])> {
+    let key = bitcode::serialize(&VmStarkVerifyingKey { mvk: mvk.clone(), baseline })?;
+    let pin: [u8; 32] = Sha256::digest(&key).into();
+    Ok((key, pin))
+}
+
+/// See `Cmd::Key`: the key file from the key directory alone (agg.vk + baseline.json), no proof needed.
+pub fn key(dir: &Path, out: &Path) -> Result<()> {
+    ensure!(!dir.join(BENCH_MARK).exists(), "{}: a metering image ({BENCH_MARK}): never a reader's key", dir.display());
+    let mvk: MultiStarkVerifyingKey<SC> = read_object_from_file(dir.join("agg.vk")).wrap_err("agg.vk")?;
+    let baseline = Engine::baseline(dir)?;
+    let img = image_of(&baseline);
+    let have = Engine::image(dir).wrap_err("image.json")?;
+    ensure!(have == img, "image.json {have:?} is not the baseline's {img:?}");
+    let id = crate::stream::image_id(&img);
+    let (key, pin) = key_bytes(&mvk, baseline)?;
+    std::fs::write(out, &key)?;
+    println!("image {}", hex::encode(id));
+    println!("key_pin {} ({}, {} bytes)", hex::encode(pin), out.display(), key.len());
+    Ok(())
+}
+
 /// See `Cmd::WasmInputs`.
 pub fn wasm_inputs(dir: &Path, proof_path: &Path, out: &Path) -> Result<()> {
     ensure!(!dir.join(BENCH_MARK).exists(), "{}: a metering image ({BENCH_MARK}): its proofs are never a reader's file", dir.display());
@@ -645,8 +669,7 @@ pub fn pack_bytes(mvk: &MultiStarkVerifyingKey<SC>, baseline: VerificationBaseli
     let mut enc = Vec::new();
     proof.encode(&mut enc)?;
     let id = crate::stream::image_id(&image_of(&baseline));
-    let key = bitcode::serialize(&VmStarkVerifyingKey { mvk: mvk.clone(), baseline })?;
-    let pin: [u8; 32] = Sha256::digest(&key).into();
+    let (key, pin) = key_bytes(mvk, baseline)?;
     let file = hazync_engine_verify::pack(&enc, journal);
     let (p, j) = hazync_engine_verify::unpack(&file).map_err(|e| eyre!("pack: {e}"))?;
     hazync_engine_verify::verify_full_bytes(&key, &pin, p, j, &id).map_err(|e| eyre!("pack: the readers' verifier refuses it: {e}"))?;

@@ -8,6 +8,8 @@
 #     verifier without the core image, a Windows zip without exactly one hzengine.exe, an installer that is not one, and
 #     a tag with no reproduce/engine-release.tsv are refused. The records here are synthetic (the real ones come with
 #     the Stage 4 freeze);
+#   - key tarballs made by the real packer (scripts/pack-keys.sh, what package-release.sh and engine-ids.sh use) are
+#     accepted, byte-identical whatever the files' mode and time, and the packer refuses a directory short of a key file;
 #   - a re-sign over unchanged assets passes; a re-sign after an asset was swapped is refused; a release whose
 #     existing manifest does not verify is refused.
 #
@@ -157,7 +159,19 @@ check "$([ $? != 0 ] && grep -q "hazync-keys-headers.tar.gz: members must be exa
 workspace dotdot dotdot; write
 check "$([ $? != 0 ] && grep -q "hazync-keys-headers.tar.gz: members must be exactly the key files" "$WS/write.log" && echo 1)" "a tarball member ../vk.bin is refused"
 
-# 3. re-signs: the good release's assets AND its tag's records (each workspace makes fresh ones)
+# 3. the real packer's tarballs (scripts/pack-keys.sh): each synthetic tarball unpacked and packed again by it
+workspace packed
+for tb in "$WS"/dist/hazync-keys-*.tar.gz; do
+    k=$WS/keys/$(basename "$tb" .tar.gz); mkdir -p "$k" && tar -xzf "$tb" -C "$k" && rm "$tb" && scripts/pack-keys.sh "$k" "$tb"
+done
+write; check "$([ $? = 0 ] && echo 1)" "key tarballs made by scripts/pack-keys.sh pass the signing check"
+k=$WS/keys/hazync-keys-core; cp -a "$k" "$k.2"; chmod 600 "$k.2"/*; touch -d 2001-02-03 "$k.2"/*
+(umask 077 && scripts/pack-keys.sh "$k.2" "$WS/core2.tar.gz")
+check "$(cmp -s "$WS/core2.tar.gz" "$WS/dist/hazync-keys-core.tar.gz" && echo 1)" "pack-keys.sh gives the same bytes whatever the files' mode, time and the umask"
+rm "$k.2/vk.bin"; scripts/pack-keys.sh "$k.2" "$WS/core3.tar.gz" 2>/dev/null
+check "$([ $? != 0 ] && [ ! -e "$WS/core3.tar.gz" ] && echo 1)" "pack-keys.sh refuses a key directory without vk.bin"
+
+# 4. re-signs: the good release's assets AND its tag's records (each workspace makes fresh ones)
 goodtag() { cp "$GOOD"/dist/* "$WS/dist/"; cp "$GOOD"/SHA256SUMS.txt "$GOOD"/SHA256SUMS.txt.asc "$WS/prev/"
             cp "$GOOD/tagtree/reproduce/engine-release.tsv" "$WS/tagtree/reproduce/"
             git -C "$WS/tagtree" -c user.name=t -c user.email=t@t commit -qam "the good tag's records"; }

@@ -20,11 +20,14 @@
 #                                         hosts' ubuntu:22.04 image, --locked, the glibc floor); HAZYNC_SKIP_CLIS=1 skips
 #   hazync-zapp-<name>.wasm / .js         every zAPP's browser module (its build.sh, the pinned container, clean and
 #                                         published required) and its glue
-#   hazync-keys-<name>.tar.gz             each published image's key files (ENGINE_KEYS_ROOT=<dir with one directory
-#                                         per record name>), checked against reproduce/engine-release.tsv, packed
-#                                         reproducibly (sorted, owner 0, mtime 0, gzip -n)
-#   hazync-engine-x86_64-linux-gnu[-cuda] hzengine, from HZENGINE_CPU / HZENGINE_CUDA (paths): no reproducible release
-#                                         build of hzengine exists yet, so this only stages and checks what it is given
+#   hazync-keys-<name>.tar.gz             each published image's key files, exported by reproduce/engine-ids.sh
+#                                         (EXPORT_KEYS=1, IMAGES = the record names) into $OUT/.engine-keys, or taken
+#                                         from ENGINE_KEYS_ROOT=<a previous such --out dir>; either way checked against
+#                                         reproduce/engine-release.tsv and packed by scripts/pack-keys.sh (sorted,
+#                                         owner 0, mode 0644, mtime 0, gzip -n)
+#   hazync-engine-x86_64-linux-gnu[-cuda] hzengine CPU and CUDA 12.9, built by reproduce/hzengine-release.sh (the
+#                                         pinned container) into $OUT/.hzengine, or taken from HZENGINE_DIR=<a previous
+#                                         such --out dir>; either way it must name THIS commit and match its SHA256SUMS
 # Anything this machine cannot make is SKIPPED with a line on stderr naming what is missing; scripts/release.sh's
 # exact-set check then refuses the release, so a skip can never ship a short set.
 set -euo pipefail
@@ -150,42 +153,60 @@ done <<< "$ZAPPS"
 # The key tarballs: one per published record (reproduce/engine-release.tsv, written at the Stage 4 freeze).
 REC=reproduce/engine-release.tsv
 KEYFILES="sdk.pk agg.vk openvm.toml guest.vmexe baseline.json image.json vk.bin"
+KR="${ENGINE_KEYS_ROOT:-}"
 if [ ! -f "$REC" ]; then
     skip "hazync-keys-*.tar.gz" "$REC does not exist (no engine image is published yet: Stage 4)"
-elif [ -z "${ENGINE_KEYS_ROOT:-}" ]; then
-    skip "hazync-keys-*.tar.gz" "ENGINE_KEYS_ROOT is not set (a directory holding one key directory per record name)"
+elif [ -z "$KR" ] && ! command -v docker >/dev/null; then
+    skip "hazync-keys-*.tar.gz" "reproduce/engine-ids.sh needs docker (or ENGINE_KEYS_ROOT=<its EXPORT_KEYS=1 --out dir>)"
 else
+    if [ -z "$KR" ]; then
+        # the container route: every record's image built from this commit, its key files exported
+        KR="$OUT/.engine-keys"
+        names=$(awk '$1 !~ /^#/ && NF {print $1}' "$REC" | tr '\n' ' ')
+        IMAGES="$names" EXPORT_KEYS=1 ./reproduce/engine-ids.sh --out "$KR" >/dev/null \
+            || { echo "::error::reproduce/engine-ids.sh did not build the images' keys ($names)" >&2; exit 1; }
+    fi
     while read -r name _net id pin; do
         case "$name" in ''|\#*) continue ;; esac
-        d="$ENGINE_KEYS_ROOT/$name"
+        d="$KR/$name"
         for f in $KEYFILES; do [ -s "$d/$f" ] || { echo "::error::$d/$f is missing or empty" >&2; exit 1; }; done
         # the key directory must BE the record: the image id from its image.json, the pin from its vk.bin
         got=$(python3 -c "import json,hashlib,sys;i=json.load(open(sys.argv[1]));print(hashlib.sha256(bytes.fromhex(i['exe']+i['vm'])).hexdigest())" "$d/image.json")
         [ "$got" = "$id" ] || { echo "::error::$d/image.json gives image ${got:0:8}, the $name record is ${id:0:8}" >&2; exit 1; }
         [ "$(sha256sum "$d/vk.bin" | cut -c1-64)" = "$pin" ] || { echo "::error::$d/vk.bin is not the $name record's pinned key" >&2; exit 1; }
-        # reproducible: the same files give the same bytes on any machine (sorted, no owner, no time, gzip without a name)
-        # shellcheck disable=SC2086  # KEYFILES is a fixed list of plain names
-        tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 --format=gnu -cf - -C "$d" $KEYFILES \
-            | gzip -9 -n > "$OUT/hazync-keys-$name.tar.gz.tmp" && mv -f "$OUT/hazync-keys-$name.tar.gz.tmp" "$OUT/hazync-keys-$name.tar.gz"
+        # reproducible: the same files give the same bytes on any machine (scripts/pack-keys.sh)
+        ./scripts/pack-keys.sh "$d" "$OUT/hazync-keys-$name.tar.gz" || { echo "::error::could not pack $d" >&2; exit 1; }
     done < "$REC"
 fi
 
-# hzengine: staged from what the operator built (no reproducible release build of it exists yet).
-for v in cpu cuda; do
-    asset=hazync-engine-x86_64-linux-gnu; [ "$v" = cuda ] && asset="$asset-cuda"
-    src=$([ "$v" = cpu ] && echo "${HZENGINE_CPU:-}" || echo "${HZENGINE_CUDA:-}")
-    if [ -z "$src" ]; then
-        skip "$asset" "no reproducible release build of hzengine yet; set HZENGINE_$(echo $v | tr a-z A-Z)=<binary> to stage one"
-        continue
+# hzengine: the release build of THIS commit (reproduce/hzengine-release.sh, the pinned container), CPU and CUDA 12.9.
+HZD="${HZENGINE_DIR:-}"
+if [ -z "$HZD" ] && ! command -v docker >/dev/null; then
+    skip "hazync-engine-x86_64-linux-gnu[-cuda]" "reproduce/hzengine-release.sh needs docker (or HZENGINE_DIR=<its --out dir>)"
+else
+    if [ -z "$HZD" ]; then
+        HZD="$OUT/.hzengine"
+        ./reproduce/hzengine-release.sh --out "$HZD" >/dev/null \
+            || { echo "::error::reproduce/hzengine-release.sh did not build hzengine" >&2; exit 1; }
     fi
-    [ -x "$src" ] || { echo "::error::$src is not an executable" >&2; exit 1; }
-    ./scripts/check-glibc-floor.sh "$src" || { echo "::error::$src needs a newer glibc than the hosts" >&2; exit 1; }
-    # the CPU build must run here; a CUDA build needs libcuda, so only its bytes are checked on a GPU-less box
-    if [ "$v" = cpu ]; then
-        "$src" --help >/dev/null 2>&1 || { echo "::error::$src --help failed" >&2; exit 1; }
-    fi
-    install -m 0755 "$src" "$OUT/$asset"
-done
+    # taken or built, it must be the container route's output for THIS commit, unaltered
+    head=$(git rev-parse HEAD)
+    [ "$(sed -n 's/^commit //p' "$HZD/HZENGINE_BUILD" 2>/dev/null)" = "$head" ] \
+        || { echo "::error::$HZD/HZENGINE_BUILD does not name this commit (${head:0:12}): not this release's hzengine build" >&2; exit 1; }
+    (cd "$HZD" && sha256sum -c --quiet SHA256SUMS) || { echo "::error::$HZD does not match its SHA256SUMS" >&2; exit 1; }
+    for asset in hazync-engine-x86_64-linux-gnu hazync-engine-x86_64-linux-gnu-cuda; do
+        src="$HZD/$asset"
+        [ -x "$src" ] || { echo "::error::$src is not an executable" >&2; exit 1; }
+        grep -q "  $asset\$" "$HZD/SHA256SUMS" || { echo "::error::$asset is not in $HZD/SHA256SUMS" >&2; exit 1; }
+        ./scripts/check-glibc-floor.sh "$src" || { echo "::error::$src needs a newer glibc than the hosts" >&2; exit 1; }
+        # the CPU build must run here; a CUDA build needs the driver's libcuda, so only its bytes are checked on a
+        # GPU-less box (the container ran it against the driver stub)
+        if [ "$asset" = hazync-engine-x86_64-linux-gnu ]; then
+            "$src" --help >/dev/null 2>&1 || { echo "::error::$src --help failed" >&2; exit 1; }
+        fi
+        install -m 0755 "$src" "$OUT/$asset"
+    done
+fi
 
 echo "packaged into $OUT:"
 # List everything this script stages, not a subset. A summary that under-reports is how an asset gets

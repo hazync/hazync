@@ -158,6 +158,14 @@ enum Cmd {
         #[arg(long)]
         key: Option<PathBuf>,
     },
+    /// Write the image's key file `--out` (vk.bin: the bytes `pack --key` writes, from agg.vk and baseline.json; no
+    /// proof needed), after checking image.json is the baseline's. Prints the image id and the pin (its SHA-256).
+    Key {
+        #[arg(long)]
+        dir: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Test inputs for the verifier builds (FEASIBILITY Q11): <out>/vk.bin, proof.hze and vk.sha256 (as `pack`), plus
     /// proof.bin, proof.zst and proof_bad.zst (one byte flipped) for the WASM probe and the negative controls.
     WasmInputs {
@@ -217,6 +225,7 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Verify { dir, proof } => engine::verify(&dir, &proof),
         Cmd::WasmInputs { dir, proof, out } => engine::wasm_inputs(&dir, &proof, &out),
         Cmd::Pack { dir, proof, out, key } => engine::pack(&dir, &proof, &out, key.as_deref()),
+        Cmd::Key { dir, out } => engine::key(&dir, &out),
     }
 }
 

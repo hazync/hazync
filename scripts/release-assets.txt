@@ -19,9 +19,9 @@
 # The product host (Linux, CPU): the engine's driver (prep, engine-export, the board's commands). PENDING CUTOVER C8:
 # its RISC Zero backend is removed first. No CUDA build (user 28.11.2026: dropped; the CUDA prover is hzengine).
 release hazync-host-x86_64-linux-gnu
-# hzengine, the OpenVM prover, Linux CPU and CUDA 12.9. PENDING: no reproducible release build of hzengine exists
-# (reproduce/engine-ids.sh builds it inside its container but does not export it); package-release.sh stages
-# HZENGINE_CPU / HZENGINE_CUDA. The real-GPU gate proves with the CUDA one (scripts/release_gpu_gate.py).
+# hzengine, the OpenVM prover, Linux CPU and CUDA 12.9: reproduce/hzengine-release.sh (the pinned container
+# reproduce/hzengine.Dockerfile, every engine/ci patch, the pinned lock), run by package-release.sh. The real-GPU gate
+# proves with the CUDA one (scripts/release_gpu_gate.py).
 release hazync-engine-x86_64-linux-gnu
 release hazync-engine-x86_64-linux-gnu-cuda
 # hzengine.exe for Windows with its CUDA runtime, zipped: .github/workflows/engine-windows.yml's artifact
@@ -67,7 +67,8 @@ release hazync-zapp-zeroconf.js
 # The key files of each published image (sdk.pk agg.vk openvm.toml guest.vmexe baseline.json image.json vk.bin), so a
 # reader has the pinned key and anyone can rebuild the image and compare. One per record of reproduce/engine-release.tsv
 # (written at the Stage 4 freeze; the names below are the images reproduce/engine-ids.sh builds, the handover verifier
-# left out until a handover is published). PENDING: engine-ids.sh does not export the key files and vk.bin yet.
+# left out until a handover is published). Exported by reproduce/engine-ids.sh (EXPORT_KEYS=1, vk.bin from
+# `hzengine key`) and packed by scripts/pack-keys.sh, both run by package-release.sh; PENDING the records (Stage 4).
 release hazync-keys-core.tar.gz
 release hazync-keys-core-signet.tar.gz
 release hazync-keys-headers.tar.gz

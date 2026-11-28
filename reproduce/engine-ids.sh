@@ -25,6 +25,13 @@
 # that does not depend on the layout, which moves every zAPP id once.
 # Needs docker and the network (crates, OpenVM, Core, libsecp).
 # KEEP_VMEXE=1 also writes each guest.vmexe to DIR/<image>/.
+# EXPORT_KEYS=1 exports each image's key files for the release (engine/RELEASE_TOOLING.md): DIR/<image>/ then holds the
+# seven (sdk.pk agg.vk openvm.toml guest.vmexe baseline.json image.json, and vk.bin from `hzengine key`: the bytes
+# `pack --key` writes, whose SHA-256 is the pin), DIR/hazync-keys-<image>.tar.gz packs them (scripts/pack-keys.sh:
+# sorted, owner 0, mode 0644, mtime 0, gzip -n), and DIR/ENGINE_KEYS has one record per image in
+# reproduce/engine-release.tsv's format, "<name> <network> <image id> <key pin>". DIR is then an ENGINE_KEYS_ROOT for
+# scripts/package-release.sh.
+# DOCKER_CPUS (docker run --cpus) caps the container on a shared box.
 # A cargo cache volume (hazync-engine-cargo) keeps downloads between runs; HAZYNC_ENGINE_FRESH=1 starts from an empty one.
 set -euo pipefail
 SELF=$(realpath "${BASH_SOURCE[0]}")
@@ -72,6 +79,16 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
         # KEEP_VMEXE=1: the guest itself too (to execute it: hzengine execute --dir <a keys dir with it>)
         [ -z "${KEEP_VMEXE:-}" ] || cp $k/guest.vmexe /out/$n/guest.vmexe
         printf '%s %s exe %s vm %s vmexe %s\n' "$n" "$id" "$exe" "$vm" "$(cat /out/$n/guest.vmexe.sha256)" | tee -a /out/ENGINE_IDS
+        if [ -n "${EXPORT_KEYS:-}" ]; then
+            $E key --dir $k --out $k/vk.bin > /hz/$n.key.log 2>&1 || { cat /hz/$n.key.log; exit 1; }
+            pin=$(sha256sum $k/vk.bin | cut -d' ' -f1)
+            grep -q "^image $id\$" /hz/$n.key.log && grep -q "^key_pin $pin " /hz/$n.key.log \
+                || { echo "$n: hzengine key printed another image or pin:"; cat /hz/$n.key.log; exit 1; }
+            cp $k/sdk.pk $k/agg.vk $k/openvm.toml $k/guest.vmexe $k/vk.bin /out/$n/
+            $K/scripts/pack-keys.sh /out/$n /out/hazync-keys-$n.tar.gz
+            echo "$n ${net:-mainnet} $id $pin" >> /out/ENGINE_KEYS
+            say "$n keys exported: pin ${pin:0:16}, hazync-keys-$n.tar.gz $(sha256sum /out/hazync-keys-$n.tar.gz | cut -c1-16)"
+        fi
         say "$n built"
     done
     echo "commit $commit" >> /out/ENGINE_IDS
@@ -90,7 +107,8 @@ docker image inspect "$TAG" > /dev/null 2>&1 || docker build -t "$TAG" -f "$REPO
 VOL=hazync-engine-cargo
 [ "${HAZYNC_ENGINE_FRESH:-0}" = 1 ] && { docker volume rm -f "$VOL" > /dev/null; }
 rm -rf "$OUT" && mkdir -p "$OUT"
-docker run --rm -e HAZYNC_ENGINE_IN_CONTAINER=1 -e KEEP_VMEXE="${KEEP_VMEXE:-}" -e COMMIT="$COMMIT" -e IMAGES="${IMAGES:-core zeroconf}" -e OUT_UID="$(id -u)" -e OUT_GID="$(id -g)" \
-    -v "$REPO":/src:ro -v "$IN":/in:ro -v "$OUT":/out -v "$VOL":/root/.cargo/registry \
+docker run --rm -e HAZYNC_ENGINE_IN_CONTAINER=1 -e KEEP_VMEXE="${KEEP_VMEXE:-}" -e EXPORT_KEYS="${EXPORT_KEYS:-}" -e COMMIT="$COMMIT" -e IMAGES="${IMAGES:-core zeroconf}" -e OUT_UID="$(id -u)" -e OUT_GID="$(id -g)" \
+    ${DOCKER_CPUS:+--cpus "$DOCKER_CPUS"} -v "$REPO":/src:ro -v "$IN":/in:ro -v "$OUT":/out -v "$VOL":/root/.cargo/registry \
     "$TAG" bash /src/reproduce/engine-ids.sh
 cat "$OUT/ENGINE_IDS"
+[ -z "${EXPORT_KEYS:-}" ] || cat "$OUT/ENGINE_KEYS"
