@@ -68,6 +68,15 @@ Left: GPUs and the board's scale (pod image, 3.3's data), an engine-to-engine ha
     for /api/meta (the engine image id), and the bundle sync from the prep box.
 - 3.4: zync-path / zync-serve / the headers follower on the engine chain's history and proofs (their code is engine
   only since the cutover; this is deployment, new units beside the old ones).
+  **28.11.2026: the code and tests (laptop), not deployed.** zync-serve `--proof` (HZE1 under the pinned key, the
+  history and trie checked to be the proven chain at its tip; `/proof`, `/key`; swiftsync-verify/test_serve.sh 13 checks
+  on engine200). The headers follower on HZE1 (hdrtool.py `stream-after`, hzengine prove + pack, zapp-headers under the
+  pinned key; unit coordinator/deploy/engine/hazync-engine-headers-follow.*): test_follow.sh with REAL CPU proofs of
+  runs 975,279..975,300 / ..975,315 after the engine base 0..975,278, 22 checks; `--fixtures` the same in 12 s. The
+  utreexo tip follower on HZE1 with the statement check before the `.pending` commit (run_ci.sh: 113 logic checks, 12
+  controls incl. two new); its real step proof does not fit the laptop (killed at a 7G cap), so test_follow.sh ran with
+  `--execute` (real zyncapp + real `hzengine execute` with real children, the real base proof; 18 checks). Left: a real
+  tip-step proof on a larger box or GPU, the engine images' records (ids + pins for the env files), the install.
 
 ## Order
 
