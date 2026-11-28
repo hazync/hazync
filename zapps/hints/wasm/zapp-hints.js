@@ -10,7 +10,10 @@
 // your node reads, compared with the file's: without it the verdict is at most demo.
 // Engine proofs only (27.11.2026): no engine image is published yet, so imageHex, coreImageHex, vk (the hints image's key
 // file) and pin (its 32-byte SHA-256, a constant the page is published with) are all required.
-//   s.verdict, s.height, s.hash, s.format, s.unspent
+// `expectTip`: your tip source for the core tip T ('<T>:<hash>' your current tip, '<T>:<hash>@<tip height>' your block T
+// and your tip, '@<tip height>' a chain ending below T); with T = H and no expectTip, `expect` is the tip claim.
+//   s.verdict ('current' | 'behind' (s.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
+//   engine/VERIFIER.md "Verdicts", no 'ok' since 28.11.2026), s.height, s.hash, s.format, s.unspent
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);
@@ -27,7 +30,7 @@ export async function loadHints(source) {
   const { alloc, verify_hints, hints_image_id, memory } = instance.exports;
   return {
     /** `file` is the hints file the receipt proves for block H; `undo` (optional) the undo-hash file; `expect`
-     *  ('<H>:<hash>') block H from YOUR node's header chain; `expectTip` the core tip when it is above H. The file is
+     *  ('<H>:<hash>') block H from YOUR node's header chain; `expectTip` your tip source for the core tip T. The file is
      *  checked here, on the device. `now` defaults to this device's clock. */
     verifyHints({ receipt, file, undo, now, imageHex, coreImageHex, expect, expectTip, vk, pin, network, format }) {
       const enc = new TextEncoder();

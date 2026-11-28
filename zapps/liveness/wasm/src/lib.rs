@@ -90,21 +90,30 @@ pub extern "C" fn verify_liveness(ptr: *mut u8, len: usize) -> *const u8 {
     let (receipt, image, anchor, now, lives, expect) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
     let o = zapp_liveness::verify_liveness(receipt, image, anchor, now, &lives, Some(expect.as_str()).filter(|e| !e.is_empty()), true);
     let rep = &o.report;
-    // A fact is "ok" only under an OK verdict: under DEMO it holds on a chain not shown to be the network's.
-    let demo = rep.verdict != Verdict::Ok;
-    let facts: Vec<serde_json::Value> = o.facts.iter().map(|r| match r {
-        Ok(w) if demo => serde_json::json!({"ok": false, "what": format!("holds on this chain, but the chain is not shown to be the network's: {w}")}),
-        Ok(w) => serde_json::json!({"ok": true, "what": w}),
-        Err(w) => serde_json::json!({"ok": false, "what": w}),
+    // A fact is "ok" only on a chain placed in the caller's: CURRENT, or BEHIND (as of the proof's tip: an "unspent" may
+    // have been spent in the blocks since). Under TIP UNCHECKED, NOT ON YOUR CHAIN and DEMO it holds on a chain not shown
+    // to be the network's current one.
+    let h = rep.state.as_ref().map_or(0, |c| c.height);
+    let note = match rep.verdict {
+        Verdict::Current => None,
+        Verdict::Behind(n) => Some((true, format!("as of block {h}, {n} block(s) below your source's tip (an unspent coin may have been spent since): "))),
+        Verdict::TipUnchecked => Some((false, "holds on this chain, but its tip was compared with no source (pass expect): ".to_string())),
+        Verdict::NotOnYourChain => Some((false, "holds on this chain, but its tip is NOT in your source's chain: ".to_string())),
+        _ => Some((false, "holds on this chain, but the chain is not shown to be the network's: ".to_string())),
+    };
+    let facts: Vec<serde_json::Value> = o.facts.iter().map(|r| match (r, &note) {
+        (Ok(w), Some((ok, pre))) => serde_json::json!({"ok": ok, "what": format!("{pre}{w}")}),
+        (Ok(w), None) => serde_json::json!({"ok": true, "what": w}),
+        (Err(w), _) => serde_json::json!({"ok": false, "what": w}),
     }).collect();
     ret(serde_json::json!({
-        "verdict": match rep.verdict { Verdict::Ok => "ok", Verdict::Demo => "demo", Verdict::Fail => "fail" },
+        "verdict": rep.verdict.json(),
+        "behind": rep.verdict.behind(),
         // the image the receipt verified against: the one given, or (none given) the earlier built-in image it names
         "image": o.image.method_id_hex,
         "network": image.network,
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
         "height": rep.state.as_ref().filter(|_| rep.verdict != Verdict::Fail).map(|c| c.height),
-        "tip_checked": o.tip_checked,
         "facts": facts,
     }).to_string())
 }

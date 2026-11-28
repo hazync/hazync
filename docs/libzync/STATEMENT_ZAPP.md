@@ -130,7 +130,10 @@ proof's tip, and a proof of a later tip needs a new statement.
 
 **Block-hash binding and chain identity.** The proof shows a valid chain; that it is the network's chain is the tip
 hash at H compared with a source the checker trusts (`zapp-statement --expect`, `--mempool`, `--bitcoin-cli`, or
-the page's `expect`). Without it the verdict is at most DEMO, as for every fact.
+the page's `expect`). The verdict says what that source said (engine/VERIFIER.md "Verdicts", 28.11.2026): CURRENT
+(H is its current tip), BEHIND n (H is in its chain n blocks below its tip: the balances are as of H, n blocks ago,
+and the coins may have moved since), NOT ON YOUR CHAIN (H is not in its chain: the balances are not your chain's);
+without a source it is TIP UNCHECKED, as for every fact.
 
 **Replay.** A statement shown again under another purpose or nonce fails step 2. Rewriting the purpose to match
 breaks every signature. Without `--purpose` and `--nonce` the facts and signatures still hold, but the statement may
@@ -158,12 +161,15 @@ zapp-statement --image <core id> --vk core.vk --vk-sha256 <the key file's pin> -
 
 `--max-age <blocks>`: block H must be at most that many blocks behind the network's tip, which `--bitcoin-cli`
 (`getblockcount`) or `--mempool` (`/blocks/tip/height`) gives (all sources given must agree; `--expect` gives no tip,
-so `--max-age` with only `--expect` fails). Without it the OK line says H's age was NOT checked: the coins may have
-moved in any block after H.
+so `--max-age` with only `--expect` fails). It is a bound on the n of a BEHIND n verdict: a statement further behind
+than that is FAIL. Without it the verdict line says H's age was NOT checked: the coins may have moved in any block
+after H.
 
-`zapp-statement` exits 0 `ZAPP_STATEMENT_OK`, 2 `ZAPP_STATEMENT_DEMO` (the statement holds, but the chain is below
-Core's minimum work, the tip was not compared with a source the checker trusts, or no purpose and nonce were given;
-the line says which), 1 `ZAPP_STATEMENT_FAIL`. Every line it prints is escaped (line breaks and other control or
+`zapp-statement` exits 0 `ZAPP_STATEMENT_CURRENT` (H is your source's current tip), 3 `ZAPP_STATEMENT_BEHIND` (H is in
+your source's chain, n blocks below its tip), 4 `ZAPP_STATEMENT_TIP_UNCHECKED` (no source placed H), 5
+`ZAPP_STATEMENT_NOT_ON_YOUR_CHAIN`, 2 `ZAPP_STATEMENT_DEMO` (the statement holds, but the chain is below Core's minimum
+work or no purpose and nonce were given; the line says which), 1 `ZAPP_STATEMENT_FAIL`. The WASM module's `verdict`
+is the same set ("current", "behind" with `behind`: n, "tip-unchecked", "not-on-your-chain", "demo", "fail"). Every line it prints is escaped (line breaks and other control or
 format characters as `\n`, `\u{2028}`, ...): text from the statement, or a library's error that echoes it, cannot print
 a line of its own, such as a forged verdict. Each flag is taken once; a repeat is refused. The checker is its own binary rather than a `swiftsync-verify`
 subcommand so that the core verifier carries no zAPP code; it verifies the core proof with the same library function.

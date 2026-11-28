@@ -4,11 +4,14 @@ The deposit check of `zapp-deposit` (one library, `zapps/deposit`, on the header
 compiled to WebAssembly: a page checks a deposit bundle against the caller's expectations (the txid, the output, the
 depth), on the device; nothing is uploaded. A module of its own (docs/libzync/ZYNCAPPS.md §9), NOT part of the core
 verifier's `hazync-verify.wasm` (until 15.11.2026 `verifyDeposit` was the core's). Raw ABI, no wasm-bindgen, as the
-core's; glue: `zapp-deposit.js` (`loadDeposit`, `verifyDeposit`).
+core's; glue: `zapp-deposit.js` (`loadDeposit`, `verifyDeposit`). Its `verdict` (engine/VERIFIER.md "Verdicts",
+28.11.2026; no "ok" any more): "current", "behind" (with `behind`, the block count), "tip-unchecked",
+"not-on-your-chain", "demo", "fail"; gate on `accepted` only (current or behind, or tip-unchecked with
+`"require_identity": false`).
 
 ```sh
 ./build.sh                                                       # byte-reproducible: the core's flags (../../../scripts/wasm-build.sh), Rust 1.99.0, stage /tmp/zapp-deposit-wasm-build
-node test-deposit.mjs ../target/release/zapp-deposit             # 28 cases on bundles `zapp-deposit build` makes from the engine proofs (the bundles bound to the 0..4,031 header proof: DEMO at best, below minimum work)
+node test-deposit.mjs ../target/release/zapp-deposit             # 32 cases on bundles `zapp-deposit build` makes from the engine proofs (the bundles bound to the 0..4,031 header proof: DEMO at best, below minimum work; a tip source on the chain leaves DEMO, one not on it is FAIL)
 ```
 
 | | |

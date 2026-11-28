@@ -7,20 +7,22 @@ device; nothing is uploaded. A module of its own (docs/libzync/ZYNCAPPS.md §9),
 (`loadZeroconf`, `verifyZeroconf`; `zeroconfImageId` returns "" until an engine zeroconf image is published).
 
 The same inputs as the CLI `zapp-zeroconf` apart from its node and explorer lookups: the proof, the txid, the wtxid of
-the bytes you hold (optional), your CURRENT tip from your own header chain (`expectTip`, without it at most DEMO), an
+the bytes you hold (optional), your tip from your own header chain (`expectTip`: `<height>:<hash>` your current tip,
+`<height>:<hash>@<tip height>`, or `@<tip height>`; without it the verdict is `tip-unchecked`), an
 anchor state (optional, then at most DEMO), mainnet or signet, the zeroconf image id, the core image id, the zeroconf
 image's key file and its pin. Consensus-valid for the next block: not final, not relay policy (../README.md).
 
 ```sh
 ./build.sh                                   # byte-reproducible: the core's flags (../../../scripts/wasm-build.sh), Rust 1.99.0, stage /tmp/zapp-zeroconf-wasm-build
-node test-zeroconf.mjs ../tests/data/engine  # 24 cases on the zAPP's real engine proof (as ../test.sh)
+node test-zeroconf.mjs ../tests/data/engine  # 27 cases on the zAPP's real engine proof (as ../test.sh)
 ```
 
 The test proof is a regtest proof (tip 110, real children), and a release module has no regtest image (the tests-only
 `regtest-test` feature is refused in any WASM graph), so the test asks it as mainnet: the real STARK, the journal, the
 statement and every policy check run in the module, and the only check that fails is the network (the core profile's
-regtest bit); each refusal case must add its own failing check. The OK and DEMO verdicts on that proof are tested
-natively (../test.sh: the library and the CLI).
+regtest bit); each refusal case must add its own failing check. The verdicts on that proof (`current`, `behind`,
+`tip-unchecked`, `not-on-your-chain`, `demo`; the JSON names, with `behind` the block count, engine/VERIFIER.md
+"Verdicts") are tested natively (../tests/engine.rs, ../test.sh: the library and the CLI).
 
 **Memory and the clock (review R3-6 #5, 28.11.2026).** `verify_zeroconf` takes the input frame (made by `alloc(len)`,
 written in full) and frees it before it returns, and the glue frees each result with `free_result` once it has read

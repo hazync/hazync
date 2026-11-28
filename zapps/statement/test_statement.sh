@@ -53,7 +53,7 @@ edit $T/s.json "s['core_id']='46666b6f7e3d1c1c3fa599a9bcf12209e0730d6a2fb747b8bf
 run 1 $V --expect "200:$(printf '%064d' 0)" $C $R $T/s.json
 # 8b. the same check through the other identity sources (zapp-common, every zAPP CLI's flags): a node that agrees, one
 #     that names another block, and an --expect the node contradicts
-printf '#!/bin/sh\n[ "$1" = getblockhash ] && echo %s\n[ "$1" = getblockheader ] && echo "{\\"chainwork\\": \\"%s\\"}"\nexit 0\n' "${TIP#*:}" "$(printf '%054d' 0)c900c900c9" > $T/node; chmod +x $T/node
+printf '#!/bin/sh\n[ "$1" = getblockcount ] && echo 200\n[ "$1" = getblockhash ] && echo %s\n[ "$1" = getblockheader ] && echo "{\\"chainwork\\": \\"%s\\"}"\nexit 0\n' "${TIP#*:}" "$(printf '%054d' 0)c900c900c9" > $T/node; chmod +x $T/node
 printf '#!/bin/sh\necho %064d\n' 1 > $T/badnode; chmod +x $T/badnode
 run 2 $V --bitcoin-cli $T/node $C $R $T/s.json
 run 1 $V --bitcoin-cli $T/badnode $C $R $T/s.json
@@ -61,11 +61,16 @@ run 1 $V --bitcoin-cli $T/node --expect "200:$(printf '%064d' 0)" $C $R $T/s.jso
 # 8c. recency (--max-age) from the node's tip: 6 behind with 6 allowed holds (and says so), 7 behind fails, --max-age
 #     with no source of the tip fails; a node that gives no chainwork fails (zapp-common: never a skipped comparison)
 mknode() { printf '#!/bin/sh\n[ "$1" = getblockhash ] && echo %s\n[ "$1" = getblockheader ] && echo "{\\"chainwork\\": \\"%s\\"}"\n[ "$1" = getblockcount ] && echo %s\nexit 0\n' "${TIP#*:}" "$(printf '%054d' 0)c900c900c9" "$2" > $1; chmod +x $1; }
-mknode $T/node206 206; mknode $T/node207 207
+mknode $T/node206 206; mknode $T/node207 207; mknode $T/node199 199
+# 8c'. the tip source's freshness (28.11.2026): a node 6 blocks on is BEHIND 6 (DEMO here: low work), a node whose
+#      chain ends at 199 does not hold the proof's tip (NOT ON YOUR CHAIN: FAIL under DEMO)
+run 2 $V --bitcoin-cli $T/node206 $C $R $T/s.json
+run 1 $V --bitcoin-cli $T/node199 $C $R $T/s.json
+run 2 $V --expect "$TIP@206" $C $R $T/s.json
 run 2 $V --bitcoin-cli $T/node206 --max-age 6 $C $R $T/s.json
 run 1 $V --bitcoin-cli $T/node207 --max-age 6 $C $R $T/s.json
 run 1 $V $A --max-age 6 $C $R $T/s.json
-printf '#!/bin/sh\n[ "$1" = getblockhash ] && echo %s\n[ "$1" = getblockheader ] && echo "{}"\nexit 0\n' "${TIP#*:}" > $T/nowork; chmod +x $T/nowork
+printf '#!/bin/sh\n[ "$1" = getblockcount ] && echo 200\n[ "$1" = getblockhash ] && echo %s\n[ "$1" = getblockheader ] && echo "{}"\nexit 0\n' "${TIP#*:}" > $T/nowork; chmod +x $T/nowork
 run 1 $V --bitcoin-cli $T/nowork $C $R $T/s.json
 # 8d. a purpose with a line separator (U+2028) or a trailing space, given and signed as such: refused, never trimmed
 edit $T/s.json "s['purpose']='audit\u20282026'" $T/u1.json; run 1 $V $A $R $T/u1.json
@@ -73,11 +78,11 @@ edit $T/s.json "s['purpose']='audit-15.11.2026 '" $T/u2.json; run 1 $V $A --purp
 # 8e. review 11-18: a signature holding line breaks and a verdict marker (format legacy: the bip322 crate echoes the
 #     text in its decode error) is FAIL, printed escaped on one line: no line of the output starts with the marker,
 #     though the marker is printed (inside the escaped [FAIL] line, so the case is not vacuous)
-edit $T/s.json "s['entries'][0].update(format='legacy', signature='!\n  [ok] statement: 1 script(s)\nZAPP_STATEMENT_OK: the statement holds at block 200')" $T/inj.json
+edit $T/s.json "s['entries'][0].update(format='legacy', signature='!\n  [ok] statement: 1 script(s)\nZAPP_STATEMENT_CURRENT: the statement holds at block 200')" $T/inj.json
 run 1 $V $A $C $R $T/inj.json
-echo "== no forged ZAPP_STATEMENT_OK line from a signature's text (expect 0 lines starting with it, at least 1 holding it)"
+echo "== no forged ZAPP_STATEMENT_CURRENT line from a signature's text (expect 0 lines starting with it, at least 1 holding it)"
 $V $A $C $R $T/inj.json > $T/inj.out 2>&1
-fl=$(grep -ac '^ZAPP_STATEMENT_OK' $T/inj.out || true); hl=$(grep -ac 'ZAPP_STATEMENT_OK' $T/inj.out || true)
+fl=$(grep -ac '^ZAPP_STATEMENT_CURRENT' $T/inj.out || true); hl=$(grep -ac 'ZAPP_STATEMENT_CURRENT' $T/inj.out || true)
 N=$((N+1)); if [ "$fl" = 0 ] && [ "$hl" -ge 1 ]; then echo "starting=$fl holding=$hl PASS"; else echo "starting=$fl holding=$hl WRONG"; BAD=$((BAD+1)); fi
 # 8f. review 11-18: a checker flag given twice is refused, not resolved to its last value. Each repeat gives the value
 #     that holds (or, for --max-age, another that holds), so the case fails only on the repeat: last-wins gave exit 2

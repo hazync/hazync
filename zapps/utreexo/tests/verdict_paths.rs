@@ -3,12 +3,12 @@
 use zapp_utreexo::*;
 
 // ---- The verdict as a pure function of the statement (judge_verified_statement): every branch from statements built here,
-// OK included, which no real receipt reaches (they are all below minimum work; review and cargo-mutants, 18.11.2026).
+// CURRENT, BEHIND and NOT ON YOUR CHAIN included, which no real receipt reaches (they are all below minimum work; review and cargo-mutants, 18.11.2026).
 
 use swiftsync_verify::{hex32, words, Image, Verdict, MAX_FUTURE_BLOCK_TIME};
 
 const NOW: u64 = 1_800_000_000;
-/// Not the built-in (unpinned) id: a statement under it may reach OK.
+/// Not the built-in (unpinned) id: a statement under it may reach CURRENT.
 const ID: [u8; 32] = [7; 32];
 
 fn disp(b: &[u8; 32]) -> String {
@@ -26,7 +26,7 @@ fn min_work(i: &Image) -> [u8; 32] {
     w
 }
 
-/// A statement that is OK for `net` under [`ID`] with H = T = the checkpoint, the work exactly Core's minimum.
+/// A statement that is CURRENT for `net` (block H named, T = H) under [`ID`] with H = T = the checkpoint, the work exactly Core's minimum.
 fn good(net: &str) -> UtreexoStatement {
     let i = img(net);
     let h = i.checkpoint_height;
@@ -59,16 +59,27 @@ fn at(z: &UtreexoStatement) -> (u32, String) {
 
 /// The verdict for `z` checked as `net`, with block H named as the statement has it and the given tip.
 fn v(net: &str, z: UtreexoStatement, tip: Option<(u32, String)>) -> Verdict {
+    vs(net, z, tip.map(|(h, x)| format!("{h}:{x}")))
+}
+
+/// As [`v`], the tip source in TipClaim's grammar.
+fn vs(net: &str, z: UtreexoStatement, tip: Option<String>) -> Verdict {
     let a = at(&z);
-    let r = judge_verified_statement(z, &ID, img(net), NOW, Some((a.0, a.1.as_str())), tip.as_ref().map(|(h, x)| (*h, x.as_str())));
+    let r = judge_verified_statement(z, &ID, img(net), NOW, Some(&format!("{}:{}", a.0, a.1)), tip.as_deref());
     r.verdict
 }
 
+/// judge_verified_statement with block H and the tip both as strings (None: not given).
+fn j(z: &UtreexoStatement, at: Option<String>, tip: Option<String>) -> Verdict {
+    judge_verified_statement(z.clone(), &ID, img("mainnet"), NOW, at.as_deref(), tip.as_deref()).verdict
+}
+
 #[test]
-fn ok_is_reachable_on_both_networks() {
+fn current_is_reachable_on_both_networks() {
     for net in NETWORKS {
-        let r = judge_verified_statement(good(net), &ID, img(net), NOW, Some((at(&good(net)).0, at(&good(net)).1.as_str())), None);
-        assert_eq!(r.verdict, Verdict::Ok, "{net}: {:?}", r.checks);
+        let a = at(&good(net));
+        let r = judge_verified_statement(good(net), &ID, img(net), NOW, Some(&format!("{}:{}", a.0, a.1)), None);
+        assert_eq!(r.verdict, Verdict::Current, "{net}: {:?}", r.checks);
         assert!(r.identity_checked && r.image_source == Some(IMAGE_CALLER) && r.network == net);
         assert!(r.checks.iter().any(|c| c.1.contains("the one you named")), "{:?}", r.checks);
     }
@@ -115,7 +126,7 @@ fn every_statement_check_fails_alone() {
     // the clock's edge: exactly 2 h ahead is allowed
     let mut z = good("mainnet");
     z.max_time = (NOW + MAX_FUTURE_BLOCK_TIME) as u32;
-    assert_eq!(v("mainnet", z, None), Verdict::Ok);
+    assert_eq!(v("mainnet", z, None), Verdict::Current);
 }
 
 #[test]
@@ -138,7 +149,7 @@ fn minimum_work_and_the_checkpoint_each_cap_at_demo() {
         z.to += 1;
         z.core_height += 1;
         z.cum_work[31] = 1;
-        assert_eq!(v(net, z, None), Verdict::Ok, "{net}: above both");
+        assert_eq!(v(net, z, None), Verdict::Current, "{net}: above both");
     }
 }
 
@@ -146,28 +157,40 @@ fn minimum_work_and_the_checkpoint_each_cap_at_demo() {
 fn block_h_and_the_core_tip() {
     let z = good("mainnet");
     let a = at(&z);
-    let i = img("mainnet");
-    // block H not named: DEMO; named wrong: FAIL
-    assert_eq!(judge_verified_statement(z.clone(), &ID, i, NOW, None, None).verdict, Verdict::Demo);
-    assert_eq!(judge_verified_statement(z.clone(), &ID, i, NOW, Some((a.0, disp(&[0x12; 32]).as_str())), None).verdict, Verdict::Fail);
-    assert_eq!(judge_verified_statement(z.clone(), &ID, i, NOW, Some((a.0 + 1, a.1.as_str())), None).verdict, Verdict::Fail);
+    let h = |x: &str| Some(format!("{}:{x}", a.0));
+    let wrong = disp(&[0x12; 32]);
+    // nothing named: TIP UNCHECKED. T = H: block H named is the tip claim (--expect alone is your current tip): another
+    // block there is NOT ON YOUR CHAIN, a block above the proof's cannot place it (TIP UNCHECKED)
+    assert_eq!(j(&z, None, None), Verdict::TipUnchecked);
+    assert_eq!(j(&z, h(&a.1), None), Verdict::Current);
+    assert_eq!(j(&z, h(&wrong), None), Verdict::NotOnYourChain);
+    assert_eq!(j(&z, Some(format!("{}:{}", a.0 + 1, a.1)), None), Verdict::TipUnchecked);
+    assert_eq!(j(&z, Some(format!("{}:{}@{}", a.0, a.1, a.0 + 4)), None), Verdict::Behind(4), "the claim's lookup form");
     // T = H: a given tip is compared too
-    assert_eq!(v("mainnet", z.clone(), Some(a.clone())), Verdict::Ok);
-    assert_eq!(v("mainnet", z.clone(), Some((a.0, disp(&[0x12; 32])))), Verdict::Fail);
-    // T > H: OK only with the tip named, and named right
+    assert_eq!(v("mainnet", z.clone(), Some(a.clone())), Verdict::Current);
+    assert_eq!(v("mainnet", z.clone(), Some((a.0, wrong.clone()))), Verdict::NotOnYourChain);
+    // T > H: the tip named gives the verdict; block H must be placed too
     let mut t = z.clone();
     t.core_height += 5;
     t.tip_hash = [0x22; 32];
-    assert_eq!(v("mainnet", t.clone(), None), Verdict::Demo, "T > H, no tip: DEMO");
-    assert_eq!(v("mainnet", t.clone(), Some((t.core_height, disp(&[0x22; 32])))), Verdict::Ok);
-    assert_eq!(v("mainnet", t.clone(), Some((t.core_height, disp(&[0x23; 32])))), Verdict::Fail);
-    assert_eq!(v("mainnet", t.clone(), Some((t.height, disp(&t.block_hash)))), Verdict::Fail, "block H named as the tip");
-    // the right tip without block H named: DEMO (block H is what the roots are for), for T = H and T > H
-    assert_eq!(judge_verified_statement(z.clone(), &ID, i, NOW, None, Some((a.0, a.1.as_str()))).verdict, Verdict::Demo);
-    let tip = disp(&[0x22; 32]);
-    assert_eq!(judge_verified_statement(t.clone(), &ID, i, NOW, None, Some((t.core_height, tip.as_str()))).verdict, Verdict::Demo);
-    // T = H with no block H named and no tip: DEMO, not OK
-    assert_eq!(judge_verified_statement(z, &ID, i, NOW, None, None).verdict, Verdict::Demo);
+    let (tt, th) = (t.core_height, disp(&[0x22; 32]));
+    assert_eq!(v("mainnet", t.clone(), None), Verdict::TipUnchecked, "T > H, no tip");
+    assert_eq!(v("mainnet", t.clone(), Some((tt, th.clone()))), Verdict::Current);
+    assert_eq!(vs("mainnet", t.clone(), Some(format!("{tt}:{th}@{}", tt + 7))), Verdict::Behind(7));
+    assert_eq!(v("mainnet", t.clone(), Some((tt, disp(&[0x23; 32])))), Verdict::NotOnYourChain);
+    assert_eq!(vs("mainnet", t.clone(), Some(format!("@{}", tt - 1))), Verdict::NotOnYourChain, "a chain ending below T");
+    assert_eq!(v("mainnet", t.clone(), Some((t.height, disp(&t.block_hash)))), Verdict::NotOnYourChain, "block H named as the tip: a tip below T");
+    assert_eq!(vs("mainnet", t.clone(), Some("xyz".into())), Verdict::Fail, "a malformed tip source");
+    // block H: another block there is NOT ON YOUR CHAIN, another height FAIL (malformed), not named TIP UNCHECKED
+    assert_eq!(j(&t, h(&wrong), Some(format!("{tt}:{th}"))), Verdict::NotOnYourChain);
+    assert_eq!(j(&t, Some(format!("{}:{}", a.0 + 1, a.1)), Some(format!("{tt}:{th}"))), Verdict::Fail);
+    assert_eq!(j(&t, None, Some(format!("{tt}:{th}"))), Verdict::TipUnchecked, "the tip placed, block H not");
+    assert_eq!(j(&z, None, h(&a.1)), Verdict::TipUnchecked, "T = H with --expect-tip only: block H not named");
+    // under DEMO (below the minimum work) a placed tip leaves DEMO, one not on your chain is FAIL
+    let mut d = t.clone();
+    d.cum_work[0] -= 1;
+    assert_eq!(vs("mainnet", d.clone(), Some(format!("{tt}:{th}@{}", tt + 7))), Verdict::Demo);
+    assert_eq!(v("mainnet", d, Some((tt, disp(&[0x23; 32])))), Verdict::Fail);
 }
 
 /// The engine's base proof (roots after block 100, tests/data/engine), under its id and pinned key.
@@ -185,17 +208,17 @@ fn base100() -> (Vec<u8>, Vec<u8>) {
 fn the_caller_names_the_network() {
     let (f, vk) = base100();
     let key = swiftsync_verify::EngineKey { bytes: &vk, pin: hex32(BASE_PIN).unwrap() };
-    let m = verify_utreexo_on("mainnet", &f, BASE_ID, &key, CORE_ID, NOW, Some((100, H100)), Some((200, H200)));
+    let m = verify_utreexo_on("mainnet", &f, BASE_ID, &key, CORE_ID, NOW, Some(&format!("100:{H100}")), Some(&format!("200:{H200}")));
     assert_eq!(m.verdict, Verdict::Demo, "{:?}", m.checks);
     assert_eq!(m.network, "mainnet");
     // the default is mainnet
-    assert_eq!(verify_utreexo(&f, BASE_ID, &key, CORE_ID, NOW, Some((100, H100)), Some((200, H200))).verdict, Verdict::Demo);
+    assert_eq!(verify_utreexo(&f, BASE_ID, &key, CORE_ID, NOW, Some(&format!("100:{H100}")), Some(&format!("200:{H200}"))).verdict, Verdict::Demo);
     // a mainnet proof checked as signet, or as a network without an image: FAIL
-    let s = verify_utreexo_on("signet", &f, BASE_ID, &key, CORE_ID, NOW, Some((100, H100)), None);
+    let s = verify_utreexo_on("signet", &f, BASE_ID, &key, CORE_ID, NOW, Some(&format!("100:{H100}")), None);
     assert_eq!(s.verdict, Verdict::Fail);
     assert!(s.checks.iter().any(|c| !c.0 && c.1.contains("the proof is for signet")), "{:?}", s.checks);
     for n in ["regtest", "testnet", "", "Mainnet"] {
-        assert_eq!(verify_utreexo_on(n, &f, BASE_ID, &key, CORE_ID, NOW, Some((100, H100)), None).verdict, Verdict::Fail, "{n:?}");
+        assert_eq!(verify_utreexo_on(n, &f, BASE_ID, &key, CORE_ID, NOW, Some(&format!("100:{H100}")), None).verdict, Verdict::Fail, "{n:?}");
     }
 }
 
@@ -217,7 +240,7 @@ fn a_proof_that_does_not_verify_fails() {
     let key = swiftsync_verify::EngineKey { bytes: &vk, pin: hex32(BASE_PIN).unwrap() };
     let mut bad = f.clone();
     bad[4096] ^= 1;
-    let r = verify_utreexo(&bad, BASE_ID, &key, CORE_ID, NOW, Some((100, H100)), None);
+    let r = verify_utreexo(&bad, BASE_ID, &key, CORE_ID, NOW, Some(&format!("100:{H100}")), None);
     assert_eq!(r.verdict, Verdict::Fail);
     let failed: Vec<_> = r.checks.iter().filter(|c| !c.0).collect();
     assert!(failed.len() == 1 && failed[0].1.starts_with("the engine proof verifies"), "{:?}", r.checks);

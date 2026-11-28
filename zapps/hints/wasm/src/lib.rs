@@ -48,12 +48,14 @@ impl<'a> Frame<'a> {
 /// The SwiftSync hints zyncAPP (docs/libzync/HINTS_ZAPP.md), by the same `zapp_hints::verify_hints` the CLI
 /// `zapp-hints` uses. Input frame (little-endian): `[u64 now]` then eleven chunks `[u32 n][bytes]`: the engine proof
 /// file, the hints file, the undo-hash file (n = 0: not checked), the hints image id hex, the core image id hex, "H:hash"
-/// from the node's header chain (n = 0: none), "T:hash" for the core tip when it is above H (n = 0: none), the hints
+/// from the node's header chain (n = 0: none), the page's tip source for the core tip T in swiftsync_verify::TipClaim's
+/// grammar ("T:hash", "T:hash@<tip height>", "@<tip height>"; n = 0: none; with T = H the "H:hash" is the tip claim), the hints
 /// image's verifying key file, its 32-byte pin (SHA-256 of that file, a constant the page is published with), the
 /// node's network ("mainnet" or "signet"; n = 0: mainnet) and the format it reads ("bip" or "crate"; n = 0: not
 /// compared, so at most DEMO; review R3-4 L1, L2). No
 /// engine image is published yet, so both ids and the key are required. The file is hashed here: a page streams
-/// nothing to a server.
+/// nothing to a server. The JSON's `verdict` is "current", "behind" (with `behind`, the block count), "tip-unchecked",
+/// "not-on-your-chain", "demo" or "fail" (engine/VERIFIER.md "Verdicts", 28.11.2026; zapp_hints::place_and_judge).
 #[no_mangle]
 pub extern "C" fn verify_hints(ptr: *const u8, len: usize) -> *const u8 {
     let input = unsafe { std::slice::from_raw_parts(ptr, len) };
@@ -81,19 +83,16 @@ pub extern "C" fn verify_hints(ptr: *const u8, len: usize) -> *const u8 {
         return fail("no engine hints image is published yet: give the hints image id, the core image id and the key".into());
     }
     let Ok(pin) = <[u8; 32]>::try_from(c[8]) else { return fail("the key's pin is 32 bytes".into()) };
-    let pe = |e: &str| -> Result<Option<(u32, String)>, String> {
-        if e.is_empty() { return Ok(None); }
-        e.split_once(':').and_then(|(h, x)| h.parse::<u32>().ok().map(|h| Some((h, x.to_string())))).ok_or(format!("{e:?}: give height:hash"))
-    };
-    let (e1, e2) = match (pe(&exp), pe(&tip)) { (Ok(a), Ok(b)) => (a, b), (Err(e), _) | (_, Err(e)) => return fail(e) };
+    // an empty field is "not given"; anything else goes to the library, which judges it (a malformed one is FAIL there)
+    fn opt(e: &str) -> Option<&str> { Some(e.trim()).filter(|e| !e.is_empty()) }
     let rep = zapp_hints::verify_hints(c[0], c[1], (!c[2].is_empty()).then_some(c[2]), &image,
                                                     &swiftsync_verify::EngineKey { bytes: c[7], pin }, &core,
-                                                    &zapp_hints::HintsAsk { network: &network, format }, now,
-                                                    e1.as_ref().map(|(h, x)| (*h, x.as_str())), e2.as_ref().map(|(h, x)| (*h, x.as_str())));
+                                                    &zapp_hints::HintsAsk { network: &network, format }, now, opt(&exp), opt(&tip));
     let z = rep.statement.as_ref().filter(|_| rep.verdict != Verdict::Fail);
     let d = |b: &[u8; 32]| -> String { b.iter().rev().map(|x| format!("{x:02x}")).collect() };
     ret(serde_json::json!({
-        "verdict": match rep.verdict { Verdict::Ok => "ok", Verdict::Demo => "demo", Verdict::Fail => "fail" },
+        "verdict": rep.verdict.json(),
+        "behind": rep.verdict.behind(),
         "image": image,
         "network": network,
         "undo_checked": !c[2].is_empty(),

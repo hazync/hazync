@@ -5,7 +5,10 @@
 //   const v = await loadStatementVerifier(fetch('./zapp-statement.wasm'));
 //   const s = v.verifyStatement({ network: 'mainnet', receipt, statement, expect: '<height>:<hash>', purpose, nonce,
 //                                 maxAge: 6, tipHeight });   // tipHeight: the network's tip, fetched by the page
-//   s.verdict  // 'ok' | 'demo' | 'fail';  s.statement = {ok, what, total, scripts};  s.demo_because = [...]
+//   s.verdict  // 'current' | 'behind' (s.behind blocks: the balances are as of block H) | 'tip-unchecked' |
+//              // 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
+//   s.statement = {ok, what, total, scripts};  s.demo_because = [...]
+// expect: '<height>:<hash>' your current tip, '<height>:<hash>@<tip height>' your block at H and your tip, '@<tip height>'.
 // expect, purpose, nonce, maxAge and tipHeight are YOURS (the block you trust, the challenge you gave the holder, your
 // recency policy, the tip you fetched), never the sender's. s.age_checked is false until maxAge and tipHeight are given.
 

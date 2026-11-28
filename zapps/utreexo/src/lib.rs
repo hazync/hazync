@@ -7,7 +7,7 @@
 //! zyncAPP could not know (which core images to trust, the genesis anchor, minimum work, the clock, and that block
 //! `height` is the node's own) is checked here, with the core verifier's own tables (swiftsync-verify as a library).
 use serde::{Deserialize, Serialize};
-use swiftsync_verify::{hex, hex32, identity_matches, work_at_least, EngineKey, Image, Journal, Verdict, MAX_FUTURE_BLOCK_TIME};
+use swiftsync_verify::{hex, hex32, judge_tip, work_at_least, EngineKey, Image, Journal, TipClaim, TipStatus, Verdict, MAX_FUTURE_BLOCK_TIME};
 
 /// Tip mode (UTREEXO_ZAPP.md §10): the newest roots a few blocks below the tip, a chain of steps from a base.
 #[cfg(feature = "tip")]
@@ -111,8 +111,10 @@ pub struct UtreexoReport {
     pub checks: Vec<(bool, String)>,
     pub statement: Option<UtreexoStatement>,
     pub verdict: Verdict,
-    /// `expect_at` was given and matched: block `height` is the node's
+    /// Block `height` was placed in the caller's chain (`expect_at` matched, or the tip claim covered it at T = H)
     pub identity_checked: bool,
+    /// What the caller's tip source said about the core tip T (with the placement of block H: [`place_and_judge`])
+    pub tip: TipStatus,
     /// The network the CALLER named (the one checked), never read from the proof.
     pub network: String,
     /// [`image_source`] of the utreexo image checked against ([`IMAGE_BUILTIN_UNPINNED`] caps the verdict at DEMO);
@@ -130,7 +132,7 @@ impl UtreexoReport {
 /// Verifies the final run's proof on mainnet: [`verify_utreexo_on`]`("mainnet", ..)`, the default every zAPP takes
 /// when the caller names no network.
 pub fn verify_utreexo(receipt: &[u8], image_hex: &str, key: &EngineKey, core_image_hex: &str, now: u64,
-                      expect_at: Option<(u32, &str)>, expect_tip: Option<(u32, &str)>) -> UtreexoReport {
+                      expect_at: Option<&str>, expect_tip: Option<&str>) -> UtreexoReport {
     verify_utreexo_on("mainnet", receipt, image_hex, key, core_image_hex, now, expect_at, expect_tip)
 }
 
@@ -138,14 +140,15 @@ pub fn verify_utreexo(receipt: &[u8], image_hex: &str, key: &EngineKey, core_ima
 /// another network is FAIL, the proof never picks the network). `receipt`: an ENGINE (OpenVM) proof file of the utreexo
 /// image `image_hex`, verified under its pinned `key` (engine/VERIFIER.md: the key, not the image id, authenticates it);
 /// `core_image_hex`: the engine core image it rests on (node format 2: an engine zAPP proof can only rest on an engine
-/// core proof, its child verified in the same VM); `now`: the checker's clock; `expect_at`: (H, hash at H as
-/// `getblockhash` prints it) from the node's own header chain; `expect_tip`: the same for the core tip when it is above
-/// H. The proof checks are here; everything after the journal is decoded is [`judge_verified_statement`]. A FAIL report
+/// core proof, its child verified in the same VM); `now`: the checker's clock; `expect_at`: "H:hash" (as `getblockhash`
+/// prints it) from the node's own header chain; `expect_tip`: the caller's tip source for the core tip T
+/// (swiftsync_verify::TipClaim's grammar: "T:hash" your current tip, "T:hash@<tip height>" a lookup's answer, "@<tip
+/// height>"); [`place_and_judge`] says how the two give the verdict. The proof checks are here; everything after the journal is decoded is [`judge_verified_statement`]. A FAIL report
 /// carries no statement. A RISC Zero receipt is checked with v0.27.1's verifier.
 #[allow(clippy::too_many_arguments)]
 pub fn verify_utreexo_on(network: &str, receipt: &[u8], image_hex: &str, key: &EngineKey, core_image_hex: &str, now: u64,
-                         expect_at: Option<(u32, &str)>, expect_tip: Option<(u32, &str)>) -> UtreexoReport {
-    let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false,
+                         expect_at: Option<&str>, expect_tip: Option<&str>) -> UtreexoReport {
+    let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
                                   network: network.to_string(), image_source: hex32(image_hex).as_ref().map(image_source) };
     let Some(img) = NETWORKS.contains(&network).then(|| Image::by_network(network)).flatten() else {
         rep.check(false, format!("the network is mainnet or signet ({network:?})"));
@@ -199,14 +202,14 @@ pub(crate) fn proven_journal(checks: &mut Vec<(bool, String)>, file: &[u8], id: 
 
 /// The verdict on a decoded statement, a pure function of it: `id` the utreexo image its receipt verified under, `img`
 /// the trusted core image of the caller's network (its `network` is the one checked), `now`, `expect_at`, `expect_tip`
-/// as in [`verify_utreexo_on`]. FAIL if any check fails; OK needs `expect_at` matched, the core tip matched (by
-/// `expect_tip`, or T = H), Core's minimum work and the checkpoint, and a utreexo image that is not the unpinned
-/// built-in one ([`image_source`]); otherwise DEMO. ⚠ It sees only the journal: its OK means nothing unless the
+/// as in [`verify_utreexo_on`]. FAIL if any check fails; DEMO below Core's minimum work or the checkpoint, or under the
+/// unpinned built-in utreexo image ([`image_source`]); otherwise the tip's verdict ([`place_and_judge`]): CURRENT,
+/// BEHIND n, TIP UNCHECKED or NOT ON YOUR CHAIN. ⚠ It sees only the journal: its verdict means nothing unless the
 /// receipt was verified under `id` first, as [`verify_utreexo_on`] does (public so that tests can reach every branch).
-pub fn judge_verified_statement(z: UtreexoStatement, id: &[u8; 32], img: &Image, now: u64, expect_at: Option<(u32, &str)>,
-                        expect_tip: Option<(u32, &str)>) -> UtreexoReport {
+pub fn judge_verified_statement(z: UtreexoStatement, id: &[u8; 32], img: &Image, now: u64, expect_at: Option<&str>,
+                        expect_tip: Option<&str>) -> UtreexoReport {
     let net = img.network;
-    let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false,
+    let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
                                   network: net.to_string(), image_source: Some(image_source(id)) };
     rep.check(z.kind == KIND_UTREEXO, "a utreexo statement (kind 'ZU' 1)");
     rep.check(z.done == 1 && z.to == z.height, "the final run: it ended at H and checked the core receipt");
@@ -229,17 +232,10 @@ pub fn judge_verified_statement(z: UtreexoStatement, id: &[u8; 32], img: &Image,
     rep.check(z.profile == img.profile, format!("core profile 0x{:x} == the {net} image's 0x{:x} ({})", z.profile, img.profile, swiftsync_verify::describe_profile(z.profile)));
     rep.check(hex32(img.genesis_anchor_hex) == Some(z.anchor_id), format!("anchored at the {net} genesis"));
     rep.check(z.max_time as u64 <= now.saturating_add(MAX_FUTURE_BLOCK_TIME), "time-too-new: no core block more than 2 h ahead of this clock");
-    if let Some((h, x)) = expect_at {
-        rep.identity_checked = rep.check(identity_matches(h, &x.to_lowercase(), z.height, &z.block_hash),
-                                         format!("block {h} is {x} (your header chain); the roots are for block {} {}", z.height, disp(&z.block_hash)));
-    }
-    // a given tip is always compared, also when T = H (then it must name block H too)
-    let tip_ok = match expect_tip {
-        Some((h, x)) => rep.check(identity_matches(h, &x.to_lowercase(), z.core_height, &z.tip_hash),
-                                  format!("the core tip is block {h} {x}; the core proof's tip is block {} {}", z.core_height, disp(&z.tip_hash))),
-        None => z.core_height == z.height && rep.identity_checked,
-    };
+    // the other checks' FAIL first: the tip line's `false` is NOT ON YOUR CHAIN, its own verdict
     let failed = rep.checks.iter().any(|(ok, _)| !ok);
+    (rep.tip, rep.identity_checked) = place_and_judge(&mut rep.checks, "the roots are for", z.height, &z.block_hash, z.core_height,
+                                                      &z.tip_hash, expect_at, expect_tip);
     let enough = work_at_least(&z.cum_work, img.min_work_hex) && z.core_height >= img.checkpoint_height;
     rep.checks.push((true, (if enough { "the core chain reaches Core's minimum work and the checkpoint" } else { "the core chain is below Core's minimum work or the checkpoint" }).to_string()));
     let src = image_source(id);
@@ -248,9 +244,58 @@ pub fn judge_verified_statement(z: UtreexoStatement, id: &[u8; 32], img: &Image,
     } else if src == IMAGE_CALLER {
         rep.checks.push((true, format!("the utreexo image {} is the one you named: this checker does not know its code (trust it only if you built it)", hex(id))));
     }
-    rep.verdict = if failed { Verdict::Fail } else if enough && rep.identity_checked && tip_ok && src != IMAGE_BUILTIN_UNPINNED { Verdict::Ok } else { Verdict::Demo };
+    rep.verdict = Verdict::judge(failed, !enough || src == IMAGE_BUILTIN_UNPINNED, &rep.tip);
     rep.statement = Some(z);
     rep
+}
+
+/// Where a statement about block H (`height`, `block_hash`) over a core chain to T (`core_height`, `tip_hash`) sits in
+/// the caller's chain (engine/VERIFIER.md "Verdicts", 28.11.2026). `expect_at`: block H from the caller's chain
+/// (PLACEMENT: `<H>:<hash>`, or `<H>:<hash>@<tip height>`); `expect_tip`: the caller's tip source for T, in
+/// swiftsync_verify::TipClaim's grammar. Without `expect_tip`, when T = H, `expect_at` is the tip claim itself (so
+/// `--expect H:hash` alone is "your current tip is H"). Pushes the placement line (when it is a line of its own) and
+/// the tip line, both AFTER the caller has taken its other checks' FAIL, and returns the tip's status and whether block
+/// H was placed. Block H not in the caller's chain is NOT ON YOUR CHAIN; a tip placed (CURRENT, BEHIND) while block H
+/// is not (T > H and no `expect_at`) is TIP UNCHECKED: where the proof sits in the caller's chain is one question, asked
+/// of both blocks. A placement at another height, or a claim not in the grammar, is malformed (FAIL).
+pub fn place_and_judge(checks: &mut Vec<(bool, String)>, what: &str, height: u32, block_hash: &[u8; 32], core_height: u32,
+                       tip_hash: &[u8; 32], expect_at: Option<&str>, expect_tip: Option<&str>) -> (TipStatus, bool) {
+    let shown = disp(block_hash);
+    let at_is_tip = expect_tip.is_none() && core_height == height;
+    let (mut malformed, mut not_on, mut placed) = (false, false, false);
+    if let Some(e) = expect_at.filter(|_| !at_is_tip) {
+        match TipClaim::parse(e) {
+            Some(TipClaim::Tip { height: h, hash }) | Some(TipClaim::InChain { height: h, hash, .. }) if h == height => {
+                placed = hash == shown;
+                not_on = !placed;
+                checks.push((placed, if placed { format!("block {h} is {hash} (your header chain): {what} block {height}") }
+                    else { format!("NOT ON YOUR CHAIN: your block {h} is {hash}; {what} block {height} {shown}") }));
+            }
+            Some(TipClaim::Tip { height: h, .. }) | Some(TipClaim::InChain { height: h, .. }) => {
+                malformed = true;
+                checks.push((false, format!("--expect {e:?} is about block {h}; {what} block {height}: name block {height}")));
+            }
+            _ => {
+                malformed = true;
+                checks.push((false, format!("--expect {e:?}: want <height>:<64 hex digits>")));
+            }
+        }
+    }
+    let claim = expect_tip.or(if at_is_tip { expect_at } else { None });
+    let (mut status, line) = judge_tip(core_height, tip_hash, claim);
+    checks.push((line.0, format!("the core tip: {}", line.1)));
+    if at_is_tip && matches!(status, TipStatus::Current | TipStatus::Behind(_)) {
+        placed = true;
+    }
+    if malformed {
+        status = TipStatus::Malformed;
+    } else if not_on && status != TipStatus::Malformed {
+        status = TipStatus::NotOnYourChain;
+    } else if matches!(status, TipStatus::Current | TipStatus::Behind(_)) && !placed {
+        checks.push((true, format!("TIP UNCHECKED: block {height} {shown} ({what}) was not compared with your chain: give --expect {height}:<your block {height}> (or --bitcoin-cli / --mempool)")));
+        status = TipStatus::Unchecked;
+    }
+    (status, placed)
 }
 
 /// libzync::facts::Network::bits for the network's name (the statement's `network` word); None for a network this

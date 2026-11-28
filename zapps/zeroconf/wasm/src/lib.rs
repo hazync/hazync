@@ -18,10 +18,13 @@
 //! Input frame (little-endian): `[u8 network: 0 mainnet, 1 signet][u64 now]` then nine chunks `[u32 n][bytes]`: the
 //! engine proof file (HZE1), the anchor ChainState JSON (n = 0: genesis), the zeroconf image id hex, the core image id
 //! hex (an engine build: node format 2), the txid as explorers print it, the wtxid of the caller's bytes (n = 0: not
-//! checked), "<tip height>:<hash>" from the page's own header chain (n = 0: none, then at most DEMO), the zeroconf
+//! checked), the tip from the page's own source in swiftsync_verify::TipClaim's grammar ("<h>:<hash>" the current tip,
+//! "<h>:<hash>@<tip height>", "@<tip height>"; n = 0: none, then "tip-unchecked"), the zeroconf
 //! image's verifying key file, and its 32-byte pin (SHA-256 of that file, a constant the page is published with).
 //! The checks are zapp_zeroconf::verify_zeroconf_asked's, the CLI zapp-zeroconf's: one implementation. No engine image is
-//! published yet, so both ids and the key are required. Glue: zapp-zeroconf.js.
+//! published yet, so both ids and the key are required. Glue: zapp-zeroconf.js. The JSON's `verdict` is "current",
+//! "behind" (with `behind`: the block count; T's spends in those blocks are not covered), "tip-unchecked",
+//! "not-on-your-chain", "demo" or "fail" (engine/VERIFIER.md "Verdicts").
 
 use swiftsync_verify::{ChainState, EngineKey, Verdict};
 
@@ -117,9 +120,8 @@ pub extern "C" fn verify_zeroconf(ptr: *mut u8, len: usize) -> *const u8 {
         let anchor: Option<ChainState> = if c[1].is_empty() { None } else {
             Some(serde_json::from_slice(c[1]).map_err(|e| format!("anchor is not a ChainState: {e}"))?)
         };
-        let tip = if expect.is_empty() { None } else {
-            Some(swiftsync_verify::parse_expect(&expect).ok_or("expect: want <height>:<64 hex digits>")?)
-        };
+        // judged by the library (a malformed claim is a FAIL line there, naming the grammar)
+        let tip = Some(expect).filter(|e| !e.is_empty());
         // the trusted core image: the network's record re-pointed at the core image id (an engine build), as the CLI
         let img = zapp_corecheck::image_for(network, &core, true, true)?;
         Ok((image, txid, wtxid, anchor, tip, pin, img))
@@ -128,10 +130,11 @@ pub extern "C" fn verify_zeroconf(ptr: *mut u8, len: usize) -> *const u8 {
     let key = EngineKey { bytes: c[7], pin };
     let rep = zapp_zeroconf::verify_zeroconf_asked(c[0], &image, &key, img, anchor.as_ref(), now,
                                                    zapp_zeroconf::Asked { txid: &txid, wtxid: (!wtxid.is_empty()).then_some(wtxid.as_str()) },
-                                                   tip.as_ref().map(|(h, x)| (*h, x.as_str())));
+                                                   tip.as_deref());
     let z = rep.statement.as_ref().filter(|_| rep.verdict != Verdict::Fail);
     ret(serde_json::json!({
-        "verdict": match (rep.verdict, z) { (Verdict::Ok, Some(_)) => "ok", (Verdict::Demo, Some(_)) => "demo", _ => "fail" },
+        "verdict": if z.is_some() { rep.verdict.json() } else { "fail" },
+        "behind": rep.verdict.behind(),
         "network": network,
         "image": image,
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
@@ -142,7 +145,7 @@ pub extern "C" fn verify_zeroconf(ptr: *mut u8, len: usize) -> *const u8 {
         "fee": z.map(|z| z.fee),
         "weight": z.map(|z| z.weight),
         "sigops": z.map(|z| z.sigops),
-        "tip_checked": rep.tip_checked,
+        "tip_checked": matches!(rep.tip, swiftsync_verify::TipStatus::Current | swiftsync_verify::TipStatus::Behind(_)) && z.is_some(),
     }).to_string())
 }
 

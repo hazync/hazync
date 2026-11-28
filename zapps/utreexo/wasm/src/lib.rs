@@ -8,7 +8,8 @@
 //!   tip_image_id() -> p            the built-in utreexo TIP image id (UTREEXO_ZAPP.md §10), same encoding
 //! ```
 //! Input frame (little-endian): `[u64 now][u32 n][engine proof file][u32 n][image id hex]`
-//! `[u32 n]["H:hash" from the page's own source, n = 0 for none][u32 n]["T:hash" for the core tip, n = 0 for none]`
+//! `[u32 n]["H:hash", block H from the page's own source, n = 0 for none][u32 n][the page's tip source for the core tip
+//! T, in swiftsync_verify::TipClaim's grammar ("T:hash", "T:hash@<tip height>", "@<tip height>"), n = 0 for none]`
 //! `[u32 n][network: "mainnet" or "signet", n = 0 for mainnet][u32 n][core image id hex][u32 n][the image's verifying
 //! key file][u32 32][the key's pin: SHA-256 of that file, a constant the page is published with]`. The network is the
 //! caller's: a proof of another network is FAIL. Engine proofs only since the cutover (27.11.2026): no engine image is
@@ -17,8 +18,10 @@
 //! A TIP receipt (the journal's kind word 'ZU' 2) is checked as a tip statement: the image id is then the tip image's,
 //! the base image the built-in one unless named; its JSON adds `mode: "tip"`, `steps`, `from`, `base_height`,
 //! `base_image`, and `n_live` is not reported.
-//! The JSON's `network` is the one checked; `image_source` is "builtin-unpinned" (with `image_label`: the verdict is at
-//! most `demo`), "builtin-pinned", or "caller" (an image id the page named: this checker does not know its code).
+//! The JSON's `verdict` is "current", "behind" (with `behind`, the block count), "tip-unchecked", "not-on-your-chain",
+//! "demo" or "fail" (engine/VERIFIER.md "Verdicts", 28.11.2026; zapp_utreexo::place_and_judge says how block H and the
+//! tip source give it); its `network` is the one checked; `image_source` is "builtin-unpinned" (with `image_label`: the
+//! verdict is at most `demo`), "builtin-pinned", or "caller" (an image id the page named: this checker does not know its code).
 //! The JSON's `roots` write an Empty root as the string "empty" (rustreexo's Display); the journal holds 32 zero bytes
 //! for it. Either way a consumer must build `BitcoinNodeHash::Empty`, never the hash 00…00.
 use swiftsync_verify::Verdict;
@@ -65,22 +68,22 @@ impl<'a> Frame<'a> {
     }
 }
 
-fn expect(s: &str, what: &str) -> Result<Option<(u32, String)>, String> {
-    if s.is_empty() { return Ok(None); }
-    swiftsync_verify::parse_expect(s).map(Some).ok_or(format!("{what} {s:?}: give height:hash"))
+/// An empty field is "not given"; anything else goes to the library, which judges it (a malformed one is FAIL there).
+fn expect(s: String) -> Option<String> {
+    Some(s.trim().to_string()).filter(|s| !s.is_empty())
 }
 
 #[no_mangle]
 pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
     let input = unsafe { std::slice::from_raw_parts(ptr, len) };
     #[allow(clippy::type_complexity)]
-    let parsed = (|| -> Result<(u64, &[u8], String, Option<(u32, String)>, Option<(u32, String)>, String, String, &[u8], [u8; 32], String), String> {
+    let parsed = (|| -> Result<(u64, &[u8], String, Option<String>, Option<String>, String, String, &[u8], [u8; 32], String), String> {
         let mut f = Frame { b: input, i: 0 };
         let now = u64::from_le_bytes(f.take(8)?.try_into().unwrap());
         let r = f.chunk()?;
         let image = f.text("image id")?;
-        let at = expect(&f.text("expect-at")?, "expect-at")?;
-        let tip = expect(&f.text("expect-tip")?, "expect-tip")?;
+        let at = expect(f.text("expect-at")?);
+        let tip = expect(f.text("expect-tip")?);
         let network = f.text("network")?;
         let core = f.text("core image id")?;
         let vk = f.chunk()?;
@@ -98,7 +101,7 @@ pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
     let is_tip = zapp_utreexo::journal_kind(r) == Some(zapp_utreexo::KIND_UTREEXO_TIP);
     if !is_tip && !base.is_empty() { return fail("a base image id is only for a tip receipt".into()); }
     if is_tip && base.is_empty() { return fail("a tip proof: give the base image id (no engine base image is published yet)".into()); }
-    let (at, tip) = (at.as_ref().map(|(h, x)| (*h, x.as_str())), tip.as_ref().map(|(h, x)| (*h, x.as_str())));
+    let (at, tip) = (at.as_deref(), tip.as_deref());
     let (rep, tz) = if is_tip {
         let t = zapp_utreexo::verify_utreexo_tip_on(&network, r, &image, &key, &base, &core, now, at, tip);
         (t.report, t.tip)
@@ -109,7 +112,8 @@ pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
     let z = rep.statement.as_ref().filter(|_| ok);
     let tz = tz.as_ref().filter(|_| ok);
     let mut j = serde_json::json!({
-        "verdict": match rep.verdict { Verdict::Ok => "ok", Verdict::Demo => "demo", Verdict::Fail => "fail" },
+        "verdict": rep.verdict.json(),
+        "behind": rep.verdict.behind(),
         "image": image.to_lowercase(),
         "image_source": rep.image_source,
         "image_label": (rep.image_source == Some(zapp_utreexo::IMAGE_BUILTIN_UNPINNED)).then_some(zapp_utreexo::UTREEXO_IMAGE_LABEL),

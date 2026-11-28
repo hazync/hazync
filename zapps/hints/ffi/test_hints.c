@@ -59,6 +59,15 @@ int main(int argc, char** argv) {
     rc = CALL(r, rn, f, fn, u, un, id, core, pin, "200:0000000000000000000000000000000000000000000000000000000000000001");
     printf("%s wrong hash at H: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
     unsigned char tiny[9] = {0x55, 0x54, 0x58, 0x4f, 0, 0xff, 0xff, 0xff, 0xff};
+    /* the tip sources' grammar (28.11.2026), T = H: under DEMO a tip in your chain leaves DEMO, one not on it, a chain
+       ending below it and a malformed one are FAIL */
+    char e2[160]; snprintf(e2, sizeof e2, "%s@207", exp);
+    rc = CALL(r, rn, f, fn, u, un, id, core, pin, e2);
+    printf("%s expect H:hash@207 (BEHIND under DEMO): rc %d (%.90s)\n", rc == 2 ? "PASS" : "WRONG", rc, msg); bad += rc != 2;
+    rc = CALL(r, rn, f, fn, u, un, id, core, pin, "@199");
+    printf("%s expect @199: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
+    rc = CALL(r, rn, f, fn, u, un, id, core, pin, "200");
+    printf("%s expect malformed: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
     rc = CALL(r, rn, tiny, 9, NULL, 0, id, core, pin, exp);
     printf("%s 9-byte file claiming H = 2^32 - 1: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
     unsigned char pin2[32]; memcpy(pin2, pin, 32); pin2[0] ^= 1;

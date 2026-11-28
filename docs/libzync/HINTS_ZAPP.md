@@ -160,20 +160,36 @@ wrap, so no trusted setup: nodes verify with our library, CLI, WASM or C ABI). S
   from the block files (`fetch_block_rpc.py`), checks its block forest against the core state, writes the file and the
   undo file, runs the same derivation natively, and writes the guest's input stream; `hzengine prove` proves it with the
   core's proof as the child (engine/results/zapp_hints). The guest's statement must equal the native one.
-- CLI: `zapp-hints --image <hex> --vk <key file> --vk-sha256 <the key file's pin> --core-image <hex> [--network mainnet|signet] [--format bip|crate] [--expect <H>:<hash> | --mempool | --bitcoin-cli "<cmd>"] [--expect-tip <T>:<hash>] [--undo <file>] <proof.hze> <file>`;
-  exit 0 OK, 2 DEMO, 1 FAIL. `--network` (default mainnet) is YOUR node's, compared with the proof's; `--format` is the
+- CLI: `zapp-hints --image <hex> --vk <key file> --vk-sha256 <the key file's pin> --core-image <hex> [--network mainnet|signet] [--format bip|crate] [--expect <H>:<hash> | --mempool | --bitcoin-cli "<cmd>"] [--expect-tip <T>:<hash>[@<tip height>]] [--undo <file>] <proof.hze> <file>`.
+  The verdict (engine/VERIFIER.md "Verdicts", 28.11.2026) says where the proof sits in your chain: `--expect` is block H
+  from your node's header chain (placement), `--expect-tip` your tip source for the core tip T in the shared grammar
+  (`T:hash` your current tip, `T:hash@<tip height>` your block T and your tip's height, `@<tip height>` a chain ending
+  below T; with T = H and no `--expect-tip`, `--expect` is the tip claim too); `--mempool` / `--bitcoin-cli` are asked
+  for block H and for block T and their tip height. Exit 0 CURRENT (the core tip is your current tip, block H yours),
+  3 BEHIND n (the core proof is n blocks behind your tip: the file for block H stands while block H stays in your
+  chain), 4 TIP UNCHECKED (block H or the core tip not compared with your chain), 5 NOT ON YOUR CHAIN (block H or the
+  core tip not in it), 2 DEMO (below minimum work or the checkpoint, or the format not compared), 1 FAIL. `--network` (default mainnet) is YOUR node's, compared with the proof's; `--format` is the
   hints format your node reads, compared with the file's: a genuine file in the other bit order would be misread and
   the sync it was meant to save would fail at its end, so without `--format` the verdict is at most DEMO. The verdict
   line names the network, says when the undo hashes were not checked (no `--undo`), and, as every reader does for an
   image id the caller named rather than a published one, that the images are yours to have built (review R3-4 L1-L3, M1,
   28.11.2026).
-- WASM `verify_hints` / JS `verifyHints({receipt, file, undo, imageHex, coreImageHex, vk, pin, expect, network, format})`
-  (`receipt`: the proof file's bytes; the file is hashed on the device; `network`, `format` as the CLI's); C ABI
-  `swiftsync_verify_hints` (zapps/hints/ffi, include/zapp_hints.h) for a node patch to call before `-utxohints`. One implementation,
+- WASM `verify_hints` / JS `verifyHints({receipt, file, undo, imageHex, coreImageHex, vk, pin, expect, expectTip, network, format})`
+  (`receipt`: the proof file's bytes; the file is hashed on the device; `network`, `format`, `expect`, `expectTip` as
+  the CLI's; `verdict` "current", "behind" with `behind`, "tip-unchecked", "not-on-your-chain", "demo" or "fail"); C ABI
+  `swiftsync_verify_hints` (zapps/hints/ffi, include/zapp_hints.h; returns the CLI's exit codes; its `expect` is block H,
+  the tip claim when T = H, and it takes no separate tip source, so a core tip above H is TIP UNCHECKED there) for a node
+  patch to call before `-utxohints`. One implementation,
   `zapp_hints::verify_hints`, in the zAPP's own module `zapps/hints` (CLI, `ffi/`, `wasm/` with `zapp-hints.js`; ZYNCAPPS.md §9), on the core verifier as a library: neither Core nor the core verifier changes.
 
 ## 8. Tests
 
+- **The verdicts** (28.11.2026, engine/VERIFIER.md "Verdicts"): `tests/engine.rs` `every_verdict` judges the real
+  proof's statement (H = T = 200) under the mainnet record with no minimum work (no real proof is past it) and with
+  its core tip moved above H: CURRENT, BEHIND, TIP UNCHECKED and NOT ON YOUR CHAIN each reached, with controls (another
+  block at H or T, a chain ending below T, block H at another height or not named, the format not compared, a failed
+  check); `test.sh` adds the tip sources on the real proof under DEMO (a node past the core tip, a chain ending below
+  it, a node with no tip height, `@`-forms and a malformed source) through the CLI, the C ABI and the WASM module.
 - **Real file:** H = 1,999, 10,000, 100,000 byte-equal to `hints_ref.py` (an independent generator from hintsfile.md)
   in format 1 and to the `hintsfile` crate's writer in format 2; the BIP's `elias_fano.json` through both encoders.
   (`rustaceanrob/bitcoin` `hintsfile-v1` and #34004's `generatetxohints` need a node rolled back to H: not run on the

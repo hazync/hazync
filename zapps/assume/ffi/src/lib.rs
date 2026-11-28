@@ -7,8 +7,9 @@
 use std::ffi::{c_char, CStr};
 use swiftsync_verify::{Image, Verdict};
 
-const OK: i32 = 0;
+// The verdicts' codes are Verdict::exit_code, as the CLI's (include/zapp_assume.h, engine/VERIFIER.md "Verdicts").
 const FAIL: i32 = 1;
+#[cfg(test)]
 const DEMO: i32 = 2;
 
 unsafe fn slice<'a>(p: *const u8, n: usize) -> &'a [u8] {
@@ -81,12 +82,12 @@ pub unsafe extern "C" fn swiftsync_verify_assume(receipt: *const u8, receipt_len
     }
     let core = zapp_corecheck::verify_core(rb, image, None, now, expect_s.as_deref());
     let rep = core.report;
-    let tip_checked = core.tip_checked;
-    if rep.verdict == Verdict::Fail || rep.checks.iter().any(|(ok, _)| !ok) {
+    if rep.verdict == Verdict::Fail || zapp_corecheck::zapp_failed(&rep, core.tip) {
         return fail(rep.checks.iter().find(|(ok, _)| !ok).map(|(_, w)| w.as_str()).unwrap_or("failed"));
     }
     let Some(cs) = rep.state.clone() else { return fail("no verified state") };
-    let rc = if rep.verdict == Verdict::Ok { OK } else { DEMO };
+    // the core's verdict (engine/VERIFIER.md "Verdicts"): the code returned when every assume check holds
+    let v = rep.verdict;
     let tracked_s = if tracked.is_null() { None } else {
         match CStr::from_ptr(tracked).to_str() { Ok(t) => Some(t), Err(_) => return fail("tracked list is not UTF-8") }
     };
@@ -123,14 +124,15 @@ pub unsafe extern "C" fn swiftsync_verify_assume(receipt: *const u8, receipt_len
         }
         *aout = a;
     }
-    // as facts: OK only for a proof with enough work whose tip the caller matched with `expect`
-    if rc == OK && tip_checked {
-        write_msg(msg, msg_len, "proven from genesis, chain identity checked; the assumevalid block / snapshot is proven");
-        OK
-    } else {
-        write_msg(msg, msg_len, "the assumevalid block / snapshot matches the proof, but the chain is below minimum work or the checkpoint, or its tip was not matched with expect: not shown to be the network's");
-        DEMO
-    }
+    let what = match v {
+        Verdict::Current => "CURRENT: proven from genesis, the tip the current tip expect names; the assumevalid block / snapshot is proven".to_string(),
+        Verdict::Behind(n) => format!("BEHIND {n}: proven from genesis, the tip in expect's chain {n} block(s) below its tip; the assumevalid block / snapshot is proven, for the chain to out->height"),
+        Verdict::TipUnchecked => "TIP UNCHECKED: the assumevalid block / snapshot is proven on this chain, but its tip was compared with no source (pass expect)".to_string(),
+        Verdict::NotOnYourChain => format!("the assumevalid block / snapshot matches valid blocks whose tip is not in expect's chain: {}", rep.checks.last().map(|c| c.1.as_str()).unwrap_or("NOT ON YOUR CHAIN")),
+        _ => "the assumevalid block / snapshot matches the proof, but the chain is below minimum work or the checkpoint: not shown to be the network's".to_string(),
+    };
+    write_msg(msg, msg_len, &what);
+    v.exit_code()
 }
 
 #[cfg(test)]
@@ -165,6 +167,9 @@ mod assume_tests {
     fn the_real_snapshot_and_assumevalid() {
         let (rc, m, a) = call(RCPT, Some([0; 32]), Some(SNAP), Some(TIP));
         assert_eq!(rc, DEMO, "{m}"); // 200 blocks: below minimum work
+        let behind = format!("{}@212\0", TIP.trim_end_matches('\0'));
+        assert_eq!(call(RCPT, Some([0; 32]), Some(SNAP), Some(&behind)).0, DEMO, "a tip 12 behind the source's: DEMO under low work");
+        assert_eq!(call(RCPT, Some([0; 32]), Some(SNAP), Some("@199\0")).0, FAIL, "a chain ending below the tip: FAIL under DEMO");
         assert_eq!((a.snapshot_coins, a.snapshot_value, a.assumevalid_height), (204, 1_000_000_000_000, 200));
         assert_eq!(&a.hash_serialized_3[..64], b"a51f51aea7cf42fc9f1ab491532de766675e983fde7166fa6273a6d6a6439d67");
         let mut b170 = swiftsync_verify::hex32("00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee").unwrap();

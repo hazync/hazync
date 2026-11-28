@@ -12,8 +12,12 @@ extern "C" {
 
 /* The SwiftSync hints zyncAPP (docs/libzync/HINTS_ZAPP.md): `receipt` proves that `file` is the hints file for block H
    of a chain a trusted core image proved from genesis. `undo` (may be NULL) is the per-block undo-hash file 1..H. `expect`
-   (NUL-terminated "H:hash", may be NULL) is block H from YOUR node's header chain: without it the verdict is at most DEMO.
-   Returns 0 OK, 2 DEMO, 1 FAIL (reason in msg); `out` is filled unless FAIL. A core tip above H is DEMO here (use the CLI).
+   (NUL-terminated, may be NULL) is block H from YOUR node's header chain, "H:hash"; when the core tip T is H it is your
+   tip source too (swiftsync_verify's TipClaim grammar: "H:hash" your current tip, "H:hash@<tip height>" your block H and
+   your tip's height, "@<tip height>" a chain ending below H). Returns the verdict (engine/VERIFIER.md "Verdicts", the
+   CLI's exit codes): 0 CURRENT, 3 BEHIND (the core proof is behind your tip: the file stands while block H stays in your
+   chain), 4 TIP UNCHECKED (no expect, or a core tip above H: this call takes no tip source, use the CLI's --expect-tip),
+   5 NOT ON YOUR CHAIN, 2 DEMO, 1 FAIL (reason in msg); `out` is filled unless FAIL.
    `network` (NUL-terminated "mainnet" or "signet"; NULL: mainnet) is YOUR node's network, compared with the proof's;
    `format` the hints format your node reads (1: bip, 2: crate; 0: not compared, and the verdict is at most DEMO).
    Pointers that are optional (undo, expect, network) are absent when NULL; undo with undo_len 0 is absent too. */

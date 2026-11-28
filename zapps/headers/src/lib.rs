@@ -6,9 +6,11 @@
 //! digest is the digest of the state the run before it ended in. That is how the proof follows the tip: new headers
 //! are a short run chained to the last one.
 //!
-//! Verdict, as for the core proof: `Ok` when the chain's work reaches Core's minimum chain work for mainnet, `Demo`
-//! below it, `Fail` on any failed check. Chain identity (that this is the network's chain, not only a valid one) is
-//! the tip hash, compared with a source the verifier trusts (`expect`).
+//! Verdict, as for the core proof (engine/VERIFIER.md "Verdicts"): when the chain's work reaches Core's minimum chain
+//! work for mainnet, the tip's, judged against a source the verifier trusts (`expect`, swiftsync_verify::TipClaim's
+//! grammar): `Current` (the tip is the source's current tip), `Behind(n)` (in the source's chain, n blocks below its tip:
+//! an inclusion shown holds, n blocks deeper), `TipUnchecked` (no source), `NotOnYourChain`; `Demo` below the minimum
+//! work, `Fail` on any failed check.
 //!
 //! The state carries the peaks of a Merkle Mountain Range of every block hash 0..=height (`crate::mmr`, the guest's
 //! own file), so a verified chain also answers "is block X at height h on this chain" ([`verify_inclusion`]) and,
@@ -26,7 +28,7 @@ pub mod mmr {
     include!("../../../prover/zyncapps/methods/headers/src/mmr.rs");
 }
 extern crate alloc;
-use swiftsync_verify::{decode_journal, work_at_least, EngineKey, Journal, Verdict, IMAGES, MAX_FUTURE_BLOCK_TIME};
+use swiftsync_verify::{decode_journal, judge_tip, work_at_least, EngineKey, Journal, TipStatus, Verdict, IMAGES, MAX_FUTURE_BLOCK_TIME};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
@@ -75,24 +77,13 @@ pub struct HeadersReport {
     /// The state the last run ended in, when every receipt decoded.
     pub state: Option<HeaderState>,
     pub verdict: Verdict,
-    /// What an `include` showed, set only when NO check failed (verdict Ok or Demo: read it with the verdict): the
+    /// What an `include` showed, set only when NO check failed (any verdict but FAIL: read it with the verdict): the
     /// block's height and hash, and the txid of the transaction found in it. The txid is the one the CALLER asked about
     /// (TxInclusion::txid) and the raw transaction hashed to it; nothing here comes from the path service's word.
     pub included: Option<Included>,
-    /// The tip was compared with an `expect` (from a source the caller trusts) and matched, in a report that is not a
-    /// FAIL. The verdict is about the PROOF (valid, and enough work for Ok); a caller that says "the network's chain"
-    /// must also require this, as every zAPP's CLI and WASM output does (an Ok without it is shown as DEMO there:
-    /// [`HeadersReport::gated`]).
-    pub tip_checked: bool,
-}
-
-impl HeadersReport {
-    /// The verdict a caller shows: Ok only when the tip was also compared with a trusted source; a valid chain with
-    /// enough work whose identity was NOT checked is Demo (a different chain with as much work is not ruled out), as in
-    /// every other zAPP (review 11-16).
-    pub fn gated(&self) -> Verdict {
-        match self.verdict { Verdict::Ok if !self.tip_checked => Verdict::Demo, v => v }
-    }
+    /// What the caller's source (`expect`) said about the tip. The verdict already says it (a valid chain whose tip no
+    /// source placed is TIP UNCHECKED, never CURRENT: review 11-16's gate, now the verdict itself).
+    pub tip: TipStatus,
 }
 
 /// A block (and optionally a transaction in it) shown to be on the verified chain.
@@ -119,7 +110,8 @@ impl HeadersReport {
 
 /// Verify a chain of header-chain receipts (the first from genesis, each next one starting where the one before ended)
 /// against the headers image id `image_hex`. `now` is the verifier's clock (unix seconds) for time-too-new;
-/// `expect` = (height, hash as explorers print it) from a source the verifier trusts, for chain identity.
+/// `expect`: the tip from a source the verifier trusts, in swiftsync_verify::TipClaim's grammar ("<h>:<hash>" the current
+/// tip, "<h>:<hash>@<tip height>", "@<tip height>"; hashes as explorers print them).
 ///
 /// `include`: also check that a block (and optionally a transaction in it) is on the proven chain, against the last
 /// run's MMR peaks; a failed inclusion is a failed check (verdict `Fail`).
@@ -129,9 +121,17 @@ pub const MAX_RUNS: usize = 4096;
 ///
 /// Every run is an ENGINE (OpenVM) proof file of the headers image, checked under its pinned `key` (engine/VERIFIER.md:
 /// the key, not the image id, authenticates it); a RISC Zero receipt is checked with v0.27.1's verifier.
-pub fn verify_headers(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, now: u64, expect: Option<(i64, &str)>,
+pub fn verify_headers(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, now: u64, expect: Option<&str>,
                       include: Option<&Inclusion>) -> HeadersReport {
-    let mut rep = HeadersReport { checks: Vec::new(), state: None, verdict: Verdict::Fail, included: None, tip_checked: false };
+    let mainnet = IMAGES.iter().find(|i| i.network == "mainnet").expect("IMAGES holds mainnet");
+    verify_headers_under(receipts, image_hex, key, now, expect, include, mainnet.min_work_hex)
+}
+
+/// [`verify_headers`] against the minimum work `min_work_hex` (mainnet's in every caller; the unit tests reach the
+/// verdicts above it with a lower one, as the real 4,032-header proof is below mainnet's).
+fn verify_headers_under(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, now: u64, expect: Option<&str>,
+                        include: Option<&Inclusion>, min_work_hex: &str) -> HeadersReport {
+    let mut rep = HeadersReport { checks: Vec::new(), state: None, verdict: Verdict::Fail, included: None, tip: TipStatus::Unchecked };
     let Some(id) = hex32(image_hex) else {
         rep.check(false, format!("the headers image id is 32 bytes of hex ({image_hex})"));
         return rep;
@@ -177,11 +177,6 @@ pub fn verify_headers(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, now:
     let s = last.expect("at least one receipt decoded");
     rep.check(s.max_time as u64 <= now.saturating_add(MAX_FUTURE_BLOCK_TIME),
               format!("time-too-new: largest header time {} <= this clock {} + {} s", s.max_time, now, MAX_FUTURE_BLOCK_TIME));
-    let mut tip_match = false;
-    if let Some((h, hash)) = expect {
-        tip_match = s.height == h && s.hash_hex() == hash.to_ascii_lowercase();
-        rep.check(tip_match, format!("chain identity: the tip is block {h} {hash} (from a source this verifier trusts)"));
-    }
     if let Some(inc) = include {
         rep.check(verify_inclusion(&s, inc.height, &inc.hash, &inc.path),
                   format!("block {} {} is on this chain: its MMR path ({} hashes) leads to a committed peak (MMR root {})",
@@ -197,12 +192,18 @@ pub fn verify_headers(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, now:
     if !failed {
         rep.included = include.map(|inc| Included { height: inc.height, hash: inc.hash, txid: inc.tx.as_ref().map(|t| t.txid) });
     }
-    let mainnet = IMAGES.iter().find(|i| i.network == "mainnet").expect("IMAGES holds mainnet");
-    let enough = work_at_least(&s.work, mainnet.min_work_hex);
+    let enough = work_at_least(&s.work, min_work_hex);
     rep.checks.push((true, format!("chainwork {} {} Core's minimum {}", s.work_hex(),
-                                   if enough { ">=" } else { "<" }, mainnet.min_work_hex)));
-    rep.verdict = if failed { Verdict::Fail } else if enough { Verdict::Ok } else { Verdict::Demo };
-    rep.tip_checked = tip_match && !failed;
+                                   if enough { ">=" } else { "<" }, min_work_hex)));
+    // the other checks' FAIL first, then the tip line (false for NOT ON YOUR CHAIN) and the verdict
+    let (status, line) = match u32::try_from(s.height) {
+        Ok(h) => judge_tip(h, &s.hash, expect),
+        Err(_) => (TipStatus::Malformed, (false, format!("the tip height {} is not a block height", s.height))),
+    };
+    rep.checks.push(line);
+    rep.tip = status;
+    rep.verdict = Verdict::judge(failed, !enough, &status);
+    if rep.verdict == Verdict::Fail { rep.included = None; }
     rep.state = Some(s);
     rep
 }
@@ -775,7 +776,7 @@ mod tests {
         let vk: &'static [u8] = Box::leak(std::fs::read(format!("{ENG}/vk.bin")).unwrap().into_boxed_slice());
         EngineKey { bytes: vk, pin: hex32(std::fs::read_to_string(format!("{ENG}/vk.sha256")).unwrap().trim()).unwrap() }
     }
-    fn verify_eng(rs: &[&[u8]], expect: Option<(i64, &str)>, include: Option<&Inclusion>) -> HeadersReport {
+    fn verify_eng(rs: &[&[u8]], expect: Option<&str>, include: Option<&Inclusion>) -> HeadersReport {
         verify_headers(rs, &eng_id(), &eng_key(), now(), expect, include)
     }
     fn include_200(hash: &str) -> Inclusion {
@@ -834,8 +835,30 @@ mod tests {
         assert_eq!((r.verdict, r.included.is_none()), (Verdict::Fail, true));
         // nothing included when nothing was asked, nor when another check failed (a wrong expected tip)
         assert!(verify_eng(&[&f], None, None).included.is_none());
-        let r = verify_eng(&[&f], Some((4030, "00")), Some(&include_200(H200)));
+        let r = verify_eng(&[&f], Some("4030:00"), Some(&include_200(H200)));
         assert_eq!((r.verdict, r.included.is_none()), (Verdict::Fail, true));
+    }
+
+    /// Every verdict (28.11.2026) on the real proof of headers 0..4,031 under a zero minimum work (the proof is below
+    /// mainnet's): the tip source decides, an inclusion is reported under each verdict but FAIL, and a malformed
+    /// source is the failing control.
+    #[test]
+    fn every_verdict_on_the_real_proof() {
+        const TIP: &str = "00000000f037ad09d0b05ee66b8c1da83030abaf909d2b1bf519c3c7d2cd3fdf";
+        let f = eng_file();
+        let zero = "0".repeat(64);
+        let other = format!("4031:{}", TIP.replace('f', "e"));
+        for (e, want) in [(None, Verdict::TipUnchecked), (Some(format!("4031:{TIP}")), Verdict::Current),
+                          (Some(format!("4031:{TIP}@4040")), Verdict::Behind(9)), (Some(other), Verdict::NotOnYourChain),
+                          (Some("@4000".into()), Verdict::NotOnYourChain), (Some(format!("4032:{TIP}")), Verdict::TipUnchecked),
+                          (Some("4031".into()), Verdict::Fail)] {
+            let r = verify_headers_under(&[&f], &eng_id(), &eng_key(), now(), e.as_deref(), Some(&include_200(H200)), &zero);
+            assert_eq!(r.verdict, want, "{e:?}: {:?}", r.checks.last());
+            assert_eq!(r.included.is_some(), want != Verdict::Fail, "{e:?}");
+        }
+        // under mainnet's minimum work the same tip is DEMO, and one not on the source's chain FAIL
+        assert_eq!(verify_eng(&[&f], Some(&format!("4031:{TIP}@4040")), None).verdict, Verdict::Demo);
+        assert_eq!(verify_eng(&[&f], Some("@4000"), None).verdict, Verdict::Fail);
     }
 
     /// Review finding 7: hex with a sign. u8::from_str_radix takes "+f", so "+f" passed as a byte.

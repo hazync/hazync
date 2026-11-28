@@ -2,7 +2,9 @@
 # Liveness proofs through the liveness zAPP's CLI (docs/libzync/LIVENESS_ZAPP.md), against the engine chain's real
 # proof of mainnet 1..200 (the core's swiftsync-verify/vectors, under its image id and key; the proofs in engine/), and
 # its producer (zapp-liveness prove) on that run's history (node format 2).
-# usage: run.sh <zapp-liveness>     exit codes: 2 DEMO (honest: below minimum work), 1 FAIL
+# usage: run.sh <zapp-liveness>     exit codes: 2 DEMO (honest: below minimum work, whatever the tip source says), 1 FAIL
+# (the other verdicts, CURRENT 0 / BEHIND 3 / TIP UNCHECKED 4 / NOT ON YOUR CHAIN 5, need a chain past the minimum
+# work: tests/verdict_paths.rs every_verdict_on_a_valid_chain)
 # the key pin a reader gives with every key (review R1-6 #1: a key is never pinned to itself); here the fixture key's own
 # SHA-256 stands for "your own build's vk.sha256"
 pin() { sha256sum "$1" | cut -c1-64; }
@@ -69,10 +71,14 @@ case_ "the key with another pin"                       1 --liveness "$D/b170_0_a
 IMG=$IMG0
 case_ "a proof with one bit flipped"                   1 --liveness "$D/b170_0_at200.hex" "$T170:0@200" "$C/mainnet_1_200_engine_proof_flipped.hze"
 # the chain identity through the other sources (zapp-common, every zAPP CLI's flags): a node that agrees (hash and
-# chainwork), one that names another block, and an --expect it contradicts
-printf '#!/bin/sh\n[ "$1" = getblockhash ] && echo %s\n[ "$1" = getblockheader ] && echo "{\\"chainwork\\": \\"%s\\"}"\nexit 0\n' 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 "$(printf '%054d' 0)c900c900c9" > "$T/node"; chmod +x "$T/node"
+# chainwork; its tip at 200, or 12 blocks on: DEMO either way under low work), one that names another block, one whose
+# chain ends below the proof's tip (NOT ON YOUR CHAIN: FAIL under DEMO), and an --expect it contradicts
+printf '#!/bin/sh\n[ "$1" = getblockcount ] && echo ${COUNT:-200}\n[ "$1" = getblockhash ] && echo %s\n[ "$1" = getblockheader ] && echo "{\\"chainwork\\": \\"%s\\"}"\nexit 0\n' 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 "$(printf '%054d' 0)c900c900c9" > "$T/node"; chmod +x "$T/node"
 printf '#!/bin/sh\necho %064d\n' 1 > "$T/badnode"; chmod +x "$T/badnode"
+for c in 199 212; do printf '#!/bin/sh\nCOUNT=%s exec %s "$@"\n' $c "$T/node" > "$T/node$c"; chmod +x "$T/node$c"; done
 case_ "your node agrees (hash and chainwork)"         2 --bitcoin-cli "$T/node" --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R"
+case_ "your node is 12 blocks on (BEHIND, under DEMO)"  2 --bitcoin-cli "$T/node212" --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R"
+case_ "your node's chain ends at 199"                 1 --bitcoin-cli "$T/node199" --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R"
 case_ "your node names another block"                 1 --bitcoin-cli "$T/badnode" --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R"
 case_ "an --expect your node contradicts"             1 --bitcoin-cli "$T/node" --expect "200:$(printf '%064d' 0)" --liveness "$D/b9_0_at200.hex" "$T9:0@200" "$R"
 if true; then

@@ -15,6 +15,11 @@ const cases = [
   ['the proven file', { ...id, receipt, file, undo, expect: `200:${h}` }, 'demo'],
   ['a flipped bit', { ...id, receipt, file: flip, expect: `200:${h}` }, 'fail'],
   ['another hash at H', { ...id, receipt, file, expect: `200:${'0'.repeat(63)}1` }, 'fail'],
+  // the tip sources' grammar (28.11.2026), T = H: under demo a tip in your chain leaves demo; a chain ending below
+  // it, a malformed source are fail
+  ['expect H:hash@207 (behind under demo)', { ...id, receipt, file, expect: `200:${h}@207` }, 'demo'],
+  ['expect @199', { ...id, receipt, file, expect: '@199' }, 'fail'],
+  ['expect malformed', { ...id, receipt, file, expect: '200' }, 'fail'],
   ['a 9-byte file claiming H = 2^32 - 1', { ...id, receipt, file: new Uint8Array([0x55, 0x54, 0x58, 0x4f, 0, 0xff, 0xff, 0xff, 0xff]), expect: `200:${h}` }, 'fail'],
   ['a proof of another image', { ...id, receipt, file, imageHex: 'ab'.repeat(32) }, 'fail'],
   ['a key that is not the pinned one', { ...id, receipt, file, vk: (() => { const k = vk.slice(); k[100] ^= 1; return k; })() }, 'fail'],

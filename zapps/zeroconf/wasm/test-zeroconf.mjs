@@ -3,8 +3,9 @@
 // image (the tests-only regtest-test feature is refused in any WASM graph: scripts/wasm-build.sh), so it is asked as
 // mainnet: the real STARK, the journal, the statement and every policy check run, and the ONLY check that fails is the
 // network (the core profile's regtest bit). Each refusal case must add its own failing check on top of that one, and
-// keep the proof itself verified where the case does not touch it. The OK / DEMO verdicts on this proof are covered
-// natively (../test.sh: the library and the CLI with regtest-test); here, every check the page relies on.
+// keep the proof itself verified where the case does not touch it. The verdicts on this proof (CURRENT, BEHIND, TIP
+// UNCHECKED, NOT ON YOUR CHAIN, DEMO) are covered natively (../tests/engine.rs, ../test.sh: the library and the CLI with
+// regtest-test); here, every check the page relies on, the tip sources' lines among them.
 import fs from 'node:fs';
 import { loadZeroconf } from './zapp-zeroconf.js';
 const [d] = process.argv.slice(2);
@@ -29,8 +30,11 @@ const cases = [
   ['no wtxid, no tip', { ...base, wtxid: '', expectTip: '' }, [NET], true],
   ['another txid', { ...base, txid: swap(T.txid) }, ['the proven transaction is', NET], true],
   ['another wtxid (review R2-6 #3)', { ...base, wtxid: swap(T.wtxid) }, ["the proven transaction's wtxid", NET], true],
-  ['another tip', { ...base, expectTip: TIP.replace(/d53$/, 'd54') }, ['the tip is block', NET], true],
-  ['another tip height', { ...base, expectTip: TIP.replace(/^110/, '111') }, ['the tip is block', NET], true],
+  ['another tip', { ...base, expectTip: TIP.replace(/d53$/, 'd54') }, ['NOT ON YOUR CHAIN', NET], true],
+  ['a tip below the proof\'s', { ...base, expectTip: TIP.replace(/^110/, '109') }, ['NOT ON YOUR CHAIN', NET], true],
+  ['a chain that ends below the proof\'s tip', { ...base, expectTip: '@105' }, ['NOT ON YOUR CHAIN', NET], true],
+  ['the tip in your chain, 5 behind (no failing tip line)', { ...base, expectTip: TIP + '@115' }, [NET], true],
+  ['a tip above the proof\'s (TIP UNCHECKED: no failing tip line)', { ...base, expectTip: TIP.replace(/^110/, '111') }, [NET], true],
   ['genesis claimed (no anchor)', { ...base, anchor: undefined }, ['anchor', NET], true],
   ['another core image', { ...base, coreImageHex: imageHex }, ['rests on the trusted', NET], true],
   ['a flipped proof byte', { ...base, proof: flipped }, [PROOF_OK], false],
@@ -40,7 +44,7 @@ const cases = [
   ['a 31-byte pin', { ...base, pin: pin.slice(1) }, ["the key's pin is 32 bytes"], false],
   ['no key (no engine image is published yet)', { ...base, vk: undefined }, ['no engine zeroconf image is published yet'], false],
   ['no txid', { ...base, txid: '' }, ['give the txid'], false],
-  ['a malformed tip', { ...base, expectTip: '110:xyz' }, ['expect: want'], false],
+  ['a malformed tip', { ...base, expectTip: '110:xyz' }, ['tip source', NET], true],
   ['a malformed anchor', { ...base, anchor: '{"not": "a state"}' }, ['anchor is not a ChainState'], false],
   ['signet asked of a regtest proof', { ...base, network: 'signet' }, ['core profile 0xf9 =='], true],
 ];

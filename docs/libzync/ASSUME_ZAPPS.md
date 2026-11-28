@@ -22,9 +22,12 @@ zapp-assume assumeutxo --image <core id> --vk core.vk --vk-sha256 <the key file'
 ```
 
 Both run the full core proof verification first (SWIFTSYNC_PROOFS.md §5) and check nothing against a proof that
-fails it. They print the usual verdict line; the exit codes are the verifier's (0 OK, 2 DEMO, 1 FAIL). As for every
-fact, OK needs the chain identity checked (`--expect`, `--bitcoin-cli` or `--mempool`) and the proof at or past
-Core's minimum chain work and the pinned checkpoint; a proof below that is at best DEMO. On success they print:
+fails it. They print the usual verdict line; the verdicts and exit codes are the verifier's (engine/VERIFIER.md
+"Verdicts", 28.11.2026): on a proof at or past Core's minimum chain work and the pinned checkpoint, 0 CURRENT (its tip
+is your source's current tip: `--expect`, `--bitcoin-cli` or `--mempool`), 3 BEHIND n (its tip is in your source's
+chain, n blocks below its tip: the -assumevalid block and the snapshot are proven for the chain to the proof's tip,
+which is all a node needs of them, but a newer proof names a newer block), 4 TIP UNCHECKED (no source given), 5 NOT ON
+YOUR CHAIN (do not take the block or the snapshot); 2 DEMO below that work; 1 FAIL. On success they print:
 
 ```
 assumevalid: -assumevalid=<hash> (height <h>; scripts proven valid for blocks 0..<H>)

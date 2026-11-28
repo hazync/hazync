@@ -1,7 +1,7 @@
 // node test-assume.mjs: the assumevalid / assumeutxo checks in the assume zAPP's own WASM module (zapp-assume.js;
 // docs/libzync/ASSUME_ZAPPS.md), on the engine chain's proof of mainnet 1..200 (swiftsync-verify/tests/data/engine200,
 // engine proofs only since 27.11.2026) and Core v31.1.0's dumptxoutset files (../vectors). Exit 1 on any unexpected
-// verdict. A proof at 200 is below minimum work: a passing check is "demo", never "ok".
+// verdict. A proof at 200 is below minimum work: a passing check is "demo" whatever the tip source says, never "current".
 import fs from 'node:fs';
 import { loadAssume } from './zapp-assume.js';
 const d = new URL('../../../swiftsync-verify/tests/data/engine200/', import.meta.url).pathname;
@@ -28,6 +28,9 @@ const cases = [
   ['snapshot_1003', { ...K, receipt, headers, snapshot: rd('assume/utxo_1003.dat') }, 'fail', (r) => r.assume.checks.some((c) => c.what.includes('not the proven tip'))],
   ['no_headers', { ...K, receipt, snapshot: snap }, 'fail'],
   ['wrong_expect', { ...K, receipt, headers, snapshot: snap, expect: `200:${B170}` }, 'fail'],
+  // the tip source's grammar (28.11.2026): a tip in the source's chain leaves demo, a chain ending below it is fail
+  ['expect_behind', { ...K, receipt, headers, snapshot: snap, expect: `200:${TIP}@209` }, 'demo', (r) => r.assume.assumeutxo.coins === 204],
+  ['expect_ends_below', { ...K, receipt, headers, snapshot: snap, expect: '@199' }, 'fail'],
   ['flipped_journal', { ...K, receipt: flipped, headers, snapshot: snap }, 'fail'],
   ['tracked_false', { ...K, receipt, headers, snapshot: snap, tracked: '0e3e2357e806b6cdb1f70b54c3a3a17b6714ee1f0e68bebb44a74b1efd512098:0' }, 'fail'],
   ['nothing_asked', { ...K, receipt }, 'fail'],

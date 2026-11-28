@@ -7,9 +7,8 @@
 use std::ffi::{c_char, CStr};
 use swiftsync_verify::{ChainState, Verdict};
 
-const OK: i32 = 0;
+// The verdicts' codes are Verdict::exit_code, as the CLI's (include/zapp_liveness.h, engine/VERIFIER.md "Verdicts").
 const FAIL: i32 = 1;
-const DEMO: i32 = 2;
 
 unsafe fn slice<'a>(p: *const u8, n: usize) -> &'a [u8] {
     if p.is_null() || n == 0 { &[] } else { std::slice::from_raw_parts(p, n) }
@@ -67,10 +66,16 @@ pub unsafe extern "C" fn zapp_liveness_verify(receipt: *const u8, receipt_len: u
         Some(j) => match zapp_liveness::facts_from_json(j.as_bytes()) { Ok(f) => f, Err(e) => return fail(&e) },
     };
     let o = zapp_liveness::verify_liveness(slice(receipt, receipt_len), image, anchor, now, &facts, expect, true);
-    match o.report.verdict {
-        Verdict::Ok => { write_msg(msg, msg_len, "every liveness claim holds on the proven chain, its tip the block expect names"); OK }
-        Verdict::Demo => { write_msg(msg, msg_len, "the liveness claims hold, but the chain is not shown to be the network's (no matching expect, below minimum work, or from an anchor)"); DEMO }
-        Verdict::Fail => fail(o.report.checks.iter().filter(|(ok, _)| !ok).map(|(_, w)| w.as_str())
+    let v = o.report.verdict;
+    match v {
+        Verdict::Current => write_msg(msg, msg_len, "CURRENT: every liveness claim holds on the proven chain, its tip the current tip expect names"),
+        Verdict::Behind(n) => write_msg(msg, msg_len, &format!("BEHIND {n}: every liveness claim holds on the proven chain, whose tip is in expect's chain {n} block(s) below its tip: an \"unspent\" is as of the proof's tip, a spend in the {n} block(s) since is not covered")),
+        Verdict::TipUnchecked => write_msg(msg, msg_len, "TIP UNCHECKED: the liveness claims hold on the proven chain, but its tip was compared with no source (pass expect)"),
+        Verdict::NotOnYourChain => write_msg(msg, msg_len, &format!("the liveness claims hold on valid blocks whose tip is not in expect's chain: {}",
+            o.report.checks.last().map(|c| c.1.as_str()).unwrap_or("NOT ON YOUR CHAIN"))),
+        Verdict::Demo => write_msg(msg, msg_len, "the liveness claims hold, but the chain is not shown to be the network's (below minimum work or the checkpoint, or from an anchor)"),
+        Verdict::Fail => return fail(o.report.checks.iter().filter(|(ok, _)| !ok).map(|(_, w)| w.as_str())
             .chain(o.facts.iter().filter_map(|r| r.as_ref().err().map(|e| e.as_str()))).next().unwrap_or("failed")),
     }
+    v.exit_code()
 }

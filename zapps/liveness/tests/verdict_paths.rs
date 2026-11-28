@@ -1,8 +1,8 @@
 //! The verdict paths of this zAPP's library, one test per way a FAIL could become DEMO or OK, or a DEMO OK
 //! (docs/libzync/ZAPP_TESTING.md §3.5, the cargo-mutants pass of 17.11.2026): `verify_liveness` and
-//! `check_liveness_fact` end to end on the engine chain's real mainnet 1..200 proof (DEMO: below minimum work). (The OK
-//! path on the zAPP regtest harness's RISC Zero receipt went with the cutover, 27.11.2026, until the harness is proved
-//! on the engine.) Each assertion names the check it holds in place.
+//! `check_liveness_fact` end to end on the engine chain's real mainnet 1..200 proof (DEMO: below minimum work), and under
+//! an image with no minimum work and no checkpoint (every verdict: CURRENT, BEHIND, TIP UNCHECKED, NOT ON YOUR CHAIN,
+//! 28.11.2026). Each assertion names the check it holds in place.
 
 use swiftsync_verify::*;
 use zapp_liveness::*;
@@ -92,10 +92,10 @@ fn verify_liveness_on_the_real_proof() {
     let o = verify_liveness(&r, img, None, now, &good, None, true);
     assert_eq!(o.report.verdict, Verdict::Demo, "{:?} {:?}", o.report.checks, o.facts);
     assert!(o.facts.len() == 2 && o.facts.iter().all(|f| f.is_ok()), "{:?}", o.facts);
-    assert!(!o.tip_checked);
-    // the tip expected: still DEMO (low work), now with the tip checked
+    assert_eq!(o.tip, TipStatus::Unchecked);
+    // the tip expected: still DEMO (low work), now with the tip placed
     let o = verify_liveness(&r, img, None, now, &good, Some(&format!("200:{H200}")), true);
-    assert_eq!((o.report.verdict, o.tip_checked), (Verdict::Demo, true), "{:?}", o.report.checks);
+    assert_eq!((o.report.verdict, o.tip), (Verdict::Demo, TipStatus::Current), "{:?}", o.report.checks);
     // one false fact among true ones: FAIL, the false one an Err
     let bad = [good[0].clone(), fact("b170_0_at200.hex", format!("{T170}:0@tip=spent"))];
     let o = verify_liveness(&r, img, None, now, &bad, None, true);
@@ -118,4 +118,42 @@ fn verify_liveness_on_the_real_proof() {
     // no facts: the core verdict as it is
     let o = verify_liveness(&r, img, None, now, &[], None, true);
     assert!(o.report.verdict == Verdict::Demo && o.facts.is_empty());
+}
+
+/// The mainnet record with no minimum work and no checkpoint, with the 1..200 key: the chain is valid, so the verdicts
+/// past DEMO are reachable on the real proof.
+fn zero_work_image() -> &'static Image {
+    let m = image_1_200();
+    Box::leak(Box::new(Image {
+        network: m.network, method_id_hex: m.method_id_hex, profile: m.profile, genesis_hash_hex: m.genesis_hash_hex,
+        genesis_time: m.genesis_time, genesis_bits: m.genesis_bits, genesis_work: m.genesis_work,
+        min_work_hex: "0000000000000000000000000000000000000000000000000000000000000000", genesis_anchor_hex: m.genesis_anchor_hex,
+        checkpoint_height: 0, lineage: &[], engine_key: None,
+    })).with_engine_key_unchecked(core_file("mainnet_1_200_engine.vk"))
+}
+
+/// Every verdict (28.11.2026) with true facts on a valid chain: CURRENT, BEHIND n, TIP UNCHECKED and NOT ON YOUR CHAIN
+/// by the caller's tip source (the facts are checked under each: they hold on this chain), and the controls: a false
+/// fact is FAIL under every source, and a malformed source is FAIL.
+#[test]
+fn every_verdict_on_a_valid_chain() {
+    let (r, img, now) = (receipt_1_200(), zero_work_image(), 1_800_000_000);
+    let good = [fact("b9_0_at200.hex", format!("{T9}:0@200=spent:170:1:0")), fact("b170_0_at200.hex", format!("{T170}:0@tip=unspent"))];
+    let bad = [good[0].clone(), fact("b170_0_at200.hex", format!("{T170}:0@tip=spent"))];
+    let other = format!("{}1", &H200[..63]);
+    for (e, want) in [
+        (Some(format!("200:{H200}")), Verdict::Current),
+        (Some(format!("200:{H200}@203")), Verdict::Behind(3)),
+        (None, Verdict::TipUnchecked),
+        (Some(format!("201:{other}")), Verdict::TipUnchecked),
+        (Some(format!("200:{other}@203")), Verdict::NotOnYourChain),
+        (Some("@180".to_string()), Verdict::NotOnYourChain),
+        (Some("200:xyz".to_string()), Verdict::Fail),
+    ] {
+        let o = verify_liveness(&r, img, None, now, &good, e.as_deref(), true);
+        assert_eq!(o.report.verdict, want, "{e:?}: {:?} {:?}", o.report.checks.last(), o.facts);
+        assert_eq!(o.report.verdict.exit_code(), want.exit_code());
+        if want != Verdict::Fail { assert!(o.facts.iter().all(|f| f.is_ok()), "{e:?}: {:?}", o.facts); }
+        assert_eq!(verify_liveness(&r, img, None, now, &bad, e.as_deref(), true).report.verdict, Verdict::Fail, "a false fact under {e:?}");
+    }
 }

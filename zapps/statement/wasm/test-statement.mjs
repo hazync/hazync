@@ -21,12 +21,15 @@ const cases = [
   ['another nonce', { statement, purpose, nonce: 'other' }, 'fail', /nonce .* is not the one asked for/],
   ['tampered total', { statement: { ...statement, total: statement.total + 1 }, purpose, nonce }, 'fail', /facts sum to/],
   ['wrong height', { statement: { ...statement, height: 199 }, purpose, nonce }, 'fail', /about block 199/],
-  ['another tip expected', { statement, purpose, nonce, expect: '200:' + '0'.repeat(64) }, 'fail', /not the proof's tip/],
+  ['another tip expected', { statement, purpose, nonce, expect: '200:' + '0'.repeat(64) }, 'fail', /core check failed/],
+  // the tip source's grammar (28.11.2026): under DEMO a tip in the source's chain leaves demo, a chain ending below is fail
+  ['the tip 12 blocks behind yours', { statement, purpose, nonce, expect: expect + '@212' }, 'demo', /^statement: .* script\(s\)/],
+  ['a chain ending at 199', { statement, purpose, nonce, expect: '@199' }, 'fail', /core check failed/],
   ['age checked (6 behind, 6 allowed)', { statement, purpose, nonce, maxAge: 6, tipHeight: 206 }, 'demo', /6 block\(s\) behind the network's tip 206/],
   ['too old (7 behind, 6 allowed)', { statement, purpose, nonce, maxAge: 6, tipHeight: 207 }, 'fail', /7 blocks behind/],
   ['max age without a tip', { statement, purpose, nonce, maxAge: 6 }, 'fail', /without the network's tip/],
   ['a purpose with a trailing space', { statement: { ...statement, purpose: statement.purpose + ' ' }, purpose: purpose + ' ', nonce }, 'fail', /leading or trailing/],
-  ['another image id', { statement, purpose, nonce, imageHex: 'ab'.repeat(32) }, 'fail', /the receipt did not verify|did not verify/],
+  ['another image id', { statement, purpose, nonce, imageHex: 'ab'.repeat(32) }, 'fail', /core check failed/],
   ['a key not the pinned one', { statement, purpose, nonce, vk: new Uint8Array(fs.readFileSync(dir + 'mainnet_1_200_engine_key_flipped.vk')) }, 'fail', /pinned key/],
   ['swapped signatures', { statement: { ...statement, entries: statement.entries.map((e, i, a) => ({ ...e, signature: a[(i + 1) % a.length].signature })) }, purpose, nonce }, 'fail', /BIP-322|P2PK/],
 ];

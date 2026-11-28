@@ -9,7 +9,7 @@
 //! receipt's verification covers it; what the zyncAPP could not know (which core images to trust, the genesis anchor,
 //! the network's work and checkpoint, the clock, and that block `height` is the node's own) is checked here, as for a
 //! core proof.
-use swiftsync_verify::{hex, hex32, identity_matches, work_at_least, EngineKey, Image, Journal, Verdict, MAX_FUTURE_BLOCK_TIME, PROFILE_SIGNET};
+use swiftsync_verify::{hex, hex32, judge_tip, work_at_least, EngineKey, Image, Journal, TipClaim, TipStatus, Verdict, MAX_FUTURE_BLOCK_TIME, PROFILE_SIGNET};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
@@ -45,12 +45,14 @@ pub struct HintsReport {
     pub checks: Vec<(bool, String)>,
     pub statement: Option<HintsStatement>,
     pub verdict: Verdict,
-    /// `expect` was given and matched: block `height` is the node's
+    /// Block `height` was placed in the caller's chain (`expect` matched, or the tip claim covered it at T = H)
     pub identity_checked: bool,
+    /// What the caller's tip source said about the core tip T (with the placement of block H: [`place_and_judge`])
+    pub tip: TipStatus,
 }
 
 impl HintsReport {
-    fn check(&mut self, ok: bool, what: impl Into<String>) -> bool {
+    pub fn check(&mut self, ok: bool, what: impl Into<String>) -> bool {
         self.checks.push((ok, what.into()));
         ok
     }
@@ -63,7 +65,7 @@ pub struct HintsAsk<'a> {
     /// "mainnet" or "signet": compared with the network the proof's core chain is on.
     pub network: &'a str,
     /// The format the node reads ([`libzync::hints::FORMAT_BIP`] or [`libzync::hints::FORMAT_CRATE`]): compared with the
-    /// proven file's. None: not compared, and the verdict is at most DEMO (an OK file in the other bit order would be
+    /// proven file's. None: not compared, and the verdict is at most DEMO (a proven file in the other bit order would be
     /// misread, and the SwiftSync sync it was meant to save would fail at its end).
     pub format: Option<u32>,
 }
@@ -91,14 +93,15 @@ fn disp(b: &[u8; 32]) -> String {
 /// Verifies a hints proof and the file (and optionally the undo-hash file) it is for. `receipt`: an ENGINE (OpenVM)
 /// proof file of the hints image `image_hex`, verified under its pinned `key` (engine/VERIFIER.md: the key, not the image
 /// id, authenticates it); `core_image_hex`: the engine core image it rests on (node format 2: an engine zAPP proof can
-/// only rest on an engine core proof, its child verified in the same VM); `now`: the verifier's clock; `expect`: (H,
-/// hash at H as `getblockhash` prints it) from the node's own header chain; `expect_tip`: the same for the core tip;
-/// compared whenever given (also when the core tip is H); `ask`: the node's network and the format it reads. A RISC
-/// Zero receipt is checked with v0.27.1's verifier.
+/// only rest on an engine core proof, its child verified in the same VM); `now`: the verifier's clock; `expect`: "H:hash"
+/// (as `getblockhash` prints it) from the node's own header chain; `expect_tip`: the caller's tip source for the core tip
+/// T (swiftsync_verify::TipClaim's grammar), judged whenever given (also when T = H); [`place_and_judge`] says how the
+/// two give the verdict; `ask`: the node's network and the format it reads. A RISC Zero receipt is checked with
+/// v0.27.1's verifier.
 #[allow(clippy::too_many_arguments)]
 pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex: &str, key: &EngineKey, core_image_hex: &str,
-                    ask: &HintsAsk, now: u64, expect: Option<(u32, &str)>, expect_tip: Option<(u32, &str)>) -> HintsReport {
-    let mut rep = HintsReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false };
+                    ask: &HintsAsk, now: u64, expect: Option<&str>, expect_tip: Option<&str>) -> HintsReport {
+    let mut rep = HintsReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked };
     let Some(id) = hex32(image_hex) else {
         rep.check(false, format!("the hints image id is 32 bytes of hex ({image_hex})"));
         return rep;
@@ -150,6 +153,21 @@ pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex:
         rep.check(false, format!("the core image id is 64 hex digits ({core_image_hex})"));
         return rep;
     };
+    judge_chain(&mut rep, &z, img, now, format_ok, expect, expect_tip);
+    rep.statement = Some(z);
+    rep
+}
+
+/// The chain half of the verdict, on a decoded statement `z` (public so that tests reach every verdict: no real proof is
+/// past the minimum work): the trusted core image `img` (its id, profile and genesis anchor), the clock, then where the
+/// proof sits in the caller's chain ([`place_and_judge`]). FAIL if any check failed; DEMO below Core's minimum work or
+/// the checkpoint, or with the format not compared (`format_ok` false); otherwise CURRENT, BEHIND n, TIP UNCHECKED or
+/// NOT ON YOUR CHAIN. ⚠ It sees only the journal: its verdict means nothing unless the proof verified first, as
+/// [`verify_hints`] does.
+#[allow(clippy::too_many_arguments)]
+pub fn judge_chain(rep: &mut HintsReport, z: &HintsStatement, img: &Image, now: u64, format_ok: bool, expect: Option<&str>,
+                   expect_tip: Option<&str>) {
+    let net = img.network;
     rep.check(swiftsync_verify::words(&img.method_id()) == z.core_id, format!("rests on the trusted {net} core image {}", img.method_id_hex));
     if !img.is_published() {
         rep.checks.push((true, swiftsync_verify::caller_image_note("core image", img.method_id_hex)));
@@ -158,23 +176,64 @@ pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex:
     rep.check(z.profile == img.profile, format!("core profile 0x{:x} == the image's 0x{:x} ({})", z.profile, img.profile, swiftsync_verify::describe_profile(z.profile)));
     rep.check(hex32(img.genesis_anchor_hex) == Some(z.anchor_id), format!("anchored at the {net} genesis"));
     rep.check(z.max_time as u64 <= now.saturating_add(MAX_FUTURE_BLOCK_TIME), "time-too-new: no core block more than 2 h ahead of this clock");
-    if let Some((h, x)) = expect {
-        rep.identity_checked = rep.check(identity_matches(h, &x.to_lowercase(), z.height, &z.block_hash),
-                                         format!("block {h} is {x} (your header chain); the file is for block {} {}", z.height, disp(&z.block_hash)));
-    }
-    // a core tip given is ALWAYS compared, also when the core tip is H itself (review 11-16: it was ignored then, so a
-    // wrong --expect-tip passed); when T = H the expect for H covers the tip if no tip is given
-    let tip_ok = match expect_tip {
-        Some((h, x)) => rep.check(identity_matches(h, &x.to_lowercase(), z.core_height, &z.tip_hash),
-                                  format!("the core tip is block {h} {x}")),
-        None => z.core_height == z.height && rep.identity_checked,
-    };
+    // the other checks' FAIL first: the tip line's `false` is NOT ON YOUR CHAIN, its own verdict. A core tip given is
+    // ALWAYS judged, also when T = H (review 11-16: it was ignored then, so a wrong --expect-tip passed); when T = H the
+    // expect for H is the tip claim if no tip is given
     let failed = rep.checks.iter().any(|(ok, _)| !ok);
+    (rep.tip, rep.identity_checked) = place_and_judge(&mut rep.checks, "the file is for", z.height, &z.block_hash, z.core_height,
+                                                      &z.tip_hash, expect, expect_tip);
     let enough = work_at_least(&z.cum_work, img.min_work_hex) && z.core_height >= img.checkpoint_height;
     rep.checks.push((true, (if enough { "the core chain reaches Core's minimum work and the checkpoint" } else { "the core chain is below Core's minimum work or the checkpoint" }).to_string()));
-    rep.verdict = if failed { Verdict::Fail } else if enough && rep.identity_checked && tip_ok && format_ok { Verdict::Ok } else { Verdict::Demo };
-    rep.statement = Some(z);
-    rep
+    rep.verdict = Verdict::judge(failed, !enough || !format_ok, &rep.tip);
+}
+
+/// Where a statement about block H (`height`, `block_hash`) over a core chain to T (`core_height`, `tip_hash`) sits in
+/// the caller's chain (engine/VERIFIER.md "Verdicts", 28.11.2026). `expect_at`: block H from the caller's chain
+/// (PLACEMENT: `<H>:<hash>`, or `<H>:<hash>@<tip height>`); `expect_tip`: the caller's tip source for T, in
+/// swiftsync_verify::TipClaim's grammar. Without `expect_tip`, when T = H, `expect_at` is the tip claim itself (so
+/// `--expect H:hash` alone is "your current tip is H"). Pushes the placement line (when it is a line of its own) and
+/// the tip line, both AFTER the caller has taken its other checks' FAIL, and returns the tip's status and whether block
+/// H was placed. Block H not in the caller's chain is NOT ON YOUR CHAIN; a tip placed (CURRENT, BEHIND) while block H
+/// is not (T > H and no `expect_at`) is TIP UNCHECKED: where the proof sits in the caller's chain is one question, asked
+/// of both blocks. A placement at another height, or a claim not in the grammar, is malformed (FAIL).
+pub fn place_and_judge(checks: &mut Vec<(bool, String)>, what: &str, height: u32, block_hash: &[u8; 32], core_height: u32,
+                       tip_hash: &[u8; 32], expect_at: Option<&str>, expect_tip: Option<&str>) -> (TipStatus, bool) {
+    let shown = disp(block_hash);
+    let at_is_tip = expect_tip.is_none() && core_height == height;
+    let (mut malformed, mut not_on, mut placed) = (false, false, false);
+    if let Some(e) = expect_at.filter(|_| !at_is_tip) {
+        match TipClaim::parse(e) {
+            Some(TipClaim::Tip { height: h, hash }) | Some(TipClaim::InChain { height: h, hash, .. }) if h == height => {
+                placed = hash == shown;
+                not_on = !placed;
+                checks.push((placed, if placed { format!("block {h} is {hash} (your header chain): {what} block {height}") }
+                    else { format!("NOT ON YOUR CHAIN: your block {h} is {hash}; {what} block {height} {shown}") }));
+            }
+            Some(TipClaim::Tip { height: h, .. }) | Some(TipClaim::InChain { height: h, .. }) => {
+                malformed = true;
+                checks.push((false, format!("--expect {e:?} is about block {h}; {what} block {height}: name block {height}")));
+            }
+            _ => {
+                malformed = true;
+                checks.push((false, format!("--expect {e:?}: want <height>:<64 hex digits>")));
+            }
+        }
+    }
+    let claim = expect_tip.or(if at_is_tip { expect_at } else { None });
+    let (mut status, line) = judge_tip(core_height, tip_hash, claim);
+    checks.push((line.0, format!("the core tip: {}", line.1)));
+    if at_is_tip && matches!(status, TipStatus::Current | TipStatus::Behind(_)) {
+        placed = true;
+    }
+    if malformed {
+        status = TipStatus::Malformed;
+    } else if not_on && status != TipStatus::Malformed {
+        status = TipStatus::NotOnYourChain;
+    } else if matches!(status, TipStatus::Current | TipStatus::Behind(_)) && !placed {
+        checks.push((true, format!("TIP UNCHECKED: block {height} {shown} ({what}) was not compared with your chain: give --expect {height}:<your block {height}> (or --bitcoin-cli / --mempool)")));
+        status = TipStatus::Unchecked;
+    }
+    (status, placed)
 }
 
 fn engine_run(file: &[u8], key: &EngineKey, id: &[u8; 32]) -> Result<Journal, String> {

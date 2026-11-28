@@ -323,3 +323,46 @@ fn network_magic_by_profile() {
     #[cfg(not(feature = "regtest-test"))]
     assert_eq!(network_magic(0x79), MAINNET, "no regtest without the tests-only feature");
 }
+
+/// Every verdict (28.11.2026) of the assume readers on a valid chain: the real 1..200 proof under the mainnet record with
+/// no minimum work and no checkpoint, its tip judged against each source as zapp_corecheck::verify_core does
+/// (swiftsync_verify::judge_report_tip), then the real snapshot and assumevalid checked on that state; the reader's
+/// verdict is the core's when every assume check holds, FAIL when one does not (the control: a snapshot with a byte
+/// changed is FAIL under every source).
+#[test]
+fn every_verdict_on_a_valid_chain() {
+    use swiftsync_verify::{judge_report_tip, verify, Image, Inputs, Verdict};
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let id = include_str!("../../../swiftsync-verify/vectors/mainnet_1_200_engine.image_id").trim();
+    let vk = include_bytes!("../../../swiftsync-verify/vectors/mainnet_1_200_engine.vk").to_vec();
+    let m = Image::by_network("mainnet").unwrap();
+    let zero: &'static Image = Box::leak(Box::new(Image {
+        network: m.network, method_id_hex: Box::leak(id.to_string().into_boxed_str()), profile: m.profile,
+        genesis_hash_hex: m.genesis_hash_hex, genesis_time: m.genesis_time, genesis_bits: m.genesis_bits,
+        genesis_work: m.genesis_work, min_work_hex: "0000000000000000000000000000000000000000000000000000000000000000",
+        genesis_anchor_hex: m.genesis_anchor_hex, checkpoint_height: 0, lineage: &[], engine_key: None,
+    })).with_engine_key_unchecked(vk);
+    const H200: &str = "000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320";
+    let other = format!("{}1", &H200[..63]);
+    let mut bad_snap = SNAP_200.to_vec();
+    bad_snap[51] ^= 1;
+    for (e, want) in [
+        (Some(format!("200:{H200}")), Verdict::Current),
+        (Some(format!("200:{H200}@207")), Verdict::Behind(7)),
+        (None, Verdict::TipUnchecked),
+        (Some(format!("200:{other}")), Verdict::NotOnYourChain),
+        (Some("@1".to_string()), Verdict::NotOnYourChain),
+        (Some("tip".to_string()), Verdict::Fail),
+    ] {
+        let mut rep = verify(&Inputs { receipt: RCPT, image: zero, anchor: None, now });
+        assert_eq!(rep.verdict, Verdict::TipUnchecked);
+        judge_report_tip(&mut rep, e.as_deref());
+        assert_eq!(rep.verdict, want, "{e:?}: {:?}", rep.checks.last());
+        let cs = rep.state.clone().unwrap();
+        for (snap, holds) in [(SNAP_200, true), (&bad_snap[..], false)] {
+            let o = run_assume(&cs, AssumeRequest { assumevalid: Some(None), headers: Some(HDRS), snapshot: Some(snap), tracked: None });
+            let v = if o.checks.iter().any(|c| !c.0) { Verdict::Fail } else { rep.verdict };
+            assert_eq!(v, if holds { want } else { Verdict::Fail }, "{e:?}, snapshot holds: {holds}: {:?}", o.checks);
+        }
+    }
+}

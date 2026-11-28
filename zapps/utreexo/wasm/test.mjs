@@ -25,6 +25,16 @@ t('base: block 100 and the core tip named', u.verify({ ...B, expectAt: `100:${H1
 t('base: another block 100', u.verify({ ...B, expectAt: `100:${H150}`, expectTip: `200:${H200}` }), 'fail');
 t('base: another core tip', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `200:${H150}` }), 'fail');
 t('base: T = 200 given as block 100\'s hash', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `100:${H100}` }), 'fail');
+// the tip source's grammar (28.11.2026): under DEMO (low work) a core tip in your chain leaves demo, one ending below
+// it and a malformed one are fail
+{
+  const r = u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `200:${H200}@212` });
+  t('base: the core tip 12 behind your tip (demo)', r, 'demo');
+  if (r.behind === null && r.checks.some((c) => c.ok && /BEHIND 12/.test(c.what))) pass++; else { fail++; console.log('FAIL behind line', JSON.stringify(r.checks).slice(0, 400)); }
+}
+t('base: a chain ending below the core tip', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: '@150' }), 'fail');
+t('base: a malformed tip source', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: '200' }), 'fail');
+t('base: a malformed block H', u.verify({ ...B, expectAt: '100', expectTip: `200:${H200}` }), 'fail');
 t('base: another image id', u.verify({ ...B, imageHex: AB, expectAt: `100:${H100}` }), 'fail');
 t('base: another core image', u.verify({ ...B, coreImageHex: AB, expectAt: `100:${H100}` }), 'fail');
 t('base: the tip\'s key', u.verify({ ...B, vk: TK.vk, pin: TK.pin, expectAt: `100:${H100}` }), 'fail');

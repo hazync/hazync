@@ -2,7 +2,9 @@
 //! (docs/libzync/ZYNCAPPS.md §9), NOT part of the core verifier's hazync-verify.wasm (until 15.11.2026 it was the
 //! core's `verify_headers`). Same raw ABI as the core's (no wasm-bindgen): `alloc(len) -> ptr`,
 //! `verify_headers(ptr, len) -> p` with p pointing to [u32 LE length][UTF-8 JSON], `headers_image_id() -> p`.
-//! Glue: zapp-headers.js.
+//! Glue: zapp-headers.js. The JSON's `verdict` (engine/VERIFIER.md "Verdicts"): "current", "behind" (with `behind`, the
+//! block count), "tip-unchecked", "not-on-your-chain", "demo" or "fail"; `expect` is the page's tip source in
+//! swiftsync_verify::TipClaim's grammar ("<h>:<hash>", "<h>:<hash>@<tip height>", "@<tip height>").
 
 use swiftsync_verify::Verdict;
 
@@ -90,20 +92,18 @@ pub extern "C" fn verify_headers(ptr: *const u8, len: usize) -> *const u8 {
     if image.is_empty() {
         return fail("no engine header-chain image is published yet: give the image id, its verifying key and pin".into());
     }
-    let exp = if expect.is_empty() { None } else {
-        match expect.split_once(':').and_then(|(h, x)| h.parse::<i64>().ok().map(|h| (h, x))) {
-            Some(e) => Some(e),
-            None => return fail(format!("expect {expect:?}: give height:hash")),
-        }
-    };
+    // judged by the library: a malformed source is a FAIL line there, naming the grammar
+    let exp = Some(expect.trim()).filter(|e| !e.is_empty());
     let rep = zapp_headers::verify_headers(&rs, &image, &swiftsync_verify::EngineKey { bytes: vk, pin }, now, exp, include.as_ref());
-    // "ok" needs the tip compared with `expect` (a source the caller trusts), as every zAPP (review 11-16): without it a
-    // chain with enough work is "demo", and `included` is never true
-    let verdict = rep.gated();
+    // a chain whose tip no source placed is "tip-unchecked", never "current" (review 11-16's gate is the verdict itself),
+    // and `included` is true only on a chain placed in the source's (current or behind)
+    let verdict = rep.verdict;
     let ok = verdict != Verdict::Fail;
+    let placed = matches!(verdict, Verdict::Current | Verdict::Behind(_));
     let s = rep.state.as_ref().filter(|_| ok);
     ret(serde_json::json!({
-        "verdict": match verdict { Verdict::Ok => "ok", Verdict::Demo => "demo", Verdict::Fail => "fail" },
+        "verdict": verdict.json(),
+        "behind": verdict.behind(),
         "image": image,
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
         "height": s.map(|s| s.height),
@@ -111,11 +111,13 @@ pub extern "C" fn verify_headers(ptr: *const u8, len: usize) -> *const u8 {
         "chainwork": s.map(|s| s.work_hex()),
         "max_time": s.map(|s| s.max_time),
         "mmr_root": s.map(|s| s.mmr_root_hex()),
-        "identity_checked": rep.tip_checked,
-        // the block (and transaction) asked for is on a chain with Core's minimum work; null when none was asked
-        "included": include.as_ref().map(|_| verdict == Verdict::Ok && rep.included.is_some()),
-        // ...on a valid chain BELOW it (a demo proof): shown, but not a claim about the network's chain
-        "included_demo": include.as_ref().map(|_| verdict == Verdict::Demo && rep.included.is_some()),
+        "identity_checked": ok && matches!(rep.tip, swiftsync_verify::TipStatus::Current | swiftsync_verify::TipStatus::Behind(_)),
+        // the block (and transaction) asked for is on a chain with Core's minimum work whose tip is in the source's
+        // chain (current or behind); null when none was asked
+        "included": include.as_ref().map(|_| placed && rep.included.is_some()),
+        // ...on a valid chain not placed in yours (demo, tip-unchecked, not-on-your-chain): shown, but not a claim
+        // about your chain
+        "included_demo": include.as_ref().map(|_| ok && !placed && rep.included.is_some()),
         "inclusion": rep.included.as_ref().filter(|_| ok).map(|i| serde_json::json!({
             "height": i.height, "hash": i.hash_hex(), "txid": i.txid_hex(),
         })),

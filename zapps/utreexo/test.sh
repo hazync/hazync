@@ -1,7 +1,9 @@
 #!/bin/bash
 # The Utreexo zAPP's tests, run from this directory: the library's unit tests, the CLI and the WASM module (through its
 # glue) on the engine's real proofs in tests/data/engine (the base: roots after block 100, and a tip step 100 -> 150,
-# both over the engine chain's core proof of mainnet 1..200; below minimum work, so DEMO), and the WASM's sha256
+# both over the engine chain's core proof of mainnet 1..200; below minimum work, so DEMO whatever the tip source says,
+# and FAIL for a block H or core tip not in the source's chain; the CURRENT / BEHIND / TIP UNCHECKED / NOT ON YOUR CHAIN
+# verdicts of a chain past the minimum work are tests/verdict_paths.rs and tests/tip_verdict_paths.rs), and the WASM's sha256
 # against the one wasm/README.md publishes. Engine proofs only since the cutover (27.11.2026); no engine image is
 # published yet, so every call gives the image ids and the key.
 # the key pin a reader gives with every key (review R1-6 #1: a key is never pinned to itself); here the fixture key's own
@@ -65,18 +67,28 @@ python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j['verdict']
 want 2 "--floresta --allow-demo" -- verify $P $B --expect 100:$H100 --floresta --allow-demo
 head -1 "$T/out" | grep -q '^// mainnet:' && grep -q 'height: 100,' "$T/out" && ! grep -q ZAPP_UTREEXO "$T/out" || { cat "$T/out"; echo "::error::--floresta output"; exit 1; }
 mknode() { # mknode <file> <hash at 100> <hash at 200> [the blocks of work it claims at 200, default 201 (genesis + 200)]
-    printf '#!/bin/sh\ncase "$1 $2" in\n "getblockhash 100") echo %s;;\n "getblockhash 200") echo %s;;\n "getblockheader %s") echo "{\\"chainwork\\": \\"%064x\\"}";;\n "getblockheader %s") echo "{\\"chainwork\\": \\"%064x\\"}";;\nesac\n' \
+    printf '#!/bin/sh\ncase "$1 $2" in\n "getblockcount "*) echo "${COUNT:-200}";;\n "getblockhash 100") echo %s;;\n "getblockhash 200") echo %s;;\n "getblockheader %s") echo "{\\"chainwork\\": \\"%064x\\"}";;\n "getblockheader %s") echo "{\\"chainwork\\": \\"%064x\\"}";;\nesac\n' \
         "$2" "$3" "$2" $((101 * 0x100010001)) "$3" $((${4:-201} * 0x100010001)) > "$1"; chmod +x "$1"
 }
 mknode "$T/node" $H100 $H200
 mknode "$T/wrong200" $H100 "$(printf '%064d' 1)"
 mknode "$T/badwork" $H100 $H200 202
 want 2 "--bitcoin-cli, H = 100 below the core tip 200: both blocks asked (DEMO)" -- verify $P $B --bitcoin-cli "$T/node"
-grep -q "your node's block 100 is $H100" "$T/out" && grep -q "your node's block 200 is $H200" "$T/out" || { cat "$T/out"; echo "::error::blocks 100 and 200 were not both asked"; exit 1; }
+grep -q "your node's block 100 is $H100" "$T/out" && grep -q "your node's tip is block 200; its block 200 is $H200" "$T/out" || { cat "$T/out"; echo "::error::blocks 100 and 200 were not both asked"; exit 1; }
 want 1 "--bitcoin-cli: the node's block 200 is not the core tip" -- verify $P $B --bitcoin-cli "$T/wrong200"
 want 1 "--bitcoin-cli: the node's chainwork at block 200 is not the proven one" -- verify $P $B --bitcoin-cli "$T/badwork"
 want 2 "--bitcoin-cli and --expect-tip (DEMO)" -- verify $P $B --bitcoin-cli "$T/node" --expect-tip 200:$H200
 want 1 "--bitcoin-cli and --expect-tip: the node disagrees with the tip given" -- verify $P $B --bitcoin-cli "$T/wrong200" --expect-tip 200:$H200
+# the tip sources' freshness (28.11.2026): under DEMO a core tip in your chain, however far behind, leaves DEMO; a chain
+# that ends below it, a malformed source, a node that cannot say its tip height are FAIL
+COUNT=212 want 2 "--bitcoin-cli: the node 12 blocks past the core tip (BEHIND under DEMO)" -- verify $P $B --bitcoin-cli "$T/node"
+grep -q "BEHIND 12" "$T/out" || { cat "$T/out"; echo "::error::the node's tip height is not judged"; exit 1; }
+COUNT=150 want 1 "--bitcoin-cli: the node's chain ends at 150, below the core tip" -- verify $P $B --bitcoin-cli "$T/node"
+COUNT=soon want 1 "--bitcoin-cli: a node with no tip height" -- verify $P $B --bitcoin-cli "$T/node"
+want 2 "--expect-tip T:hash@212 (BEHIND under DEMO)" -- verify $P $B --expect 100:$H100 --expect-tip 200:$H200@212
+want 1 "--expect-tip @150 (a chain ending below T)" -- verify $P $B --expect 100:$H100 --expect-tip @150
+want 1 "--expect-tip malformed" -- verify $P $B --expect 100:$H100 --expect-tip 200
+want 2 "--expect alone, T > H (TIP UNCHECKED under DEMO)" -- verify $P $B --expect 100:$H100
 # tip mode (UTREEXO_ZAPP.md §10): the engine's step 100 -> 150 on the base above, over the core proof of 1..200
 want 2 "tip 150: block 150 and the core tip named (DEMO)" -- verify $R $TK --expect 150:$H150 --expect-tip 200:$H200
 grep -q "tip mode: 1 steps from the base at 100" "$T/out" || { cat "$T/out"; echo "::error::the tip line"; exit 1; }

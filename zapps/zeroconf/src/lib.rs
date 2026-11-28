@@ -7,16 +7,20 @@
 //! verifier's policy (trusted core image and profile, lineage, genesis anchor, time-too-new, minimum work), plus the whole profile (as the hints zAPP, review
 //! H5). Engine proofs only: this module is new with the engine (engine/VERIFIER.md).
 //!
-//! What OK means: T is CONSENSUS-valid for the block after the proven tip (Core's transaction rules, scripts, coins
-//! unspent at that tip, and within one block's weight and sigop-cost limits), at the tip the caller passed. It is NOT
-//! relay policy (standardness, minimum fee, dust, RBF: a T can be consensus-valid and still not propagate), and NOT
-//! final: a conflicting transaction can still confirm first. Pass your CURRENT tip (`expect_tip`): a proof against an
-//! older block of your own chain is about that block, and misses every spend since. Nothing about a T whose inputs
+//! What CURRENT means (engine/VERIFIER.md "Verdicts"): T is CONSENSUS-valid for the block after the proven tip (Core's
+//! transaction rules, scripts, coins unspent at that tip, and within one block's limits: its weight leaves room for a
+//! header and a coinbase, its sigop cost within the block's), and that tip is the CURRENT tip of the caller's source
+//! (`expect_tip`). It is NOT relay policy (standardness, minimum fee, dust, RBF: a T can be consensus-valid and still not
+//! propagate), and NOT final: a conflicting transaction can still confirm first. BEHIND n: the proven tip is in the
+//! caller's chain n blocks below its tip; T was valid for the block after the proven tip, and the n blocks since are
+//! not covered: one of them may already spend T's coins (T then conflicts with a confirmed transaction). Not an answer
+//! for the next block. TIP UNCHECKED: no source placed the tip; NOT ON YOUR CHAIN: the proven tip is not in the
+//! caller's chain, so the coins' state there says nothing about the caller's. Nothing about a T whose inputs
 //! come from unconfirmed parents (the guest refuses such a T).
 
 use serde::{Deserialize, Serialize};
-use swiftsync_verify::{anchor_id, hex, hex32, identity_matches, lineage_of, work_at_least, words, ChainState, EngineKey, Image,
-                       Verdict, MAX_FUTURE_BLOCK_TIME};
+use swiftsync_verify::{anchor_id, hex, hex32, judge_tip, lineage_of, work_at_least, words, ChainState, EngineKey, Image,
+                       TipStatus, Verdict, MAX_FUTURE_BLOCK_TIME};
 
 /// The statement's kind word, as the guest commits it (prover/zyncapps/methods/zeroconf: KIND_ZYNC_ZEROCONF): 'Z' 'Z'
 /// 1. Its own since 27.11.2026; before, the coin zAPP's 0x5A43_0002, so only the image id told the two apart.
@@ -62,8 +66,8 @@ pub struct ZeroconfReport {
     pub checks: Vec<(bool, String)>,
     pub verdict: Verdict,
     pub statement: Option<ZeroconfStatement>,
-    /// the tip was compared with the caller's own header chain (`expect_tip`)
-    pub tip_checked: bool,
+    /// what the caller's source said about the proven tip (`expect_tip`: swiftsync_verify::TipClaim's grammar)
+    pub tip: TipStatus,
 }
 
 impl ZeroconfReport {
@@ -82,20 +86,21 @@ fn disp(b: &[u8; 32]) -> String {
 /// not the image id, authenticates an engine proof); `core`: the core image the caller trusts (its id, profile,
 /// network, genesis anchor, minimum work; an engine build, node format 2); `anchor`: a trusted state the core chain
 /// was proved from instead of genesis (the verdict is then at best DEMO); `now`: the caller's clock; `txid`: the
-/// transaction the caller asks about, as explorers print it; `expect_tip`: (height, hash) of the tip from the caller's
-/// own header chain. OK needs the tip compared, genesis as the anchor, and the core chain at Core's minimum work and the
-/// image's checkpoint; otherwise DEMO. A FAIL report carries no statement.
+/// transaction the caller asks about, as explorers print it; `expect_tip`: the tip source from the caller's own header
+/// chain, in swiftsync_verify::TipClaim's grammar ("<h>:<hash>" the current tip, "<h>:<hash>@<tip>", "@<tip>"). With
+/// genesis as the anchor and the core chain at Core's minimum work and the image's checkpoint, the verdict is the tip's:
+/// CURRENT, BEHIND n, TIP UNCHECKED (no source) or NOT ON YOUR CHAIN; otherwise DEMO. A FAIL report carries no statement.
 #[allow(clippy::too_many_arguments)]
 pub fn verify_zeroconf(file: &[u8], image_hex: &str, key: &EngineKey, core: &Image, anchor: Option<&ChainState>, now: u64,
-                       txid: &str, expect_tip: Option<(u32, &str)>) -> ZeroconfReport {
+                       txid: &str, expect_tip: Option<&str>) -> ZeroconfReport {
     verify_zeroconf_asked(file, image_hex, key, core, anchor, now, Asked { txid, wtxid: None }, expect_tip)
 }
 
 /// [`verify_zeroconf`] with the wtxid of the caller's bytes too (`asked.wtxid`).
 #[allow(clippy::too_many_arguments)]
 pub fn verify_zeroconf_asked(file: &[u8], image_hex: &str, key: &EngineKey, core: &Image, anchor: Option<&ChainState>,
-                             now: u64, asked: Asked, expect_tip: Option<(u32, &str)>) -> ZeroconfReport {
-    let mut rep = ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip_checked: false };
+                             now: u64, asked: Asked, expect_tip: Option<&str>) -> ZeroconfReport {
+    let mut rep = ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip: TipStatus::Unchecked };
     let Some(id) = hex32(image_hex) else {
         rep.check(false, format!("the zeroconf image id is 32 bytes of hex ({image_hex})"));
         return rep;
@@ -130,8 +135,48 @@ pub fn verify_zeroconf_asked(file: &[u8], image_hex: &str, key: &EngineKey, core
 
 /// Core's consensus limits for one block (consensus/consensus.h): a transaction above either can never be included,
 /// so it is never "valid for the next block" (review R2-6 #1: the guest commits T's weight and sigop cost, Core's
-/// GetTransactionWeight and GetTransactionSigOpCost, which only the BLOCK rules bound).
+/// GetTransactionWeight and GetTransactionSigOpCost, which only the BLOCK rules bound). The weight bound on T is the
+/// block's less what every block needs besides T ([`min_block_overhead_weight`], review R4-3 L-1).
 pub const MAX_BLOCK_WEIGHT: i64 = 4_000_000;
+
+/// The least weight a block holding T needs besides T (review R4-3 L-1, 28.11.2026), in weight units (WU: 4 per
+/// non-witness byte, 1 per witness byte), for block height `height` (the proven tip + 1) and whether T carries a
+/// witness (its wtxid is not its txid). Every term is a minimum Core's block rules allow, so T at
+/// `MAX_BLOCK_WEIGHT - min_block_overhead_weight(..)` can still be mined and T one WU above it never can:
+///
+/// - the header: 80 bytes = 320 WU;
+/// - the transaction count: 2 (coinbase and T), a 1-byte CompactSize = 4 WU;
+/// - a minimal coinbase, no witness: version 4 + input count 1 + the null prevout 36 + scriptSig length 1 + scriptSig
+///   + sequence 4 + output count 1 + one output (value 8 + scriptPubKey length 1 + an empty scriptPubKey 0) + locktime 4
+///   = 60 bytes + the scriptSig. The scriptSig starts with BIP34's height push (`CScript() << height`: OP_1..OP_16 for
+///   1..16, one byte; else a push of the minimal CScriptNum, 1 + its length) and is at least 2 bytes (Core's
+///   bad-cb-length, 2..100): max(2, the push). At heights 17..127 the push is 2 bytes, so the scriptSig 2, the coinbase
+///   62 bytes = 248 WU, and the block's overhead 572 WU; at 970,001 (a 3-byte number) 64 bytes = 256 WU, overhead 580.
+/// - T with a witness: the block must commit to the witnesses (BIP141), so the coinbase also carries the commitment
+///   output (value 8 + length 1 + OP_RETURN 0x24 0xaa21a9ed and 32 bytes = 38: 47 bytes, which can be its only output, in
+///   place of the 9-byte one: +38 bytes = +152 WU) and the 32-byte reserved value as its witness (the marker and flag 2
+///   + one stack item: count 1 + length 1 + 32 = 36 witness bytes = 36 WU): +188 WU, the larger overhead, 760 WU at
+///   heights 17..127 and 768 at 970,001.
+pub fn min_block_overhead_weight(height: u32, witness: bool) -> i64 {
+    let push = match height {
+        1..=16 => 1,
+        h => 1 + script_num_len(h as i64),
+    };
+    let coinbase = 60 + push.max(2);
+    let base = 80 + 1 + coinbase + if witness { 38 } else { 0 };
+    4 * base + if witness { 36 } else { 0 }
+}
+
+/// The length of `n` as a minimal CScriptNum (little-endian magnitude, a sign byte when the top bit is set), n >= 0.
+fn script_num_len(n: i64) -> i64 {
+    let (mut m, mut len, mut last) = (n, 0, 0);
+    while m > 0 {
+        last = m & 0xff;
+        m >>= 8;
+        len += 1;
+    }
+    len + i64::from(last & 0x80 != 0)
+}
 pub const MAX_BLOCK_SIGOPS_COST: i64 = 80_000;
 /// Core's relay policy limits (policy/policy.h), reported, not enforced: a T above them is valid but will not relay.
 pub const MAX_STANDARD_TX_WEIGHT: i64 = 400_000;
@@ -150,7 +195,7 @@ pub struct Asked<'a> {
 /// policy). Public so the policy can be tested on a statement without a proof.
 #[allow(clippy::too_many_arguments)]
 pub fn check_statement(mut rep: ZeroconfReport, z: ZeroconfStatement, core: &Image, anchor: Option<&ChainState>, now: u64,
-                       asked: Asked, expect_tip: Option<(u32, &str)>) -> ZeroconfReport {
+                       asked: Asked, expect_tip: Option<&str>) -> ZeroconfReport {
     rep.check(z.kind == KIND_ZEROCONF, format!("a zeroconf statement (kind {:#x})", z.kind));
     // the caller's question: THIS transaction
     let want = asked.txid.trim().to_lowercase();
@@ -159,8 +204,12 @@ pub fn check_statement(mut rep: ZeroconfReport, z: ZeroconfStatement, core: &Ima
         let w = w.trim().to_lowercase();
         rep.check(z.wtxid_hex() == w, format!("the proven transaction's wtxid is {} (your bytes' wtxid {w})", z.wtxid_hex()));
     }
-    rep.check((0..=MAX_BLOCK_WEIGHT).contains(&z.weight),
-              format!("T's weight {} fits one block (Core's MAX_BLOCK_WEIGHT {MAX_BLOCK_WEIGHT})", z.weight));
+    // T has a witness when its wtxid is not its txid; the block after the proven tip is at tip_height + 1
+    let witness = z.wtxid != z.txid;
+    let room = MAX_BLOCK_WEIGHT - min_block_overhead_weight(z.tip_height.saturating_add(1), witness);
+    rep.check((0..=room).contains(&z.weight),
+              format!("T's weight {} fits one block beside its header and a coinbase (<= {room}: Core's MAX_BLOCK_WEIGHT {MAX_BLOCK_WEIGHT} less {} WU{})",
+                      z.weight, MAX_BLOCK_WEIGHT - room, if witness { ", with the witness commitment" } else { "" }));
     rep.check((0..=MAX_BLOCK_SIGOPS_COST).contains(&z.sigops),
               format!("T's sigop cost {} fits one block (Core's MAX_BLOCK_SIGOPS_COST {MAX_BLOCK_SIGOPS_COST})", z.sigops));
     let standard = z.weight <= MAX_STANDARD_TX_WEIGHT && z.sigops <= MAX_STANDARD_TX_SIGOPS_COST;
@@ -184,24 +233,16 @@ pub fn check_statement(mut rep: ZeroconfReport, z: ZeroconfStatement, core: &Ima
     };
     rep.check(z.anchor_id == want, format!("the core chain is anchored at {what}"));
     rep.check(z.max_time as u64 <= now.saturating_add(MAX_FUTURE_BLOCK_TIME), "time-too-new: no core block more than 2 h ahead of this clock");
-    if let Some((h, x)) = expect_tip {
-        rep.tip_checked = rep.check(identity_matches(h, &x.to_lowercase(), z.tip_height, &z.tip_hash),
-                                    format!("the tip is block {h} {x} (your header chain); the proof's tip is block {} {}", z.tip_height, z.tip_hex()));
-    }
+    // every other check's FAIL first; then the tip line (false for NOT ON YOUR CHAIN) and the verdict
     let failed = rep.checks.iter().any(|(ok, _)| !ok);
     let enough = work_at_least(&z.cum_work, core.min_work_hex) && z.tip_height >= core.checkpoint_height;
     rep.checks.push((true, (if enough { "the core chain reaches Core's minimum work and the checkpoint" } else { "the core chain is below Core's minimum work or the checkpoint" }).to_string()));
-    rep.verdict = if failed {
-        Verdict::Fail
-    } else if enough && rep.tip_checked && anchor.is_none() {
-        Verdict::Ok
-    } else {
-        Verdict::Demo
-    };
+    let (status, line) = judge_tip(z.tip_height, &z.tip_hash, expect_tip);
+    rep.checks.push(line);
+    rep.tip = status;
+    rep.verdict = Verdict::judge(failed, !enough || anchor.is_some(), &status);
     if rep.verdict != Verdict::Fail {
         rep.statement = Some(z);
-    } else {
-        rep.tip_checked = false;
     }
     rep
 }

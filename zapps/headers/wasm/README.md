@@ -6,9 +6,15 @@ merkle branch) are on that chain, on the device; nothing is uploaded. A module o
 §9), NOT part of the core verifier's `hazync-verify.wasm` (until 15.11.2026 `verifyHeaders` was the core's). Raw ABI,
 no wasm-bindgen, as the core's; glue: `zapp-headers.js` (`loadHeaders`, `verifyHeaders`; `headersImageId` returns "" until an engine headers image is published).
 
+The verdict (engine/VERIFIER.md "Verdicts", 28.11.2026; there is no "ok" any more): `current` (Core's minimum work, and
+the tip is your source's current tip: `expect` `<height>:<hash>`, or `<height>:<hash>@<tip height>` naming your tip's
+height), `behind` (`behind` blocks below your tip: an inclusion holds, that many blocks deeper), `tip-unchecked` (no
+`expect`), `not-on-your-chain`, `demo` (below the minimum work), `fail`. `included` is true only under `current` and
+`behind`; `included_demo` under the others but `fail`.
+
 ```sh
 ./build.sh               # byte-reproducible: the core's flags (../../../scripts/wasm-build.sh), Rust 1.99.0, stage /tmp/zapp-headers-wasm-build
-node test-headers.mjs    # 40 cases: the engine proof of headers 0..4,031 (../tests/data/engine4031), MMR paths to its tip, block 170's transactions
+node test-headers.mjs    # the engine proof of headers 0..4,031 (../tests/data/engine4031), MMR paths to its tip, block 170's transactions (40 cases), its tip sources (2 more), and the verdicts on the whole chain 0..975,278 (6 more)
 ```
 
 | | |

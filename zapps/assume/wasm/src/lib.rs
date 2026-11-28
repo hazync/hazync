@@ -97,11 +97,11 @@ pub extern "C" fn verify_assume(ptr: *mut u8, len: usize) -> *const u8 {
         Ok(x) => x,
     };
     let core = zapp_corecheck::verify_core(receipt, image, None, now, Some(expect.as_str()).filter(|e| !e.is_empty()));
-    let (mut rep, tip_checked, used) = (core.report, core.tip_checked, core.image);
-    if rep.checks.iter().any(|(ok, _)| !ok) { rep.verdict = Verdict::Fail; }
+    let (mut rep, tip, used) = (core.report, core.tip, core.image);
+    if zapp_corecheck::zapp_failed(&rep, tip) { rep.verdict = Verdict::Fail; }
     let mut assume = serde_json::json!(null);
     if rep.verdict == Verdict::Fail {
-        rep.checks.push((false, "assumevalid / assumeutxo NOT checked: the receipt did not verify".into()));
+        rep.checks.push((false, "assumevalid / assumeutxo NOT checked: the core check failed (the receipt, or its tip against expect)".into()));
     } else if let Some(cs) = rep.state.as_ref() {
         let o = zapp_assume::run_assume(cs, zapp_assume::AssumeRequest {
             assumevalid: av,
@@ -109,8 +109,9 @@ pub extern "C" fn verify_assume(ptr: *mut u8, len: usize) -> *const u8 {
             snapshot: Some(snapshot).filter(|s| !s.is_empty()),
             tracked: Some(tracked.as_str()).filter(|t| !t.is_empty()),
         });
+        // a failed assume check is FAIL; otherwise the core's verdict stands (CURRENT, BEHIND n: about the chain to the
+        // proof's tip, TIP UNCHECKED, NOT ON YOUR CHAIN, DEMO)
         if o.checks.iter().any(|(ok, _)| !ok) { rep.verdict = Verdict::Fail; }
-        if rep.verdict == Verdict::Ok && !tip_checked { rep.verdict = Verdict::Demo; }
         assume = serde_json::json!({
             "checks": o.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
             "assumevalid": o.valid.as_ref().map(|v| serde_json::json!({"block": zapp_assume::display(&v.block), "height": v.height, "proven_to": v.proven_to})),
@@ -118,7 +119,8 @@ pub extern "C" fn verify_assume(ptr: *mut u8, len: usize) -> *const u8 {
         });
     }
     ret(serde_json::json!({
-        "verdict": match rep.verdict { Verdict::Ok => "ok", Verdict::Demo => "demo", Verdict::Fail => "fail" },
+        "verdict": rep.verdict.json(),
+        "behind": rep.verdict.behind(),
         // the image the receipt verified against: the one given, or (none given) the earlier built-in image it names
         "image": used.method_id_hex,
         "network": image.network,

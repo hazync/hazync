@@ -4,8 +4,9 @@ Status: built 15.11.2026, independently reviewed the same day (no soundness brea
 20.11.2026) on RISC Zero receipts; engine (OpenVM) proofs only since 27.11.2026, tested on the engine chain's core proof
 of mainnet 1..200, alone and bound to the engine header proofs of 0..4,031 (below Core's minimum work: DEMO at best)
 and of the whole chain 0..975,278 (zapps/headers/tests/data/engine975278, proved 27.11.2026). Bound to the whole
-chain, the bundle for block 170's Satoshi-to-Hal transaction is ACCEPTED (OK, exit 0): 975,109 confirmations as of
-tip 975,278, 31 of them fully validated through block 200 (test_deposit.sh, 40 cases). No image of its own: it checks two proofs that already exist. No engine image is published yet (the
+chain, the bundle for block 170's Satoshi-to-Hal transaction is ACCEPTED (CURRENT, exit 0, with the tip from a
+source): 975,109 confirmations as of tip 975,278, 31 of them fully validated through block 200 (test_deposit.sh, 53
+cases). No image of its own: it checks two proofs that already exist. No engine image is published yet (the
 Stage 4 freeze), so every check names the core and header images and their keys (`--image`, `--vk`,
 `--headers-image`, `--headers-vk`). Code: the zAPP's own module `zapps/deposit` (ZYNCAPPS.md §9), on the core verifier
 and the header-chain zAPP (`zapps/headers`) as libraries: `src/lib.rs` (verifier), `zapp-deposit` (CLI), `wasm/`
@@ -25,30 +26,44 @@ The caller supplies T, v, the amount, the script or payload, the depths, the net
 carries no txid and no image id. The raw transaction must hash to the caller's T (the header zAPP review's rule:
 an answer that is a valid proof for another transaction is refused).
 
-**What to gate on: `accepted`** (the CLI's exit 0, the WASM's `accepted`), and nothing else. It is true only when the
-verdict is `OK`: every check passed, the tip proof has Core's `nMinimumChainWork`, and the tip was compared with a
-source the caller trusts (`--expect`, `--mempool` or `--bitcoin-cli`; `require_identity`, on by default). The other
-verdicts:
+**What to gate on: `accepted`** (the CLI's exit 0 or 3, or 4 with `--no-require-identity`, and its `ACCEPTED`; the
+WASM's `accepted`), and nothing else. The verdict says what the caller's tip source said about the proof's tip
+(engine/VERIFIER.md "Verdicts", 28.11.2026; the source is `--expect`, `--mempool` or `--bitcoin-cli`, the WASM's
+`"expect"`: `<height>:<hash>` your current tip, `<height>:<hash>@<tip height>`, `@<tip height>`). `accepted` is true
+only when every check passed, the tip proof has Core's `nMinimumChainWork`, and the verdict is:
 
+- `CURRENT` (exit 0): the tip is your source's current tip;
+- `BEHIND n` (exit 3): the tip is in your source's chain, n blocks below its tip. A stale proof, but not a weaker
+  deposit: the deposit's block is an ancestor of a block of your chain, so it is in your chain, n blocks deeper than
+  the proof shows (the CLI and a check line say how many confirmations that is as of your tip).
+
+The other verdicts are never `accepted`:
+
+- `TIP UNCHECKED` (exit 4): the checks and the work passed, but no source placed the tip (none given, or an `--expect`
+  above the proof's tip, which alone cannot place a lower block). The statement is withheld unless asked for.
+- `NOT ON YOUR CHAIN` (exit 5): the tip is not in your source's chain (another block at its height, or a chain that
+  ends below it): the deposit's block is not shown to be in yours. Withheld unless asked for.
 - `DEMO` (exit 2): the checks passed, but the chain is below the minimum chain work, or, for a core proof alone, below
-  the checkpoint its image pins (block 970,000), or the tip was not compared. **A DEMO statement is cheap to forge**:
+  the checkpoint its image pins (block 970,000). **A DEMO statement is cheap to forge**:
   anyone can mine a difficulty-1 fork from genesis and prove it, and it passes the same checks. So the statement is
   withheld (null in WASM, not printed by the CLI) unless the caller asks for it (`--allow-demo`, `"allow_demo": true`),
-  and it is never `accepted`.
-- `FAIL` (exit 1): a check failed; no statement.
+  and it is never `accepted`. Under DEMO a tip source that does not hold the tip is FAIL.
+- `FAIL` (exit 1): a check failed (a malformed source, or one that failed or disagreed with another, among them); no
+  statement.
 
 A caller that compares the tip by other means can turn the identity requirement off (`--no-require-identity`,
-`"require_identity": false`); then `OK` and `accepted` need only the checks and the work, and saying so is its choice.
-Minimum work alone does NOT make such an `OK` unforgeable (review R3-5 L1): anyone can take the real chain's headers
+`"require_identity": false`); then a `TIP UNCHECKED` verdict is `accepted` too (it needs only the checks and the work),
+and saying so is its choice (`NOT ON YOUR CHAIN` is still never accepted).
+Minimum work alone does NOT make such an acceptance unforgeable (review R3-5 L1): anyone can take the real chain's headers
 to the height where it passes Core's minimum work (and, for a core proof, block 970,000), mine `min_depth` blocks of
 their own at the current difficulty, one of them holding the "deposit", and prove both chains on that fork. It costs
 exactly `min_depth` real blocks, the usual light-client trade-off; the tip comparison is what rules it out.
 
 **Whose work counts.** "The tip proof" is the header-chain proof when header proofs are given (and bound, §2), else
-the core proof. With headers, `OK` does NOT also require the core proof's own verdict to be `OK`: a core proof that is
+the core proof. With headers, `accepted` does NOT also require the core proof's own verdict to be valid: a core proof that is
 `DEMO` on its own (its chain 0..Hc below the minimum chain work, or below its pinned checkpoint, as every core proof is
-while the board re-proves from genesis) gives `OK` when the bound header chain has the minimum chain work and its tip
-matched the caller's source. This is a choice, and I believe a sound one: the binding makes the core chain 0..Hc the
+while the board re-proves from genesis) gives `CURRENT` when the bound header chain has the minimum chain work and its
+tip is the caller's source's current tip. This is a choice, and I believe a sound one: the binding makes the core chain 0..Hc the
 header chain's own first Hc+1 blocks (§2), so it is a prefix of a chain with the network's work whose tip the caller
 recognised, and a cheap fork of it would have to be a fork of that chain below Hc, which the binding refuses. What the
 core proof adds is validation of 0..Hc, not work; its low work alone is no sign of a forgery once it is bound. Without
@@ -166,8 +181,8 @@ zapp-deposit --image <core id> --vk core.vk --vk-sha256 <the key file's pin> --h
 pushes, OP_PUSHDATA1/2/4), their data concatenated equal to the payload. Any other script (OP_1..OP_16 included) does
 not match. The concatenation loses the push boundaries and which push opcode carried each part (one push `abcd` and
 two pushes `ab` `cd` carry the same payload); where that matters, I recommend `--script`, which checks the scriptPubKey
-byte for byte. `--allow-demo` prints a DEMO statement (never accepted); `--no-require-identity` drops the tip-source
-requirement (§1). `zapp-deposit build` checks what it built with the verifier and
+byte for byte. `--allow-demo` prints a statement under DEMO, TIP UNCHECKED or NOT ON YOUR CHAIN (never accepted);
+`--no-require-identity` accepts TIP UNCHECKED (§1). `zapp-deposit build` checks what it built with the verifier and
 refuses to write a bundle that does not verify. `zapp-deposit mmr-path <headers file> <tip> <height>` prints an MMR path.
 
 The bundle (JSON, version 1): `core_receipt`, `header_receipts` (one or a chain of runs from genesis; the field names
@@ -222,10 +237,12 @@ Laptop: WSL2, 16 threads. hazync-coord: x86, 16 cores, 62 GB, shared (load 11-24
 | Groth16 wrap of the header receipt 0..975,278 | 97.0 s; 227,474 -> 4,745 bytes; verify 6 ms |
 | the deposit zAPP's own WASM module (`zapps/deposit/wasm`, sha256 `4f48016f…` (before it `31fb2527…`) (before it `f7d7f49b…`) (before it `c0294e79…`) (before it `e5bb6c30…`) (before it `5f1e1fb1…`); its CLI is the crate `zapps/deposit/cli`, the only one linking zapps/common) | 1,197,776 bytes (343,197 gzipped) |
 
-Tests: 23 unit tests (`zapps/deposit/src/tests.rs`), `test_deposit.sh` 32/32 (5 chain-identity cases: an agreeing node, one
-naming another block, one giving no chainwork, one giving another chainwork, and the tip given), `wasm/test-deposit.mjs`
-24/24. Also covered since the review of 15.11.2026: `accepted` and the verdict under each of `require_identity` and
-`allow_demo`, a DEMO statement withheld, a transaction in its witness serialisation in a fully validated block, and a
+Tests: 19 unit tests in `zapps/deposit/src/tests.rs` and 2 in `tests/engine.rs`, `test_deposit.sh` 53/53 (the chain-identity
+cases: an agreeing node, one 9 blocks on, one naming another block, one giving no chainwork, one giving another
+chainwork, one whose chain ends below the tip, and the tip given; and on the whole chain every verdict: CURRENT,
+BEHIND, TIP UNCHECKED with and without `--no-require-identity`, NOT ON YOUR CHAIN, a malformed source), `wasm/test-deposit.mjs`
+32 cases. Also covered since the review of 15.11.2026: `accepted` and the verdict under each of `require_identity` and
+`allow_demo` (since 28.11.2026 for every verdict, on a zero-work image), a DEMO statement withheld, a transaction in its witness serialisation in a fully validated block, and a
 block of the v0.26.0 image (`46666b6f`, whose leaves commit the undo hash) on its real receipt of blocks 0..1. Refusals covered: the
 wrong txid (both ways), the wrong output, amount or script, insufficient depth or validated depth (the default 1 on a block above the core tip, 2 at h == Hc), a block not in
 the chain (other height, tampered coin state, path or header), a tampered merkle or coinbase branch, the 64-byte

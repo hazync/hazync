@@ -22,6 +22,6 @@ fn main() {
     }
     // positive: the real proof is DEMO, not FAIL, under the questions the target asks
     let key = swiftsync_verify::EngineKey { bytes: include_bytes!("../../tests/data/engine/base100.vk"), pin: swiftsync_verify::hex32(BASE_PIN).unwrap() };
-    assert_ne!(zapp_utreexo::verify_utreexo(REAL, BASE_ID, &key, CORE_ID, NOW, Some((100, H100)), Some((200, H200))).verdict,
+    assert_ne!(zapp_utreexo::verify_utreexo(REAL, BASE_ID, &key, CORE_ID, NOW, Some(&format!("100:{H100}")), Some(&format!("200:{H200}"))).verdict,
                swiftsync_verify::Verdict::Fail);
 }

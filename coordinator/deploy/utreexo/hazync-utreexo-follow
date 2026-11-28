@@ -15,8 +15,9 @@
 #   hazync-utreexo-follow --init                            create $D and $BLOCKS and mark $BLOCKS as this follower's own
 #   hazync-utreexo-follow --set-base <receipt> <H> <hash>   install a base (a final run of the base image; verified first)
 #
-# Nothing is published unless `zapp-utreexo verify`, with the node's own hashes at H and at the core tip, says OK (or
-# DEMO when ALLOW_DEMO=1: below Core's minimum work every proof is DEMO).
+# Nothing is published unless `zapp-utreexo verify`, with the node's own hashes at H and at the core tip, says CURRENT or
+# BEHIND (the core tip in the node's chain, below its tip: the follower's normal case; OK before 28.11.2026), or DEMO
+# when ALLOW_DEMO=1: below Core's minimum work every proof is DEMO.
 #
 # Reorgs: the published block H must stay on the node's chain. When it does not, the follower falls back to the newest
 # kept state (then the base) whose block is still the node's and steps forward from there on the new branch (the states
@@ -151,6 +152,10 @@ point () {
 
 # checker <receipt> <H> <hash> [json]: verify with the node's hash at H and at the receipt's OWN core tip T (read from
 # the receipt itself and then checked against the node: review L1). Prints "OK|DEMO T TX" (or the JSON when asked).
+# json_exit <code>: an exit after which `--json --allow-demo` printed its JSON: DEMO 2, BEHIND 3, TIP UNCHECKED 4
+# (CURRENT is 0; engine/VERIFIER.md "Verdicts"; before 28.11.2026 only DEMO 2)
+json_exit () { [ "$1" = 2 ] || [ "$1" = 3 ] || [ "$1" = 4 ]; }
+
 checker () {
   local r=$1 h=$2 x=$3 base=() out t tx
   if [ "$h" -gt "${B:-0}" ]; then
@@ -158,7 +163,7 @@ checker () {
   else
     [ -n "$BASE_ID" ] && base+=(--image "$BASE_ID")   # a base receipt: the base image is ITS image (review L4)
   fi
-  out=$("$VERIFY" verify "$r" --network "$NETWORK" --expect "$h:$x" "${base[@]}" --json --allow-demo 2>/dev/null) || [ $? = 2 ] || return 1
+  out=$("$VERIFY" verify "$r" --network "$NETWORK" --expect "$h:$x" "${base[@]}" --json --allow-demo 2>/dev/null) || json_exit $? || return 1
   t=$(echo "$out" | python3 -c 'import json,sys; print(json.load(sys.stdin)["core_height"])') || return 1
   # errexit does not apply here (callers run `V=$(checker …) || die`), so every substitution is checked explicitly
   # (review of 0d9683a LOW 1)
@@ -167,10 +172,10 @@ checker () {
   [[ "$tx" =~ ^[0-9a-f]{64}$ ]] || return 1
   local args=(verify "$r" --network "$NETWORK" --expect "$h:$x" "${base[@]}")
   if [ "$t" -gt "$h" ]; then args+=(--expect-tip "$t:$tx"); fi
-  [ "${4:-}" = json ] && { "$VERIFY" "${args[@]}" --json --allow-demo 2>/dev/null || [ $? = 2 ]; return; }
+  [ "${4:-}" = json ] && { "$VERIFY" "${args[@]}" --json --allow-demo 2>/dev/null || json_exit $?; return; }
   out=$("$VERIFY" "${args[@]}" 2>&1) || true
-  # ZAPP_UTREEXO_OK: a reader before 28.11.2026; CURRENT since (engine/VERIFIER.md "Verdicts")
-  if echo "$out" | grep -qE "^ZAPP_UTREEXO_(OK|CURRENT): $NETWORK Utreexo accumulator (Floresta's) after block $h $x "; then echo "OK $t $tx"; return 0; fi
+  # ZAPP_UTREEXO_OK: a reader before 28.11.2026; CURRENT or BEHIND since (engine/VERIFIER.md "Verdicts")
+  if echo "$out" | grep -qE "^ZAPP_UTREEXO_(OK|CURRENT|BEHIND): $NETWORK Utreexo accumulator (Floresta's) after block $h $x "; then echo "OK $t $tx"; return 0; fi
   if [ "$ALLOW_DEMO" = 1 ] && echo "$out" | grep -q "^ZAPP_UTREEXO_DEMO: $NETWORK Utreexo accumulator (Floresta's) after block $h $x "; then echo "DEMO $t $tx"; return 0; fi
   echo "$out" | grep -E 'FAIL|ZAPP_UTREEXO' | tail -3 >&2
   return 1
@@ -254,7 +259,7 @@ if [ "${1:-}" = "--set-base" ]; then
   NX=$(node_hash "$H"); [ "$NX" = "$X" ] || die "the node's hash at $H is not $X"
   B=$H
   bimg=(); [ -n "$BASE_ID" ] && bimg=(--image "$BASE_ID")
-  out=$("$VERIFY" verify "$R" --network "$NETWORK" --expect "$H:$X" "${bimg[@]}" --json --allow-demo 2>/dev/null) || [ $? = 2 ] || die "the base does not verify as block $H $X"
+  out=$("$VERIFY" verify "$R" --network "$NETWORK" --expect "$H:$X" "${bimg[@]}" --json --allow-demo 2>/dev/null) || json_exit $? || die "the base does not verify as block $H $X"
   echo "$out" | python3 -c 'import json,sys; assert "mode" not in json.load(sys.stdin)' || die "not a base receipt (a tip receipt?)"
   V=$(checker "$R" "$H" "$X") || die "the base is not OK$([ "$ALLOW_DEMO" = 1 ] && echo ' or DEMO') for block $H $X with the node's chain"
   # the new base's state first, both links to it, THEN the previous base's states move aside (kept, not deleted)

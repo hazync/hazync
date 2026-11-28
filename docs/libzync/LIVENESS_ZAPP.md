@@ -80,16 +80,22 @@ The answer is `unspent` or `spent:<h>:<tx>:<vin>`, followed by the coin's amount
 
 ## 5. What is proven and what is not
 
-Proven by an OK verdict: the chain from genesis to the tip is valid (SOUNDNESS.md §1), and in it the coin with
-exactly these fields was in the stated state after block H.
+Proven by a CURRENT verdict: the chain from genesis to the tip is valid (SOUNDNESS.md §1), the tip is your source's
+current tip, and in it the coin with exactly these fields was in the stated state after block H. The verdicts and exit
+codes are the core verifier's (engine/VERIFIER.md "Verdicts", 28.11.2026): 0 CURRENT; 3 BEHIND n (the tip is in your
+source's chain, n blocks below its tip: an `unspent` answer is as of the proof's tip, and a spend in the n blocks since
+is NOT covered; a `spent` answer stays true); 4 TIP UNCHECKED (no source); 5 NOT ON YOUR CHAIN (the tip is not in your
+source's chain: do not rely on the answers); 2 DEMO; 1 FAIL. The C ABI returns the same codes (`ZAPP_LIVENESS_*`),
+the WASM module the same names ("current", "behind" with `behind`, "tip-unchecked", "not-on-your-chain", "demo",
+"fail"), and a fact is `ok` there only under "current" or "behind".
 
 Not proven, or left to the caller:
 
 - **Which chain.** As for the core proof, compare the tip with a source you trust (`--expect`, `--mempool`,
-  `--bitcoin-cli`, or `expect` in the C and WASM calls). Without that, or below the minimum chainwork, the verdict is
-  DEMO. Every proof the board makes before block 970,000 is DEMO.
+  `--bitcoin-cli`, or `expect` in the C and WASM calls). Without that the verdict is TIP UNCHECKED; below the minimum
+  chainwork it is DEMO. Every proof the board makes before block 970,000 is DEMO.
 - **Anything after the tip.** A coin unspent at H may have been spent since. Freshness comes from proving the tip
-  again; the receipt shows only how old its tip is.
+  again; the verdict says how far behind your source's tip the proof is (BEHIND n).
 - **The producer is not trusted.** zync-path and zync-serve hold no secret. A wrong proof is refused.
 - **A repeated outpoint: pin it with `created=`.** On mainnet the two BIP30 pairs have one leaf each
   (UTREEXO_FORMAT.md §3 rule 2). An outpoint created again over its own spent coin (possible from 1,983,702) gets a

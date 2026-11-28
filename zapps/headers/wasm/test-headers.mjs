@@ -2,7 +2,9 @@
 // 0..4,031 (../tests/data/engine4031, as ../test_headers_verify.sh), and its MMR inclusion cases (paths to the tip
 // 4,031; block 170's transactions from experimental/libzync-bench/headers/tx). Usage: node test-headers.mjs
 // [<zapp-headers.js> <zapp_headers_wasm.wasm>] (default: this directory's glue and its build). Engine proofs only since
-// the cutover (27.11.2026): the whole-chain OK case (RISC Zero's 0..975,278 receipt) is v0.27.1's.
+// the cutover (27.11.2026). The verdicts above the minimum work (engine/VERIFIER.md "Verdicts", 28.11.2026) on the
+// engine's whole chain 0..975,278 (../tests/data/engine975278): current, behind, tip-unchecked, not-on-your-chain, and a
+// malformed source fail, with block 200's inclusion read with each.
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -25,7 +27,31 @@ if (r.height !== 4031 || r.hash !== H || !r.identity_checked) { fails++; console
 t('the same run twice', 'fail', v.verifyHeaders({ receipts: [a, a] }));
 const bad = a.slice(); bad[bad.length >> 1] ^= 1;
 t('one bit flipped', 'fail', v.verifyHeaders({ receipts: [bad] }));
-t('wrong expected tip', 'fail', v.verifyHeaders({ receipts: [a], expect: `4031:${H.slice(0, -1)}e` }));
+t('wrong expected tip (not on your chain: fail under demo)', 'fail', v.verifyHeaders({ receipts: [a], expect: `4031:${H.slice(0, -1)}e` }));
+t('the tip in your chain, 9 behind (demo)', 'demo', v.verifyHeaders({ receipts: [a], expect: `4031:${H}@4040` }));
+t('a malformed tip source', 'fail', v.verifyHeaders({ receipts: [a], expect: '4031' }));
+{
+  const W = resolve(own, '../tests/data/engine975278');
+  const wv = { imageHex: readFileSync(`${W}/image_id`, 'utf8').trim(), vk: new Uint8Array(readFileSync(`${W}/vk.bin`)),
+    pin: new Uint8Array(Buffer.from(readFileSync(`${W}/vk.sha256`, 'utf8').trim(), 'hex')) };
+  const w = new Uint8Array(readFileSync(`${W}/proof.hze`));
+  const WT = '00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3';
+  const H200 = '000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320';
+  const include = { height: 200, hash: H200, path: readFileSync(`${W}/mmr_path_200_tip975278.txt`, 'utf8').split('\n').filter((l) => l.trim()) };
+  for (const [name, expect, want, behind, included, demo] of [
+    ['the whole chain, your current tip', `975278:${WT}`, 'current', null, true, false],
+    ['the whole chain, 12 behind your tip', `975278:${WT}@975290`, 'behind', 12, true, false],
+    ['the whole chain, no source', '', 'tip-unchecked', null, false, true],
+    ['the whole chain, another block at its height', `975278:${WT.slice(0, -1)}4`, 'not-on-your-chain', null, false, true],
+    ['the whole chain, your chain ends at 975,000', '@975000', 'not-on-your-chain', null, false, true],
+    ['the whole chain, a malformed source', `975278:${WT}@975000`, 'fail', null, false, false],
+  ]) {
+    const r = v0.verifyHeaders({ ...wv, receipts: [w], expect, include });
+    const ok = r.verdict === want && r.behind === behind && r.included === included && r.included_demo === demo;
+    if (!ok) fails++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${r.verdict} behind ${r.behind} included ${r.included} included_demo ${r.included_demo}`);
+  }
+}
 t('another image id', 'fail', v.verifyHeaders({ receipts: [a], imageHex: 'ab'.repeat(32) }));
 const k2 = vk.slice(); k2[1000] ^= 1;
 t('a key that is not the pinned one', 'fail', v.verifyHeaders({ receipts: [a], vk: k2 }));

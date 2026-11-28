@@ -19,7 +19,7 @@
 //! zAPP (`zapp_headers`) as libraries; not part of either. Until 15.11.2026 this was `swiftsync_verify::deposit`, the
 //! CLI's `swiftsync-verify deposit`, `zync-deposit` and the WASM's `verifyDeposit`; the checks are unchanged.
 use zapp_headers::{self as headers, HeaderState, TxInclusion};
-use swiftsync_verify::{check_tx_fact, hex, hex32, unhex, ChainState, Image, TxFact, Verdict};
+use swiftsync_verify::{check_tx_fact, hex, hex32, unhex, ChainState, Image, TipStatus, TxFact, Verdict};
 use serde::{Deserialize, Serialize};
 
 pub const BUNDLE_KIND: &str = "hazync-deposit";
@@ -107,12 +107,17 @@ pub struct DepositAsk {
     pub min_validated_depth: u64,
     /// Accept a block ABOVE the core tip (proof of work only). Off by default; needs `min_validated_depth` 0 too.
     pub allow_pow_only_block: bool,
-    /// The tip (height, hash as explorers print it) from a source the caller trusts.
-    pub expect_tip: Option<(i64, String)>,
+    /// The tip from a source the caller trusts, in swiftsync_verify::TipClaim's grammar ("<h>:<hash>" the current tip,
+    /// "<h>:<hash>@<tip height>" the source's block at the proof's tip height and its tip, "@<tip height>"; hashes as
+    /// explorers print them). The verdict is the tip's (engine/VERIFIER.md "Verdicts"): CURRENT, BEHIND n (the deposit's
+    /// block is in the source's chain and n blocks deeper there: its burial only grew), TIP UNCHECKED (none), NOT ON
+    /// YOUR CHAIN (the tip, and so the deposit's block, is not shown to be in the source's chain).
+    pub expect_tip: Option<String>,
     /// The tip's block time must be within this many seconds of `now` (a stale proof is refused).
     pub max_tip_age: Option<u64>,
-    /// The verdict can be Ok only when the tip was compared with a source the caller trusts (`expect_tip`). On by
-    /// default; off is an explicit choice of the caller's (for example, one that compares the tip by other means).
+    /// `accepted` needs the tip placed by a source the caller trusts (`expect_tip`: CURRENT or BEHIND). On by default;
+    /// off is an explicit choice of the caller's (for example, one that compares the tip by other means): a TIP
+    /// UNCHECKED verdict is then accepted too. NOT ON YOUR CHAIN is never accepted.
     pub require_identity: bool,
     /// Return the statement for a DEMO verdict too. A DEMO chain is below Core's minimum chain work (or, for a core
     /// proof alone, below its pinned checkpoint): a difficulty-1 fork of it costs little to mine, so its statement is
@@ -128,7 +133,8 @@ impl Default for DepositAsk {
     }
 }
 
-/// What the bundle showed: set when the verdict is Ok, or Demo with `allow_demo` (never when a check failed).
+/// What the bundle showed: set when the deposit is `accepted`, or under any other verdict but FAIL with `allow_demo`
+/// (never when a check failed).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DepositStatement {
     /// internal byte order
@@ -155,10 +161,11 @@ pub struct DepositStatement {
 pub struct DepositReport {
     pub checks: Vec<(bool, String)>,
     pub verdict: Verdict,
-    /// THE field to gate on: the verdict is Ok (every check passed, the tip proof has Core's minimum chain work) and
-    /// the tip was compared with a source the caller trusts, or the caller turned that requirement off.
+    /// THE field to gate on: every check passed, the tip proof has Core's minimum chain work, and the verdict is CURRENT
+    /// or BEHIND (the deposit's block is in the caller's chain: under BEHIND n blocks deeper than the proof shows), or
+    /// TIP UNCHECKED when the caller turned `require_identity` off.
     pub accepted: bool,
-    /// Whether the tip was compared with the caller's source (`expect_tip`) and matched.
+    /// Whether the caller's source (`expect_tip`) placed the tip in its chain (CURRENT or BEHIND).
     pub identity_checked: bool,
     pub statement: Option<DepositStatement>,
 }
@@ -228,7 +235,8 @@ pub fn verify_deposit(b: &DepositBundle, ask: &DepositAsk, network: &str, core_i
         (Verdict::Fail, _) | (_, None) => return rep.fail("the core chain proof verifies (see the core: checks)"),
         (_, Some(cs)) => (cs.clone(), cr.undo_from),
     };
-    let core_ok = cr.verdict == Verdict::Ok;
+    // valid from genesis with the minimum work and the checkpoint (its tip is judged below, against the bundle's tip)
+    let core_ok = cr.verdict.is_valid();
 
     // 2. The header-chain proof, bound to the core tip.
     let mut hs: Option<HeaderState> = None;
@@ -248,7 +256,7 @@ pub fn verify_deposit(b: &DepositBundle, ask: &DepositAsk, network: &str, core_i
             (Verdict::Fail, _) | (_, None) => return rep.fail("the header-chain proof verifies (see the headers: checks)"),
             (_, Some(s)) => s,
         };
-        headers_ok = hr.verdict == Verdict::Ok;
+        headers_ok = hr.verdict.is_valid();
         let path = match hashes(&b.core_tip_mmr_path, "core_tip_mmr_path") { Ok(p) => p, Err(e) => return rep.fail(e) };
         if !rep.check(s.height >= cs.height as i64,
                       format!("the header chain ({}) reaches the core tip ({})", s.height, cs.height)) {
@@ -400,30 +408,36 @@ pub fn verify_deposit(b: &DepositBundle, ask: &DepositAsk, network: &str, core_i
                           if full { "" } else { " (the block itself is above the core tip: accepting it takes \
                                                  allow_pow_only_block AND min_validated_depth 0)" }));
     }
-    let mut identity = false;
-    if let Some((h, x)) = &ask.expect_tip {
-        identity = *h == tip_height && disp(&tip_hash) == x.to_ascii_lowercase();
-        rep.check(identity, format!("chain identity: the tip is block {h} {x} (from a source the caller trusts)"));
-    }
     if let Some(age) = ask.max_tip_age {
         rep.check(tip_time.saturating_add(age) >= now, format!("the tip's block time {tip_time} is within {age} s of this clock {now}"));
     }
 
     let failed = rep.checks.iter().any(|(ok, _)| !ok);
-    // Ok: the TIP proof shows Core's minimum chain work (the header chain when given and bound, else the core proof,
-    // whose Ok also needs its pinned checkpoint). Below it: Demo, a valid statement on a chain not shown to be the network's.
+    // The tip proof (the header chain when given and bound, else the core proof, which also needs its pinned
+    // checkpoint) must show Core's minimum chain work; below it: DEMO, a valid statement on a chain not shown to be the
+    // network's. Then the tip's verdict, against the caller's source.
     let enough = if hs.is_some() { headers_ok } else { core_ok };
-    // Not a failed check: without the identity the chain may be valid, but is not shown to be the network's.
-    if !failed && enough && ask.require_identity && !identity {
-        rep.checks.push((true, "chain identity NOT checked: the verdict is at best DEMO (give the tip from a source you \
-                                trust, or turn require_identity off)".into()));
+    let (status, line) = match u32::try_from(tip_height) {
+        Ok(h) => swiftsync_verify::judge_tip(h, &tip_hash, ask.expect_tip.as_deref()),
+        Err(_) => (TipStatus::Malformed, (false, format!("the tip height {tip_height} is not a block height"))),
+    };
+    rep.checks.push(line);
+    if let TipStatus::Behind(n) = status {
+        rep.checks.push((true, format!("the deposit's block {} is in your chain, {n} block(s) deeper than this proof shows: {} \
+                                        confirmation(s) as of your tip", d.height, confirmations + u64::from(n))));
     }
-    rep.verdict = if failed { Verdict::Fail }
-                  else if enough && (identity || !ask.require_identity) { Verdict::Ok }
-                  else { Verdict::Demo };
-    rep.identity_checked = !failed && identity;
-    rep.accepted = rep.verdict == Verdict::Ok;
-    if !failed && (rep.verdict == Verdict::Ok || ask.allow_demo) {
+    rep.verdict = Verdict::judge(failed, !enough, &status);
+    rep.identity_checked = !failed && matches!(status, TipStatus::Current | TipStatus::Behind(_));
+    rep.accepted = match rep.verdict {
+        Verdict::Current | Verdict::Behind(_) => true,
+        Verdict::TipUnchecked => !ask.require_identity,
+        _ => false,
+    };
+    if rep.verdict == Verdict::TipUnchecked && ask.require_identity {
+        rep.checks.push((true, "chain identity NOT checked: not accepted (give the tip from a source you trust, or turn \
+                                require_identity off)".into()));
+    }
+    if rep.verdict != Verdict::Fail && (rep.accepted || ask.allow_demo) {
         rep.statement = Some(DepositStatement {
             txid: ask.txid, height: d.height, block_hash, output, tip_height, tip_hash, tip_work,
             validated_through: cs.height, confirmations, validated_confirmations, block_fully_validated: full,

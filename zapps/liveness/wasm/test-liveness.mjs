@@ -32,6 +32,9 @@ const cases = [
   ['another height', 'b170_0_at200.hex', `${T170}:0@150=unspent`, 'fail'],
   ['tampered proof', ['b170_0_at200.hex', 300], `${T170}:0@200=unspent`, 'fail'],
   ['another tip expected', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'fail', undefined, `200:${'0'.repeat(63)}1`],
+  // the tip source's grammar (28.11.2026): under DEMO a tip in the source's chain leaves demo; a chain ending below is fail
+  ['tip 12 blocks on', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'demo', undefined, `${TIP}@212`],
+  ['a chain ending at 199', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'fail', undefined, '@199'],
   ['created pinned', 'b170_0_at200.hex', `${T170}:0@200=unspent,created=170,coinbase=0`, 'demo'],
   ['wrong creation height', 'b170_0_at200.hex', `${T170}:0@200=unspent,created=171`, 'fail'],
   ['proof hex with a newline', ['b170_0_at200.hex', 'nl'], `${T170}:0@200=unspent`, 'fail'],

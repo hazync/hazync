@@ -16,11 +16,15 @@
 //! are every zAPP CLI's (zapp-common).
 //!
 //! `--max-age <blocks>`: block H must be at most that many blocks behind the network's tip, as `--bitcoin-cli`
-//! (`getblockcount`) or `--mempool` (`/blocks/tip/height`) gives it (every source given must agree). Without it the OK
-//! line says H's age was not checked: the coins may have moved in any block after H.
+//! (`getblockcount`) or `--mempool` (`/blocks/tip/height`) gives it (every source given must agree): a bound on the n of
+//! a BEHIND n verdict (a statement BEHIND more than that is FAIL). Without it the verdict line says H's age was not
+//! checked: the coins may have moved in any block after H.
 //!
-//! Exit 0 `ZAPP_STATEMENT_OK`, 2 `ZAPP_STATEMENT_DEMO` (everything holds, but the chain's work is below Core's minimum,
-//! the tip was not compared with a source you trust, or no --purpose / --nonce was given), 1 `ZAPP_STATEMENT_FAIL`.
+//! The verdict (engine/VERIFIER.md "Verdicts"): exit 0 `ZAPP_STATEMENT_CURRENT` (block H is your source's current tip),
+//! 3 `ZAPP_STATEMENT_BEHIND` (H is in your source's chain, n blocks below its tip: the balances are as of H, n blocks
+//! ago), 4 `ZAPP_STATEMENT_TIP_UNCHECKED` (no source placed H), 5 `ZAPP_STATEMENT_NOT_ON_YOUR_CHAIN`, 2
+//! `ZAPP_STATEMENT_DEMO` (everything holds, but the chain's work is below Core's minimum or no --purpose / --nonce was
+//! given), 1 `ZAPP_STATEMENT_FAIL`.
 //!
 //! The producer: makes a balance statement for the checker.
 //!
@@ -47,7 +51,7 @@ use zapp_statement::{self as statement, check_statement, Challenge, Statement};
 
 /// Every line this CLI prints goes through [`statement::printable`]: its text may hold a statement's fields, a library's
 /// error that echoes them, or a file name, and a line break in any of them would print a line of the attacker's choosing
-/// (a forged `ZAPP_STATEMENT_OK:`, review 11-18).
+/// (a forged `ZAPP_STATEMENT_CURRENT:`, review 11-18).
 fn fail(m: &str) -> ! {
     println!("ZAPP_STATEMENT_FAIL: {}", statement::printable(m));
     exit(1)
@@ -254,55 +258,61 @@ fn check(a: Vec<String>) {
     let st: Statement = std::fs::read(stf).map_err(|e| e.to_string())
         .and_then(|b| serde_json::from_slice(&b).map_err(|e| e.to_string()))
         .unwrap_or_else(|e| fail(&format!("{stf:?}: not a balance statement ({e})")));
-    let mut rep = zapp_corecheck::verify_core(&rb, image, None, now, None).report;
-    let mut tip_checked = false;
+    // chain identity and freshness (zapp-common: the same flags as every zAPP CLI and the core verifier's): the lookup
+    // sources are asked about the height the receipt has SHOWN (a receipt that does not verify asks no source), and
+    // their claim (or a given --expect) is judged with the core proof (zapp_corecheck::verify_core)
+    let (claim, sources) = if id.needs_lookup() {
+        let pre = zapp_corecheck::verify_core(&rb, image, None, now, None).report;
+        match pre.state.filter(|_| pre.verdict != Verdict::Fail) {
+            Some(cs) => zapp_common::expect_for_core(&id, image.network, &cs),
+            None => (None, Vec::new()),
+        }
+    } else {
+        (id.expect.clone(), Vec::new())
+    };
+    let core = zapp_corecheck::verify_core(&rb, image, None, now, claim.as_deref());
+    let (mut rep, tip) = (core.report, core.tip);
+    let core_demo = rep.verdict == Verdict::Demo;
+    let mut failed = zapp_corecheck::zapp_failed(&rep, tip) || sources.iter().any(|c| !c.0);
+    rep.checks.splice(0..0, sources);
     let mut challenged = false;
     let mut age_line: Option<String> = None;
     if let Some(cs) = rep.state.clone().filter(|_| rep.verdict != Verdict::Fail) {
-        // chain identity (zapp-common: the same flags as every zAPP CLI and the core verifier's): each source asked for
-        // the block at the proof's height and compared with the proven tip (and, with --bitcoin-cli, its chainwork)
-        if !id.is_empty() {
-            let (lines, ok) = zapp_common::check_core_tip(&id, image.network, &cs);
-            rep.checks.extend(lines);
-            tip_checked = ok;
-        }
         if let Some(m) = max_age {
             match zapp_common::tip_height(&id, image.network).and_then(|(t, lines)| {
                 rep.checks.extend(lines.into_iter().map(|l| (true, l)));
                 statement::check_age(cs.height, t, m)
             }) {
                 Ok(l) => { rep.checks.push((true, l.clone())); age_line = Some(l); }
-                Err(e) => rep.checks.push((false, format!("--max-age: {e}"))),
+                Err(e) => { rep.checks.push((false, format!("--max-age: {e}"))); failed = true }
             }
         }
         let ch = Challenge { purpose: purpose.as_deref(), nonce: nonce.as_deref() };
         match check_statement(&cs, rep.undo_from, &st, &ch) {
             Ok(c) => { challenged = c.challenged; rep.checks.push((true, c.line)); }
-            Err(e) => rep.checks.push((false, format!("statement: {e}"))),
+            Err(e) => { rep.checks.push((false, format!("statement: {e}"))); failed = true }
         }
     } else {
-        rep.checks.push((false, "statement NOT checked: the receipt did not verify".into()));
+        rep.checks.push((false, "statement NOT checked: the core check failed (the receipt, or its tip against your source)".into()));
+        failed = true;
     }
-    let failed = rep.checks.iter().filter(|c| !c.0).count();
     for (ok, what) in &rep.checks {
         println!("  [{}] {}", if *ok { "ok" } else { "FAIL" }, statement::printable(what));
     }
-    if failed > 0 || rep.verdict == Verdict::Fail {
-        println!("ZAPP_STATEMENT_FAIL: {failed} check(s) failed");
-        exit(1);
+    // the verdict (engine/VERIFIER.md "Verdicts"): a statement not compared with your challenge is DEMO, as low work is
+    let (v, why) = statement::statement_verdict(failed, core_demo, challenged, &tip);
+    let h = st.height;
+    let age = match &age_line {
+        Some(l) => format!("; {}", statement::printable(l)),
+        None => "; its age is NOT checked (give --max-age)".to_string(),
+    };
+    match v {
+        Verdict::Fail => println!("ZAPP_STATEMENT_FAIL: {} check(s) failed", rep.checks.iter().filter(|c| !c.0).count()),
+        Verdict::Current => println!("ZAPP_STATEMENT_CURRENT: the statement holds at block {h}, your source's current tip{age}"),
+        Verdict::Behind(n) => println!("ZAPP_STATEMENT_BEHIND: {n} block(s): the statement holds at block {h}, {n} block(s) below your source's tip: the balances are as of block {h}, and the coins may have moved in the {n} block(s) since{age}"),
+        Verdict::TipUnchecked => println!("ZAPP_STATEMENT_TIP_UNCHECKED: the statement holds at block {h}, but the tip was compared with no source you trust (--expect, --mempool, --bitcoin-cli): whether block {h} is on your chain is not known{age}"),
+        Verdict::NotOnYourChain => println!("ZAPP_STATEMENT_NOT_ON_YOUR_CHAIN: the statement holds on valid blocks to {h}, but block {h} is NOT in your source's chain: the balances are not your chain's"),
+        Verdict::Demo => println!("ZAPP_STATEMENT_DEMO: the statement holds, but {}{age}", statement::printable(&why.join("; "))),
     }
-    let mut why = Vec::new();
-    if rep.verdict == Verdict::Demo { why.push("the chain is below Core's minimum chainwork or the pinned checkpoint"); }
-    if !tip_checked { why.push("the tip was not compared with a source you trust (--expect, --mempool, --bitcoin-cli)"); }
-    if !challenged { why.push("the statement was not compared with your challenge (--purpose and --nonce): it may be an old one shown again"); }
-    if why.is_empty() {
-        match &age_line {
-            Some(l) => println!("ZAPP_STATEMENT_OK: the statement holds at block {}; {}", st.height, statement::printable(l)),
-            None => println!("ZAPP_STATEMENT_OK: the statement holds at block {}; its age is NOT checked (the coins may have moved since; give --max-age)", st.height),
-        }
-        exit(0);
-    }
-    println!("ZAPP_STATEMENT_DEMO: the statement holds, but {}{}", statement::printable(&why.join("; ")),
-             if age_line.is_none() { "; its age is NOT checked (give --max-age)" } else { "" });
-    exit(2);
+    exit(v.exit_code());
 }

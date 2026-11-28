@@ -1,7 +1,8 @@
 // verifyDeposit in the deposit-proof zAPP's own WASM module (zapp-deposit.js), on bundles `zapp-deposit build` makes from
 // the ENGINE proofs (as ../test_deposit.sh): block 170's Satoshi-to-Hal transaction against the engine chain's proof of
 // mainnet 1..200, alone and bound to the engine's header chain 0..4,031. Both are below Core's minimum work, so the best
-// real verdict is DEMO, never accepted (the unit tests reach OK on a zero-work image). Engine proofs only since the
+// real verdict is DEMO, never accepted (the unit tests reach CURRENT, BEHIND, TIP UNCHECKED and NOT ON YOUR CHAIN on a
+// zero-work image; here, under DEMO, a tip source on the chain leaves DEMO and one not on it is FAIL). Engine proofs only since the
 // cutover (27.11.2026); no engine image is published yet, so every call gives the image ids, keys and pins.
 // Usage: node test-deposit.mjs <zapp-deposit> [<zapp-deposit.js> <zapp_deposit_wasm.wasm>] (default: this directory's).
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -56,6 +57,10 @@ t('require_identity not a boolean', FAIL, v.verifyDeposit({ bundle: tip, ask: { 
 t('depth 3,862, the tip expected', DEMO, v.verifyDeposit({ bundle: tip, ask: { txid: T, vout: 0, amount: 1000000000, min_depth: 3862, expect: TIP } }));
 t('depth 3,863', FAIL, v.verifyDeposit({ bundle: tip, ask: { txid: T, min_depth: 3863, expect: TIP } }));
 t('validated depth 31', DEMO, v.verifyDeposit({ bundle: tip, ask: { txid: T, min_validated_depth: 31, expect: TIP } }));
+t('the tip in your chain, 9 behind (DEMO)', DEMO, v.verifyDeposit({ bundle: tip, ask: { txid: T, expect: TIP + '@4040' } }));
+t('another block at the tip height (not on your chain: FAIL under DEMO)', FAIL, v.verifyDeposit({ bundle: tip, ask: { txid: T, expect: TIP.replace(/.$/, (c) => (c === '0' ? '1' : '0')) } }));
+t('a chain that ends at 4,000 (FAIL under DEMO)', FAIL, v.verifyDeposit({ bundle: tip, ask: { txid: T, expect: '@4000' } }));
+t('a malformed tip source', FAIL, v.verifyDeposit({ bundle: tip, ask: { txid: T, expect: '4031' } }));
 t('validated depth 32', FAIL, v.verifyDeposit({ bundle: tip, ask: { txid: T, min_validated_depth: 32 } }));
 t('another txid asked', FAIL, v.verifyDeposit({ bundle: tip, ask: { txid: 'b1fea52486ce0c62bb442b530a3f0132b826c74e473d1f2c220bfa78111c5082' } }));
 t('wrong amount', FAIL, v.verifyDeposit({ bundle: tip, ask: { txid: T, vout: 0, amount: 1 } }));
