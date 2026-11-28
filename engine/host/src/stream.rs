@@ -118,6 +118,45 @@ pub fn prove_with_known(e: &Engine, dir: &Path, input: &Path, children: &[PathBu
     write_proof(out, proof, &journal)
 }
 
+#[cfg(feature = "cuda")]
+type CostVb = openvm_sdk_config::SdkVmGpuBuilder;
+#[cfg(not(feature = "cuda"))]
+type CostVb = openvm_sdk_config::SdkVmCpuBuilder;
+type CostInst = openvm_sdk::openvm_circuit::arch::VmInstance<openvm_sdk::DefaultStarkEngine, CostVb>;
+
+thread_local! {
+    /// The VM instance a cost-metered execution runs on, made once per process for its guest (keyed by the SHA-256 of
+    /// guest.vmexe) and reused. `Sdk::execute_metered_cost` builds a new one on every call (`app_prover`: the proving
+    /// key moved to the device and the program trace committed), which is nothing the execution needs and was ~50 s of
+    /// every execution on 2 cores, whatever its length (measured 28.11.2026: 92,242 instructions 50.9 s, 10,002,673
+    /// instructions 49.1 s; CUTOVER C8.5). The same calls as the SDK's, on the same proving key and executable: the same
+    /// public values, cost and instruction count (checked against the SDK path, engine/results/c85_heavy).
+    static COST_VM: std::cell::RefCell<Option<([u8; 32], CostInst)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// `Sdk::execute_metered_cost` on this process's cached instance: (public values, (cost, instructions)).
+fn metered_cost(e: &Engine, dir: &Path, exe: std::sync::Arc<openvm_sdk::openvm_circuit::arch::instructions::exe::VmExe<openvm_sdk::F>>, s: StdIn)
+    -> Result<(Vec<u8>, (u64, u64))> {
+    use openvm_sdk::openvm_circuit::system::memory::merkle::public_values::extract_public_values;
+    let key: [u8; 32] = Sha256::digest(std::fs::read(dir.join("guest.vmexe"))?).into();
+    COST_VM.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.as_ref().map_or(true, |(k, _)| *k != key) {
+            *c = None;
+            let inst = openvm_sdk::prover::vm::new_local_prover::<openvm_sdk::DefaultStarkEngine, CostVb>(
+                CostVb::default(), &e.sdk.app_pk().app_vm_pk, exe)?;
+            *c = Some((key, inst));
+        }
+        let inst = &c.as_ref().expect("just set").1;
+        let exe = inst.exe().clone();
+        let ctx = inst.vm.build_metered_cost_ctx();
+        let interp = inst.vm.metered_cost_interpreter(&exe)?;
+        let (ctx, st) = interp.execute_metered_cost(s, ctx)?;
+        let pvs = extract_public_values(inst.vm.config().as_ref().num_public_values, &st.memory.memory);
+        Ok((pvs, (ctx.cost, ctx.instret)))
+    })
+}
+
 /// Execute only (no proof). `children` are verified in-guest as in `prove`. Writes the guest's whole stdout to `log`
 /// (a collect run's ECMH/coin-log/trie lines), the journal to `journal_out` when the run committed one. A run that ends
 /// in env::exit(code) prints HZEXIT:<code>; that is reported as `exit <code>` and is not an error here.
@@ -183,7 +222,7 @@ pub fn execute_with(e: &Engine, dir: &Path, input: &Path, children: &[PathBuf], 
             100.0 * (ipad - iun) as f64 / ipad.max(1) as f64
         );
     }
-    let (r, out) = crate::capture::stdout_of(|| e.sdk.execute_metered_cost(exe.clone(), s));
+    let (r, out) = crate::capture::stdout_of(|| metered_cost(e, dir, exe.clone(), s));
     if let Some(p) = log {
         std::fs::write(p, out.lines().filter(|l| !l.starts_with("HZJ:")).collect::<Vec<_>>().join("\n") + "\n")?;
     }
