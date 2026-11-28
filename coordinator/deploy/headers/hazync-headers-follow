@@ -1,26 +1,34 @@
 #!/bin/bash
-# Keep the header-chain zyncAPP proof at Bitcoin's tip, for hazync.org/headers/.
+# Keep the header-chain zyncAPP proof at Bitcoin's tip, for hazync.org/headers/ (README.md here), on the ENGINE.
 #
-# The page reads TWO receipts: the BASE (genesis..B, proved once on a GPU) and one RUN (B+1..tip) chained to it with
-# --after. Every update re-proves the run from B to the current tip, so the page never reads more than two receipts
-# and a reorg above B needs nothing special: the next run simply follows the new tip. A fresh base resets the run's
-# length (one GPU run, ~$2.40, experimental/libzync-bench/headers/run_headers_pod.sh); install it with --set-base.
+# The page reads TWO engine proof files (HZE1, engine/VERIFIER.md): the BASE (genesis..B, proved once on a GPU) and
+# one RUN (B+1..tip) whose input starts from the base's end state. Every update re-proves the run from B to the current
+# tip, so the page never reads more than two proofs and a reorg above B needs nothing special: the next run follows the
+# new tip. A fresh base resets the run's length; install it with --set-base.
 #
-#   hazync-headers-follow                      prove + verify + publish if the tip moved (the timer runs this)
-#   hazync-headers-follow --set-base <rcpt> <height> <hash>   install a new base (verified before it is accepted)
+#   hazync-headers-follow                                   prove + verify + publish if the tip moved (the timer runs this)
+#   hazync-headers-follow --set-base <proof.hze> <height> <hash>   install a new base (verified before it is accepted)
 #
-# Nothing is published unless the verifier, with the node's own hash at the tip, says SWIFTSYNC_VERIFY_CURRENT (a
-# verifier before 28.11.2026: SWIFTSYNC_VERIFY_OK; engine/VERIFIER.md "Verdicts").
+# A run: `hdrtool.py stream-after <base> <headers>` writes the guest's input (engine/zapps/headers), `hzengine prove`
+# proves it with the header-chain image's keys (HDR_KEYS; CPU or the CUDA build: the same commands), `hzengine pack`
+# writes the HZE1 file. Nothing is published unless `zapp-headers`, under the PINNED key (HDR_VK + HDR_VK_PIN, the
+# image's record) and with the node's own hash at the tip, says SWIFTSYNC_VERIFY_CURRENT (a reader before 28.11.2026:
+# SWIFTSYNC_VERIFY_OK). The key file is published beside the proofs; a reader pins it from the image's record, never
+# from this folder.
 set -euo pipefail
 
 D=${HEADERS_DIR:-/var/lib/hazync-headers}
 BIN=${HEADERS_BIN:-/opt/hazync-headers/bin}
-ZYNCAPP=${ZYNCAPP:-$BIN/zyncapp}
-# The header-chain zAPP's CLI (zapps/headers; was `swiftsync-verify headers` until 15.11.2026)
+# The header-chain zAPP's reader (zapps/headers)
 VERIFY=${VERIFY:-$BIN/zapp-headers}
-ELF=${ELF:-$BIN/zyncapp-headers.bin}
-# The published headers ELF (reproduce/LIBZYNC_IDS, zyncapp-headers line): prove with nothing else.
-WANT_ELF=${WANT_ELF:-0401a2d7bf7eeb1f9c729057bc0725672c7283a91bde036fa82a818d82070cb8}
+HZENGINE=${HZENGINE:-$BIN/hzengine}
+HDRTOOL=${HDRTOOL:-python3 -I $BIN/hdrtool.py}
+# The header-chain image: its key directory (proving), its id and its key file + pin (reading). The id and the pin come
+# from the image's record (reproduce/engine-records, or your own build's); none is built in, so all four are needed.
+HDR_KEYS=${HDR_KEYS:-}
+HDR_IMAGE=${HDR_IMAGE:-}
+HDR_VK=${HDR_VK:-}
+HDR_VK_PIN=${HDR_VK_PIN:-}
 # As root with the node's cookie: one bitcoin-cli per header, so no runuser (it logs a PAM session per call).
 BITCOIN_CLI=${BITCOIN_CLI:-bitcoin-cli -conf=/etc/bitcoin/bitcoin.conf -datadir=/var/lib/bitcoind}
 # rsync destination for the published folder (served at /headers-live/). Empty: publish to $D/pub only.
@@ -31,31 +39,41 @@ REBASE_WARN=${REBASE_WARN:-20000}
 
 log () { echo "[$(date -u +%FT%TZ)] $*"; }
 die () { log "ERROR: $*"; exit 1; }
-cli () { $BITCOIN_CLI "$@"; }
+cli () { $BITCOIN_CLI "$@" </dev/null; }
 
 mkdir -p "$D/work" "$D/pub"
 exec 9>"$D/.lock"; flock -n 9 || { log "another run holds the lock"; exit 0; }
 
-[ "$(sha256sum "$ELF" | cut -c1-64)" = "$WANT_ELF" ] || die "$ELF is not the published headers ELF $WANT_ELF"
+[ -n "$HDR_KEYS" ] && [ -n "$HDR_IMAGE" ] && [ -n "$HDR_VK" ] && [ -n "$HDR_VK_PIN" ] \
+  || die "HDR_KEYS, HDR_IMAGE, HDR_VK and HDR_VK_PIN are all needed (the image's key dir, its id, its key file and pin)"
+[[ "$HDR_IMAGE" =~ ^[0-9a-f]{64}$ ]] && [[ "$HDR_VK_PIN" =~ ^[0-9a-f]{64}$ ]] || die "HDR_IMAGE and HDR_VK_PIN: 64 lowercase hex digits"
+# the key file is the pinned one (the reader checks it again), and the keys prove THAT image: a key dir of another
+# image would prove runs no reader of this image accepts
+[ "$(sha256sum "$HDR_VK" | cut -c1-64)" = "$HDR_VK_PIN" ] || die "$HDR_VK is not the pinned key $HDR_VK_PIN"
+KID=$(python3 -c 'import json,sys,hashlib; j=json.load(open(sys.argv[1])); print(hashlib.sha256(bytes.fromhex(j["exe"] + j["vm"])).hexdigest())' "$HDR_KEYS/image.json") \
+  || die "$HDR_KEYS/image.json: not an engine key directory"
+[ "$KID" = "$HDR_IMAGE" ] || die "$HDR_KEYS proves image $KID, not HDR_IMAGE $HDR_IMAGE"
+is_hze () { [ "$(head -c 4 "$1" 2>/dev/null)" = HZE1 ]; }
 
-verify_ok () {  # verify_ok <height> <hash> <receipt>... : POSITIVE check, the OK line and exit 0
+verify_ok () {  # verify_ok <height> <hash> <proof>... : POSITIVE check, the verdict line and exit 0
   local h=$1 x=$2; shift 2
-  local out; out=$("$VERIFY" --expect "$h:$x" "$@" 2>&1) || { echo "$out" | tail -3; return 1; }
+  local out; out=$("$VERIFY" --image "$HDR_IMAGE" --vk "$HDR_VK" --vk-sha256 "$HDR_VK_PIN" --expect "$h:$x" "$@" 2>&1) || { echo "$out" | tail -3; return 1; }
   echo "$out" | grep -qE "^SWIFTSYNC_VERIFY_(OK|CURRENT): header chain from genesis to $h $x " || { echo "$out" | tail -3; return 1; }
 }
 
 if [ "${1:-}" = "--set-base" ]; then
-  R=${2:?receipt}; H=${3:?height}; X=${4:?hash}
+  R=${2:?proof}; H=${3:?height}; X=${4:?hash}
+  is_hze "$R" || die "$R is not an engine proof file (HZE1)"
   [ "$(cli getblockhash "$H")" = "$X" ] || die "the node's hash at $H is not $X"
   verify_ok "$H" "$X" "$R" || die "the base does not verify as genesis..$H $X"
-  cp "$R" "$D/base.rcpt.new" && printf '%s %s\n' "$H" "$X" > "$D/base.meta.new"
-  mv "$D/base.rcpt.new" "$D/base.rcpt" && mv "$D/base.meta.new" "$D/base.meta"
+  cp "$R" "$D/base.hze.new" && printf '%s %s\n' "$H" "$X" > "$D/base.meta.new"
+  mv "$D/base.hze.new" "$D/base.hze" && mv "$D/base.meta.new" "$D/base.meta"
   rm -f "$D/published"
   log "base installed: genesis..$H $X"
   exit 0
 fi
 
-[ -s "$D/base.rcpt" ] && [ -s "$D/base.meta" ] || die "no base: run --set-base first"
+[ -s "$D/base.hze" ] && [ -s "$D/base.meta" ] || die "no base: run --set-base first"
 read -r B BX < "$D/base.meta"
 
 T=$(cli getblockcount)
@@ -75,7 +93,7 @@ import subprocess, sys, hashlib
 b, bx, t, tx, out, cli = int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5], sys.argv[6:]
 rows, h, x = [], t, tx
 while h > b:
-    raw = subprocess.run(cli + ['getblockheader', x, 'false'], capture_output=True, text=True, check=True).stdout.strip()
+    raw = subprocess.run(cli + ['getblockheader', x, 'false'], capture_output=True, text=True, check=True, stdin=subprocess.DEVNULL).stdout.strip()
     hb = bytes.fromhex(raw)
     assert len(hb) == 80, (h, len(hb))
     assert hashlib.sha256(hashlib.sha256(hb).digest()).digest()[::-1].hex() == x, ('header does not hash to', h, x)
@@ -86,30 +104,35 @@ open(out, 'w').write('\n'.join(reversed(rows)) + '\n')
 PY
 [ "$(wc -l < "$HDRS")" -eq "$N" ] || die "fetched $(wc -l < "$HDRS") headers, wanted $N"
 
-RUN=run_$((B + 1))_$T.rcpt
+RUN=run_$((B + 1))_$T.hze
+W=$D/work/run_$((B + 1))_$T
+rm -f "$W".* "$D/work/$RUN"
 log "proving $N headers $((B + 1))..$T"
 S=$(date +%s)
-"$ZYNCAPP" headers-prove "$HDRS" "$D/work/$RUN" --after "$D/base.rcpt" --elf "$ELF" > "$D/work/prove.log" 2>&1 \
-  || { tail -5 "$D/work/prove.log"; die "prove failed"; }
+# the input from the VERIFIED base's end state (it was verified at --set-base; the reader checks base + run below)
+$HDRTOOL stream-after "$D/base.hze" "$HDRS" "$W.bin" > "$D/work/prove.log" 2>&1 || { tail -3 "$D/work/prove.log"; die "the run's input"; }
+"$HZENGINE" prove --dir "$HDR_KEYS" --input "$W.bin" --out "$W" >> "$D/work/prove.log" 2>&1 || { tail -5 "$D/work/prove.log"; die "prove failed"; }
+"$HZENGINE" pack --dir "$HDR_KEYS" --proof "$W" --out "$D/work/$RUN" >> "$D/work/prove.log" 2>&1 || { tail -5 "$D/work/prove.log"; die "pack failed"; }
 SECS=$(( $(date +%s) - S ))
-verify_ok "$T" "$TX" "$D/base.rcpt" "$D/work/$RUN" || die "the new run does not verify to the node's tip $T $TX"
+verify_ok "$T" "$TX" "$D/base.hze" "$D/work/$RUN" || die "the new run does not verify to the node's tip $T $TX"
 log "proved and verified $((B + 1))..$T in $SECS s"
 
-# The published folder: base + run + runs.json (written last; the page reads it first).
-BASE_NAME=base_0_$B.rcpt
+# The published folder: base + run + the key file + runs.json (written last; the page reads it first).
+BASE_NAME=base_0_$B.hze
 P=$D/pub
-[ -f "$P/$BASE_NAME" ] && cmp -s "$D/base.rcpt" "$P/$BASE_NAME" || cp "$D/base.rcpt" "$P/$BASE_NAME"
+[ -f "$P/$BASE_NAME" ] && cmp -s "$D/base.hze" "$P/$BASE_NAME" || cp "$D/base.hze" "$P/$BASE_NAME"
+cmp -s "$HDR_VK" "$P/key.bin" 2>/dev/null || cp "$HDR_VK" "$P/key.bin"
 mv "$D/work/$RUN" "$P/$RUN"
-python3 - "$P" "$BASE_NAME" "$RUN" "$T" "$TX" "$SECS" <<'PY'
+python3 - "$P" "$BASE_NAME" "$RUN" "$T" "$TX" "$SECS" "$HDR_IMAGE" "$HDR_VK_PIN" <<'PY'
 import json, sys, time, os
-p, base, run, t, tx, secs = sys.argv[1:]
+p, base, run, t, tx, secs, image, pin = sys.argv[1:]
 doc = {'runs': [base, run], 'tip': int(t), 'hash': tx, 'proved_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-       'prove_seconds': int(secs)}
+       'prove_seconds': int(secs), 'format': 'HZE1', 'image': image, 'key': 'key.bin', 'key_sha256': pin}
 open(os.path.join(p, 'runs.json.new'), 'w').write(json.dumps(doc) + '\n')
 os.replace(os.path.join(p, 'runs.json.new'), os.path.join(p, 'runs.json'))
 PY
-find "$P" -maxdepth 1 -name '*.rcpt' ! -name "$BASE_NAME" ! -name "$RUN" -delete
-rm -f "$HDRS"
+find "$P" -maxdepth 1 \( -name '*.hze' -o -name '*.rcpt' \) ! -name "$BASE_NAME" ! -name "$RUN" -delete
+rm -f "$HDRS" "$W".*
 
 if [ -n "$PUBLISH" ]; then
   # --delay-updates: every file lands at once at the end; --delete-after: old runs go only after the new ones are in.

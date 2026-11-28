@@ -6,6 +6,10 @@
                                         writes (ExecutorEnv: write(&empty HState), write(&n), write_slice(&words)) in
                                         RISC Zero's serde word format (u8 = one word, i64 = low then high word,
                                         a Vec = its length then its items, an array = its items)
+  stream-after <journal | proof.hze> <headers.txt> <out.bin>
+                                        a run that starts where an earlier run ended (its end state from its journal;
+                                        the headers from its height + 1): coordinator/deploy/headers' run after its base
+  end <journal | proof.hze>             the end height and hash of a run (unchecked: verify the proof first)
   check <journal.bin> <headers.txt>     decode the journal (input digest, end HState) and check it against the node's
                                         getblockheader (hash, chainwork) and an independent MMR of the file's hashes
 """
@@ -53,6 +57,17 @@ def mmr_append(peaks, n, h):
     peaks.append(node)
 
 
+def journal_of(p):
+    # a journal file, or the journal of an engine proof file (HZE1: magic, u32 LE proof length, proof, journal)
+    b = open(p, "rb").read()
+    if b[:4] == b"HZE1":
+        n = struct.unpack("<I", b[4:8])[0]
+        assert 0 < n <= len(b) - 8, f"{p}: not an engine proof file"
+        b = b[8 + n:]
+    assert len(b) % 4 == 0 and len(b) >= 128 + 8, f"{p}: not a headers journal"
+    return b
+
+
 class R:
     def __init__(self, b):
         self.w = struct.unpack("<%dI" % (len(b) // 4), b); self.i = 0
@@ -80,6 +95,25 @@ def main():
         body = b"".join(h for _, h in hs); assert all(len(h) == 80 for _, h in hs)
         open(sys.argv[3], "wb").write(empty_state() + words(len(hs)) + body)
         print(f"stream {len(hs)} headers, {os.path.getsize(sys.argv[3])} bytes")
+    elif cmd == "stream-after":
+        # the input of a run that starts where an earlier run ended (the follower's run after its base): the earlier
+        # run's end state, copied word for word from its journal (the journal is (input digest, end state): the state
+        # is everything after the digest's 32 words), then the headers. The earlier proof must be VERIFIED first: this
+        # only reads it. The guest checks the link again (the first header's prev hash is the state's hash).
+        j = journal_of(sys.argv[2]); hs = read_headers(sys.argv[3])
+        r = R(j); r.b32(); height = r.i64(); hsh = r.b32()
+        assert hs, "no headers"
+        assert [h for h, _ in hs] == list(range(height + 1, height + 1 + len(hs))), \
+            f"the headers must be {height + 1}.. in order (the earlier run ends at {height})"
+        assert all(len(h) == 80 for _, h in hs) and hs[0][1][4:36] == hsh, \
+            f"header {height + 1} does not link to the earlier run's end {hsh[::-1].hex()}"
+        body = b"".join(h for _, h in hs)
+        open(sys.argv[4], "wb").write(j[128:] + words(len(hs)) + body)
+        print(f"stream {len(hs)} headers after {height}, {os.path.getsize(sys.argv[4])} bytes")
+    elif cmd == "end":
+        # end <journal | proof.hze>: "<height> <hash, display order>" of a run's end state (unchecked: verify first)
+        r = R(journal_of(sys.argv[2])); r.b32(); height = r.i64(); hsh = r.b32()
+        print(height, hsh[::-1].hex())
     elif cmd == "check":
         r = R(open(sys.argv[2], "rb").read()); hs = read_headers(sys.argv[3])
         digest = r.b32()

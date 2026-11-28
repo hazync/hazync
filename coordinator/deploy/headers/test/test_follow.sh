@@ -1,35 +1,87 @@
 #!/bin/bash
-# hazync-headers-follow against a fake bitcoin-cli serving REAL mainnet headers, with the real prover and verifier.
-#   test_follow.sh <zyncapp> <zapp-headers> <zyncapp-headers.bin> <base 0..975278 receipt> <headers file(s), colon-separated>
-# Two real CPU proofs (~1 min each). Checks: base install (wrong hash refused), publish, unchanged tip, a moved tip
-# replaces the run, a reorg below the base and a wrong ELF are refused with the published folder untouched.
+# hazync-headers-follow on the engine, against a fake bitcoin-cli serving REAL mainnet headers (975,278..975,315), with
+# the real reader (zapp-headers) under the pinned key, and the base = the engine's proof of the whole chain 0..975,278
+# (zapps/headers/tests/data/engine975278: its image id and key pin are that directory's records).
+#   test_follow.sh <zapp-headers> <hzengine> <header-chain key dir>     the real prover: two CPU proofs (runs of 22 and 37)
+#   test_follow.sh <zapp-headers> --fixtures                            the prover stubbed: `prove` + `pack` answer with
+#                                                                        the real proofs in data/ of exactly the input
+#                                                                        the follower wrote (by its SHA-256), so a wrong
+#                                                                        input has no proof
+# SAVE_RUNS=<dir>: keep the real runs' proofs and their inputs' SHA-256 (how data/ was made). Checks: base install (a
+# wrong hash and a file that is not HZE1 refused), publish (the pair, the key file and runs.json naming the image and
+# the pin), unchanged tip, a moved tip replaces the run, a reorg below the base, a run that does not verify, a key dir of
+# another image and a key file that is not the pinned one: each refused with the published folder untouched. CONTROL=1
+# runs a copy of the follower with its verify step removed: the "does not verify" checks must then FAIL.
 set -uo pipefail
-Z=$1; V=$2; E=$3; BASE=$4; export FAKE_HEADERS=$5
-HERE=$(cd "$(dirname "$0")" && pwd); F=$HERE/../hazync-headers-follow
+V=$1; MODE=$2
+HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$HERE/../../../.." && pwd); F=$HERE/../hazync-headers-follow
+DATA=$REPO/zapps/headers/tests/data/engine975278
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
-export HEADERS_DIR=$W/d ZYNCAPP=$Z VERIFY=$V ELF=$E BITCOIN_CLI=$HERE/fake-bitcoin-cli PUBLISH=$W/www/
+if [ "${CONTROL:-0}" = 1 ]; then
+  sed 's/^verify_ok "\$T" "\$TX" "\$D\/base.hze" "\$D\/work\/\$RUN" || die .*/: # CONTROL: verify step removed/' "$F" > "$W/follow"
+  chmod +x "$W/follow"; ! cmp -s "$F" "$W/follow" || { echo "CONTROL: the verify step was not found"; exit 1; }; F=$W/follow
+fi
+if [ "$MODE" = --fixtures ]; then
+  # the stub engine: `prove` records which input it was given, `pack` writes the real proof of that input (data/)
+  cat > "$W/hzengine" <<'S'
+#!/bin/bash
+cmd=$1; shift; declare -A o; while [ $# -gt 0 ]; do o[$1]=$2; shift 2; done
+case $cmd in
+  prove) sha256sum "${o[--input]}" | cut -c1-64 > "${o[--out]}.input" ;;
+  pack) f=$(awk -v s="$(cat "${o[--proof]}.input")" '$1 == s {print $2}' "$STUB_DATA/runs.tsv")
+        [ -n "$f" ] || { echo "stub: no proof of this input" >&2; exit 1; }; cp "$STUB_DATA/$f" "${o[--out]}" ;;
+  *) exit 2 ;;
+esac
+S
+  chmod +x "$W/hzengine"; E=$W/hzengine; K=$W/keys; mkdir -p "$K"
+  # the stub's key dir: only image.json is read by the follower (the image the keys prove): data/image.json, the real
+  # key dir's (keys-hdr29), whose id must be the base's record
+  cp "$HERE/data/image.json" "$K/image.json"
+  [ "$(python3 -c 'import json,sys,hashlib; j=json.load(open(sys.argv[1])); print(hashlib.sha256(bytes.fromhex(j["exe"] + j["vm"])).hexdigest())' "$K/image.json")" = "$(cat "$DATA/image_id")" ] \
+    || { echo "data/image.json is not the image of $DATA (its image_id): re-make data/ (SAVE_RUNS)"; exit 1; }
+  export STUB_DATA=$HERE/data
+else
+  E=$MODE; K=$3
+fi
+export HEADERS_DIR=$W/d HZENGINE=$E HDR_KEYS=$K VERIFY=$V HDRTOOL="python3 -I $REPO/engine/zapps/headers/hdrtool.py"
+export HDR_IMAGE; HDR_IMAGE=$(cat "$DATA/image_id"); export HDR_VK=$DATA/vk.bin HDR_VK_PIN; HDR_VK_PIN=$(cat "$DATA/vk.sha256")
+export BITCOIN_CLI=$HERE/fake-bitcoin-cli PUBLISH=$W/www/ FAKE_HEADERS=$HERE/headers_975278_975315.txt
 mkdir -p "$W/www"
 fails=0
 t () { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1 (got '$3', want '$2')"; fails=$((fails + 1)); fi; }
 B=975278; BX=00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3
+save () { [ -n "${SAVE_RUNS:-}" ] || return 0; mkdir -p "$SAVE_RUNS"; cp "$W/www/$1" "$SAVE_RUNS/"; cp "$K/image.json" "$SAVE_RUNS/"; echo "$2 $1" >> "$SAVE_RUNS/runs.tsv"; }
+insha () { sha256sum "$1" | cut -c1-64; }
 
-FAKE_TIP=975300 "$F" --set-base "$BASE" $B 00000000000000000000000000000000000000000000000000000000000000ff >/dev/null 2>&1
+FAKE_TIP=975300 "$F" --set-base "$DATA/proof.hze" $B 00000000000000000000000000000000000000000000000000000000000000ff >/dev/null 2>&1
 t "a base under the wrong hash is refused" 1 $?
-FAKE_TIP=975300 "$F" --set-base "$BASE" $B $BX >/dev/null 2>&1
+head -c 1000 /dev/urandom > "$W/junk.rcpt"
+FAKE_TIP=975300 "$F" --set-base "$W/junk.rcpt" $B $BX >/dev/null 2>&1
+t "a base that is not an engine proof file is refused" 1 $?
+FAKE_TIP=975300 "$F" --set-base "$DATA/proof.hze" $B $BX > "$W/0.log" 2>&1
 t "the base installs" 0 $?
 
+S0=$(date +%s)
 FAKE_TIP=975300 "$F" > "$W/1.log" 2>&1; t "first run publishes" 0 $?
-t "published runs" '["base_0_975278.rcpt", "run_975279_975300.rcpt"]' "$(python3 -c "import json;print(json.dumps(json.load(open('$W/www/runs.json'))['runs']))")"
+echo "     (run 975279..975300: $(( $(date +%s) - S0 )) s; $(grep -o 'proved and verified.*' "$W/1.log"))"
+t "published runs" '["base_0_975278.hze", "run_975279_975300.hze"]' "$(python3 -c "import json;print(json.dumps(json.load(open('$W/www/runs.json'))['runs']))")"
+t "runs.json names the image and the key's pin" "$HDR_IMAGE $HDR_VK_PIN key.bin HZE1" "$(python3 -c "import json;d=json.load(open('$W/www/runs.json'));print(d['image'],d['key_sha256'],d['key'],d['format'])")"
+t "the published key file is the pinned key" "$HDR_VK_PIN" "$(insha "$W/www/key.bin")"
 X300=$("$HERE/fake-bitcoin-cli" getblockhash 975300)
-"$V" --expect 975300:$X300 "$W/www/base_0_975278.rcpt" "$W/www/run_975279_975300.rcpt" | grep -qE '^SWIFTSYNC_VERIFY_(OK|CURRENT)'
-t "the published pair verifies to the tip 975300" 0 $?
+"$V" --image "$HDR_IMAGE" --vk "$W/www/key.bin" --vk-sha256 "$HDR_VK_PIN" --expect 975300:$X300 "$W/www/base_0_975278.hze" "$W/www/run_975279_975300.hze" \
+  | grep -qE '^SWIFTSYNC_VERIFY_(OK|CURRENT): header chain from genesis to 975300 '
+t "the published pair verifies to the tip 975300 (a reader's own call)" 0 $?
+[ "$MODE" = --fixtures ] || save run_975279_975300.hze "$(python3 -I "$REPO/engine/zapps/headers/hdrtool.py" stream-after "$DATA/proof.hze" <(awk '$1 > 975278 && $1 <= 975300' "$FAKE_HEADERS") "$W/s300.bin" >/dev/null && insha "$W/s300.bin")"
 
 FAKE_TIP=975300 "$F" > "$W/2.log" 2>&1; t "same tip: exit 0" 0 $?
 t "same tip: nothing proved" 1 "$(grep -c 'unchanged' "$W/2.log")"
 
+S0=$(date +%s)
 FAKE_TIP=975315 "$F" > "$W/3.log" 2>&1; t "moved tip publishes" 0 $?
-t "the old run is gone, the new one is in" "base_0_975278.rcpt run_975279_975315.rcpt runs.json" "$(ls "$W/www" | tr '\n' ' ' | sed 's/ $//')"
+echo "     (run 975279..975315: $(( $(date +%s) - S0 )) s; $(grep -o 'proved and verified.*' "$W/3.log"))"
+t "the old run is gone, the new one is in" "base_0_975278.hze key.bin run_975279_975315.hze runs.json" "$(ls "$W/www" | tr '\n' ' ' | sed 's/ $//')"
 t "runs.json tip" 975315 "$(python3 -c "import json;print(json.load(open('$W/www/runs.json'))['tip'])")"
+[ "$MODE" = --fixtures ] || save run_975279_975315.hze "$(python3 -I "$REPO/engine/zapps/headers/hdrtool.py" stream-after "$DATA/proof.hze" <(awk '$1 > 975278' "$FAKE_HEADERS") "$W/s315.bin" >/dev/null && insha "$W/s315.bin")"
 
 before=$(sha256sum "$W/www/runs.json")
 FAKE_TIP=975315 FAKE_HASH_AT=$B:00000000000000000000000000000000000000000000000000000000000000ee "$F" > "$W/4.log" 2>&1
@@ -37,13 +89,19 @@ t "a reorg below the base is refused" 1 $?
 t "  and names it" 1 "$(grep -c 'no longer on the node' "$W/4.log")"
 t "  and leaves the published folder alone" "$before" "$(sha256sum "$W/www/runs.json")"
 
-printf '#!/bin/bash\ncp "%s" "$3"\n' "$BASE" > "$W/lying-prover"; chmod +x "$W/lying-prover"   # "proves" by copying the base
-ZYNCAPP=$W/lying-prover FAKE_TIP=975310 "$F" > "$W/6.log" 2>&1
+# a prover that "proves" by packing the base as the run: a real proof, of the wrong statement
+printf '#!/bin/bash\n[ "$1" = pack ] || exit 0\nwhile [ $# -gt 0 ]; do [ "$1" = --out ] && cp "%s" "$2"; shift; done\n' "$DATA/proof.hze" > "$W/lying-engine"; chmod +x "$W/lying-engine"
+HZENGINE=$W/lying-engine FAKE_TIP=975310 "$F" > "$W/6.log" 2>&1
 t "a run that does not verify is not published" 1 $?
 t "  and names it" 1 "$(grep -c 'does not verify' "$W/6.log")"
 t "  and leaves the published folder alone" "$before" "$(sha256sum "$W/www/runs.json")"
 
-cp "$E" "$W/bad.elf"; printf '\x00' >> "$W/bad.elf"
-ELF=$W/bad.elf FAKE_TIP=975315 "$F" > "$W/5.log" 2>&1; t "a wrong ELF is refused" 1 $?
+mkdir -p "$W/other"; echo '{"exe": "00", "vm": "11"}' > "$W/other/image.json"
+HDR_KEYS=$W/other FAKE_TIP=975310 "$F" > "$W/7.log" 2>&1
+t "a key dir of another image is refused" "1 1" "$? $(grep -c 'proves image' "$W/7.log")"
+cp "$DATA/vk.bin" "$W/vk2.bin"; printf '\x00' >> "$W/vk2.bin"
+HDR_VK=$W/vk2.bin FAKE_TIP=975310 "$F" > "$W/8.log" 2>&1
+t "a key file that is not the pinned one is refused" "1 1" "$? $(grep -c 'is not the pinned key' "$W/8.log")"
+t "  and the published folder is untouched" "$before" "$(sha256sum "$W/www/runs.json")"
 
 [ "$fails" -eq 0 ] && echo HEADERS_FOLLOW_TESTS_OK || { echo "HEADERS_FOLLOW_TESTS_FAILED ($fails)"; exit 1; }
