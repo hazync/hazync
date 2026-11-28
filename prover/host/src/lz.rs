@@ -1437,9 +1437,9 @@ pub(crate) fn cl_from_leaves(leaves: &[[u8; 32]]) -> ClHost {
     let nodes = match cl_dir() {
         Some(d) => {
             // Starting a log here replaces the store: refuse to wipe one that exists unless asked (a mainnet store is
-            // days of work; review 11-06). Resume with HAZYNC_RESUME=1, or set HAZYNC_COINLOG_FRESH=1 to start over.
+            // days of work; review 11-06). HAZYNC_COINLOG_FRESH=1 starts over (HAZYNC_RESUME is refused since C8: no resume on the engine).
             assert!(!d.join("L0.bin").exists() || std::env::var("HAZYNC_COINLOG_FRESH").as_deref() == Ok("1"),
-                    "{}: a coin-log store is already there; HAZYNC_RESUME=1 to continue it, HAZYNC_COINLOG_FRESH=1 to replace it", d.display());
+                    "{}: a coin-log store is already there; HAZYNC_COINLOG_FRESH=1 to replace it (resuming a run is not supported on the engine)", d.display());
             // the store's files only: the run's LOCK stays (round 12: wiping the directory unlinked the lock just taken,
             // so a second run could lock a fresh file and write the same store)
             if let Ok(rd) = std::fs::read_dir(&d) {
