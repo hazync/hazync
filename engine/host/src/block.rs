@@ -295,7 +295,7 @@ pub fn prove_block(dir: &Path, export: &Path, out: &Path, verify_each: bool, wor
     for c in &calls {
         ensure!(c.exe == img.exe_bytes() && c.vm == img.vm_bytes(), "a child is not of this image");
     }
-    let commits: Vec<[u8; 32]> = calls.iter().map(|c| c.input_commit).collect();
+    let commits: Vec<[u8; 32]> = calls.iter().map(|c| c.ts_commit).collect();
     let mk = |emit| {
         let mut s = StdIn::default();
         s.write_bytes(&control(emit, &commits));

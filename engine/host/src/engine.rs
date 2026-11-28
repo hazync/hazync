@@ -45,6 +45,83 @@ b = "7"
 /// Index of the verify-stark deferral circuit (the only one); the guest's `recursion::VERIFY_STARK`.
 pub const VERIFY_STARK_DEF_IDX: usize = 0;
 
+/// The child-key DAG commitment the guest folds into every deferral input commitment (review R4-1 #1): the platform
+/// crate's constant, the same source file.
+#[path = "../../platform/risc0-zkvm/src/child_dag.rs"]
+mod child_dag;
+pub use child_dag::CHILD_DAG_COMMIT;
+
+fn digest_of(words: [u32; 8]) -> openvm_stark_sdk::config::baby_bear_poseidon2::Digest {
+    use openvm_stark_backend::p3_field::PrimeCharacteristicRing;
+    words.map(F::from_u32)
+}
+
+fn digest_bytes(d: &[F]) -> Vec<u8> {
+    use openvm_stark_backend::p3_field::PrimeField32;
+    d.iter().flat_map(|f| f.as_canonical_u32().to_le_bytes()).collect()
+}
+
+/// A child's transcript commitment, exactly as openvm-verify-stark-circuit's get_raw_deferral_results derives it
+/// before folding (the verify-stark circuit's public `input_commit`): the native verifier's final sponge state,
+/// compressed. Verifies the proof as it goes.
+fn ts_commit_of(vk: &VmStarkVerifyingKey, proof: &VmStarkProof) -> Result<openvm_stark_sdk::config::baby_bear_poseidon2::Digest> {
+    use openvm_stark_backend::TranscriptHistory;
+    use openvm_stark_sdk::config::baby_bear_poseidon2::{default_duplex_sponge_recorder, poseidon2_compress_with_capacity};
+    let config = SC::default_from_params(vk.mvk.inner.params.clone());
+    let mut ts = default_duplex_sponge_recorder();
+    openvm_stark_backend::verifier::verify(&config, &vk.mvk, &proof.inner, &mut ts)?;
+    let st = *ts.into_log().perm_results().last().ok_or_else(|| eyre!("empty transcript"))?;
+    Ok(poseidon2_compress_with_capacity(st[..8].try_into().unwrap(), st[8..].try_into().unwrap()).0)
+}
+
+/// TEST ONLY (feature r41-forge, review R4-1 #1 negative control): HZ_R41_FORGE=1 makes this host an attacker's. Its
+/// verify-stark deferral prover checks children under a child key whose constraint DAG differs from the real one
+/// (one Add node's operands swapped: the same polynomial, a different DAG and so a different cached commitment), with
+/// the real key's pre-hash and everything else unchanged. The verify-stark circuit's own key is unchanged (checked), so
+/// its proofs aggregate as before; only the cached commitment folded into each input commitment moves.
+#[cfg(feature = "r41-forge")]
+pub fn forged_deferral_prover(memory_dimensions: openvm_sdk::openvm_circuit::system::memory::dimensions::MemoryDimensions,
+    num_user_pvs: usize) -> Result<DeferralAggProver> {
+    use openvm_stark_backend::air_builders::symbolic::SymbolicExpressionNode;
+    use openvm_verify_stark_circuit::prover::{DeferredVerifyCpuCircuitProver, DeferredVerifyCpuProver};
+    let mut dap = DeferralAggProver::verify_stark(&agg_params(), hook_params_with_100_bits_security(), memory_dimensions, num_user_pvs);
+    let irp = &dap.agg_prover.internal_recursive_prover;
+    let ir_vk = irp.get_vk();
+    let ir_cc = irp.get_self_vk_pcs_data().ok_or_else(|| eyre!("no IR pcs data"))?.commitment.into();
+    let hook = dap.agg_prover.vm_or_hook_commit();
+    let mut v = ir_vk.as_ref().clone();
+    let mut done = None;
+    'outer: for (a, avk) in v.inner.per_air.iter_mut().enumerate() {
+        for (n, node) in avk.symbolic_constraints.constraints.nodes.iter_mut().enumerate() {
+            if let SymbolicExpressionNode::Add { left_idx, right_idx, .. } = node {
+                if left_idx != right_idx {
+                    std::mem::swap(left_idx, right_idx);
+                    done = Some((a, n));
+                    break 'outer;
+                }
+            }
+        }
+    }
+    let (a, n) = done.ok_or_else(|| eyre!("no Add node to swap"))?;
+    let forged = DeferredVerifyCpuProver::new::<openvm_stark_sdk::config::baby_bear_poseidon2::BabyBearPoseidon2CpuEngine>(
+        Arc::new(v), ir_cc, agg_params().internal, memory_dimensions, num_user_pvs, Some(hook.into()), VERIFY_STARK_DEF_IDX);
+    let mdcp = Arc::get_mut(&mut dap.multi_deferral_circuit_prover).ok_or_else(|| eyre!("deferral prover shared"))?;
+    let real = &mdcp.single_circuit_provers[VERIFY_STARK_DEF_IDX].def_circuit_prover;
+    let (real_vk, forged_vk) = (real.get_vk(), forged.get_vk());
+    let real_cc = real.cached_commits();
+    eprintln!("R41 forge: swapped Add operands at air {a} node {n} of the child (internal-recursive) key");
+    eprintln!("R41 forge: verify-stark circuit vk pre_hash real {} forged {} -> {}",
+        hex::encode(digest_bytes(&real_vk.pre_hash)), hex::encode(digest_bytes(&forged_vk.pre_hash)),
+        if real_vk.pre_hash == forged_vk.pre_hash { "EQUAL" } else { "DIFFERENT" });
+    let same_vk = bitcode::serialize(real_vk.as_ref())? == bitcode::serialize(forged_vk.as_ref())?;
+    eprintln!("R41 forge: verify-stark circuit vk bytes {}", if same_vk { "IDENTICAL" } else { "DIFFERENT" });
+    eprintln!("R41 forge: child DAG cached commit real {} forged {}",
+        hex::encode(digest_bytes(&Into::<openvm_stark_sdk::config::baby_bear_poseidon2::Digest>::into(real_cc[0].clone()))),
+        hex::encode(digest_bytes(&forged.get_cached_commit())));
+    mdcp.single_circuit_provers[VERIFY_STARK_DEF_IDX].def_circuit_prover = Box::new(DeferredVerifyCpuCircuitProver::new(forged));
+    Ok(dap)
+}
+
 /// The image as the guest sees it: the (exe, vm) commitments a verify_stark call returns for its proofs.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Image {
@@ -250,6 +327,15 @@ impl Engine {
             std::sync::Arc::get_mut(&mut cached.app_pk.app_vm_pk).expect("sdk.pk: unshared key").vm_config.system.config.segmentation_max_memory = bytes;
             eprintln!("segmentation max memory: {shown}");
         }
+        #[cfg(feature = "r41-forge")]
+        if std::env::var("HZ_R41_FORGE").as_deref() == Ok("1") {
+            let SdkCachedProvingKey { app_pk, agg_pk, .. } = cached;
+            let vm = &app_pk.app_vm_pk.vm_config;
+            let dap = forged_deferral_prover(vm.system.config.memory_config.memory_dimensions(), vm.system.config.num_public_values)?;
+            let sdk = Sdk::builder().app_pk(app_pk).agg_pk(agg_pk).deferral_agg_prover(dap).build()?;
+            let agg_vk = sdk.agg_vk();
+            return Ok(Engine { sdk, agg_vk, bench: dir.join(BENCH_MARK).exists() });
+        }
         let sdk = match tree_config_from_env()? {
             None => Sdk::from_deferral_cached_proving_key(cached)?,
             // A proving-time aggregation tree (HZ_LEAF_CHILDREN / HZ_INTERNAL_CHILDREN; in no key): the SDK from the cached
@@ -290,10 +376,19 @@ impl Engine {
         VmStarkVerifyingKey { mvk: self.agg_vk.as_ref().clone(), baseline }
     }
 
-    fn verify_stark_cached_commit(&self) -> Result<openvm_stark_sdk::config::baby_bear_poseidon2::Digest> {
+    /// The cached commitment the verify-stark deferral circuit's proofs carry (its child key's constraint DAG), which
+    /// the def-leaf folds into each input commitment. It must be the guest's CHILD_DAG_COMMIT, or no in-guest
+    /// verification can prove (the guest folds the constant; review R4-1 #1).
+    pub fn verify_stark_cached_commit(&self) -> Result<openvm_stark_sdk::config::baby_bear_poseidon2::Digest> {
         let mut c = self.sdk.deferral_circuit_cached_commits(VERIFY_STARK_DEF_IDX)?;
         ensure!(c.len() == 1, "expected one verify-stark cached commit");
-        Ok(c.pop().unwrap().into())
+        let c: openvm_stark_sdk::config::baby_bear_poseidon2::Digest = c.pop().unwrap().into();
+        #[cfg(feature = "r41-forge")]
+        if std::env::var("HZ_R41_FORGE").as_deref() == Ok("1") { return Ok(c); }
+        ensure!(c == digest_of(CHILD_DAG_COMMIT),
+            "the verify-stark circuit's child DAG commitment {} is not the guest's CHILD_DAG_COMMIT {} (engine/platform/risc0-zkvm/src/child_dag.rs)",
+            hex::encode(digest_bytes(&c)), hex::encode(digest_bytes(&digest_of(CHILD_DAG_COMMIT))));
+        Ok(c)
     }
 
     /// For each child proof: its deferral input commitment (what the guest passes to verify_stark) and the
@@ -309,15 +404,29 @@ impl Engine {
     /// key and the input commit is the VM-level cached commit's. So children of several images on the SAME VM can be
     /// verified in one run (a utreexo tip step: the previous utreexo statement and the core); each result carries its
     /// own exe and vm commitments, which the guest binds to the id it asks env::verify for.
+    /// Each raw result comes with the child's transcript commitment (what the guest is given; it folds the input
+    /// commitment itself), checked to fold with the circuit's cached commitment to the result's input commitment.
     fn raw_results_of(&self, baselines: &[&VerificationBaseline], children: &[VmStarkProof])
-        -> Result<Vec<openvm_deferral_circuit::RawDeferralResult>> {
+        -> Result<Vec<(openvm_deferral_circuit::RawDeferralResult, [u8; 32])>> {
         ensure!(baselines.len() == children.len(), "one baseline per child");
         let cc = self.verify_stark_cached_commit()?;
         let mut raw = Vec::with_capacity(children.len());
         for (b, p) in baselines.iter().zip(children) {
-            let r = get_raw_deferral_results(&self.child_vk((*b).clone()), slice::from_ref(p), cc)?;
+            #[cfg(feature = "r41-forge")]
+            let forge = std::env::var("HZ_R41_FORGE").as_deref() == Ok("1");
+            #[cfg(not(feature = "r41-forge"))]
+            let forge = false;
+            // the child's key is the VM's internal-recursive key: its DAG commitment is the guest's constant too
+            ensure!(forge || b.internal_recursive_vk_commit.cached_commit == cc,
+                "the child's baseline internal-recursive DAG commitment is not the verify-stark circuit's");
+            let vk = self.child_vk((*b).clone());
+            let mut r = get_raw_deferral_results(&vk, slice::from_ref(p), cc)?;
             ensure!(r.len() == 1, "one deferral result per child");
-            raw.extend(r);
+            let r = r.pop().unwrap();
+            let ts = ts_commit_of(&vk, p)?;
+            let folded = openvm_recursion_circuit::utils::poseidon2_hash_slice(&[ts, cc].concat()).0;
+            ensure!(digest_bytes(&folded) == r.input, "the transcript commitment does not fold to the deferral input commitment");
+            raw.push((r, digest_bytes(&ts).try_into().unwrap()));
         }
         Ok(raw)
     }
@@ -326,12 +435,13 @@ impl Engine {
     pub fn child_calls_of(&self, baselines: &[&VerificationBaseline], children: &[VmStarkProof]) -> Result<Vec<ChildCall>> {
         let raw = self.raw_results_of(baselines, children)?;
         raw.into_iter()
-            .map(|r| {
+            .map(|(r, ts_commit)| {
                 let input_commit: [u8; 32] = r.input.clone().try_into().map_err(|_| eyre!("input commit size"))?;
                 let o = &r.output_raw;
                 ensure!(o.len() >= 64, "deferral output too short");
                 Ok(ChildCall {
                     input_commit,
+                    ts_commit,
                     exe: o[..32].try_into().unwrap(),
                     vm: o[32..64].try_into().unwrap(),
                     pvs: o[64..].chunks_exact(4).map(|b| b[0]).collect(),
@@ -364,7 +474,7 @@ impl Engine {
             stdin.deferrals = vec![Default::default()];
             return Ok(vec![DeferralInput::default()]);
         }
-        let raw = self.raw_results_of(baselines, children)?;
+        let raw = self.raw_results_of(baselines, children)?.into_iter().map(|(r, _)| r).collect();
         let results = openvm_deferral_circuit::generate_deferral_results(
             raw, VERIFY_STARK_DEF_IDX as u32, &openvm_deferral_circuit::poseidon2::deferral_poseidon2_chip::<F>());
         stdin.deferrals = vec![openvm_sdk::openvm_circuit::arch::deferral::DeferralState::new(results)];
@@ -447,7 +557,10 @@ impl Engine {
 }
 
 pub struct ChildCall {
+    /// the deferral input commitment (the selftest guest takes it; the platform guest folds its own from ts_commit)
     pub input_commit: [u8; 32],
+    /// the child's transcript commitment: what the platform guest's control chunk carries (review R4-1 #1)
+    pub ts_commit: [u8; 32],
     pub exe: [u8; 32],
     pub vm: [u8; 32],
     pub pvs: Vec<u8>,

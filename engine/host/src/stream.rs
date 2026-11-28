@@ -1,7 +1,7 @@
 //! Proving Hazync's guest (the product guest built for the engine, engine/guest) from an input stream: the guests' word
 //! encoding (engine/journal, risc0's serde format, which the guests keep).
 //!
-//! stdin chunk 0 = control (emit, n, the deferral input commitment of each child proof, in the order the guest's
+//! stdin chunk 0 = control (emit, n, the transcript commitment of each child proof, in the order the guest's
 //! env::verify calls consume them); chunk 1 = the stream. See engine/platform/risc0-zkvm.
 use std::path::{Path, PathBuf};
 
@@ -98,7 +98,7 @@ pub fn prove_with_known(e: &Engine, dir: &Path, input: &Path, children: &[PathBu
         // stream names its own offset (utreexo: 0). The engine's id goes there.
         put_self_id(dir, &mut stream, at)?;
     }
-    let commits: Vec<[u8; 32]> = calls.iter().map(|c| c.input_commit).collect();
+    let commits: Vec<[u8; 32]> = calls.iter().map(|c| c.ts_commit).collect();
     let mk = |emit| {
         let mut s = StdIn::default();
         s.write_bytes(&control(emit, &commits));
@@ -152,7 +152,7 @@ pub fn execute_with(e: &Engine, dir: &Path, input: &Path, children: &[PathBuf], 
     if let Some(at) = self_id_at {
         put_self_id(dir, &mut stream, at)?;
     }
-    let commits: Vec<[u8; 32]> = calls.iter().map(|c| c.input_commit).collect();
+    let commits: Vec<[u8; 32]> = calls.iter().map(|c| c.ts_commit).collect();
     let mut s = StdIn::default();
     s.write_bytes(&control_flags(1 | if dry { 2 } else { 0 }, &commits));
     s.write_bytes(&stream);

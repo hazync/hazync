@@ -38,6 +38,9 @@ default = []
 cuda = ["openvm-sdk/cuda", "openvm-verify-stark-circuit/cuda"]
 # Guest profiling (HZ_METRICS=<file.json>): instruction counts by guest function stack, from OpenVM's perf-metrics.
 profile = ["openvm-sdk/perf-metrics", "openvm-sdk/metrics", "openvm-stark-sdk/metrics"]
+# TEST ONLY (review R4-1 #1 negative control): HZ_R41_FORGE=1 makes the host an attacker's (engine.rs
+# forged_deferral_prover); never in a release build.
+r41-forge = []
 
 [profile.release]
 debug = 1
