@@ -9,7 +9,8 @@ the aggregate on the GPUs of ONE machine (HAZYNC_ENGINE_GPUS x provers per GPU),
 RISC Zero's 191 s on the same card count. So the engine tip path is one pod, booted exactly as the sponsor bot boots an
 engine pod (HAZYNC_SPONSOR_ENGINE=1: the signed release's CPU product host + hzengine CUDA + the core key tarball, the
 CUDA 12.9 runtime, engine.env, SHA_OK / KEYS_OK / CUDART_OK / GPU_OK and the engine image id), then fed one leaf
-bundle per block. tip_smoke / tip_runner / tip_fleet stay the RISC Zero path, unchanged.
+bundle per block. tip_smoke / tip_runner / tip_fleet (the RISC Zero path) were retired with CUTOVER C8
+(engine/C8_PLAN.md); what this runner kept from them is listed below.
 
 Kept from the RISC Zero tip path, each for a measured reason:
   * ⛔ NEVER SKIP A BLOCK (tip_selector, 968,984 + 968,986 left unproven: highest-wins skipped one). next_bundle()

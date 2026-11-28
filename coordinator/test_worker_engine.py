@@ -8,6 +8,11 @@ tried ONCE, not walked down a ladder of segment sizes the engine does not have (
   4. an engine box that cannot prove at all (hzengine cannot load libcudart.so.12; no key directory) stops the worker
      with EX_CONFIG on the first attempt, so run-workers.sh stops the loop instead of claiming block after block;
      an ordinary failure does not.
+  5. run-workers.sh on an engine box needs the release's key pin (review R3-6 #4).
+  6. CUTOVER C8 (engine/C8_PLAN.md): what went with RISC Zero is refused clearly, before anything is claimed or run:
+     `hazync run --distributed` / `--workers=` (mode 6: seg-serve / seg-connect), MODE=distributed in run-workers.sh
+     (its --stop still runs), and the spine's handover step at block H (`libzync-handover`: on the engine the handover
+     is inside the guest, engine/HANDOVER.md).
 
   python3 test_worker_engine.py            # must PASS
   python3 test_worker_engine.py --control  # the engine answer and the engine box errors ignored; checks 1, 4 MUST FAIL
@@ -159,6 +164,48 @@ check(r.returncode != 0 and "is not the pinned key" in r.stderr, "run-workers: a
 r = rw_run(HAZYNC_ENGINE_VK_PIN=good_pin)
 check("engine          :" in r.stdout and "key pin " + good_pin[:16] in r.stdout,
       "run-workers: with the release's pin the engine box passes the pre-flight")
+
+# 6. CUTOVER C8: the RISC Zero-only paths are refused, by name, before anything is claimed
+claims = []
+hz.post = lambda path, body: claims.append(path) or {"ok": True, "range": "5"}
+hz.HOSTBIN = host
+for flag in ("--distributed", "--workers=2"):
+    code = None
+    try:
+        hz.cmd_run([flag])
+    except SystemExit as e:
+        code = e.code
+    check(isinstance(code, str) and "CUTOVER C8" in code and "HAZYNC_ENGINE_GPUS" in code and not claims,
+          f"hazync run {flag}: refused with the reason, nothing claimed ({str(code)[:60]}..., claims {claims})")
+r = subprocess.run(["bash", os.path.join(rw, "run-workers.sh"), "1"], env=dict(base_env, MODE="distributed"),
+                   capture_output=True, text=True, timeout=60)
+check(r.returncode == 2 and "CUTOVER C8" in r.stderr and "engine          :" not in r.stdout,
+      f"run-workers.sh MODE=distributed: refused (exit {r.returncode})")
+r = subprocess.run(["bash", os.path.join(rw, "run-workers.sh"), "1", "--stop"], env=dict(base_env, MODE="distributed"),
+                   capture_output=True, text=True, timeout=60)
+check(r.returncode != 2 and "CUTOVER C8" not in r.stderr, f"run-workers.sh MODE=distributed --stop still runs (exit {r.returncode})")
+# the spine at the handover height: the board says post era at H, the spine is at H-1
+H = 300
+lineage_host = os.path.join(T, "lineage_host")
+calls = os.path.join(T, "lineage_host.calls")
+with open(lineage_host, "w") as f:
+    f.write(f"#!/bin/bash\necho \"$1\" >> {calls}\n[ \"$1\" = libzync-lineage ] && echo 'HANDOVER k=0 image={'cd' * 32} "
+            f"first_height={H} verifier=same'\nexit 0\n")
+os.chmod(lineage_host, os.stat(lineage_host).st_mode | stat.S_IEXEC)
+answers = {"/api/meta": b'{"libzync": true, "handover": {"height": %d, "era": "post"}}' % H,
+           "/api/spine": b'{"hi": %d}' % (H - 1), "/api/spine/proof": b"spine-proof", "/api/vranges": b'{"vranges": []}'}
+hz.get = lambda path: answers.get(path, b"{}")
+hz.post = lambda path, body: claims.append(path) or {"ok": True}
+hz.HOSTBIN = lineage_host
+code = None
+try:
+    hz.cmd_spine([])
+except SystemExit as e:
+    code = e.code
+ran = open(calls).read().split() if os.path.exists(calls) else []
+check(isinstance(code, str) and "CUTOVER C8" in code and "engine/HANDOVER.md" in code and "libzync-handover" not in ran
+      and not claims, f"hazync spine at the handover block {H}: refused, no libzync-handover run, nothing submitted "
+      f"({str(code)[:50]}..., host ran {ran})")
 
 print()
 if FAILS:

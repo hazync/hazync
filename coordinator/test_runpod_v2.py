@@ -416,37 +416,14 @@ check(raised is not None and raised.status == 500, "a DELETE that fails for any 
 check(not sb.terminate_confirmed(api, "stuck", sleep=lambda s: None, tries=2),
       "and terminate_confirmed reports it unconfirmed while RunPod still lists it")
 
-# ── 7. ⛔ the catalogue: availability, not a missing price, means out of stock ────────────────────────
+# ── 7. the client lists RunPod's GPU type ids (the RISC Zero tip driver's ranking and listening deploy went with
+#    CUTOVER C8: coordinator/tip_engine.py rents one engine pod through this client) ────────────────────────────
 print("== GET /v2/catalog/gpus ==")
-import tip_smoke   # noqa: E402
 f = FakeV2()
-api = tip_smoke.SmokeRunPod("k-test", url=f.url, timeout=10)
-econ = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False)
-econ.close()
-ranked = tip_smoke.rank_card_types(api, economics=econ.name)
-os.unlink(econ.name)
-q = [r[2] for r in f.reqs if r[1] == "/v2/catalog/gpus"][-1]
-check(q == {"include": "AVAILABILITY", "product": "POD", "cloud": "SECURE", "count": "1"},
-      f"the ranking asks for SECURE pod stock for ONE GPU, as lowestPrice(gpuCount:1, secureCloud:true) did ({q})")
-check([c["id"] for c in ranked] == [R4090, "NVIDIA L40S"],
-      f"a type whose availability is NONE is not offered, though v2 still lists its price ({[c['id'] for c in ranked]})")
-check(ranked[0]["display"] == "RTX 4090" and ranked[0]["price"] == 0.89 and ranked[0]["stock"] == "LOW",
-      f"display is v2 `name` (== GraphQL displayName, measured), price is price.secure ({ranked[0]})")
+api = sb.RunPod("k-test", url=f.url, timeout=10)
 offered = api.gpu_type_ids()
 check(R4090 in offered and "NVIDIA A41" not in offered,
       "gpu_type_ids lists RunPod's ids, so a typo such as 'NVIDIA A41' is refused before renting")
-
-# ── 8. tip_smoke's listening deploy ──────────────────────────────────────────────────────────────────
-print("== tip_smoke.deploy_listening ==")
-f = FakeV2()
-api = tip_smoke.SmokeRunPod("k-test", url=f.url, timeout=10)
-f.create_answers = [(400, {"status": 400, "detail": "none"})]
-p = api.deploy_listening("hz-smoke-1", PUB, gpu_types=(R4090, A40))
-body = [r[3] for r in f.reqs if r[0] == "POST"][-1]
-check(body["ports"] == ["22/tcp", "9110/tcp"] and body["cloud"] == "SECURE" and body["disk"] == 40,
-      f"the aggregate's pod publishes 9110 as well as 22, on SECURE ({body['ports']}, {body['cloud']})")
-check(p and p["gpu_type"] == A40 and p["price"] == 0.74 and set(p) == {"id", "name", "gpu_type", "price", "dc"},
-      f"it walks past a capacity miss and keeps its GraphQL-era result shape ({p})")
 
 # ── H1. ⛔ RunPod's internal 100.65.x.x is NOT public, whatever its order ─────────────────────────────
 print("== H1: carrier-grade NAT (100.64.0.0/10) is not a public address ==")
@@ -590,40 +567,6 @@ bot, logs = launch_once(sb.RunPodError("HTTP 402 Payment Required: insufficient 
 check(bot._refusals == 1, "a 402 on deploy still IS a refusal")
 
 
-class SlowPorts:
-    def __init__(self):
-        self.n = 0
-
-    def ports_of(self, pid):
-        self.n += 1
-        if self.n <= 2:
-            raise sb.RunPodError("HTTP 429", status=429)
-        return {22: (PUBLIC_IP, 40022)}
-
-
-class Ready:
-    def run(self, card, cmd):
-        return "READY"
-
-
-if CONTROL:
-    tip_smoke._ports_or_none = lambda api, pod_id: api.ports_of(pod_id)        # M2: an error ends the wait
-real_sleep, slept = tip_smoke.time.sleep, []
-tip_smoke.time.sleep = slept.append
-try:
-    ready, _ = tip_smoke.wait_for_ssh(SlowPorts(), [{"id": "a", "name": "c1"}], Ready(), timeout_s=60)
-    raised = None
-except Exception as e:      # noqa: BLE001
-    ready, raised = {}, e
-finally:
-    tip_smoke.time.sleep = real_sleep
-check(raised is None and "c1" in ready,
-      f"M2: wait_for_ssh survives 429s from ports_of and still brings the card up ({raised!r}, {sorted(ready)})")
-backoffs = [x for x in slept if x != tip_smoke.PORTS_MIN_GAP_S]
-check(backoffs[:2] == [20, 40], f"M2: and it BACKS OFF while RunPod refuses (slept {backoffs[:3]})")
-check(slept.count(tip_smoke.PORTS_MIN_GAP_S) >= 3,
-      f"M3(r2): and every poll is PACED for the 120/min sustained quota ({slept.count(tip_smoke.PORTS_MIN_GAP_S)} gaps)")
-
 # ── L2. a price of 0 is unknown, not free ───────────────────────────────────────────────────────────
 print("== L2: cost 0 while PROVISIONING ==")
 for later, want_state in ((0.9, "terminated"), (0.3, "booting")):
@@ -643,11 +586,6 @@ for later, want_state in ((0.9, "terminated"), (0.3, "booting")):
     check(info["cost_per_hr"] == 0 and pod.state == want_state and pod.cost_per_hr == later,
           f"L2: a pod deployed at cost 0 whose price turns out ${later}/h against a $0.50 ceiling is "
           f"{want_state} before it boots ({pod.state}, ${pod.cost_per_hr})")
-f = FakeV2()
-f.create_cost, f.cost_after = 0, 0.61
-p = tip_smoke.SmokeRunPod("k-test", url=f.url, timeout=10).deploy_listening("hz-smoke-l2", PUB, gpu_types=(A40,))
-check(p["price"] == 0.61, f"L2: tip_smoke reads the price again when the create answered 0 ({p['price']})")
-
 # ── r4. ONE drought rule: N hours of attempts with nothing landing, whatever the reason, latches ─────────
 print("== drought(r4): the capacity streak ==")
 with tempfile.TemporaryDirectory() as home:
@@ -906,31 +844,6 @@ clk = Clock()
 check(not sb.terminate_confirmed(client(f), "z1", sleep=clk.sleep, clock=clk),
       "L3(r2): so a termination is never 'confirmed' by a listing that was not one")
 
-# ── r4. tip_smoke: the teardown sweeps the run's prefix by listing, so a LATE lost create goes too ──────
-print("== lost create (r4): tip_smoke's prefix sweep ==")
-if CONTROL:
-    _real_release = tip_smoke.release_recorded
-    tip_smoke.release_recorded = lambda api, rp, cr, un, prefix=None, **kw: _real_release(api, rp, cr, un, None, **kw)
-with tempfile.TemporaryDirectory() as d:
-    f = FakeV2()
-    f.pods["old1"] = {"name": "hz-smoke-1", "gpu": A40, "cost": 1}          # another run's pod, old naming
-    api = tip_smoke.SmokeRunPod("k-test", url=f.url, timeout=10, sleep=lambda x: None)
-    pre = tip_smoke.run_prefix(d)
-    f.create_then_fail, f.late = 1, 1
-    try:
-        api.deploy_listening(f"{pre}1", PUB, gpu_types=(A40,))
-    except sb.RunPodError:
-        pass
-    kept = api.deploy_listening(f"{pre}2", PUB, gpu_types=(A40,))
-    left = tip_smoke.release_recorded(api, os.path.join(d, "rented.json"), [kept], [], prefix=pre,
-                                      keep_ids=[kept["id"]], sleep=(_c := Clock()).sleep, clock=_c)
-    names = sorted(x["name"] for x in f.pods.values())
-check(pre.startswith("hz-smoke-") and len(pre) > len("hz-smoke-") + 1 and tip_smoke.run_prefix(tempfile.mkdtemp(), now=1) != pre,
-      f"r4: the run prefix is unique per run ({pre})")
-check(names == sorted(["hz-smoke-1", f"{pre}2"]),
-      f"r4: --keep keeps the fleet, the teardown still releases the LATE lost create under the run's prefix, and "
-      f"never another run's pod ({names})")
-
 # ── r4. fold_rent: released by its unique NAME too ────────────────────────────────────────────────────
 print("== lost create (r4): fold_rent ==")
 import fold_rent   # noqa: E402
@@ -945,79 +858,6 @@ except sb.RunPodError:
     pass
 fold_rent.release_fold(api, "hazync-fold-123", None, sleep=(_c := Clock()).sleep, clock=_c)
 check(not f.pods, f"r4: fold_rent's teardown releases a lost create by its unique name, with no pod id ({list(f.pods)})")
-
-# ── r2 C1. a rent that stops half way: every pod tracked, released, and the record kept until the account agrees
-print("== C1(r2): rent_uniform and the teardown ==")
-
-
-class RentAPI:
-    def __init__(self, ok, then, listing_fails=False):
-        self.ok, self.then, self.n, self.live, self.listing_fails = ok, then, 0, set(), listing_fails
-
-    def deploy_listening(self, name, pub, gpu_types):
-        if self.n >= self.ok:
-            if self.then == "miss":
-                return None
-            raise sb.RunPodError("HTTP 402 Payment Required: insufficient balance", status=402)
-        self.n += 1
-        self.live.add(f"r{self.n}")
-        return {"id": f"r{self.n}", "name": name, "gpu_type": gpu_types[0], "price": 0.5, "dc": None}
-
-    def terminate(self, pid):
-        self.live.discard(pid)
-
-    def pods(self):
-        if self.listing_fails:
-            raise sb.RunPodError("HTTP 503", status=503)
-        return [{"id": i, "name": i, "status": "RUNNING"} for i in self.live]
-
-
-if CONTROL:
-    def _old_rent(api, gt, upto, pub, rented_path, created, unreleased, prefix=tip_smoke.PREFIX):
-        got = []
-        for i in range(upto):
-            p_ = api.deploy_listening(f"{prefix}{i+1}", pub, gpu_types=(gt,))
-            if not p_:
-                break
-            got.append(p_)
-            with open(rented_path, "w") as fh:
-                json.dump(got, fh)
-        return got
-    tip_smoke.rent_uniform = _old_rent
-
-    def _old_release(api, rented_path, created, unreleased, prefix=None, keep_ids=(), **kw):   # C1(r2): `created` only
-        for x in created:
-            api.terminate(x["id"])
-        left = [x["id"] for x in created if x["id"] in {y["id"] for y in api.pods()}]
-        if not left:
-            os.path.exists(rented_path) and os.unlink(rented_path)
-        return left
-    tip_smoke.release_recorded = _old_release
-with tempfile.TemporaryDirectory() as d:
-    rp_ = os.path.join(d, "rented.json")
-    ra = RentAPI(ok=3, then="402")
-    created, unreleased = [], []
-    try:
-        tip_smoke.rent_uniform(ra, A40, 5, PUB, rp_, created, unreleased, "hz-smoke-t-")
-        raised = None
-    except sb.RunPodError as e:
-        raised = e
-    check(raised is not None and sorted(p["id"] for p in created) == ["r1", "r2", "r3"],
-          f"C1(r2): 3 rented then a 402: all 3 are handed to the tracked set ({[p['id'] for p in created]})")
-    left = tip_smoke.release_recorded(ra, rp_, [], [], sleep=(_c := Clock()).sleep, clock=_c)
-    check(left == [] and not ra.live and not os.path.exists(rp_),
-          f"C1(r2): the teardown releases them FROM THE RECORD even when `created` is empty, then drops the record "
-          f"({left}, live {sorted(ra.live)})")
-with tempfile.TemporaryDirectory() as d:
-    rp_ = os.path.join(d, "rented.json")
-    ra = RentAPI(ok=3, then="miss")
-    created, unreleased = [], []
-    got = tip_smoke.rent_uniform(ra, A40, 5, PUB, rp_, created, unreleased, "hz-smoke-t-")
-    check(len(got) == 3, f"C1(r2): 3 rented then a 400 (a miss) returns the 3 -- no exception, nothing lost ({len(got)})")
-    ra.listing_fails = True
-    left = tip_smoke.release_recorded(ra, rp_, [], [], sleep=(_c := Clock()).sleep, clock=_c)
-    check(left is None and os.path.exists(rp_),
-          "C1(r2): when the account cannot be listed the record is KEPT (never 'account check: clean')")
 
 # ── r5 H1. a partial grant is not a drought: one working pod, 10 h of misses for the rest, never latches ────
 print("== r5: partial grant ==")
@@ -1113,38 +953,6 @@ check(streak_after_deploy, "r5 M3: a pod that lands at cost 0 (price unknown) do
 check("z1" in zd.gone and not bot.pods[0].live,
       "r5 M3: once the listing shows it at $3.00/h over the $1.00 ceiling it is terminated -- without waiting for SSH")
 check(st.get("first") == t_ - 3600, f"r5 M3: and the streak goes on from where it was ({st})")
-
-# ── r5 H2. tip_smoke refuses to start over a rundir whose last run still has pods ─────────────────────────────
-print("== r5: tip_smoke rerun guard ==")
-if CONTROL:
-    tip_smoke.refuse_rerun = lambda api, rundir, rented_path: None
-with tempfile.TemporaryDirectory() as d:
-    f = FakeV2()
-    api = tip_smoke.SmokeRunPod("k-test", url=f.url, timeout=10, sleep=lambda x: None)
-    old = tip_smoke.run_prefix(d)
-    f.pods["leak1"] = {"name": f"{old}3", "gpu": A40, "cost": 1}
-    try:
-        tip_smoke.refuse_rerun(api, d, os.path.join(d, "rented.json"))
-        r1 = None
-    except SystemExit as e:
-        r1 = str(e)
-    del f.pods["leak1"]
-    f.pods["leak2"] = {"name": "hz-smoke-adopted-1", "gpu": A40, "cost": 1}
-    json.dump([{"id": "leak2", "name": "hz-smoke-adopted-1"}], open(os.path.join(d, "rented.json"), "w"))
-    try:
-        tip_smoke.refuse_rerun(api, d, os.path.join(d, "rented.json"))
-        r2 = None
-    except SystemExit as e:
-        r2 = str(e)
-    del f.pods["leak2"]
-    try:
-        tip_smoke.refuse_rerun(api, d, os.path.join(d, "rented.json"))
-        r3 = None
-    except SystemExit as e:
-        r3 = str(e)
-check(r1 and "refusing" in r1, f"r5 H2: a pod with the last run's prefix still listed refuses a new run ({r1})")
-check(r2 and "refusing" in r2, f"r5 H2: so does a still-listed rented.json id ({r2})")
-check(r3 is None, f"r5 H2: and nothing listed lets the run start ({r3})")
 
 # ── r6 M-1. absence is believed only after an ANSWERED delete; a written-off pod still listed is revived ─────────
 print("== r6: confirmations ==")
@@ -1372,55 +1180,6 @@ except sb.RunPodError:
 fold_rent.release_fold(api, "hazync-fold-late", None, sleep=(_c := Clock()).sleep, clock=_c)
 check(not f.pods, f"r6: fold_rent's release catches a lost create that only appears on the second listing ({list(f.pods)})")
 
-# ── r7 H1. --adopt never deletes the adopted fleet: gate drops, failed adoptions, someone else's rundir ─────────
-print("== r7: adopt ==")
-import argparse as _ap   # noqa: E402
-if CONTROL:
-    def _old_teardown(api, a, rented_path, created, unreleased, rpre, adopt_keep, sleep=None, clock=None):
-        keep = [p["id"] for p in created] if (a.keep or (a.adopt and not a.release_adopted)) else []
-        return tip_smoke.release_recorded(api, rented_path, created, unreleased, prefix=rpre, keep_ids=keep,
-                                          sleep=sleep, clock=clock)
-    tip_smoke.teardown_release = _old_teardown
-
-    def _old_guard(api, a):
-        if not a.cleanup and not a.adopt:
-            tip_smoke.refuse_rerun(api, a.rundir, os.path.join(a.rundir, "rented.json"))
-        return bool(a.adopt)
-    tip_smoke.rerun_guard = _old_guard
-for case in ("gate drop", "adoption failed"):
-    with tempfile.TemporaryDirectory() as d:
-        f = FakeV2()
-        api = tip_smoke.SmokeRunPod("k-test", url=f.url, timeout=10, sleep=lambda x: None)
-        pre = tip_smoke.run_prefix(d)
-        rec = [{"id": f"a{i}", "name": f"{pre}{i}"} for i in (1, 2, 3)]
-        for r_ in rec:
-            f.pods[r_["id"]] = {"name": r_["name"], "gpu": A40, "cost": 1}
-        rp_ = os.path.join(d, "rented.json")
-        json.dump(rec, open(rp_, "w"))
-        a = _ap.Namespace(keep=False, adopt=rp_, release_adopted=False, cleanup=False, rundir=d)
-        keep = tip_smoke.adopted_ids(rp_)
-        created = [r_ for r_ in rec if r_["id"] != "a3"] if case == "gate drop" else []
-        if case == "gate drop":
-            json.dump(created, open(rp_, "w"))           # the gate drop rewrote rented.json without a3
-        tip_smoke.teardown_release(api, a, rp_, created, [], pre, keep, sleep=(_c := Clock()).sleep, clock=_c)
-        survivors = sorted(f.pods)
-    check(survivors == ["a1", "a2", "a3"],
-          f"r7 H1: --adopt ({case}): every pod of the adopted record survives the teardown ({survivors})")
-with tempfile.TemporaryDirectory() as other, tempfile.TemporaryDirectory() as R:
-    f = FakeV2()
-    api = tip_smoke.SmokeRunPod("k-test", url=f.url, timeout=10, sleep=lambda x: None)
-    kept_pre = tip_smoke.run_prefix(R)                 # R holds a --keep fleet
-    f.pods["k1"] = {"name": f"{kept_pre}1", "gpu": A40, "cost": 1}
-    json.dump([{"id": "o1", "name": "x"}], open(os.path.join(other, "rented.json"), "w"))
-    a = _ap.Namespace(adopt=os.path.join(other, "rented.json"), cleanup=False, rundir=R)
-    try:
-        tip_smoke.rerun_guard(api, a)
-        refused = None
-    except SystemExit as e:
-        refused = str(e)
-check(refused and "refusing" in refused,
-      f"r7 H1: --adopt of another rundir's record into a rundir that holds a kept fleet is refused ({refused})")
-
 # ── r8 M1. a pod unconfirmed for over an hour does NOT stop the run: it is retried and said loudly ─────────────
 if CONTROL:
     sb.UNCONFIRMED_WARN_S = 10 ** 9
@@ -1471,58 +1230,6 @@ with tempfile.TemporaryDirectory() as d:
     row = c.execute("SELECT terminated_at FROM sponsor_pods WHERE pod_id='q1'").fetchone()
     c.close()
 check(row[0] is None, "r7 L4: a pod the listing omits keeps its row open when its DELETE errors (not proof it is gone)")
-
-# ── r8 H1. two consecutive --adopt runs, through main()'s record wiring: a pod LEFT RUNNING is never deleted ──
-print("== r8: adopt twice ==")
-if CONTROL:
-    def _old_release(self, api, p, why, adopted):      # the record forgets a pod it left running
-        if not adopted:
-            sb.terminate_confirmed(api, p["id"])
-    tip_smoke.FleetRecord.release = _old_release
-
-
-class _Card:
-    def __init__(self, cid):
-        self.cid = cid
-
-
-def adopt_run(api, d, drop):
-    """One --adopt run of d's own record, wired as main() wires it: the snapshot at start, rerun_guard, the prefix,
-    FleetRecord + _drop_cards at a gate, teardown_release at the end. `drop`: card names a gate drops."""
-    rp_ = os.path.join(d, "rented.json")
-    a = _ap.Namespace(keep=False, adopt=rp_, release_adopted=False, cleanup=False, rundir=d)
-    keep = tip_smoke.adopted_ids(a.adopt)
-    home = tip_smoke.rerun_guard(api, a)
-    rpre = (home and tip_smoke.read_run_prefix(d)) or tip_smoke.run_prefix(d)
-    unreleased = []
-    rec = tip_smoke.FleetRecord(rp_, unreleased)
-    try:
-        created, missing = tip_smoke.adopt_fleet(api, a.adopt)
-        order = [_Card(p["name"]) for p in created]
-        order, created = tip_smoke._drop_cards(order, created, drop, "a wrong --repo failed the staging gate",
-                                               release=lambda p: rec.release(api, p, "gate", adopted=True),
-                                               record=rec.write)
-    except SystemExit:
-        created = []
-    finally:
-        tip_smoke.teardown_release(api, a, rp_, created, unreleased, rpre, keep, sleep=(_c := Clock()).sleep, clock=_c)
-
-
-for scenario, first_drop in (("A: one card dropped at a gate", "one"), ("B: every card dropped (#551)", "all")):
-    with tempfile.TemporaryDirectory() as d:
-        f = FakeV2()
-        api = tip_smoke.SmokeRunPod("k-test", url=f.url, timeout=10, sleep=lambda x: None)
-        pre = tip_smoke.run_prefix(d)
-        rec0 = [{"id": f"a{i}", "name": f"{pre}{i}"} for i in (1, 2, 3, 4)]
-        for r_ in rec0:
-            f.pods[r_["id"]] = {"name": r_["name"], "gpu": A40, "cost": 1}
-        json.dump(rec0, open(os.path.join(d, "rented.json"), "w"))
-        names = [r_["name"] for r_ in rec0]
-        adopt_run(api, d, names[3:] if first_drop == "one" else names)     # run 1
-        adopt_run(api, d, [])                                                # run 2: adopt the same record again
-        survivors = sorted(f.pods)
-    check(survivors == ["a1", "a2", "a3", "a4"],
-          f"r8 H1 ({scenario}): two consecutive --adopt runs never delete a pod that was LEFT RUNNING ({survivors})")
 
 # ── r8 M2. the final pass DELETEs a stray that was never tried, once ──────────────────────────────────────────
 class LastMinute:
@@ -1575,45 +1282,6 @@ finally:
 check(events and events.index("books") > max(i for i, e in enumerate(events) if e == "DELETE"),
       f"r8 L2: terminate_all sends every DELETE before it asks the coordinator about landed blocks ({events})")
 
-# ── r9 M1. an empty or unreadable adopted record releases NOTHING ──────────────────────────────────────────
-print("== r9: bad adopted records ==")
-if CONTROL:
-    def _no_guard(api, a, rented_path, created, unreleased, rpre, adopt_keep, sleep=None, clock=None):
-        keep = [p["id"] for p in created] + sorted(adopt_keep) + sorted(tip_smoke.adopted_ids(rented_path))
-        patched, sb.release_until_clean = sb.release_until_clean, _RUC
-        try:
-            real_rr = globals().get("_real_release") or tip_smoke.release_recorded   # an earlier control wrapped it
-            return real_rr(api, rented_path, created, unreleased, prefix=rpre, keep_ids=keep, sleep=sleep, clock=clock)
-        finally:
-            sb.release_until_clean = patched
-    tip_smoke.teardown_release = _no_guard
-for shape, body in (("[]", "[]"), ("zero bytes", ""), ("half written", '[{"id": "a1", "na')):
-    with tempfile.TemporaryDirectory() as d:
-        f = FakeV2()
-        api = tip_smoke.SmokeRunPod("k-test", url=f.url, timeout=10, sleep=lambda x: None)
-        pre = tip_smoke.run_prefix(d)
-        for i in (1, 2, 3, 4):
-            f.pods[f"a{i}"] = {"name": f"{pre}{i}", "gpu": A40, "cost": 1}
-        rp_ = os.path.join(d, "rented.json")
-        open(rp_, "w").write(body)
-        a = _ap.Namespace(keep=False, adopt=rp_, release_adopted=False, cleanup=False, rundir=d)
-        keep = tip_smoke.adopted_ids(rp_)
-        tip_smoke.teardown_release(api, a, rp_, [], [], pre, keep, sleep=(_c := Clock()).sleep, clock=_c)
-        survivors = sorted(f.pods)
-    check(survivors == ["a1", "a2", "a3", "a4"],
-          f"r9 M1: --adopt of a record that is {shape}: the teardown releases nothing ({survivors})")
-
-with tempfile.TemporaryDirectory() as d:
-    rp_ = os.path.join(d, "rented.json")
-    fr = tip_smoke.FleetRecord(rp_, [])
-    fr.write([{"id": "x1", "name": "n"}])
-    fr.leave_running({"id": "x2", "name": "m"})
-    fr.write([{"id": "x1", "name": "n"}])
-    left_files = sorted(os.listdir(d))
-    ids_now = tip_smoke.adopted_ids(rp_)
-check(left_files == ["rented.json"] and ids_now == {"x1", "x2"},
-      f"r9 L1: the record is written atomically (no temp file left) and keeps the left-running pod ({left_files})")
-
 # ── 9. ⛔ nothing in the repo still calls GraphQL ─────────────────────────────────────────────────────
 print("== the repo no longer calls RunPod GraphQL ==")
 ROOT = pathlib.Path(HERE).parent
@@ -1645,9 +1313,6 @@ print()
 # ⚠ NAME EVERY ONE AND COUNT THEM: each is the consequence of one mutation above (some share a cause).
 EXPECTED_CONTROL = {
     "400 for every type is 'no capacity'",
-    "C1(r2): 3 rented then a 402: all 3 are handed to the tracked set",
-    "C1(r2): the teardown releases them FROM THE RECORD even when `created` is empty, then drops the record",
-    "C1(r2): when the account cannot be listed the record is KEPT",
     "H1(r2): 400 on every type is a CAPACITY MISS even though the catalogue shows LOW stock",
     "H1(r2): every 400's detail is kept for the log and the streak",
     "H1: a pod with only a 100.65 address",
@@ -1663,11 +1328,8 @@ EXPECTED_CONTROL = {
     "M1: HTTP 422 on the first type is a refusal even when another type answered 400",
     "M2(r2): the next start finds the earlier run's unconfirmed pod, cannot stop it, and REFUSES to rent",
     "M2: a 429 on deploy is NOT a refusal -- it never moves the latch",
-    "M2: and it BACKS OFF while RunPod refuses",
     "M2: twenty 429'd DELETEs do not use up terminate_confirmed's 6 tries -- the pod is still released",
-    "M2: wait_for_ssh survives 429s from ports_of and still brings the card up",
     "M3(r2): a pod RunPod still lists after terminate stays LIVE, state unconfirmed",
-    "M3(r2): and every poll is PACED for the 120/min sustained quota",
     "M3(r2): and no replacement is rented on top of it at --max-pods 1",
     "M3(r2): its spend keeps counting",
     "RunPod's own 403",
@@ -1678,12 +1340,9 @@ EXPECTED_CONTROL = {
     "drought(r4): attempts every 30 min with nothing landing latch at 6 h, not before",
     "drought(r4): every pod back over the price ceiling for 6 h stops the bot as 'runpod'",
     "drought(r4): three looks of a normal drought",
-    "r4: --keep keeps the fleet, the teardown still releases the LATE lost create under the run's prefix, and never another run's pod",
     "r4: fold_rent's teardown releases a lost create by its unique name, with no pod id",
     "r4: the bot's per-look prefix sweep releases the lost create's pod once it appears, LATE, and keeps the one it tracks",
     "r5 H1: one pod working, the other three never granted for 10 h: the bot keeps working, no drought stop",
-    "r5 H2: a pod with the last run's prefix still listed refuses a new run",
-    "r5 H2: so does a still-listed rented.json id",
     "r5 M3: once the listing shows it at $3.00/h over the $1.00 ceiling it is terminated -- without waiting for SSH",
     "r6 M-1: a DELETE that errored is not 'gone' because one listing omits the pod",
     "r6 M-1: a pod RunPod still lists after it was taken for gone is swept again and released",
@@ -1691,15 +1350,9 @@ EXPECTED_CONTROL = {
     "r6: a stray that will not terminate is tracked",
     "r6: fold_rent's release catches a lost create that only appears on the second listing",
     "r6: terminate_all confirms a pod that RunPod still listed on the first pass",
-    "r7 H1: --adopt",
-    "r7 H1: --adopt of another rundir's record into a rundir that holds a kept fleet is refused",
     "r7 L4: a pod the listing omits keeps its row open when its DELETE errors",
-    "r8 H1",
     "r8 M1: a pod unconfirmed for over an hour is retried, not a stop, and said loudly ONCE per hour",
     "r8 M2: a stray first seen on the last listing gets exactly one DELETE before the budget gives up",
-    "r9 M1: --adopt of a record that is []: the teardown releases nothing",
-    "r9 M1: --adopt of a record that is half written: the teardown releases nothing",
-    "r9 M1: --adopt of a record that is zero bytes: the teardown releases nothing",
     "ssh_of asks GET /v2/pods/{id} and takes the PUBLIC 22 mapping, not a 10.x one",
     "two 429s are waited out for Retry-After and the create then lands",
     "with no runtime ports, RunPod's own ssh.direct is used",

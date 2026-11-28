@@ -402,7 +402,7 @@ SELFTEST = [  # (path, expected class) against this checkout
     ("coordinator/deploy/libzync/hazync-lz-check-spine.timer", "light"),
     ("coordinator/test_claim_nonce.py", "light"),
     ("coordinator/test_brand_new_check.py", "light"),           # a NEW test_*.py: nothing imports it implicitly
-    ("coordinator/tip_board.py", "light"),                       # an existing module server.py does not import
+    ("coordinator/tip_engine.py", "light"),                      # an existing module server.py does not import
     ("coordinator/bisect.py", "soundness"),                      # NEW, shadows the stdlib from sys.path[0] (round-2 HIGH-1)
     ("coordinator/json.py", "soundness"),
     ("coordinator/brand_new_module.py", "soundness"),            # NEW module: server.py could import it

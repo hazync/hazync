@@ -101,16 +101,6 @@ for v in ("-1", "x"):
     (ok, err), n = run([r503])
     check(n == (1 if v == "-1" else 6) and err.startswith(hz.UNSENT), f"7. HAZYNC_SUBMIT_RETRIES={v}: {n} post(s), clamped")
 
-# the tip rig's claim (tip_board.py) carries the same flag
-sys.path.insert(0, HERE)
-import tip_board
-seen_tb = []
-os.environ["HAZYNC_TIP"] = "1"
-tip_board.claim(post_fn=lambda p, b: (seen_tb.append(b), {"ok": True, "range": "977001"})[1], ident=(SK(), "ab" * 32, "h"), sleep=lambda s: None)
-os.environ.pop("HAZYNC_TIP")
-tip_board.claim(post_fn=lambda p, b: (seen_tb.append(b), {"ok": True, "range": "977002"})[1], ident=(SK(), "ab" * 32, "h"), sleep=lambda s: None)
-check(seen_tb[0].get("tip") is True and "tip" not in seen_tb[1], "5. tip_board.py's claim: tip with HAZYNC_TIP=1, not without")
-
 if CONTROL:
     if fails:
         print(f"CONTROL OK: {fails} check(s) fail under {CONTROL}, as they must"); sys.exit(0)

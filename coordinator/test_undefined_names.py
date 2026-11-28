@@ -74,9 +74,10 @@ def main():
         except OSError as e:
             fails.append(f"{p.name}: unreadable ({e})")
             continue
-        # ⛔ The control puts the #429 bug back, in the file it actually happened in.
-        if CONTROL and p.name == "tip_smoke.py":
-            src = src.replace("    def phase(text):", "    def _phase_removed_by_control(text):", 1)
+        # ⛔ The control puts the #429 bug's shape back: a helper the module calls, unbound. tip_smoke.py (where #429
+        # happened) went with CUTOVER C8, so it is done to the engine tip runner's `log`.
+        if CONTROL and p.name == "tip_engine.py":
+            src = src.replace("def log(msg):", "def _log_removed_by_control(msg):", 1)
         try:
             miss = undefined_in(src, p.name)
         except SyntaxError as e:
@@ -91,13 +92,13 @@ def main():
         print(f"  FAIL {f}")
     print()
     if CONTROL:
-        if any("tip_smoke.py" in f and "phase" in f for f in fails):
+        if any("tip_engine.py" in f and "log" in f for f in fails):
             print("CONTROL OK — the #429 bug was re-introduced and this test caught it:")
             for f in fails:
-                if "tip_smoke.py" in f:
+                if "tip_engine.py" in f:
                     print(f"  - {f}")
             return 0
-        print("CONTROL FAILED — `phase` was removed and nothing noticed, which is how #429 shipped.")
+        print("CONTROL FAILED — `log` was removed and nothing noticed, which is how #429 shipped.")
         return 1
     if fails:
         print(f"FAILED {len(fails)}")

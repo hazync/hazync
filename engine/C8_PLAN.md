@@ -186,10 +186,40 @@ re-run alone: a flake, no file of it changed).
   check-versions.sh, check-release-verifiers.sh, the coordinator's check-spine.py, run-workers.sh, deploy/backup.sh,
   the heavy jobs). They go with the release tooling's engine steps (engine/RELEASE_TOOLING.md) and the ports above.
   release-sign.yml and windows-installer.yml read them from the TAG's tree (v0.27.1), so they keep working.
-- Callers of deleted commands left as they are: the RISC Zero tip pipeline in coordinator/ (tip_runner.py, seg-serve
-  and prove-chunk paths; tip_engine.py is the engine's), tools/milestone, scripts/gpu-benchmark.sh, gpu-stack-ab.sh,
-  prover/build-release.sh, coordinator/verify-receipts.sh, the worker's libzync-handover call (reached only with a
-  handover configured), engine/scripts/negatives_engine.py (its exec-chunk is now the engine's: engine vs engine).
+- Callers of deleted commands: done 28.11.2026, see "Callers of the deleted commands" below.
 
 **Step 6 (part):** THIRD_PARTY_NOTICES (RISC Zero no longer built; the vendored crates' section a record; RISC Zero's
 serde stays credited in engine/journal), prover/README.md.
+
+**Callers of the deleted commands (28.11.2026).** Each ported to the engine or retired; what replaces it:
+- coordinator/ RISC Zero tip pipeline (tip_smoke, tip_runner, tip_fleet, tip_driver, tip_controller, tip_harvest,
+  tip_lifecycle, tip_run, tip_recruit, tip_board, tip_banks, tip_chain, tip_cost, tip_cpu, tip_dashboard,
+  tip_economics, join_levels: seg-serve / seg-connect / prove-chunk fleets) and their 53 test files: retired, replaced
+  by coordinator/tip_engine.py (one multi-GPU engine pod; its safeguards: lowest unproven block first, harvest before
+  release, release by the run's prefix, signals as teardown, rented count not a floor, no price no run, the pinned
+  check). Kept as shared helpers: tip_session.py (is_protected) and tip_stage.py (the ledger; its RISC Zero probe
+  record removed), sponsor_bot.py, fold_rent.py. test_runpod_v2.py lost only its tip_smoke sections;
+  test_undefined_names.py's control now unbinds tip_engine.log; test_worker_reorged.py lost its tip_board check.
+- coordinator/hazync: `run --distributed` / `--workers=` (mode 6) refused before any claim (the engine proves a block
+  on every GPU of one box, HAZYNC_ENGINE_GPUS); the spine's `libzync-handover` step at block H refused (the engine's
+  handover is inside the guest, engine/HANDOVER.md). run-workers.sh MODE=distributed refused (--stop / --drain still
+  run). Checked in test_worker_engine.py case 6; test_distributed_run.py retired.
+- tools/milestone/ (the RISC Zero milestone fleet scripts), tools/live/mile3.sh and tipprep.sh: retired, replaced by
+  tip_engine.py; test_shell_posture.py's milestone check went with them.
+- scripts/gpu-benchmark.sh, scripts/gpu-stack-ab.sh (RISC Zero patch arms, prove-chunk / agg-chunks): retired; engine
+  GPU measurements are `hzengine prove-block` runs (engine/scripts/pod/, engine/results/gpu_*).
+- prover/build-release.sh: ported, builds the engine driver host (cpu; `cuda` refused: no CUDA backend since C8) in
+  ubuntu:22.04 with prover/rust-toolchain.toml's rustc, no guest, no r0vm / Groth16; smoke = windows-prove.yml's checks
+  on Linux (genesis tip, method-id, prep 1..200, verify-any --check-end of the engine200 proof, two forgeries refused).
+- coordinator/verify-receipts.sh: ported, re-verifies a tip_engine run's range_<h>.bin with `verify-any` under the
+  pinned key (receipt-digest gone; RISC Zero receipts are v0.27.1's verifier's).
+- engine/scripts/negatives_engine.py: compares the engine with RISC Zero's RECORDED verdicts
+  (results/negatives_962000: each chunk case's all_valid, the aggregate refusal line), no longer with itself. Not run
+  here (needs hzengine keys).
+- Left, each for its owner: scripts/libzync/ci/blocks.sh and negatives.py (agg-exec-fake; the heavy-job port, C8.5);
+  scripts/zapp-regtest/execute.sh and gpu/pod/run.sh (HAZYNC_RESUME, refused by the host: the regtest harness's engine
+  re-prove, queued); tools/win-gui (segment sizes; 2.9); engine/scripts/pod/run_multi.sh (prove-chunk / agg-chunks on
+  the RELEASED v0.26.0 binary it downloads: still valid); coordinator/test_mode6_progress.py (the watchdog regex with a
+  fake host, no real seg-serve); prover/host/src/lz.rs's coin-log message still suggests HAZYNC_RESUME=1, which the
+  host refuses; docs (OPERATIONS.md, BUILD_AND_RELEASE.md, RUNBOOK.md, SWITCH.md, REORG.md, COORDINATOR.md, the
+  benchmark-infographic skill): DOCS_SWEEP.md.

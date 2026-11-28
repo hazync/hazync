@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a block_full.json for `host prove-chunk` straight from bitcoind.
+"""Build a block_full.json for `host engine-export` / `exec-chunk` straight from bitcoind.
 
 WHY THIS EXISTS. Guest mode 4 (`chunk_prove`) verifies scripts and nothing else — it reads the
 height, the block hash and a per-input tuple, and never touches the accumulator. So pricing or
@@ -18,8 +18,9 @@ USAGE
     ./mkblock.py 962000                  # whole block
     ./mkblock.py 962000 400              # first 400 non-coinbase txs (quick sample)
 
-    export HAZYNC_BLOCK=$PWD/block_962000.json HAZYNC_CHUNKS=16
-    ./host prove-chunk 2
+    export HAZYNC_BLOCK=$PWD/block_962000.json      # with HAZYNC_ENGINE + HAZYNC_ENGINE_KEYS set
+    ./host engine-export x_962000                 # the guest inputs; `hzengine prove-block --dir <keys> --export x_962000 --out <o>` proves them
+    ./host exec-chunk 2                           # or execute one chunk on the engine (its all_valid verdict)
 """
 import json, subprocess, sys
 

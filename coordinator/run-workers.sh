@@ -51,10 +51,19 @@ STOP="${2:-}"
 COORD_URL="${COORD_URL:-https://api.hazync.org}"
 LOG_DIR="${LOG_DIR:-$HOME/hazync-workers}"
 MODE="${MODE:-prove}"
-job_args=""      # extra CLI arguments; only MODE=distributed sets any
+job_args=""      # extra CLI arguments (none since MODE=distributed went with CUTOVER C8)
 case "$MODE" in
-    prove|fold|mixed|spine|distributed) ;;
-    *) echo "MODE must be prove, fold, mixed, spine or distributed (got: $MODE)" >&2; exit 2 ;;
+    prove|fold|mixed|spine) ;;
+    # Mode 6 (seg-serve / seg-connect, one block's RISC Zero segments over many cards) went with CUTOVER C8: on the
+    # engine one host proves a block on every GPU of its box (HAZYNC_ENGINE_GPUS). --stop / --drain still run, so a
+    # box upgraded under an old distributed loop can stop it.
+    distributed)
+        case "$STOP" in --stop|--drain) ;; *)
+            echo "MODE=distributed was RISC Zero's mode 6 (seg-serve / seg-connect) and went with CUTOVER C8. On the engine" >&2
+            echo "one host proves a block on every GPU of its box: MODE=prove with HAZYNC_ENGINE_GPUS (engine/BOARD_ENGINE.md)." >&2
+            exit 2 ;;
+        esac ;;
+    *) echo "MODE must be prove, fold, mixed or spine (got: $MODE)" >&2; exit 2 ;;
 esac
 # The CLI is `hazync` in the repo and `hazync-worker` on the release — `hazync` alone is too generic
 # a name to drop into someone's PATH, so packaging renames it. This script only ever looked for the
@@ -286,12 +295,6 @@ for i in $(seq 1 "$N"); do
         job="spine"; tag="hazync-spine-loop-$i"
     elif [ "$MODE" = fold ] || { [ "$MODE" = mixed ] && [ "$i" = "$((N-1))" ] && [ "$N" -gt 1 ]; }; then
         job="fold"; tag="hazync-fold-loop-$i"
-    elif [ "$MODE" = distributed ]; then
-        # ⛔ THE FLAG CANNOT RIDE IN $job. It is interpolated as ONE shell word (measured: argc=1), so
-        # `job="run --distributed"` reaches the CLI as a single argument and main()'s dispatch dict
-        # looks up "run --distributed" and reports an unknown command. It needs its own variable,
-        # appended UNQUOTED at the invocation, which is why only that one line changes.
-        job="run"; job_args="--distributed"; tag="hazync-distributed-loop-$i"
     else
         job="run";  tag="hazync-worker-loop-$i"
     fi

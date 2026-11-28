@@ -291,20 +291,6 @@ jobs:
         # Exits 1 when it finds nothing: that state means the harness has gone blind and every clean
         # run above is meaningless. A fuzzer is only evidence while its control still fires.
         run: cd coordinator && python3 seam_fuzz.py --control
-      - name: "Claim -> bundle -> mode 6 -> beat -> submit, the #367 join"
-        # The sequence, against fakes: claim before renting, workers ARMED (in mode 6 the cards idle
-        # until they dial in), the beat progress-gated, the receipt collected before teardown.
-        run: cd coordinator && python3 test_tip_claim.py
-      - name: "#367 join POSITIVE CONTROL (arm + beat gate removed — must be caught)"
-        run: |
-          cd coordinator
-          python3 test_tip_claim.py --control
-      - name: Board claim/beat/submit primitives (#367)
-        run: cd coordinator && python3 tip_board.py --selftest
-      - name: Board primitives POSITIVE CONTROL (nonce reuse + beat gate removed — must be caught)
-        run: |
-          cd coordinator
-          python3 tip_board.py --selftest --control
       - name: Every name used is bound somewhere in its module (#429)
         # ⛔ #429 added seven phase(...) calls to tip_smoke.py and never defined `phase`, so every tip
         # run died on the first one. Nothing here imports or invokes tip_smoke.main(), and py_compile
@@ -315,38 +301,6 @@ jobs:
         run: |
           cd coordinator
           python3 test_undefined_names.py --control
-      - name: The fleet's prover pin is not behind this repo's releases (#252/#253)
-        # ⛔ HOST_URL pinned v0.21.0 for seven releases. Runs proved correctly and produced NONE of the
-        # instrumentation the fleet exists for (#236 streaming, #254 task timestamps, #402 reconnect).
-        # Offline: it compares against docs/history/releases/, never the network.
-        run: cd coordinator && python3 test_host_pin.py
-      - name: Prover pin POSITIVE CONTROL (pin set back to v0.21.0 — must be caught)
-        run: |
-          cd coordinator
-          python3 test_host_pin.py --control
-
-      - name: The operator's levers actually reach the cards (hazync#252)
-        # ⛔ prove_env was a hardcoded dict and the worker exec line carried only HAZYNC_WORKER_ID, so
-        # HAZYNC_RESOLVE_LOCAL reached no aggregate and HAZYNC_WORKER_LIFTS reached no worker at all.
-        # An A/B on an unreachable lever runs both arms identically and reports "no difference" --
-        # indistinguishable from a lever that does nothing, which would retire a real optimisation.
-        run: cd coordinator && python3 test_lever_env.py
-      - name: Lever plumbing POSITIVE CONTROL (levers unreachable again — must be caught)
-        run: |
-          cd coordinator
-          python3 test_lever_env.py --control
-
-      - name: The fleet's card type is chosen, validated and recorded (hazync#448)
-        # ⛔ deploy_listening walks gpu_types in order and takes the first RunPod will sell. 4090 was
-        # already first, but A40 was in the list, so short 4090 capacity silently produced a MIXED
-        # fleet: 272.2 s mean all-4090 against 382.8 s with an A40 in it -- and the slower fleet cost
-        # MORE ($0.262 vs $0.243). Nothing named the composition in a run's evidence, so 142 s of
-        # spread was published as a geography effect when it was card type.
-        run: cd coordinator && python3 test_gpu_type.py
-      - name: Card-type POSITIVE CONTROL (fallback re-enabled, mix unreported — must be caught)
-        run: |
-          cd coordinator
-          python3 test_gpu_type.py --control
 
       - name: Every RunPod deploy path asks for SECURE hosts, not ALL (hazync#523)
         # ⛔ `cloudType: ALL` includes community hosts, and those mostly never start: RunPod accepts
@@ -382,42 +336,6 @@ jobs:
         run: |
           cd coordinator
           python3 test_donations_record.py --control
-
-      - name: The aggregate is not left feeding a tail (hazync#526)
-        # ⛔ The fold waits for the SLOWEST peer at every level, so one bad link sets the wall clock.
-        # Block 968,340: join RTTs 0.4 s to 107.4 s, 31.8 minutes, three blocks behind. Renting more
-        # cards does not fix a tail — it adds join levels for it to appear at. Gates on the link the
-        # probe just measured, never on the datacentre label, because the run that produced those
-        # numbers says nothing in it separates geography from card-to-card routing.
-        run: cd coordinator && python3 test_worker_gate.py
-      - name: Worker-gate POSITIVE CONTROL (gate disabled — slow links must survive)
-        run: |
-          cd coordinator
-          python3 test_worker_gate.py --control
-
-      - name: The aggregate's CPU is measured and reported, and ranks only when asked
-        # ⛔ Execution is 54% of a tip block's wall and is SERIAL CPU WORK on the aggregate — and it
-        # cannot be parallelised without moving METHOD_ID (chunk mode yields KIND_CHUNK, fold_range
-        # composes across HEIGHTS, and the guest asserts the H8 domain tag). So the remaining lever is
-        # WHICH card executes, and the election never looked at the CPU while hour 3 saw twelve
-        # distinct host CPUs on one fleet.
-        # ⚠ A HYPOTHESIS, not a measurement: the probe reports always and ranks only under
-        # --agg-prefer-cpu. Lever 2 was predicted to save 36s on this kind of reasoning and measured
-        # NEGATIVE, which is why the default does not change.
-        run: cd coordinator && python3 test_agg_cpu.py
-      - name: Aggregate-CPU POSITIVE CONTROL (rank on CPU always — a weak-link card must win)
-        run: cd coordinator && python3 test_agg_cpu.py --control
-
-      - name: Aggregate rotation samples CPUs without trading reachability (#567)
-        # ⛔⛔ #567 could not be answered by "one fleet run" and never could have been: the aggregate
-        # is elected ONCE, above the per-block loop, so every block of a run executes on the SAME
-        # card and a run yields exactly ONE (cpu, execution) point. Rotation is what makes the
-        # question answerable at all.
-        # ⛔ The gate that matters is that reachability is never traded for CPU — #573 elected a
-        # card nine of its own /24 could not reach and the fleet went 30 -> 21.
-        run: cd coordinator && python3 test_cpu_rotation.py
-      - name: rotation POSITIVE CONTROL (CPU-first, zero-filled, never-refusing — must fail)
-        run: cd coordinator && python3 test_cpu_rotation.py --control
 
       - name: The embedded guest is found by R0BF, not by ELF magic or the first hit (#631)
         # ⛔⛔ `host.exe method-id` CANNOT be the gate on a GPU-less runner: a CUDA-linked exe
@@ -592,32 +510,6 @@ jobs:
         # serialisation quietly stopped happening.
         run: cd tools/win-gui/winshim && python3 fcntl.py
 
-      - name: "#550's tail-vs-bandwidth comparison is actually REACHED by the CLI"
-        # ⛔⛔ THE BUG: tail_ranking, tail_cut and cut_agreement shipped with ZERO callers — not in
-        # the run, not in report(), nowhere but their own test. A funded fleet run would have
-        # produced data for #567 and #598 and NOTHING for #550, money spent before anyone noticed.
-        # ⚠ tip_banks records the same failure one round earlier: cohort_effect and MIN_FLEET were
-        # unused, and the fix for that added these three, also unwired. Hence a test whose first
-        # assertion is that the wiring exists.
-        run: cd coordinator && python3 test_cut_comparison.py
-      - name: cut-comparison POSITIVE CONTROL (rank the aggregate, zero-fill an unmeasured p90, compare unequal cuts — must fail)
-        run: cd coordinator && python3 test_cut_comparison.py --control
-
-      - name: A tail-based worker cut is ranked and reported, never cutting the aggregate (#550)
-        run: cd coordinator && python3 test_tail_cut.py
-      - name: tail-cut POSITIVE CONTROL (naive ranking incl. the aggregate — must fail)
-        run: cd coordinator && python3 test_tail_cut.py --control
-      - name: A pod's own /api/witness fetch is measured, and a non-transfer is not 'fast' (#598)
-        # ⛔ /api/witness already serves the tip bundle BYTE-IDENTICALLY (sha256 0c54f7ef… both
-        # sides, measured 2026-10-01) in 1.38 s against 25.0 s for the two-leg ssh path. ⚠ But that
-        # was to a LAPTOP -- nobody has timed the POD->API leg, and #598 step 2 is gated on it.
-        # ⛔ THE FAILURE GUARDED: a probe that reads a NON-TRANSFER as a fast one. A 200 with zero
-        # bytes, a 404, a refused connection -- each looks like "fetched instantly" to anything that
-        # trusts curl's time_total, and would argue for rewriting the staging path on no evidence.
-        # The control trusts time_total alone and must misread a 0-byte 200 as a 0.004 s fetch.
-        run: cd coordinator && python3 test_pod_api_probe.py
-      - name: Pod-API-probe POSITIVE CONTROL (trust time_total — a 0-byte 200 must read as fast)
-        run: cd coordinator && python3 test_pod_api_probe.py --control
       - name: A transient 500 must not page a human, and a failed run must not re-rent (sponsor bot)
         # 📏 2026-10-01 15:05:46 the sponsor bot died 3 s into prepare() on `HTTP Error 500` fetching
         # releases/download/v0.22.1/SHA256SUMS.txt -- GitHub's CDN, not ours; the same assets
@@ -633,69 +525,6 @@ jobs:
         run: cd coordinator && python3 test_sponsor_resilience.py
       - name: Sponsor-bot POSITIVE CONTROL (no retry — one 500 must end the run)
         run: cd coordinator && python3 test_sponsor_resilience.py --control
-      - name: The aggregate probe's FULL result reaches the run's artefacts (hazync#526/#550)
-        # ⛔ `slow_worker_cut` ranks on the probe, and the probe reached the run log as PROSE,
-        # truncated to six with "+3 more" -- and tip hour 4's run log was never saved into its run
-        # directory at all, so that run's probe data is gone. Nothing could be checked.
-        # ⛔⛔ AND WHAT SURVIVED DISAGREES WITH THE RUN. Hour 5: the probe rated hz-smoke-3/6 at 0
-        # and -5/-10 at 1 Mbit/s, and 24 s later those four each pulled 410,751,944 bytes from the
-        # CDN complete in 65 s (50.6 Mbit/s) and proved the block -- while hz-smoke-4, the one card
-        # the run measured genuinely slow (1,754 KB/s, dropped INCOMPLETE), was NOT among the six.
-        # ⚠ Different link and direction, so not proof the probe is wrong about its own quantity --
-        # but 0 means "nothing measurable moved", and --worker-min-mbit would have released four
-        # working cards while keeping the broken one. That is why the floor still defaults to 0.0.
-        # ⛔ The control writes the OLD shape (winner only, six slowest) and must LOSE the cards the
-        # argument turns on -- otherwise a truncated record would pass for a complete one.
-        run: cd coordinator && python3 test_probe_record.py
-      - name: Probe-record POSITIVE CONTROL (winner-only / top-6 — it must lose data)
-        run: cd coordinator && python3 test_probe_record.py --control
-      - name: Banking cards by measured tail concentrates the tail (hazync#550)
-        # ⭐ The fold waits for the slowest peer at EVERY level, so one bad link sets the wall for the
-        # whole block -- and adding cards does not fix a tail, it adds levels for it to appear at.
-        # 📏 Tip hour 4: per-card join p90 spanned 3,562-45,253 ms, a 12.7x spread on a UNIFORM fleet
-        # at one price, so it is not the card model and --gpu-type cannot address it.
-        # ⛔ Published as 5.6x from agg-history.log alone -- half the harvest, missing the live
-        # agg.log that holds the run's worst tail. It named the wrong worst card. Pass every log.
-        # ⛔ The failure guarded is a grouping that looks principled and separates nothing: ANY
-        # partition yields banks and every one reports a worst peer, so the report alone proves
-        # nothing. The control banks by NAME and must come out visibly worse -- if the two modes
-        # agree, the tool is not measuring what it claims.
-        # ⛔⛔ AND a worst-peer ratio read as a SPEEDUP. What the fold waits for is the slowest join
-        # in each batch, separately; dropping hour 4's worst card takes 12.9% off that, against a
-        # headline ratio of 12.7x. tail_prize measures it, must stay far below the ratio on
-        # tail-shaped data, must FLATTEN once the tail is gone, and must find ~nothing on a fleet
-        # with no tail at all.
-        # ⛔ AND THE PRIZE IS NOT A CONSTANT: replicated on hour 5's six cards the worst card alone
-        # takes 45.2% off, because one bad card in six sets the wall nearly every batch. So every
-        # row must report how many cards are LEFT, and a step leaving fewer than MIN_FLEET must not
-        # be reported at all -- the first version happily offered "drop 5 of 6 cards: 82.2% off",
-        # which is the wall time of a one-card fleet.
-        run: cd coordinator && python3 test_card_banks.py
-      - name: Card-banks POSITIVE CONTROL (bank by name — it must NOT separate the tail)
-        run: cd coordinator && python3 test_card_banks.py --control
-
-      - name: Every block's aggregate log survives the run (hazync#526)
-        # ⛔ `rm -f agg.log` ran before each seg-serve, so only the LAST block of a run still had its
-        # segment count and join timings. The board-fill trial proved four blocks and could report
-        # segment totals for one. Appending is half the fix: tip_harvest fetches a FIXED list of
-        # names, so a rotated file would be written faithfully and never collected.
-        run: cd coordinator && python3 test_agg_log_survives.py
-      - name: Aggregate-log POSITIVE CONTROL (`rm -f` restored — evidence must be lost)
-        run: |
-          cd coordinator
-          python3 test_agg_log_survives.py --control
-
-      - name: A run cannot claim board work under the wrong name (hazync#528)
-        # ⛔ tip_board.identity() returns whatever $HAZYNC_HOME holds, so a run always claims as
-        # SOMEONE and a wrong identity looks exactly like a right one. Measured 2026-09-26: a session
-        # claimed as 'hazync-coordinator' when #367 decided board work is claimed as 'G H O S T'.
-        # The credit is the point of claiming — it lands on a public leaderboard under a name,
-        # permanently — and the check runs before any pod is rented.
-        run: cd coordinator && python3 test_claim_identity.py
-      - name: Claim-identity POSITIVE CONTROL (guard removed — the wrong name must get through)
-        run: |
-          cd coordinator
-          python3 test_claim_identity.py --control
 
       - name: The prover tile, the top eight and the full list agree (hazync-web#42)
         # ⛔ The explorer showed "Provers 10" beside a table of 8 and was rendering both faithfully:
@@ -703,52 +532,6 @@ jobs:
         # builder feeding both — the rules for who appears (moderation following key rotations,
         # rotated-away keys, fold-only contributors) are not trivial enough to write twice.
         run: cd coordinator && python3 test_prover_lists.py
-      - name: --cards is a target and --min-cards is the floor
-        # ⛔ The end-of-gates check compared survivors against the TARGET, so four healthy fleets were
-        # released on 2026-09-27 — 29 of 30, 28 of 29, 25 of 26 twice — each after paying for every
-        # pre-clock gate. ~$45 of RTX PRO 6000 time and no block proved.
-        run: cd coordinator && python3 test_min_cards.py
-      - name: Min-cards POSITIVE CONTROL (floor == target — must throw away tonight's fleets)
-        run: cd coordinator && python3 test_min_cards.py --control
-      - name: The floor decides whether a run proceeds, never how long it waits
-        # ⛔ #539 passed --min-cards to three call sites whose argument is a TARGET. Measured live:
-        # a 21-card fleet went 21 -> 16 (wait_for_ssh stopped on reaching the floor and released 5
-        # still-booting cards) -> 10 (slow_worker_cut trims DOWN TO `need`). Ten cards cannot hold
-        # tip pace and the run was stopped. The tell is in each callee, not at the call site.
-        run: cd coordinator && python3 test_floor_vs_target.py
-      - name: Floor-vs-target POSITIVE CONTROL (floor as `need` — must cut 16 cards to 10)
-        run: cd coordinator && python3 test_floor_vs_target.py --control
-      - name: A growing fleet rents for the slots it needs, not one per poll
-        # ⛔ Gating a recruit takes MINUTES (the prover fetch measured 14 min across 29 cards on
-        # 2026-09-27) while the poll is seconds, so a policy that counts only cards already IN the
-        # fleet starts a fresh rental every poll — 10+ pods billing for one slot. Cards being gated
-        # and cards gated-but-not-yet-admitted must both count against the target.
-        run: cd coordinator && python3 test_tip_recruit.py
-      - name: Recruiter POSITIVE CONTROL (counts only the fleet — must over-rent)
-        run: cd coordinator && python3 test_tip_recruit.py --control
-      - name: wait_for_ssh returns a dict, and every caller reads it as one
-        # ⛔ The --grow-to gate did `cs[0]` against a dict keyed by pod name, so it raised
-        # KeyError: 0 on the first recruit the feature ever gated on hardware (2026-09-28). Every
-        # recruit was rented, failed instantly and released — the fleet could never have grown, and
-        # it would have looked like bad luck with capacity rather than a defect.
-        run: cd coordinator && python3 test_wait_for_ssh_shape.py
-      - name: "wait_for_ssh POSITIVE CONTROL (`cs[0]` restored — must raise KeyError: 0)"
-        run: cd coordinator && python3 test_wait_for_ssh_shape.py --control
-      - name: A grown fleet reaches the dashboard with its price and GPU name
-        # ⛔ `fleet` is derived from `created` ONCE before the loop, so --grow-to appended the recruit
-        # to the run but not to the feed. feed_records refused it (rightly — price=0 under-reports a
-        # run with no budget cap, dropping it hides a billing pod). Measured 2026-09-28: the fleet
-        # proved a block on 3 cards while the dashboard still showed 2.
-        run: cd coordinator && python3 test_grow_feed.py
-      - name: Grown-feed POSITIVE CONTROL (fleet left stale — feed_records must refuse)
-        run: cd coordinator && python3 test_grow_feed.py --control
-      - name: An adopted fleet survives a gate failure, and the recruiter stops first
-        # ⛔ Every pre-clock gate drop terminated the card, adopted or not, so one wrong --repo
-        # destroyed four hand-picked RTX PRO 6000 on 2026-09-28 (#551). And recruiter.stop() sat
-        # after the harvest, so the recruiter rented a NEW pod 87 s into shutdown.
-        run: cd coordinator && python3 test_adopt_contract.py
-      - name: Adopt-contract POSITIVE CONTROL (always terminate — must destroy an adopted fleet)
-        run: cd coordinator && python3 test_adopt_contract.py --control
       - name: The session hour starts at the first TIP block, not when the fleet is ready
         # ⛔ --fresh-tip makes the session WAIT for a block that did not exist at boot, and the window
         # used to open before that wait. Measured 2026-09-28: 21 minutes of a one-hour run went on
@@ -757,89 +540,10 @@ jobs:
         run: cd coordinator && python3 test_clock_from_tip.py
       - name: Deferred-clock POSITIVE CONTROL (armed at boot — the wait must eat the hour)
         run: cd coordinator && python3 test_clock_from_tip.py --control
-      - name: The run starts its frame archiver, so an hour leaves a timelapse
-        # ⛔ frame-archive.sh existed and was in nobody's start-up path. Tip hour 2 ran from 12:45
-        # with nothing archiving; it was started by hand at 13:34, so the gate phase, the first tip
-        # block and the growth from 17 to 24 cards have no frames and cannot be recovered.
-        run: cd coordinator && python3 test_dash_chain.py
-      - name: Dash-chain POSITIVE CONTROL (no archiver — only the last frame may survive)
-        run: cd coordinator && python3 test_dash_chain.py --control
-      - name: The growth target is live, and gating overlaps so a raise arrives in time
-        # ⛔ Two faults, one symptom: the target was fixed at launch, and _tick gated ONE pod on the
-        # recruiter thread (~1 card / 4 min). The operator asked for more cards mid-run and the
-        # honest answer was "it is trying and cannot go faster" (#548).
-        run: cd coordinator && python3 test_grow_to_live.py
-      - name: Grow-to POSITIVE CONTROL (fixed target, serial gating — both must reproduce)
-        run: cd coordinator && python3 test_grow_to_live.py --control
-      - name: A long proof keeps its claim, and a WEDGED fleet still loses its claim
-        # ⛔ The beat's progress signal was joins only, and joins start after every segment is
-        # proved. Measured 2026-09-28: 969,018 ran 691.7 s and its first beat fired at 583 s, past
-        # the 600 s grace, to a 409. Fifteen of sixteen rejected beats in 30 days are this (#571).
-        # ⛔⛔ The control that matters is the SECOND half: beating on a timer is what #256 removed,
-        # because it kept a hung prover's claim alive for hours.
-        run: cd coordinator && python3 test_beat_progress.py
-      - name: Beat-progress POSITIVE CONTROL (joins only — a long block must lose its claim)
-        run: cd coordinator && python3 test_beat_progress.py --control
-      - name: The aggregate is elected on cards that can REACH it, then on speed
-        # ⛔ Every segment flows through one card, and it was chosen on throughput alone. Measured
-        # 2026-09-28: hz-smoke-1 won with 33039 Mbit/s to 23 workers over hz-smoke-11 at 13411 to 33.
-        # Nine cards in the winner's own /24 could not reach it, the fleet went 30 -> 21, and the
-        # same host then pulled the 411 MB prover at 53 KB/s and wedged the run (#573).
-        run: cd coordinator && python3 test_aggregate_election.py
-      - name: Aggregate-election POSITIVE CONTROL (fastest wins — the 23-worker host must be chosen)
-        run: cd coordinator && python3 test_aggregate_election.py --control
-      - name: Segment size is chosen by the WEAKEST card, and it cannot be mixed
-        # ⭐ po2 22 measured ~11-12% faster at the tip (962,000, docs/history/FLEET_OPERATIONS.md:311) and
-        # peaks ~40.6 GB, so it flips a 6,269-segment block from 674s to 597s — under the gate.
-        # ⛔ But `segment_limit_po2()` is set on the ExecutorEnv, so the aggregate segments the block
-        # ONCE: there is no per-card po2, and one 24 GB card in a fleet of 96 GB cards caps everybody.
-        run: cd coordinator && python3 test_seg_po2.py
-      - name: Segment-size POSITIVE CONTROL (pick on the biggest card — a 24GB card must be starved)
-        run: cd coordinator && python3 test_seg_po2.py --control
-      - name: Tip blocks are proved in sequence, and a jump names what it skips
-        # ⛔ `highest_tip_bundle` was the selector, so 968,984 and 968,985 — mined 5 seconds apart,
-        # bundles landed together — meant 984 was skipped for good, with no trace in the summary,
-        # the grid, the log or the tip ledger (#556).
-        run: cd coordinator && python3 test_tip_sequential.py
-      - name: Sequential-tip POSITIVE CONTROL (highest wins — the skip must reproduce)
-        run: cd coordinator && python3 test_tip_sequential.py --control
-      - name: A tip bundle is proved only if it is the child of the last one proved
-        # ⛔ Nothing ever asked whether the block about to be proved chained to the previous one.
-        # Verified against mainnet: bundle.in_tip == header[4:36] == getblockhash(h-1) (#556).
-        run: cd coordinator && python3 test_tip_chain.py
-      - name: Chain-link POSITIVE CONTROL (no linkage check — the gap must be accepted)
-        run: cd coordinator && python3 test_tip_chain.py --control
-      - name: --cleanup releases grown cards too, and every fleet record is updated together
-        # ⛔ rented.json held 17 while the fleet had grown to 26 (2026-09-28). --cleanup reads it and
-        # is the recovery path when a driver is SIGKILLed, so it would have released 17, reported
-        # success, and left nine cards billing at ~$451/day (#557).
-        run: cd coordinator && python3 test_cleanup_union.py
-      - name: Cleanup-union POSITIVE CONTROL (rented.json only — recruits must survive)
-        run: cd coordinator && python3 test_cleanup_union.py --control
       - name: Prover-lists POSITIVE CONTROL (a second hand-rolled ranking — must be caught)
         run: |
           cd coordinator
           python3 test_prover_lists.py --control
-      - name: --adopt reuses a live fleet and drops records whose pods are gone
-        # ⛔ rented.json records what was RENTED, not what still EXISTS. A blind adopt hands the run
-        # a list of ghosts: it waits out its full ssh timeout on pods that are not there, then fails
-        # at the gate with a fleet's worth of time spent. Capacity is what caps a big fleet — 45
-        # requested on 2026-09-27 granted 1 4090, 4 PRO 4500, 38 PRO 6000 — so the fleet is worth
-        # more than the session that rented it, and adopting it must not be a guess.
-        run: cd coordinator && python3 test_adopt_fleet.py
-      - name: Adopt POSITIVE CONTROL (a loader that trusts the record — must adopt ghosts)
-        run: cd coordinator && python3 test_adopt_fleet.py --control
-
-      - name: The fleet ledger groups fleets and refuses misleading rows (hazync#448)
-        # ⛔ The 4090-only default rests on nine runs on one night, and nothing kept that result in a
-        # form outliving the run -- re-checking it meant re-reading a session transcript, which is
-        # how 142 s of CARD-TYPE spread got published as a geography effect. The ledger only helps
-        # if a mixed fleet never files under the same key as a uniform one.
-        run: cd coordinator && python3 test_tip_economics.py
-      - name: Fleet ledger POSITIVE CONTROL (mixed collides with uniform — must be caught)
-        run: |
-          cd coordinator
-          python3 test_tip_economics.py --control
 
       - name: A session stops on idles that cannot resolve (hazync#464)
         # ⛔ plan_next idles for two reasons and only one can end on its own. An "exhausted" idle —
@@ -851,12 +555,6 @@ jobs:
         run: |
           cd coordinator
           python3 test_session_idle_cap.py --control
-      - name: Spares outlive the gates, and a slow download is not a dead one (hazync#479)
-        run: cd coordinator && python3 test_spare_survival.py
-      - name: Spare-survival POSITIVE CONTROL (the flat 600 s clock — tonight's card must be dropped)
-        run: |
-          cd coordinator
-          python3 test_spare_survival.py --control
       # ⛔ FIVE TESTS THAT NOTHING RAN. Written on the 2026-09-23 tip run and never wired in, so
       # they protected nothing: a guard CI does not execute is a comment. Each has a positive
       # control, and each control step must exit 0 by failing in exactly its own place.
@@ -938,18 +636,6 @@ jobs:
         run: cd coordinator && python3 test_offsite_reorg.py
       - name: Offsite-reorg POSITIVE CONTROL (no depth filter — must FAIL)
         run: cd coordinator && python3 test_offsite_reorg.py --control
-      - name: The card catalogue ranks every usable type, and excludes MIG slices
-        run: cd coordinator && python3 test_card_catalogue.py
-      - name: Card-catalogue POSITIVE CONTROL
-        run: cd coordinator && python3 test_card_catalogue.py --control
-      - name: The dashboard feed has exactly one streamer per card
-        run: cd coordinator && python3 test_feed_single_streamer.py
-      - name: Feed POSITIVE CONTROL
-        run: cd coordinator && python3 test_feed_single_streamer.py --control
-      - name: --fresh-tip waits for a fresh tip and fills the wait with board work (hazync#367)
-        run: cd coordinator && python3 test_fresh_tip.py
-      - name: Fresh-tip POSITIVE CONTROL (the old blanket refusal — the gaps go back to idle)
-        run: cd coordinator && python3 test_fresh_tip.py --control
       - name: --stop does not count the shell that invoked it (hazync#491)
         run: cd coordinator && python3 test_stop_self_match.py
       - name: Stop-self-match POSITIVE CONTROL
@@ -966,42 +652,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_spend_persisted.py --control
-      - name: An idle says what it is waiting for, not what it never asked (hazync#505)
-        run: cd coordinator && python3 test_idle_reason.py
-      - name: Idle-reason POSITIVE CONTROL (one fixed sentence — a chain wait must report the board)
-        run: |
-          cd coordinator
-          python3 test_idle_reason.py --control
-      - name: A reachability failure is reported by network block, before the clock (hazync#508)
-        run: cd coordinator && python3 test_reachability_report.py
-      - name: Reachability-report POSITIVE CONTROL (grouping removed — the pattern must vanish)
-        run: |
-          cd coordinator
-          python3 test_reachability_report.py --control
       - name: Integrity checks describe the phase the system is in (hazync#515)
         run: cd coordinator && python3 test_check_phase_assumptions.py
       - name: Phase POSITIVE CONTROL (old rules — a healthy system must alert on both checks)
         run: |
           cd coordinator
           python3 test_check_phase_assumptions.py --control
-      - name: The aggregate is chosen on its link, not on who answered ssh first (hazync#517)
-        run: cd coordinator && python3 test_aggregate_choice.py
-      - name: Aggregate-choice POSITIVE CONTROL (first card wins — the link must stop mattering)
-        run: |
-          cd coordinator
-          python3 test_aggregate_choice.py --control
-      - name: "Board work fills the gaps and gives way to the tip within a tick (hazync#367, #506)"
-        run: cd coordinator && python3 test_board_fill.py
-      - name: Board-fill POSITIVE CONTROL (preemption removed — the tip must wait for the board block)
-        run: |
-          cd coordinator
-          python3 test_board_fill.py --control
-      - name: One slow card does not hold a ready fleet in the prover-fetch gate (hazync#503)
-        run: cd coordinator && python3 test_slow_card_gate.py
-      - name: Slow-card POSITIVE CONTROL (fleet view withheld — the gate must shut for 2,400 s again)
-        run: |
-          cd coordinator
-          python3 test_slow_card_gate.py --control
       - name: A folded range and a one-at-a-time absorption are distinguishable (hazync#487)
         run: cd coordinator && python3 test_spine_absorption.py
       - name: Absorption POSITIVE CONTROL (width ignored — the two must become indistinguishable)
@@ -1171,36 +827,6 @@ jobs:
         run: |
           cd coordinator
           python3 test_bundle_gap.py --control
-      - name: A healthy card is never mistaken for a wedged one (Phase 5 tip fleet)
-        run: cd coordinator && python3 test_tip_fleet.py
-      - name: Tip fleet POSITIVE CONTROL (idle guard removed — must FAIL)
-        run: |
-          cd coordinator
-          python3 test_tip_fleet.py --control
-      - name: The remote probe is never expanded on the orchestrator (Phase 5 tip driver)
-        run: cd coordinator && python3 test_tip_driver.py
-      - name: Tip driver POSITIVE CONTROL (body expanded locally — must FAIL)
-        run: |
-          cd coordinator
-          python3 test_tip_driver.py --control
-      - name: A card that cannot prove is never given a chunk (Phase 5 tip lifecycle)
-        run: cd coordinator && python3 test_tip_lifecycle.py
-      - name: Tip lifecycle POSITIVE CONTROL (METHOD_ID gate removed — must FAIL)
-        run: |
-          cd coordinator
-          python3 test_tip_lifecycle.py --control
-      - name: A stale receipt cannot poison a run (Phase 5 tip run)
-        run: cd coordinator && python3 test_tip_run.py
-      - name: Tip run POSITIVE CONTROL (phase-0 gate removed — must FAIL)
-        run: |
-          cd coordinator
-          python3 test_tip_run.py --control
-      - name: An unconfirmed push is not a staged receipt (Phase 5 fleet runner)
-        run: cd coordinator && python3 test_tip_runner.py
-      - name: Fleet runner POSITIVE CONTROL (far-side check removed — must FAIL)
-        run: |
-          cd coordinator
-          python3 test_tip_runner.py --control
       - name: A backup that cannot be verified fails loudly (hazync#461)
         run: cd coordinator && ./test_backup_verifiable.sh
       - name: Backup POSITIVE CONTROL (sha256sum sabotaged — the backup must REFUSE)
@@ -1213,18 +839,6 @@ jobs:
         run: |
           cd coordinator
           python3 test_shell_posture.py --control
-      - name: The worker attach loop is ended, by a caller that exists (hazync#463)
-        run: cd coordinator && python3 test_attach_lifecycle.py
-      - name: Attach lifecycle POSITIVE CONTROL (stop guard and caller removed — must FAIL)
-        run: |
-          cd coordinator
-          python3 test_attach_lifecycle.py --control
-      - name: A card cannot vanish from the dashboard (Phase 5 dashboard feed)
-        run: cd coordinator && python3 test_tip_dashboard.py
-      - name: Dashboard feed POSITIVE CONTROL (GPU escaping removed — must FAIL)
-        run: |
-          cd coordinator
-          python3 test_tip_dashboard.py --control
       - name: A session never re-proves or kills what is not its own (Phase 5 session)
         run: cd coordinator && python3 test_tip_session.py
       - name: Session POSITIVE CONTROL (fleet-ownership gate removed — must FAIL)
@@ -1384,19 +998,6 @@ jobs:
         run: |
           cd coordinator
           python3 test_regen_queue.py --control
-      - name: Tip controller — fleet scaling from the prover's own progress (test_tip_controller.py)
-        # The tip target is every block proven inside 10 minutes and published at tip-1, so the fleet is
-        # sized DURING the proof and the decision function IS the feature: nothing else decides whether a
-        # card is rented or dropped. Two guards protect against acting on a number that is not there.
-        # seg-serve reports "joins 25/2352" through the whole assembly phase with no elapsed and no ETA,
-        # and the join tree does not divide across workers at all (main.rs:5381) — so cards added there
-        # cannot help and still cost money. And slow_tail compares each card against the fleet's own
-        # median on THIS block, which with one card would cull the only card proving.
-        run: cd coordinator && python3 test_tip_controller.py
-      - name: Tip controller POSITIVE CONTROL (both guards disabled — must FAIL)
-        run: |
-          cd coordinator
-          python3 test_tip_controller.py --control
       - name: A distributed (mode-6) prove beats its claim (#361/#364)
         # seg-serve prints "91/2352 segments" and "joins 25/2352" — number FIRST, noun PLURAL — while a
         # single-card prove prints "segment 91/2352". _PROGRESS_RE knew only the latter, so st["n"] never
@@ -1409,20 +1010,6 @@ jobs:
         run: |
           cd coordinator
           python3 test_mode6_progress.py --control
-      - name: Distributed run — beat, teardown and the stall window (#367)
-        # `hazync run --distributed` cannot reuse _prove_watched/_run_with_seg_retry, and each reason is
-        # a way to lose a block: that wrapper takes gpu_lock ("one GPU job at a time, per box") while
-        # mode 6 SERVES and its workers prove; its stall watchdog arms only for prove-range/-bridge, so
-        # seg-serve would run with NO progress window at all; and the run owns a server plus N worker
-        # processes, which main() installs no handlers to clean up. Beat, watchdog and teardown are
-        # therefore hand-rolled, and this suite is what says they work. It caught the beat wired into
-        # the poll loop instead of a ticker — a fast fleet would have finished having beaten NOTHING,
-        # losing the block to CLAIM_GRACE exactly as #368 did on the single-card path.
-        run: cd coordinator && python3 test_distributed_run.py
-      - name: Distributed run POSITIVE CONTROL (teardown neutered — must FAIL)
-        run: |
-          cd coordinator
-          python3 test_distributed_run.py --control
       - name: A downloaded proof is named, with its own extension (#278)
         # `curl -O` names a file after the URL path, so /api/proof/1 landed as an extensionless "1".
         # Also pins the host<->worker filename contract: the worker does not pass HAZYNC_OUT, so it
@@ -1695,14 +1282,6 @@ jobs:
         run: |
           cd tools/live
           python3 test_collect_incremental.py --control
-      - name: Stopping the old streamers finishes before the new ones start
-        # ⛔ stop and start were both spawned with P_NOWAIT and neither awaited. Harmless only while
-        # the stop did not work; once #562 made it effective it began killing the generation start
-        # had just launched. Live 2026-09-28: feed dead 6 min, frame froze at $9.13 while 19 cards
-        # billed (#564). ⚠ A call-order assertion would have passed the whole time.
-        run: cd coordinator && python3 test_feed_restart_race.py
-      - name: Feed-restart POSITIVE CONTROL (fire-and-forget stop — must kill the new feed)
-        run: cd coordinator && python3 test_feed_restart_race.py --control
       - name: A streamer stop kills the writer, and a doubled second cannot inflate the money
         # ⛔ `kill $pid` hit the SUBSHELL; the `ssh` was its child, reparented, still appending.
         # #500 already called stop before every start — the calls did nothing. Measured 2026-09-28:
@@ -1731,37 +1310,6 @@ jobs:
         run: |
           cd tools/live
           python3 test_tip_vs_board.py --control
-      - name: Per-level join cost, and what HAZYNC_JOIN_LOCAL_MAX would save
-        # ⭐ Lever 2 proves the NARROW top levels on the aggregate instead of shipping each pair over
-        # the network. It is OFF by default, held "pending a fleet run" because it measured +0.4-1.6s
-        # — on 3 A40s whose join p50 rtt was 1596 ms. Real multi-DC join rtt p50 is 17.1 s, and the
-        # lever's whole value is the trip it removes, so that measurement could not show it (#252).
-        # ⛔ The control makes a join ALL compute: with no trip to remove the lever must save nothing,
-        # and a level of one pair must break exactly even.
-        run: cd coordinator && python3 join_levels.py --selftest
-      - name: Join-level POSITIVE CONTROL (a join that is all compute — the lever must save nothing)
-        run: cd coordinator && python3 join_levels.py --selftest --control
-      - name: The cost model reproduces the measured walls, and an INDEPENDENT ledger
-        # ⭐ cost(n) rises with every card: each one pays the whole serial floor, and past the
-        # crossover it pays for a segment phase that can no longer shrink. Card count is a latency
-        # lever, never an economy lever (#567).
-        # ⛔ The serial floor is prologue+assembly, NOT execution+assembly — execution OVERLAPS the
-        # segment phase and the aggregate's summary was adding the two. 969,018 needs 22 cards and
-        # 969,019 needs 38, not the 36 and 102 the double-counted floor implied.
-        # ⚠ Four arms: the phases must reproduce the SESSION WALL (a different clock), the OLD
-        # arithmetic must be reproducibly wrong by exactly the executor window, the derived prologue
-        # must be plausible, and the 22/38-card headlines are pinned. Plus an independent arm over
-        # docs/history/fleet-economics.jsonl, calibrated on none of its rows.
-        run: cd coordinator && python3 tip_cost.py --check
-      - name: Arming is one ssh per card, concurrent, and a failure is named
-        # 📏 Measured over 21 blocks of tip hour 4: arm 1828s (41%) against work 1503s (34%) — more
-        # time spent on ssh handshakes than on all proving and folding combined. It was 2 calls per
-        # worker in a serial loop, 74 cold handshakes to three continents, once PER BLOCK.
-        # ⛔ And a failed arm was SILENT: ssh.run returns None and both calls ignored it, so a card
-        # that never armed never attached and the aggregate sat at 0/N segments saying nothing.
-        run: cd coordinator && python3 test_arm_parallel.py
-      - name: Arming POSITIVE CONTROL (2 calls per card, serial — the old cost must reproduce)
-        run: cd coordinator && python3 test_arm_parallel.py --control
 
       - name: The two legs a tip bundle travels are timed separately (hazync#598)
         # 📏 stage was 629 s of tip hour 4 (14 %) and 49-164 s on a tip block before any GPU starts,
@@ -1775,34 +1323,6 @@ jobs:
       - name: Stage-legs POSITIVE CONTROL (one combined timing — the verdict must decline)
         run: cd coordinator && python3 test_stage_legs.py --control
 
-      - name: A bundle already on the aggregate is not pushed again, and identity is by HASH
-        # 📏 Staging cost 49-164 s on every tip block of tip hour 4 -- 14 % of the run -- BEFORE a
-        # single GPU started. Measured 2026-09-30 over a real 41.7 MB bundle: pull 4.2 s at
-        # 9.85 MB/s, push 37.3 s at 1.12 MB/s. The push is 8.8x, and it is the part on the clock.
-        # ⛔ The issue originally guessed the opposite ("~30 MB over a 0.4 MB/s uplink, twice"): the
-        # bundles are 41.7 MB and the link is ASYMMETRIC, so only the upload is slow.
-        # ⇒ stage_bundle is idempotent so the push can happen while the PREVIOUS block proves.
-        # ⛔ The control decides identity by SIZE at both ends and must let a same-sized corrupted
-        # bundle through -- the aggregate would then execute it. This project has that scar twice:
-        # a piped two-hop dropped 13 of 18 entries exiting 0, and an scp exiting 0 staged 21 of 22.
-        run: cd coordinator && python3 test_stage_ahead.py
-      - name: Stage-ahead POSITIVE CONTROL (identity by size — a corrupted bundle must slip through)
-        run: cd coordinator && python3 test_stage_ahead.py --control
-
-      - name: The bundle push is compressed, and receipt pushes are not (hazync#598)
-        # 📏 Measured 2026-09-30 pushing the same real 41.7 MB tip bundle to the same pod:
-        #     scp     37.3 s  at 1.12 MB/s
-        #     scp -C  15.2 s  at 2.75 MB/s effective   -> 2.5x, 22.1 s off EVERY tip block
-        # Nothing in this project has ever compressed a transfer; SSH_OPTS has no -C.
-        # ⛔ Not added globally: a bundle is JSON and compresses 2.5x, a receipt is a STARK proof and
-        # will not, so -C there is CPU on both ends for nothing while the fleet is mid-block. The
-        # control applies it everywhere and must give a receipt compression it cannot use.
-        # ⚠ This replaced stage-ahead as the fix: replayed against tip hour 4's own timings,
-        # stage-ahead would have fired 0 of 4 times, because the next block is not mined yet when the
-        # current one starts proving. Compression helps every block, in every regime.
-        run: cd coordinator && python3 test_push_compress.py
-      - name: Push-compression POSITIVE CONTROL (-C everywhere — receipts must get it too)
-        run: cd coordinator && python3 test_push_compress.py --control
       - name: The collector does not block on a third party, and its lock asks what the pid IS
         # ⛔ #591: chain_facts() is a 10s synchronous HTTP call and was called inline every tick, so
         # one unreachable request froze the ENTIRE snapshot — cards, blocks, spend. Observed with the
@@ -1827,26 +1347,6 @@ jobs:
         run: cd tools/live && python3 test_replay_as_of.py
       - name: Replay POSITIVE CONTROL (cutoff ignored — every frame must collapse to the end state)
         run: cd tools/live && python3 test_replay_as_of.py --control
-      - name: A tip bundle landing just before a board claim still wins
-        # 📏 Tip hour 4: 969,121's bundle appeared 08:55:29 and a board block was claimed 08:55:33 —
-        # four seconds later — costing 191s of tip latency. ⚠ Precedence is NOT weak in general
-        # (969,122 was taken in the same second the fleet freed up); the hole is the window between
-        # the caller reading the bridge and next_work claiming.
-        # ⛔ It cannot be reproduced by timing, so the test drives the selection path with a bridge
-        # that answers "nothing" then "here is a tip block" — the sequence the live failure took.
-        run: cd coordinator && python3 test_tip_precedence_race.py
-      - name: Tip-precedence POSITIVE CONTROL (no re-check — the board claim must win)
-        run: cd coordinator && python3 test_tip_precedence_race.py --control
-      - name: The harvest distinguishes an absent file from an unreachable pod
-        # ⛔ Tip hour 4's teardown reported "not fetched (a dying pod refuses connections)" for
-        # run.log/prove.log/facts.json on EVERY card. Those are chunk-mode artefacts; mode 6 never
-        # writes them, so nothing refused anything and no data was lost — but I believed the message
-        # and told the operator we had lost evidence. It also said 39 files where 77 were on disk.
-        # ⚠ The tell: the "missing" files were the LAST N of the list, identically, for every card.
-        # A dying-pod race is random; list order is not.
-        run: cd coordinator && python3 test_harvest_report.py
-      - name: Harvest POSITIVE CONTROL (fetch blind, blame a dying pod — the false alarm must return)
-        run: cd coordinator && python3 test_harvest_report.py --control
       - name: /api/state does not ship the 19.8 MB verified-range list
         # ⛔ The four README badges rendered "inaccessible" on the repository front page. /api/state
         # was 19,795,606 B / 33.3 s and finally 504 at the edge, of which vranges is 99.95%; the block

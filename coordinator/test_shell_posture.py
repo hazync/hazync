@@ -100,15 +100,8 @@ check(not hits, f"no script uses the `$(grep -c … || echo)` shape ({len(paths)
 if CONTROL:
     os.unlink(os.path.join(HERE, ".posture_control.sh"))
 
-# ── 3. the fleet scripts declare a posture ───────────────────────────────────────────────────────
-# ⚠ These are the scripts that drive rented cards: a silent mis-read costs money while it happens.
-# `-e` is deliberately NOT required — they report per card and must not abort on one bad pod.
-# See tools/milestone/README.md § Shell posture for why `-u` is still partial.
-milestone = sorted(p for p in shell_files() if "/tools/milestone/" in p.replace(os.sep, "/"))
-missing = [os.path.basename(p) for p in milestone
-           if "pipefail" not in open(p, encoding="utf8", errors="replace").read()]
-check(bool(milestone) and not missing,
-      f"every tools/milestone script sets pipefail ({len(milestone)} scripts; missing={missing})")
+# ── 3. (retired with CUTOVER C8) tools/milestone's fleet scripts, which drove RISC Zero cards and each set
+# pipefail, went with RISC Zero: the engine's tip runner is coordinator/tip_engine.py.
 
 EXPECTED_CONTROL_FAILURES = 1
 

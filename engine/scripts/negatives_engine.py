@@ -2,11 +2,16 @@
 """negatives_engine.py <product host> <hzengine> <keys> <metering keys> <block_962000.json> <out dir>: libzync CI's
 negative tests on block 962,000 (scripts/libzync/ci/negatives.py, the same edits) on the ENGINE (roadmap 1.5).
 
-Each case's block goes through `engine-export` (the exact guest inputs, with RISC Zero's journal for each). Chunk cases
-(HAZYNC_CHUNKS=1, the honest block's signature hints reused, as negatives.py): the engine's chunk journal must be
-byte-identical to RISC Zero's, AND RISC Zero's verdict (all_valid, from `exec-chunk`) the wanted one. Aggregate cases:
-the block's collect run (agg_collect.in, where RISC Zero refuses it) must be refused by the engine (metering image:
-env::verify accepts without proofs) with RISC Zero's own refusal line; the honest block's collect run is the control. The honest block first, valid at both levels.
+⛔ AGAINST A FIXED RECORD, NOT AGAINST ITSELF. Until CUTOVER C8 each case compared the engine with RISC Zero run live
+(the product host's `exec-chunk` and engine-export's chunk journals were RISC Zero's). Since C8 the host has no RISC
+Zero: both are the engine, so a live comparison would compare the engine with itself. The expectations are therefore
+RISC Zero's verdicts as RECORDED by the last run with both (engine/results/negatives_962000, 26.11.2026, RISC Zero
+host 90d8fef0, NEGATIVES_ENGINE_OK): each chunk case's all_valid (RECORDED below) and the aggregate refusal line
+(AGG_REFUSAL). Chunk cases (HAZYNC_CHUNKS=1, the honest block's signature hints reused, as negatives.py): the engine's
+chunk journal's all_valid word must be the recorded verdict (and hzengine's journal the host's engine-export journal,
+a determinism check, nothing more). Aggregate cases: the block's collect run (agg_collect.in) must be refused by the
+engine (metering image: env::verify accepts without proofs) with the recorded refusal line, and the export must fail;
+the honest block's collect run is the control. The honest block first, valid at both levels.
 Prints NEGATIVES_ENGINE_OK only if every case is as expected."""
 import json, os, re, struct, subprocess, sys
 H, E, K, KB, B, O = (os.path.abspath(a) for a in sys.argv[1:7])
@@ -43,6 +48,7 @@ def engine_exec(keys, inp, journal, self_id=False):
     g = open(log, errors="replace").read() if os.path.exists(log) else ""
     return r.returncode, re.sub(r"\x1b\[[0-9;]*m", "", r.stdout + r.stderr + "\n" + g)
 
+# RISC Zero's refusal of both aggregate cases, as recorded (engine/results/negatives_962000)
 AGG_REFUSAL = "aggregate: bv=false ph=true carry=true rt=true time=true smt=true"
 
 def refusal(text):
@@ -54,7 +60,9 @@ verdict(rc == 0, "base hints", f"rc {rc}")
 x, rc, _ = export(B, "base", f"{O}/base.lzb")
 erc, eo = engine_exec(K, f"{x}/chunk_00.in", f"{x}/chunk_00.j")
 same = erc == 0 and open(f"{x}/chunk_00.j", "rb").read() == open(f"{x}/chunk_00.r0journal", "rb").read()
-verdict(same, "base chunk (engine == RISC Zero)", f"rc {erc}")
+word1 = lambda j: int.from_bytes(j[4:8], "little") if len(j) >= 8 else None   # the chunk journal's all_valid
+bj = open(f"{x}/chunk_00.j", "rb").read() if erc == 0 else b""
+verdict(same and word1(bj) == 1, "base chunk valid (engine; hzengine journal == the export's)", f"rc {erc}, all_valid {word1(bj)}")
 arc, ao = engine_exec(KB, f"{x}/agg.in", f"{x}/agg.j", True)
 verdict(arc == 0 and "INVALID" not in ao, "base block valid (engine aggregate)", f"rc {arc}")
 # control for the aggregate cases: the honest block's collect stream is NOT refused by the engine
@@ -63,42 +71,48 @@ crc, co = engine_exec(KB, f"{x}/agg_collect.in", f"{x}/agg_collect.j", True)
 ok = os.path.exists(f"{x}/agg_collect.in") and refusal(co) is None and "guest exit(2)" in co
 verdict(ok, "base collect run finishes, not refused (engine)", f"rc {crc}: {'guest exit(2) = COLLECT_EXIT' if 'guest exit(2)' in co else (co.strip().splitlines() or [''])[-1][:120]}")
 
-def chunk(name, ti, inp, edit, want):
+# RISC Zero's all_valid for each chunk case, as recorded (engine/results/negatives_962000/negatives_engine.out)
+RECORDED = {"maturity_ok": 1, "maturity_immature": 0, "height_lock_met": 1, "height_lock_unmet": 0,
+            "value_more": 1, "value_below_outputs": 0}
+
+def chunk(name, ti, inp, edit):
+    want = RECORDED[name]
     b = json.loads(json.dumps(base)); edit(b["txs"][ti]["prevouts"][inp])
     f = f"{O}/neg_{name}.json"; json.dump(b, open(f, "w"))
-    rc, r0 = run([H, "exec-chunk", "0"], dict(env, HAZYNC_BLOCK=f, HAZYNC_LZ_HINTS=f"{O}/base.lzb"), f"{O}/{name}.r0.log")
-    m = re.search(r"all_valid=(\d)", r0); r0v = m.group(1) if m else f"none (rc {rc})"
     x, xrc, _ = export(f, name, f"{O}/base.lzb")
     erc, eo = engine_exec(K, f"{x}/chunk_00.in", f"{x}/chunk_00.j")
-    same = erc == 0 and os.path.exists(f"{x}/chunk_00.r0journal") and \
-        open(f"{x}/chunk_00.j", "rb").read() == open(f"{x}/chunk_00.r0journal", "rb").read()
-    verdict(same and r0v == want, name, f"RISC Zero all_valid={r0v} (want {want}); engine journal {'IDENTICAL' if same else 'DIFFERENT / failed (rc %d)' % erc}")
+    j = open(f"{x}/chunk_00.j", "rb").read() if erc == 0 and os.path.exists(f"{x}/chunk_00.j") else b""
+    same = bool(j) and os.path.exists(f"{x}/chunk_00.r0journal") and j == open(f"{x}/chunk_00.r0journal", "rb").read()
+    got = word1(j)
+    verdict(same and got == want, name, f"engine all_valid={got} (RISC Zero recorded {want}); hzengine journal "
+            f"{'== the export' if same else 'DIFFERENT / failed (rc %d)' % erc}")
     os.remove(f)
 
 setp = lambda **k: (lambda p: p.update(k))
 v = base["txs"][4]["prevouts"][0]["value"]
-chunk("maturity_ok", 4, 0, setp(coin_is_coinbase=1, coin_height=961000), "1")
-chunk("maturity_immature", 4, 0, setp(coin_is_coinbase=1, coin_height=961950), "0")
-chunk("height_lock_met", 304, 0, setp(coin_height=961999), "1")
-chunk("height_lock_unmet", 304, 0, setp(coin_height=962000), "0")
-chunk("value_more", 4, 0, setp(value=v + 1000), "1")
-chunk("value_below_outputs", 4, 0, setp(value=0), "0")
+chunk("maturity_ok", 4, 0, setp(coin_is_coinbase=1, coin_height=961000))
+chunk("maturity_immature", 4, 0, setp(coin_is_coinbase=1, coin_height=961950))
+chunk("height_lock_met", 304, 0, setp(coin_height=961999))
+chunk("height_lock_unmet", 304, 0, setp(coin_height=962000))
+chunk("value_more", 4, 0, setp(value=v + 1000))
+chunk("value_below_outputs", 4, 0, setp(value=0))
 
 def agg(name, edit, flag):
-    # The block's coin-log collect run (the aggregate without ECMH hints) is where RISC Zero refuses it, before any
-    # commit: the export writes that run's stream (agg_collect.in) first. The engine must refuse the same stream with
-    # the same line. The published image's aggregate logs only its summary, so the refusal is the block-validity bit
+    # The block's coin-log collect run (the aggregate without ECMH hints) is where RISC Zero refused it, before any
+    # commit (recorded: AGG_REFUSAL): the export writes that run's stream (agg_collect.in) first, then runs it on the
+    # engine (so the export must fail). The engine must refuse the stream with the recorded line. The published image's aggregate logs only its summary, so the refusal is the block-validity bit
     # alone, every other check passing; which rule (here `flag`) is the rig's to show against Core.
     b = json.loads(json.dumps(base)); edit(b); f = f"{O}/agg_{name}.json"; json.dump(b, open(f, "w"))
     run([H, "libzync-hints", f"{O}/{name}.lzb"], dict(env, HAZYNC_BLOCK=f), f"{O}/{name}.hints.log")
     x, xrc, xo = export(f, name, f"{O}/{name}.lzb")
-    r0 = refusal(xo)
+    xr = refusal(xo)
     if not os.path.exists(f"{x}/agg_collect.in"):
         verdict(False, name, "no collect stream exported"); os.remove(f); return
     arc, ao = engine_exec(KB, f"{x}/agg_collect.in", f"{x}/agg_collect.j", True)
     eng = refusal(ao)
-    ok = xrc != 0 and r0 == AGG_REFUSAL and arc != 0 and eng == AGG_REFUSAL
-    verdict(ok, name, f"({flag}) RISC Zero: {r0 or 'no refusal (rc %d)' % xrc} | engine rc {arc}: {eng or 'no refusal'}")
+    ok = xrc != 0 and arc != 0 and eng == AGG_REFUSAL
+    verdict(ok, name, f"({flag}) export rc {xrc} ({xr or 'no refusal line'}) | engine rc {arc}: {eng or 'no refusal'} "
+            f"(RISC Zero recorded: {AGG_REFUSAL})")
     os.remove(f)
 
 def rich(b):
