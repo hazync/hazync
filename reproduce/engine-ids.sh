@@ -31,6 +31,12 @@
 # sorted, owner 0, mode 0644, mtime 0, gzip -n), and DIR/ENGINE_KEYS has one record per image in
 # reproduce/engine-release.tsv's format, "<name> <network> <image id> <key pin>". DIR is then an ENGINE_KEYS_ROOT for
 # scripts/package-release.sh.
+# The METERING images (core-meter, core-regtest-meter, core-signet-meter: the core guest with the feature bench-noverify,
+# env::verify accepts a child without a proof; marked BENCH_NOVERIFY, never a reader's image) are built only when named:
+# CI's soundness jobs run the host's engine dev mode (HAZYNC_ENGINE_DEV=1) on them. They are not reproducibility records.
+# KEEP_KEYS=1 also writes each image's whole key directory to DIR/<image>/keys/ (for tests: hzengine execute --dir).
+# HZENGINE_BIN=<file>: build the keys and images with that hzengine instead of building one here (CI's hosts job passes
+# the release CPU build, reproduce/hzengine-release.sh); never for the reproducibility check, which builds its own.
 # DOCKER_CPUS (docker run --cpus) caps the container on a shared box.
 # A cargo cache volume (hazync-engine-cargo) keeps downloads between runs; HAZYNC_ENGINE_FRESH=1 starts from an empty one.
 set -euo pipefail
@@ -44,9 +50,14 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
     tar -x -f /in/src.tar -C $K
     commit=$COMMIT
     say "commit $commit (git archive); rustc $(rustc --version | cut -d' ' -f2), guest $(rustc +nightly-2026-02-28 --version | cut -d' ' -f2-4)"
-    cd $K/engine/host && cargo build --release --locked -q 2>&1 | grep -v '^warning' | tail -3 || true
-    E=$K/engine/host/target/release/hzengine; [ -x $E ] || { echo "hzengine did not build" >&2; exit 1; }
-    say "hzengine built"
+    if [ -f /in/hzengine ]; then
+        E=/root/hzengine-given; install -m 0755 /in/hzengine $E
+        say "hzengine given (HZENGINE_BIN): $(sha256sum $E | cut -c1-16)"
+    else
+        cd $K/engine/host && cargo build --release --locked -q 2>&1 | grep -v '^warning' | tail -3 || true
+        E=$K/engine/host/target/release/hzengine; [ -x $E ] || { echo "hzengine did not build" >&2; exit 1; }
+        say "hzengine built"
+    fi
     $K/engine/guest/base.sh /hz/base > /hz/base.log 2>&1 || { tail -5 /hz/base.log; exit 1; }
     HZ_GUEST_MEM_BITS=29 $E keygen --dir /hz/keys > /hz/keygen.log 2>&1 || { tail -5 /hz/keygen.log; exit 1; }
     say "keygen: $(grep -a '^keygen:' /hz/keygen.log); sdk.pk $(sha256sum /hz/keys/sdk.pk | cut -c1-16) agg.vk $(sha256sum /hz/keys/agg.vk | cut -c1-16) openvm.toml $(sha256sum /hz/keys/openvm.toml | cut -c1-16)"
@@ -55,12 +66,15 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
     ALL="core:/hz/asm/prover/methods/guest:core: core-signet:/hz/asm/prover/methods/guest:core:signet
          zeroconf:/root/engine/zg/zeroconf:zeroconf: hints:/root/engine/zg/hints:hints: utreexo:/root/engine/zg/utreexo:utreexo:
          utreexo-tip:/root/engine/zg/utreexo-tip:utreexo-tip: headers:/root/engine/hdr/guest29:headers:
-         handover-verifier:/root/engine/hv/w/guest:handover-verifier:"
+         handover-verifier:/root/engine/hv/w/guest:handover-verifier:
+         core-meter:/hz/asm/prover/methods/guest:core:bench-noverify
+         core-regtest-meter:/hz/asm/prover/methods/guest:core:regtest,bench-noverify
+         core-signet-meter:/hz/asm/prover/methods/guest:core:signet,bench-noverify"
     for spec in $ALL; do
         IFS=: read -r n g lock feats <<< "$spec"
         case " ${IMAGES:-core zeroconf} " in *" $n "*) ;; *) continue;; esac
         case $n in
-            core|core-signet) [ -d /hz/asm ] || { $K/engine/guest/assemble.sh /hz/asm > /hz/asm.log 2>&1 || { tail -5 /hz/asm.log; exit 1; }; } ;;
+            core|core-*) [ -d /hz/asm ] || { $K/engine/guest/assemble.sh /hz/asm > /hz/asm.log 2>&1 || { tail -5 /hz/asm.log; exit 1; }; } ;;
             headers) $K/engine/zapps/headers/assemble.sh "$g" > /hz/$n-asm.log 2>&1 || { tail -5 /hz/$n-asm.log; exit 1; } ;;
             handover-verifier) $K/engine/handover/assemble.sh "${g%/guest}" > /hz/$n-asm.log 2>&1 || { tail -5 /hz/$n-asm.log; exit 1; } ;;
             *) $K/engine/zapps/assemble_guest.sh "$n" "$g" > /hz/$n-asm.log 2>&1 || { tail -5 /hz/$n-asm.log; exit 1; } ;;
@@ -78,6 +92,8 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
         sha256sum $k/guest.vmexe | cut -d' ' -f1 > /out/$n/guest.vmexe.sha256
         # KEEP_VMEXE=1: the guest itself too (to execute it: hzengine execute --dir <a keys dir with it>)
         [ -z "${KEEP_VMEXE:-}" ] || cp $k/guest.vmexe /out/$n/guest.vmexe
+        # KEEP_KEYS=1: the whole key directory (a test's HAZYNC_ENGINE_KEYS)
+        [ -z "${KEEP_KEYS:-}" ] || cp -r $k /out/$n/keys
         printf '%s %s exe %s vm %s vmexe %s\n' "$n" "$id" "$exe" "$vm" "$(cat /out/$n/guest.vmexe.sha256)" | tee -a /out/ENGINE_IDS
         if [ -n "${EXPORT_KEYS:-}" ]; then
             $E key --dir $k --out $k/vk.bin > /hz/$n.key.log 2>&1 || { cat /hz/$n.key.log; exit 1; }
@@ -102,12 +118,13 @@ while [ $# -gt 0 ]; do case $1 in --out) OUT=$(realpath -m "$2"); shift 2;; --re
 COMMIT=$(git -C "$REPO" rev-parse --verify "$REV^{commit}")
 IN=$(mktemp -d); trap 'rm -rf "$IN"' EXIT
 git -C "$REPO" archive --format=tar "$COMMIT" > "$IN/src.tar"
+if [ -n "${HZENGINE_BIN:-}" ]; then install -m 0755 "$HZENGINE_BIN" "$IN/hzengine"; fi
 TAG=hazync-engine-repro:$(sha256sum "$REPO/reproduce/engine.Dockerfile" | cut -c1-16)
 docker image inspect "$TAG" > /dev/null 2>&1 || docker build -t "$TAG" -f "$REPO/reproduce/engine.Dockerfile" "$REPO/reproduce" >&2
 VOL=hazync-engine-cargo
 [ "${HAZYNC_ENGINE_FRESH:-0}" = 1 ] && { docker volume rm -f "$VOL" > /dev/null; }
 rm -rf "$OUT" && mkdir -p "$OUT"
-docker run --rm -e HAZYNC_ENGINE_IN_CONTAINER=1 -e KEEP_VMEXE="${KEEP_VMEXE:-}" -e EXPORT_KEYS="${EXPORT_KEYS:-}" -e COMMIT="$COMMIT" -e IMAGES="${IMAGES:-core zeroconf}" -e OUT_UID="$(id -u)" -e OUT_GID="$(id -g)" \
+docker run --rm -e HAZYNC_ENGINE_IN_CONTAINER=1 -e KEEP_VMEXE="${KEEP_VMEXE:-}" -e EXPORT_KEYS="${EXPORT_KEYS:-}" -e KEEP_KEYS="${KEEP_KEYS:-}" -e COMMIT="$COMMIT" -e IMAGES="${IMAGES:-core zeroconf}" -e OUT_UID="$(id -u)" -e OUT_GID="$(id -g)" \
     ${DOCKER_CPUS:+--cpus "$DOCKER_CPUS"} -v "$REPO":/src:ro -v "$IN":/in:ro -v "$OUT":/out -v "$VOL":/root/.cargo/registry \
     "$TAG" bash /src/reproduce/engine-ids.sh
 cat "$OUT/ENGINE_IDS"
