@@ -588,6 +588,9 @@ dependencies = [
  "openvm",
  "openvm-sha2",
  "openvm-verify-stark-guest",
+ "p3-baby-bear",
+ "p3-field",
+ "p3-symmetric",
  "serde",
 ]
 
