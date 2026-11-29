@@ -87,13 +87,13 @@ t "the old run is gone, the new one is in" "base_0_975278.hze key.bin run_975279
 t "runs.json tip" 975315 "$(python3 -c "import json;print(json.load(open('$W/www/runs.json'))['tip'])")"
 [ "$MODE" = --fixtures ] || save run_975279_975315.hze "$(python3 -I "$REPO/engine/zapps/headers/hdrtool.py" stream-after "$DATA/proof.hze" <(awk '$1 > 975278' "$FAKE_HEADERS") "$W/s315.bin" >/dev/null && insha "$W/s315.bin")"
 
-# the node's tip moves while the run is proved: the run is BEHIND, so it is not published (exit 0, the next run proves
+# the node's tip moves while the run is proved: the run is BEHIND and is still published, said so (exit 0, the next run proves
 # to the new tip; 29.11.2026: the claim carries the node's tip height, read again when the run is verified)
 before=$(sha256sum "$W/www/runs.json")
 FAKE_TIP=975300 FAKE_TIP_MOVES=$W/moves:975315 "$F" > "$W/5.log" 2>&1
 t "a tip that moved during the run: exit 0" 0 $?
-t "  and says so" 1 "$(grep -c 'moved from 975300 to 975315 while the run was proved: not published' "$W/5.log")"
-t "  and leaves the published folder alone" "$before" "$(sha256sum "$W/www/runs.json")"
+t "  and says so" 1 "$(grep -c 'moved from 975300 to 975315 while the run was proved: published to 975300 (BEHIND 15)' "$W/5.log")"
+t "  and publishes the run to 975300 (an exact proof of the node's chain, BEHIND 15)" 1 "$([ "$before" != "$(sha256sum "$W/www/runs.json")" ] && grep -q 975300 "$W/www/runs.json" && echo 1)"
 
 before=$(sha256sum "$W/www/runs.json")
 FAKE_TIP=975315 FAKE_HASH_AT=$B:00000000000000000000000000000000000000000000000000000000000000ee "$F" > "$W/4.log" 2>&1

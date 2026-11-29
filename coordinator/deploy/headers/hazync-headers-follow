@@ -14,8 +14,10 @@
 # writes the HZE1 file. Nothing is published unless `zapp-headers`, under the PINNED key (HDR_VK + HDR_VK_PIN, the
 # image's record) and with the node's own hash at the tip AND its tip height (`--expect T:hash@<getblockcount>`: a bare
 # `T:hash` names a block but not the node's tip height, so it is TIP UNCHECKED since 29.11.2026), says
-# SWIFTSYNC_VERIFY_CURRENT (a reader before 28.11.2026: SWIFTSYNC_VERIFY_OK). A tip that moved while the run was proved
-# is not published (the run is BEHIND); the next run proves to the new tip. The key file is published beside the proofs; a reader pins it from the image's record, never
+# SWIFTSYNC_VERIFY_CURRENT, or BEHIND n when the node's tip moved while the run was proved (a reader before 28.11.2026:
+# SWIFTSYNC_VERIFY_OK). A BEHIND run is still an exact proof of the node's chain to T and is published (readers state its
+# freshness themselves; skipping it would publish nothing while each run takes longer than a block); the next run
+# proves to the new tip. The key file is published beside the proofs; a reader pins it from the image's record, never
 # from this folder.
 set -euo pipefail
 
@@ -75,8 +77,6 @@ verify_as () {
   [[ "|$want|" == *"|$tok|"* ]] || { echo "$out" | tail -3; return 1; }
   echo "$out" | grep -qE "^SWIFTSYNC_VERIFY_$tok: header chain from genesis to $h $x " || { echo "$out" | tail -3; return 1; }
 }
-# verify_ok <height> <hash> <proof>... : the proofs reach the node's CURRENT tip (what is published)
-verify_ok () { verify_as CURRENT "$@"; }
 
 if [ "${1:-}" = "--set-base" ]; then
   R=${2:?proof}; H=${3:?height}; X=${4:?hash}
@@ -132,10 +132,10 @@ $HDRTOOL stream-after "$D/base.hze" "$HDRS" "$W.bin" > "$D/work/prove.log" 2>&1 
 "$HZENGINE" prove --dir "$HDR_KEYS" --input "$W.bin" --out "$W" >> "$D/work/prove.log" 2>&1 || { tail -5 "$D/work/prove.log"; die "prove failed"; }
 "$HZENGINE" pack --dir "$HDR_KEYS" --proof "$W" --out "$D/work/$RUN" >> "$D/work/prove.log" 2>&1 || { tail -5 "$D/work/prove.log"; die "pack failed"; }
 SECS=$(( $(date +%s) - S ))
-# only a run to the node's CURRENT tip is published: a tip that moved while it was proved makes it BEHIND
+# CURRENT, or BEHIND when the node's tip moved while the run was proved: block T on the node's chain either way
 NT=$(node_tip) || die "the node did not answer getblockcount"
-if [ "$NT" != "$T" ]; then log "the node's tip moved from $T to $NT while the run was proved: not published (the next run proves to $NT)"; exit 0; fi
-verify_ok "$T" "$TX" "$D/base.hze" "$D/work/$RUN" || die "the new run does not verify to the node's tip $T $TX"
+verify_as 'CURRENT|BEHIND' "$T" "$TX" "$D/base.hze" "$D/work/$RUN" || die "the new run does not verify to the node's block $T $TX"
+[ "$NT" = "$T" ] || log "the node's tip moved from $T to $NT while the run was proved: published to $T (BEHIND $((NT - T))); the next run proves to $NT"
 log "proved and verified $((B + 1))..$T in $SECS s"
 
 # The published folder: base + run + the key file + runs.json (written last; the page reads it first).
