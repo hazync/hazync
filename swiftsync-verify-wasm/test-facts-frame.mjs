@@ -4,7 +4,14 @@
 // (27.11.2026): the engine chain's proof of mainnet 1..200 (../swiftsync-verify/tests/data/engine200) and its block-9 balance
 // trie fact. Exit 1 on any wrong answer.
 import fs from 'node:fs';
-import { loadVerifier } from './swiftsync-verify.js';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+// The glue ships as .js and is an ES module (a browser loads it with type="module"). Node before 22 reads a .js with no
+// package.json as CommonJS, so load a .mjs copy: the same bytes, read as what they are, on every Node.
+const glueCopy = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ssv-glue-')), 'swiftsync-verify.mjs');
+fs.copyFileSync(new URL('./swiftsync-verify.js', import.meta.url), glueCopy);
+const { loadVerifier } = await import(pathToFileURL(glueCopy).href);
 const v = await loadVerifier(fs.readFileSync(new URL('./target/wasm32-unknown-unknown/release/swiftsync_verify_wasm.wasm', import.meta.url)));
 const D = (f) => fs.readFileSync(new URL(`../swiftsync-verify/tests/data/engine200/${f}`, import.meta.url));
 const rcpt = D('proof.hze');
