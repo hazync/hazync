@@ -4,7 +4,8 @@
 #   - `-o FILE` compiles run with --frandom-seed=FILE and a keep directory; queries (--version, -E to stdout) pass as is;
 #   - --output-file, -o=FILE, -oFILE, -odir, --options-file / -optf, a trailing -o, two -o, and a compile with no -o
 #     are refused (exit 2) and never reach nvcc.
-# --control cuts the refusals out (refuse() returns): the refused cases then reach nvcc unseeded, and this must FAIL.
+# --control cuts the refusals out (refuse() returns): the refused cases then reach nvcc unseeded and must fail; it
+# exits 0 when they all do (CONTROL OK), 1 when the test would prove nothing.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -58,5 +59,10 @@ refused -c a.cu -o
 refused -c a.cu -o /out/a.o -o /out/b.o
 refused -c a.cu
 refused a.cu
+if [ "${1:-}" = --control ]; then
+    # every refused case must now fail (12 of them)
+    if [ "$fail" -ge 12 ]; then echo "CONTROL OK: $fail cases fail without the refusals, as they must"; exit 0; fi
+    echo "CONTROL BROKEN: only $fail failed -- this test proves nothing"; exit 1
+fi
 if [ "$fail" = 0 ]; then echo "HZENGINE_NVCC_OK"; exit 0; fi
 echo "HZENGINE_NVCC_FAILED $fail"; exit 1

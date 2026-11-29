@@ -1105,6 +1105,10 @@ jobs:
         run: ./scripts/test-release-ci-gate.sh
       - name: CI gate POSITIVE CONTROL (reduced to one green job — must FAIL)
         run: ./scripts/test-release-ci-gate.sh --control
+      - name: The release hzengine's nvcc seeds every compile and refuses what it cannot seed (review round 5)
+        run: ./scripts/test-hzengine-nvcc.sh
+      - name: nvcc wrapper POSITIVE CONTROL (refusals cut out — must FAIL)
+        run: ./scripts/test-hzengine-nvcc.sh --control
       - name: release.sh will not publish a CUDA host that has not proved real blocks on real GPUs (v0.26.1, v0.27.0)
         # Both published a Linux CUDA host that segfaulted on its first GPU step; every check on the GPU-less release
         # box read bytes. Step 4b requires the real-GPU gate's markers for exactly the staged files.

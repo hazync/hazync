@@ -1,0 +1,24 @@
+# The release hzengine (the OpenVM prover, engine/host) this tree builds: "<asset> <sha256>", one line per asset, as
+# reproduce/hzengine-release.sh writes them to its SHA256SUMS. CI's hzengine-reproducible job requires the CPU line of
+# the CPU build that libzync-hosts makes from scratch (VARIANTS=cpu); scripts/package-release.sh requires both lines
+# of the build it makes or takes (HZENGINE_DIR). Review round 5 (29.11.2026).
+# NOT a publication (the release's SHA256SUMS.txt is). The bytes move with ANY change to what the build reads: engine/host
+# and every crate it reaches by path, engine/host/Cargo.lock and reproduce/engine-locks/hzengine-release.Cargo.lock,
+# engine/ci/*.patch, the OpenVM pins (engine/scripts/openvm_src.sh), reproduce/hzengine.Dockerfile / hzengine-nvcc.sh /
+# hzengine-release.sh (Rust, CUDA, the arch list), and the CUDA line with the CUDA sources. The commit that makes such a
+# change updates these lines from hzengine-release.sh's SHA256SUMS (both variants), measured on two machines before it
+# is recorded; CI's job prints the CPU hash it built.
+# Measured 29.11.2026 on hazync-coord (DOCKER_CPUS=4, CARGO_BUILD_JOBS=4, an empty target) at commit 118cf728
+# (release-harden; engine/host as at 12ba96af, the hzengine-nvcc.sh that refuses unseedable compiles). HZENGINE_BUILD:
+#   image reproduce/hzengine.Dockerfile + hzengine-nvcc.sh f742970473b22192dcc00606cd762747eacb21d029285ea08d378b1f1ed4c3ca
+#   rustc 1.97.1 (8bab26f4f 2026-07-14), nvcc V12.9.86, cuda_arch 61,70,75,80,86,89,90,120 nvcc_threads 4
+#   openvm v2.1.0 05f3b73e7294fbb6d38155abafc98f1fe2bcfb73, stark-backend v2.1.0 a6b4761ad9a098f3a166740d22ad60b96400cd65
+#   patch openvm-msvc.patch e2db865f00b1a28176d098beeae5548e59cd2185e89ccb288e314eff6dca648a
+#   patch stark-backend-msvc.patch 27b0201bf414c7637fd3129b49409308b58fc39ca5f0bde625e0827cf84b9c0a
+#   patch stark-backend-pascal.patch e09c0240f9d0f467399c85d9e5f516ee97f660537d338f49b7ab7d5771e98109
+#   lock 97f895f86cefd1af3045c648572a0c258792ffad9bfe2aa3da983a4aa3e32632
+# CPU 254,086,072 B, CUDA 290,681,480 B; both GLIBC_2.34 at most. A second build on the same box, of 12ba96af (the old
+# wrapper, which passed unseedable compiles through), gave both binaries byte-identical (cmp): the refusing wrapper
+# refused nothing the real build runs. Not yet measured on a second machine (CI's hzengine-reproducible is the first).
+hazync-engine-x86_64-linux-gnu 64b44774b91a6e9553e8b86a4621aaeecb3942ff0353518ff1f4c97359577de6
+hazync-engine-x86_64-linux-gnu-cuda 336aa83e0f82470e80c360c733ff8e8f0d9251aa2cd6f659b0102732f54f98e5
