@@ -13,12 +13,14 @@ extern "C" {
 
 /* The verdicts (engine/VERIFIER.md "Verdicts", 28.11.2026; the CLI's exit codes, as swiftsync_verify.h's). There is no
  * ZAPP_LIVENESS_OK any more: a valid chain says what `expect`, your tip source, said about its tip. */
-#define ZAPP_LIVENESS_CURRENT           0  /* every claim holds, and the proof's tip is the current tip expect names */
+#define ZAPP_LIVENESS_CURRENT           0  /* every claim holds, and the proof's tip is the tip expect names ("h:hash@h"):
+                                              the ONLY code under which the claims are current */
 #define ZAPP_LIVENESS_FAIL              1
 #define ZAPP_LIVENESS_DEMO              2  /* the claims hold, but from an anchor or below the minimum work */
 #define ZAPP_LIVENESS_BEHIND            3  /* the claims hold, the tip is in expect's chain below its tip: an "unspent" is
                                               as of the proof's tip, a spend since is not covered */
-#define ZAPP_LIVENESS_TIP_UNCHECKED     4  /* the claims hold, but no expect placed the tip */
+#define ZAPP_LIVENESS_TIP_UNCHECKED     4  /* the claims held at the proof's height, but no expect placed the tip at
+                                              yours (none, or a bare "h:hash": a block, not your tip height) */
 #define ZAPP_LIVENESS_NOT_ON_YOUR_CHAIN 5  /* valid blocks, the tip not in expect's chain: do not rely on the claims */
 
 /* Verify a core receipt (or .sspf bundle) as swiftsync_verify does, then each liveness proof against it.
@@ -33,9 +35,10 @@ extern "C" {
  *   amount, script, creation height and coinbase flag must be the proof's. Give created=: an outpoint created again over
  *   its own spent coin has two coins, and without it a true answer about the other one passes. Lower-case hex, decimal
  *   numbers without sign or leading zeros. expect: NUL-terminated, your tip from a source YOU trust, or NULL (then
- *   TIP_UNCHECKED); never inside facts_json (refused there). "<height>:<hash>" your current tip, "<height>:<hash>@<tip
- *   height>" your block at the proof's height and your tip's height, "@<tip height>" your chain ends below the proof's tip
- *   (swiftsync_verify.h's grammar).
+ *   TIP_UNCHECKED); never inside facts_json (refused there). "<height>:<hash>@<tip height>" your block at the proof's
+ *   height and your tip's height (CURRENT, BEHIND or NOT_ON_YOUR_CHAIN), "@<tip height>" your chain ends below the
+ *   proof's tip, a bare "<height>:<hash>" a block of your chain but not your tip height (at most TIP_UNCHECKED, never
+ *   CURRENT) (swiftsync_verify.h's grammar). The claims are current only under CURRENT (0).
  * Returns a ZAPP_LIVENESS_* verdict (reason in msg). */
 int zapp_liveness_verify(const uint8_t* receipt, size_t receipt_len, uint8_t network, uint64_t now, const char* image_hex,
                          const uint8_t* vk, size_t vk_len, const uint8_t* vk_pin, const char* anchor_json, const char* facts_json, const char* expect, char* msg, size_t msg_len);

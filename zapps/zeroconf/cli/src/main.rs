@@ -4,7 +4,7 @@
 //! ```text
 //!   zapp-zeroconf <proof.hze> --vk <key file> --vk-sha256 <hex> --image <hex> --core-image <hex> --txid <txid>
 //!                 [--wtxid <wtxid>] [--network mainnet|signet] [--anchor state.json] [--now <unix seconds>]
-//!                 [--expect <tip height>:<hash>] [--mempool | --mempool-url <base>] [--bitcoin-cli "<cmd>"] [--json]
+//!                 [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>] [--bitcoin-cli "<cmd>"] [--json]
 //! ```
 //! Checks that the proof says YOUR transaction (`--txid`, as explorers print it; `--wtxid` also fixes the witness of
 //! the bytes you hold) is CONSENSUS-valid for the block after the proven tip, with every coin it spends unspent there
@@ -19,7 +19,7 @@
 //! current tip: T is valid for your next block), 3 `ZAPP_ZEROCONF_BEHIND` (the proven tip is in your chain, n blocks
 //! below its tip: T was valid for the block after it, and a spend in the n blocks since is not covered, so T may
 //! already conflict with a confirmed transaction: not an answer for your next block), 4 `ZAPP_ZEROCONF_TIP_UNCHECKED`
-//! (no source placed the tip), 5 `ZAPP_ZEROCONF_NOT_ON_YOUR_CHAIN` (the proven tip is not in your chain), 2
+//! (no source placed the tip: none, or a bare --expect h:hash naming a block but not your tip height), 5 `ZAPP_ZEROCONF_NOT_ON_YOUR_CHAIN` (the proven tip is not in your chain), 2
 //! `ZAPP_ZEROCONF_DEMO` (a given anchor, below the minimum work or the checkpoint), 1 `ZAPP_ZEROCONF_FAIL`.
 //! ⚠ Valid now, not final: a conflicting transaction can still confirm first.
 use std::process::exit;
@@ -117,7 +117,7 @@ fn main() {
             let why = match v {
                 Verdict::Current => String::new(),
                 Verdict::Behind(n) => format!(" -- but your chain is {n} block(s) past that tip: T was valid for block {}, and the {n} block(s) since are NOT covered (one may already spend its coins, so T may conflict with a confirmed transaction): ask for a proof at your current tip", z.tip_height + 1),
-                Verdict::TipUnchecked => " -- but the tip was compared with no source: whether it is your chain's current tip, or on it at all, is not known (--expect <height>:<hash>, --mempool or --bitcoin-cli)".to_string(),
+                Verdict::TipUnchecked => format!(" -- but {}: whether it is your chain's current tip is not known ({})", swiftsync_verify::TIP_UNPLACED, swiftsync_verify::TIP_HOW),
                 Verdict::NotOnYourChain => " -- but that tip is NOT in your chain (a fork, privately mined blocks, or your source is still syncing): the coins' state there says nothing about yours".to_string(),
                 _ => " -- but the core chain is not shown to be the network's (a given anchor, below minimum work or the checkpoint)".to_string(),
             };

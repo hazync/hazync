@@ -160,11 +160,12 @@ wrap, so no trusted setup: nodes verify with our library, CLI, WASM or C ABI). S
   from the block files (`fetch_block_rpc.py`), checks its block forest against the core state, writes the file and the
   undo file, runs the same derivation natively, and writes the guest's input stream; `hzengine prove` proves it with the
   core's proof as the child (engine/results/zapp_hints). The guest's statement must equal the native one.
-- CLI: `zapp-hints --image <hex> --vk <key file> --vk-sha256 <the key file's pin> --core-image <hex> [--network mainnet|signet] [--format bip|crate] [--expect <H>:<hash> | --mempool | --bitcoin-cli "<cmd>"] [--expect-tip <T>:<hash>[@<tip height>]] [--undo <file>] <proof.hze> <file>`.
+- CLI: `zapp-hints --image <hex> --vk <key file> --vk-sha256 <the key file's pin> --core-image <hex> [--network mainnet|signet] [--format bip|crate] [--expect <H>:<hash>[@<tip height>] | --mempool | --bitcoin-cli "<cmd>"] [--expect-tip <T>:<hash>@<tip height>] [--undo <file>] <proof.hze> <file>`.
   The verdict (engine/VERIFIER.md "Verdicts", 28.11.2026) says where the proof sits in your chain: `--expect` is block H
   from your node's header chain (placement), `--expect-tip` your tip source for the core tip T in the shared grammar
-  (`T:hash` your current tip, `T:hash@<tip height>` your block T and your tip's height, `@<tip height>` a chain ending
-  below T; with T = H and no `--expect-tip`, `--expect` is the tip claim too); `--mempool` / `--bitcoin-cli` are asked
+  (`T:hash@<tip height>` your block T and your tip's height, `@<tip height>` a chain ending below T, a bare `T:hash`
+  your block T with no tip height: at most TIP UNCHECKED, 29.11.2026; with T = H and no `--expect-tip`, `--expect` is
+  the tip claim too: `H:hash@<tip height>` for CURRENT or BEHIND, a bare `H:hash` places block H only); `--mempool` / `--bitcoin-cli` are asked
   for block H and for block T and their tip height. Exit 0 CURRENT (the core tip is your current tip, block H yours),
   3 BEHIND n (the core proof is n blocks behind your tip: the file for block H stands while block H stays in your
   chain), 4 TIP UNCHECKED (block H or the core tip not compared with your chain), 5 NOT ON YOUR CHAIN (block H or the

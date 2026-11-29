@@ -2,7 +2,7 @@
 //! (docs/libzync/ZYNCAPPS.md §9) on the core verifier's library. The checker, and as subcommands the producer (until
 //! 15.11.2026 the separate `zync-statement`):
 //!
-//!   zapp-statement [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--expect <height>:<hash>] [--mempool | --mempool-url <base>]
+//!   zapp-statement [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>]
 //!                  [--bitcoin-cli "<command>"] [--purpose <text> --nonce <text>] [--max-age <blocks>] [--now <unix seconds>]
 //!                  <proof.hze> <statement.json>
 //!
@@ -22,9 +22,11 @@
 //!
 //! The verdict (engine/VERIFIER.md "Verdicts"): exit 0 `ZAPP_STATEMENT_CURRENT` (block H is your source's current tip),
 //! 3 `ZAPP_STATEMENT_BEHIND` (H is in your source's chain, n blocks below its tip: the balances are as of H, n blocks
-//! ago), 4 `ZAPP_STATEMENT_TIP_UNCHECKED` (no source placed H), 5 `ZAPP_STATEMENT_NOT_ON_YOUR_CHAIN`, 2
+//! ago), 4 `ZAPP_STATEMENT_TIP_UNCHECKED` (no source placed H at your tip: none, or a bare `--expect H:hash`, which
+//! names a block of your chain but not your tip height), 5 `ZAPP_STATEMENT_NOT_ON_YOUR_CHAIN`, 2
 //! `ZAPP_STATEMENT_DEMO` (everything holds, but the chain's work is below Core's minimum or no --purpose / --nonce was
-//! given), 1 `ZAPP_STATEMENT_FAIL`.
+//! given), 1 `ZAPP_STATEMENT_FAIL`. The statement's line is `[ok]` only under CURRENT; under any other verdict it is
+//! `[NOT CURRENT: holds at block H]` (engine/VERIFIER.md "Facts under a verdict").
 //!
 //! The producer: makes a balance statement for the checker.
 //!
@@ -277,6 +279,8 @@ fn check(a: Vec<String>) {
     rep.checks.splice(0..0, sources);
     let mut challenged = false;
     let mut age_line: Option<String> = None;
+    // the statement's own line among the checks: its marker follows the verdict (29.11.2026)
+    let mut stmt_line: Option<usize> = None;
     if let Some(cs) = rep.state.clone().filter(|_| rep.verdict != Verdict::Fail) {
         if let Some(m) = max_age {
             match zapp_common::tip_height(&id, image.network).and_then(|(t, lines)| {
@@ -289,19 +293,21 @@ fn check(a: Vec<String>) {
         }
         let ch = Challenge { purpose: purpose.as_deref(), nonce: nonce.as_deref() };
         match check_statement(&cs, rep.undo_from, &st, &ch) {
-            Ok(c) => { challenged = c.challenged; rep.checks.push((true, c.line)); }
+            Ok(c) => { challenged = c.challenged; stmt_line = Some(rep.checks.len()); rep.checks.push((true, c.line)); }
             Err(e) => { rep.checks.push((false, format!("statement: {e}"))); failed = true }
         }
     } else {
         rep.checks.push((false, "statement NOT checked: the core check failed (the receipt, or its tip against your source)".into()));
         failed = true;
     }
-    for (ok, what) in &rep.checks {
-        println!("  [{}] {}", if *ok { "ok" } else { "FAIL" }, statement::printable(what));
-    }
     // the verdict (engine/VERIFIER.md "Verdicts"): a statement not compared with your challenge is DEMO, as low work is
     let (v, why) = statement::statement_verdict(failed, core_demo, challenged, &tip);
     let h = st.height;
+    for (i, (ok, what)) in rep.checks.iter().enumerate() {
+        let mark = if stmt_line == Some(i) { swiftsync_verify::FactStanding::of(*ok, v, h).mark() }
+            else if *ok { "ok".to_string() } else { "FAIL".to_string() };
+        println!("  [{mark}] {}", statement::printable(what));
+    }
     let age = match &age_line {
         Some(l) => format!("; {}", statement::printable(l)),
         None => "; its age is NOT checked (give --max-age)".to_string(),
@@ -310,7 +316,7 @@ fn check(a: Vec<String>) {
         Verdict::Fail => println!("ZAPP_STATEMENT_FAIL: {} check(s) failed", rep.checks.iter().filter(|c| !c.0).count()),
         Verdict::Current => println!("ZAPP_STATEMENT_CURRENT: the statement holds at block {h}, your source's current tip{age}"),
         Verdict::Behind(n) => println!("ZAPP_STATEMENT_BEHIND: {n} block(s): the statement holds at block {h}, {n} block(s) below your source's tip: the balances are as of block {h}, and the coins may have moved in the {n} block(s) since{age}"),
-        Verdict::TipUnchecked => println!("ZAPP_STATEMENT_TIP_UNCHECKED: the statement holds at block {h}, but the tip was compared with no source you trust (--expect, --mempool, --bitcoin-cli): whether block {h} is on your chain is not known{age}"),
+        Verdict::TipUnchecked => println!("ZAPP_STATEMENT_TIP_UNCHECKED: the statement holds at block {h}, but {}: whether block {h} is your current tip is not known ({}){age}", swiftsync_verify::TIP_UNPLACED, swiftsync_verify::TIP_HOW),
         Verdict::NotOnYourChain => println!("ZAPP_STATEMENT_NOT_ON_YOUR_CHAIN: the statement holds on valid blocks to {h}, but block {h} is NOT in your source's chain: the balances are not your chain's"),
         Verdict::Demo => println!("ZAPP_STATEMENT_DEMO: the statement holds, but {}{age}", statement::printable(&why.join("; "))),
     }

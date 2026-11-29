@@ -40,7 +40,9 @@ want() { # want <exit> <what> -- <args>
 want 2 "base: block 100 and the core tip named" -- verify $P $B --expect 100:$H100 --expect-tip 200:$H200
 want 1 "base: another block 100" -- verify $P $B --expect 100:$H150 --expect-tip 200:$H200
 want 1 "base: another core tip" -- verify $P $B --expect 100:$H100 --expect-tip 200:$H150
-want 1 "base: T = 200 given as block 100's hash" -- verify $P $B --expect 100:$H100 --expect-tip 100:$H100
+# a bare h:hash names a block of your chain, not your tip (29.11.2026): block 100 as the tip source cannot place T = 200
+want 2 "base: T = 200 given as block 100's hash (bare: cannot place T, DEMO)" -- verify $P $B --expect 100:$H100 --expect-tip 100:$H100
+want 2 "base: the core tip with its tip height (DEMO)" -- verify $P $B --expect 100:$H100 --expect-tip 200:$H200@200
 want 1 "another image id" -- verify $P --image $AB --vk $V/base100.vk --vk-sha256 "$(pin $V/base100.vk)" --core-image $CORE --expect 100:$H100
 want 1 "another core image" -- verify $P --image $BASE --vk $V/base100.vk --vk-sha256 "$(pin $V/base100.vk)" --core-image $AB --expect 100:$H100
 want 1 "the tip image's key for the base proof" -- verify $P --image $BASE --vk $V/step150.vk --vk-sha256 "$(pin $V/step150.vk)" --core-image $CORE --expect 100:$H100

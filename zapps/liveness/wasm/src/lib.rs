@@ -9,10 +9,13 @@
 //!
 //! Input frame (little-endian): `[u8 network: 0 mainnet, 1 signet; | 0x10 coin-log image, | 0x20 product image]`
 //! `[u64 now][u32 n][engine proof file or .sspf bundle][u32 n][anchor JSON, n = 0 for genesis][u32 n][image id hex]
-//! [u32 n][JSON {"liveness": [{"proof": hex, "ask": question}]}][u32 n][expect "<height>:<hash>", n = 0 for
-//! none][u32 n][the core image's verifying key file][u32 32][the key's pin: SHA-256 of that file]`. Each question must claim its answer (=unspent / =spent...): this returns whether the claims hold. `expect` is
-//! the caller's tip claim in engine/VERIFIER.md's grammar (`<h>:<hash>` your CURRENT tip, `<h>:<hash>@<tip height>`,
-//! `@<tip height>`) from a source the PAGE trusts, never the fact server (an "expect" key
+//! [u32 n][JSON {"liveness": [{"proof": hex, "ask": question}]}][u32 n][expect "<height>:<hash>@<tip height>", n = 0 for
+//! none][u32 n][the core image's verifying key file][u32 32][the key's pin: SHA-256 of that file]`. Each question must claim its answer (=unspent / =spent...): this returns whether the claims hold, each as
+//! {ok, what, holds_at, behind}: "ok" only when it holds AND the verdict is "current" (engine/VERIFIER.md "Facts under a
+//! verdict"). `expect` is
+//! the caller's tip claim in engine/VERIFIER.md's grammar (`<h>:<hash>@<tip height>` your block at the proof's height
+//! and your tip's height, `@<tip height>`; a bare `<h>:<hash>` names a block, not your tip: at most TIP UNCHECKED) from a
+//! source the PAGE trusts, never the fact server (an "expect" key
 //! inside the JSON is refused). Glue: zapp-liveness.js.
 
 use swiftsync_verify::{ChainState, Verdict};
@@ -91,22 +94,11 @@ pub extern "C" fn verify_liveness(ptr: *mut u8, len: usize) -> *const u8 {
     let (receipt, image, anchor, now, lives, expect) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
     let o = zapp_liveness::verify_liveness(receipt, image, anchor, now, &lives, Some(expect.as_str()).filter(|e| !e.is_empty()), true);
     let rep = &o.report;
-    // A fact is "ok" only on a chain placed in the caller's: CURRENT, or BEHIND (as of the proof's tip: an "unspent" may
-    // have been spent in the blocks since). Under TIP UNCHECKED, NOT ON YOUR CHAIN and DEMO it holds on a chain not shown
-    // to be the network's current one.
+    // A fact is "ok" ONLY when it holds and the verdict is CURRENT (29.11.2026): one that holds under BEHIND (an
+    // "unspent" as of the proof's tip may have been spent since), TIP UNCHECKED, NOT ON YOUR CHAIN or DEMO is "ok":
+    // false with "holds_at" (the proof's height) and "behind" (n, or null), so a page gating on "ok" never takes it.
     let h = rep.state.as_ref().map_or(0, |c| c.height);
-    let note = match rep.verdict {
-        Verdict::Current => None,
-        Verdict::Behind(n) => Some((true, format!("as of block {h}, {n} block(s) below your source's tip (an unspent coin may have been spent since): "))),
-        Verdict::TipUnchecked => Some((false, "holds on this chain, but its tip was compared with no source (pass expect): ".to_string())),
-        Verdict::NotOnYourChain => Some((false, "holds on this chain, but its tip is NOT in your source's chain: ".to_string())),
-        _ => Some((false, "holds on this chain, but the chain is not shown to be the network's: ".to_string())),
-    };
-    let facts: Vec<serde_json::Value> = o.facts.iter().map(|r| match (r, &note) {
-        (Ok(w), Some((ok, pre))) => serde_json::json!({"ok": ok, "what": format!("{pre}{w}")}),
-        (Ok(w), None) => serde_json::json!({"ok": true, "what": w}),
-        (Err(w), _) => serde_json::json!({"ok": false, "what": w}),
-    }).collect();
+    let facts = swiftsync_verify::FactStanding::json_all(&o.facts, rep.verdict, h);
     ret(serde_json::json!({
         "verdict": rep.verdict.json(),
         "behind": rep.verdict.behind(),

@@ -192,8 +192,8 @@ these failing is FAIL. Below minimum work or the checkpoint, or under the unpinn
 Otherwise the verdict (engine/VERIFIER.md "Verdicts", 28.11.2026; `zapp_utreexo::place_and_judge`) says where the proof
 sits in the node's chain: **block H from the node's own header chain** (`--expect`, or `--mempool` / `--bitcoin-cli`
 asked for block H) places the roots' block, and the node's tip source judges the core tip T (`--expect-tip` in the
-shared grammar: `T:hash` the current tip, `T:hash@<tip height>` block T and the tip's height, `@<tip height>` a chain
-ending below T; a tip that is given is judged also when T = H, and with T = H and no `--expect-tip`, `--expect` is the
+shared grammar: `T:hash@<tip height>` block T and the tip's height, `@<tip height>` a chain ending below T, a bare
+`T:hash` block T with no tip height (at most TIP UNCHECKED, 29.11.2026); a tip that is given is judged also when T = H, and with T = H and no `--expect-tip`, `--expect` is the
 tip claim; with `--mempool` / `--bitcoin-cli` block T and the source's tip height are asked, a given `--expect-tip`
 must name their block T, and the node's chainwork at T is compared with the proven one). CURRENT: T is the node's
 current tip and block H its block H; BEHIND n: T is in the node's chain n blocks below its tip (the roots for block H

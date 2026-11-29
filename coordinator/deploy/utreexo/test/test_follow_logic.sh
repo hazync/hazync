@@ -4,8 +4,8 @@
 # The stub zyncapp writes "STUB <H> <T> <steps> <hash> <core tip hash> <P>" as the step's stream (and the witness
 # source's state at H as <cache-out>.pending), the stub hzengine "proves" it into an HZE1 file whose journal is that
 # statement, the stub statement reader prints it as utreexo_stmt.py does; the stub checker accepts a proof only for its
-# own H and hash and, when T > H, only with --expect-tip <its own T> (so a republish must name the PROOF's core tip,
-# review L1), and only under the pinned tip / base key it is given.
+# own H and hash and, when T > H, only with --expect-tip <its own T>:<hash>@<the node's tip height> (so a republish must
+# name the PROOF's core tip, review L1, and the node's tip height, 29.11.2026), and only under the pinned tip / base key it is given.
 # Cases: M1 (an RPC failure or a node below the proven height is an error, never a reorg; nothing is moved), M2 (a
 # fall-back moves the orphaned states and published receipts aside; retention keeps the most recently published, never
 # the current one), L1, L2 (latest is a symlink to a state directory holding the receipt and its meta), L3 (latest.json
@@ -79,7 +79,7 @@ echo "height=$h block=$x leaves=$l roots=empty from=$ph"
 EOF
 cat > "$W/bin/zapp-utreexo" <<'EOF'
 #!/usr/bin/env python3
-# stub checker: verify <proof.hze> --network n --expect H:X [--expect-tip T:TX] [--json] [--allow-demo] --image .. --vk ..
+# stub checker: verify <proof.hze> --network n --expect H:X [--expect-tip T:TX@<tip height>] [--json] [--allow-demo] --image .. --vk ..
 # --vk-sha256 .. --core-image .. [--base-image ..]: an HZE1 file whose journal is a stub statement, under the pinned key
 import sys, json, hashlib, os
 a = sys.argv[1:]
@@ -97,7 +97,10 @@ if img != (os.environ['TIP_IMAGE'] if steps else os.environ['BASE_ID']) or (step
 eh, ex = opt('--expect').split(':')
 ok = int(eh) == h and ex == x
 tip = opt('--expect-tip')
-if tip: ok = ok and int(tip.split(':')[0]) == t and (len(f) < 6 or tip.split(':')[1] == f[5])
+# the core tip with the node's tip height, T:TX@<tip height> (a bare T:TX is TIP UNCHECKED since 29.11.2026: refused)
+if tip:
+    claim, at, nt = tip.partition('@')
+    ok = ok and at == '@' and nt.isdigit() and int(nt) >= t and int(claim.split(':')[0]) == t and (len(f) < 6 or claim.split(':')[1] == f[5])
 import os
 if os.path.exists(os.environ['W'] + '/vfail') and str(h) == open(os.environ['W'] + '/vfail').read().strip(): ok = False
 if not ok: print('ZAPP_UTREEXO_FAIL: stub'); sys.exit(1)

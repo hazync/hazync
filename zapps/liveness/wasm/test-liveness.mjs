@@ -46,7 +46,9 @@ let bad = 0;
 for (const [name, f, ask, want, over, expect] of cases) {
   const proof = Array.isArray(f) ? (f[1] === 'nl' ? hex(f[0]) + '\n' : flip(hex(f[0]), f[1])) : hex(f);
   const r = v.verifyLiveness({ network: 'mainnet', image: 'product', receipt, liveness: [{ proof, ask }], expect, ...(over || {}) });
-  const ok = r.verdict === want && (want !== 'demo' || ((r.checks || []).every((c) => c.ok) && r.facts.length === 1));
+  // under demo the fact holds but is not current: ok false, holds_at the proof's height (engine/VERIFIER.md "Facts under a verdict")
+  const ok = r.verdict === want && (want !== 'demo' || ((r.checks || []).every((c) => c.ok) && r.facts.length === 1
+    && r.facts[0].ok === false && r.facts[0].holds_at === 200 && r.facts[0].behind === null));
   bad += !ok;
   const why = (r.facts || []).map((x) => x.what).concat((r.checks || []).filter((c) => !c.ok).map((c) => c.what))[0] || '';
   console.log(`${ok ? 'PASS' : 'WRONG'}  ${name.padEnd(22)} ${r.verdict} (want ${want})  ${why.slice(0, 110)}`);

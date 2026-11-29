@@ -35,13 +35,15 @@ fn main() {
 /// `zapp-hints --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--expect <H>:<hash>] [--expect-tip <T>:<hash>[@<tip height>]]
 /// [--undo <file>] [--now <unix seconds>] <proof.hze> <hints file>`: the SwiftSync hints zyncAPP (docs/libzync/HINTS_ZAPP.md).
 /// `--expect` is block H from YOUR node's header chain; `--expect-tip` your tip source for the core tip T
-/// (swiftsync_verify::TipClaim's grammar: `T:hash` your current tip, `T:hash@<tip height>` your block T and your tip's
-/// height, `@<tip height>` a chain ending below T); with T = H and no `--expect-tip`, `--expect` is the tip claim too.
+/// (swiftsync_verify::TipClaim's grammar: `T:hash@<tip height>` your block T and your tip's height, `@<tip height>` a
+/// chain ending below T, a bare `T:hash` your block T with no tip height: at most TIP UNCHECKED); with T = H and no
+/// `--expect-tip`, `--expect` is the tip claim too (`--expect H:hash@<tip height>` for CURRENT or BEHIND; a bare
+/// `--expect H:hash` places block H, and the tip is TIP UNCHECKED: 29.11.2026).
 /// `--mempool` / `--bitcoin-cli` (zapp-common, every zAPP CLI's chain-identity flags) are asked for block H and for the
 /// core tip (its block there and the source's tip height). The verdict and exit code (engine/VERIFIER.md "Verdicts"):
 /// 0 CURRENT (the core tip is your current tip and block H your block H), 3 BEHIND n (the core proof is n blocks behind
 /// your tip: the file for block H stands while block H stays in your chain), 4 TIP UNCHECKED (block H or the core tip
-/// not compared with your chain), 5 NOT ON YOUR CHAIN (block H or the core tip not in your chain), 2 DEMO (below minimum
+/// not placed in your chain, or no tip height stated), 5 NOT ON YOUR CHAIN (block H or the core tip not in your chain), 2 DEMO (below minimum
 /// work or the checkpoint, or the format not compared), 1 FAIL. The proof is an ENGINE (OpenVM) proof file; `--vk` is the key file
 /// of the hints image that proved it, from your own build of that image: its SHA-256 is the pin (engine/VERIFIER.md).
 /// No engine image is published yet, so `--image`, `--vk` and `--core-image` are all required. `--network` (default
@@ -121,7 +123,7 @@ fn run(a: Vec<String>) -> ! {
             match v {
                 Verdict::Current => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images}; the core tip is your current tip"),
                 Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images}; the core proof is {n} block(s) behind your tip: the file for block {} stands while block {} stays in your chain", z.height, z.height),
-                Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images} -- but block H or the core tip was not compared with your chain (--expect, --expect-tip, --mempool or --bitcoin-cli)"),
+                Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images} -- but block H or the core tip was not placed at your tip (--expect H:hash@<your tip height>, --expect-tip T:hash@<your tip height>, --mempool or --bitcoin-cli; a bare h:hash names a block, not your tip height)"),
                 Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_{tok}: {what} -- but block H or the core tip is NOT in your chain (a fork, privately mined blocks, or a source still syncing): do not use this file"),
                 _ => {
                     let why = if format.is_none() { "the format was not compared with your node's (--format bip|crate)" }

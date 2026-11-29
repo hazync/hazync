@@ -17,7 +17,7 @@ fallback.
 ## 1. Commands
 
 ```sh
-zapp-assume assumevalid --image <core id> --vk core.vk --vk-sha256 <the key file's pin> [--block <hash>] [--headers <file>] [--expect <h>:<hash> | --bitcoin-cli "<cmd>" | --mempool] <proof.hze>
+zapp-assume assumevalid --image <core id> --vk core.vk --vk-sha256 <the key file's pin> [--block <hash>] [--headers <file>] [--expect <h>:<hash>@<your tip height> | --bitcoin-cli "<cmd>" | --mempool] <proof.hze>
 zapp-assume assumeutxo --image <core id> --vk core.vk --vk-sha256 <the key file's pin> --headers <file> [--tracked <file>] [--expect … | --bitcoin-cli … | --mempool] <proof.hze> <snapshot>
 ```
 
@@ -26,7 +26,7 @@ fails it. They print the usual verdict line; the verdicts and exit codes are the
 "Verdicts", 28.11.2026): on a proof at or past Core's minimum chain work and the pinned checkpoint, 0 CURRENT (its tip
 is your source's current tip: `--expect`, `--bitcoin-cli` or `--mempool`), 3 BEHIND n (its tip is in your source's
 chain, n blocks below its tip: the -assumevalid block and the snapshot are proven for the chain to the proof's tip,
-which is all a node needs of them, but a newer proof names a newer block), 4 TIP UNCHECKED (no source given), 5 NOT ON
+which is all a node needs of them, but a newer proof names a newer block), 4 TIP UNCHECKED (no source given, or a bare `--expect h:hash`: a block, not your tip height), 5 NOT ON
 YOUR CHAIN (do not take the block or the snapshot); 2 DEMO below that work; 1 FAIL. On success they print:
 
 ```

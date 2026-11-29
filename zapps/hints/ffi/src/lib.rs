@@ -80,9 +80,9 @@ pub unsafe extern "C" fn swiftsync_verify_hints(receipt: *const u8, receipt_len:
     }
     let undo_note = if u.is_empty() { "; undo hashes not checked" } else { "" };
     match rep.verdict {
-        Verdict::Current => write_msg(msg, msg_len, &format!("CURRENT: the {net} hints file is proven for block H, the current tip expect names{undo_note} (under the images you named: trust it only if you built them)")),
+        Verdict::Current => write_msg(msg, msg_len, &format!("CURRENT: the {net} hints file is proven for block H, the tip expect names (H:hash@H){undo_note} (under the images you named: trust it only if you built them)")),
         Verdict::Behind(n) => write_msg(msg, msg_len, &format!("BEHIND {n}: the {net} hints file is proven for block H, {n} block(s) below the tip expect names: the file stands while block H stays in your chain{undo_note}")),
-        Verdict::TipUnchecked => write_msg(msg, msg_len, "TIP UNCHECKED: a proven hints file, but block H was not compared with your chain (expect), or the core tip is above H (this call takes no tip source: use the CLI's --expect-tip)"),
+        Verdict::TipUnchecked => write_msg(msg, msg_len, "TIP UNCHECKED: a proven hints file, but block H was not placed at your tip (no expect, or a bare H:hash: pass H:hash@<your tip height>), or the core tip is above H (this call takes no tip source: use the CLI's --expect-tip)"),
         Verdict::NotOnYourChain => write_msg(msg, msg_len, rep.checks.iter().find(|(ok, w)| !ok && w.contains("NOT ON YOUR CHAIN")).map(|(_, w)| w.as_str()).unwrap_or("NOT ON YOUR CHAIN")),
         Verdict::Demo => write_msg(msg, msg_len, "a proven hints file, but the format was not compared (format 0), or the core chain is below minimum work or the checkpoint"),
         Verdict::Fail => return fail(rep.checks.iter().find(|(ok, _)| !ok).map(|(_, w)| w.as_str()).unwrap_or("failed")),

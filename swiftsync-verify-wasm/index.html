@@ -51,7 +51,7 @@
     <label>Key pin <span>the key file's SHA-256, from the same source as the image id (never computed from the file above)</span>
       <input type="text" id="pin" placeholder="64 hex digits" spellcheck="false" required>
     </label>
-    <label>Your tip <span>optional, from a source you trust: <code>height:hash</code> of your current tip, or <code>height:hash@tip height</code> (your block at the proof's height, and your tip's height). Without it the verdict is TIP UNCHECKED</span>
+    <label>Your tip <span>optional, from a source you trust: <code>height:hash@tip height</code> (your block at the proof's height, and your tip's height). A bare <code>height:hash</code> names a block of your chain but not your tip height: TIP UNCHECKED at best. Without it the verdict is TIP UNCHECKED</span>
       <input type="text" id="tip" placeholder="200:0000…@212" spellcheck="false">
     </label>
     <label>Anchor state <span>optional: a trusted mid-chain state (JSON); the verdict is then at most DEMO</span>

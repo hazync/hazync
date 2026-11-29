@@ -44,7 +44,9 @@ run 1 $V --txid $CB $W/core.json
 run 1 $V --txid $T --vout 0 --amount 999999999 $W/core.json
 run 1 $V --txid $T --vout 1 --script 76a914 $W/core.json
 run 1 $V --txid $T --vout 9 $W/core.json
-run 1 $V --txid $T --expect 199:${TIP#*:} $W/core.json
+run 1 $V --txid $T --expect 200:${TIP#*:} $W/core.json
+# a bare h:hash names a block of your chain, not your tip (29.11.2026): block 199 cannot place the tip 200 (DEMO here)
+run 2 $V --txid $T --expect 199:${TIP#*:} $W/core.json
 run 2 $V $HK --txid $T --min-depth 6 --expect $TIP@4040 $W/tip.json
 run 1 $V $HK --txid $T --min-depth 6 --expect @4000 $W/tip.json
 run 1 $V $HK --txid $T --min-depth 6 --expect 4031 $W/tip.json
@@ -82,7 +84,9 @@ head -c 500 /dev/urandom > $W/junk.json; run 1 $V --txid $T $W/junk.json
 G=zapps/headers/tests/data/engine975278; GK="--headers-image $(cat $G/image_id) --headers-vk $G/vk.bin --headers-vk-sha256 $(pin $G/vk.bin)"
 GTIP=975278:00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3
 run 0 $MK $GK --txid $T --headers $G/proof.hze --tip-path $G/mmr_path_200_tip975278.txt -o $W/whole.json
-run 0 $V $GK --txid $T --vout 0 --amount 1000000000 --min-depth 975109 --min-validated-depth 31 --expect $GTIP $W/whole.json
+run 0 $V $GK --txid $T --vout 0 --amount 1000000000 --min-depth 975109 --min-validated-depth 31 --expect $GTIP@975278 $W/whole.json
+# the bare form names block 975,278 of your chain but not your tip height: TIP UNCHECKED, NOT accepted (29.11.2026)
+run 4 $V $GK --txid $T --vout 0 --amount 1000000000 --min-depth 975109 --expect $GTIP $W/whole.json
 run 1 $V $GK --txid $T --min-depth 975110 --expect $GTIP $W/whole.json
 run 3 $V $GK --txid $T --vout 0 --amount 1000000000 --min-depth 975109 --expect $GTIP@975290 $W/whole.json
 run 4 $V $GK --txid $T --min-depth 6 $W/whole.json

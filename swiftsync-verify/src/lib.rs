@@ -467,13 +467,87 @@ impl Verdict {
     }
 }
 
+/// How a fact (a coin, a balance, a statement) stands under a verdict (engine/VERIFIER.md "Facts under a verdict",
+/// decided 29.11.2026): `ok` is true ONLY when the fact holds AND the verdict is CURRENT, so a page or script that gates
+/// on `ok` never acts on a stale or unplaced fact. A fact that holds under any other verdict is `ok: false` with
+/// `holds_at` (the proof's height H: it held on the proven chain at H) and `behind` (n under BEHIND n, 0 under CURRENT,
+/// None when unknown); a fact that does not hold, or was not checked, has neither.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FactStanding {
+    pub ok: bool,
+    pub holds_at: Option<u32>,
+    pub behind: Option<u32>,
+}
+
+impl FactStanding {
+    /// A fact that `holds` (or not) on the proven chain at `height`, under `verdict`.
+    pub fn of(holds: bool, verdict: Verdict, height: u32) -> FactStanding {
+        if !holds {
+            return FactStanding { ok: false, holds_at: None, behind: None };
+        }
+        let behind = match verdict {
+            Verdict::Current => Some(0),
+            Verdict::Behind(n) => Some(n),
+            _ => None,
+        };
+        FactStanding { ok: verdict == Verdict::Current, holds_at: Some(height), behind }
+    }
+
+    /// The fact as a WASM module's JSON gives it: `{"ok", "what", "holds_at", "behind"}` (the last two null when
+    /// absent), an object a caller may add its own fields to.
+    pub fn json(&self, what: &str) -> serde_json::Value {
+        serde_json::json!({"ok": self.ok, "what": what, "holds_at": self.holds_at, "behind": self.behind})
+    }
+
+    /// What a fact's line says before its own text under `verdict`: nothing under CURRENT; under any other verdict
+    /// "NOT CURRENT: holds at block H ...: " and why (a WASM module's fact `what`, a CLI's fact line).
+    pub fn note(verdict: Verdict, height: u32) -> String {
+        let h = height;
+        match verdict {
+            Verdict::Current => String::new(),
+            Verdict::Behind(n) => format!("NOT CURRENT: holds as of block {h}, {n} block(s) below your source's tip (it may have \
+changed since: an unspent coin may have been spent, a balance moved): "),
+            Verdict::TipUnchecked => format!("NOT CURRENT: holds at block {h}, but the proof's tip was not placed at your tip (pass \
+expect {h}:<hash>@<your tip height>): "),
+            Verdict::NotOnYourChain => format!("NOT CURRENT: holds at block {h} of this chain, but its tip is NOT in your source's chain: "),
+            Verdict::Demo | Verdict::Fail => format!("NOT CURRENT: holds at block {h} of this chain, but the chain is not shown to be the \
+network's: "),
+        }
+    }
+
+    /// Facts checked against a verified state (Ok: the fact's line, it holds; Err: why it does not), as a WASM module's
+    /// `facts` gives them under `verdict` ([`FactStanding::json`], [`FactStanding::note`] before a holding fact's line).
+    pub fn json_all(facts: &[Result<String, String>], verdict: Verdict, height: u32) -> Vec<serde_json::Value> {
+        let note = FactStanding::note(verdict, height);
+        facts.iter().map(|r| match r {
+            Ok(w) => FactStanding::of(true, verdict, height).json(&format!("{note}{w}")),
+            Err(w) => FactStanding::of(false, verdict, height).json(w),
+        }).collect()
+    }
+
+    /// A CLI's marker for the fact's line: "ok" (holds, CURRENT), "FAIL" (does not hold), or, for a fact that holds
+    /// under another verdict, "NOT CURRENT: holds at block H" (", n behind" under BEHIND).
+    pub fn mark(&self) -> String {
+        match (self.ok, self.holds_at) {
+            (true, _) => "ok".into(),
+            (false, None) => "FAIL".into(),
+            (false, Some(h)) => match self.behind {
+                Some(n) => format!("NOT CURRENT: holds at block {h}, {n} behind"),
+                None => format!("NOT CURRENT: holds at block {h}"),
+            },
+        }
+    }
+}
+
 /// What a tip source said, as every reader takes it (its `expect` / `expect_tip` string, the C ABI's and the WASM frames'
 /// too): one grammar, so a CLI's lookups and a caller's own source mean the same.
 ///
-/// - `<h>:<hash>`: the source's CURRENT tip is block h, `hash` (display order, as `getblockhash` prints it). What
-///   `--expect` gives.
+/// - `<h>:<hash>` (bare): block h of the source's chain is `hash` (display order, as `getblockhash` prints it). It names
+///   a block, NOT the source's tip height (decided 29.11.2026): it can say the proof's tip is in the chain (TIP
+///   UNCHECKED) or is not (NOT ON YOUR CHAIN), never CURRENT.
 /// - `<h>:<hash>@<t>`: the source's block at h is `hash`, and its tip is block t (t >= h). What a node
-///   (`getblockhash h`, `getblockcount`) or an explorer (`/block-height/h`, `/blocks/tip/height`) gives.
+///   (`getblockhash h`, `getblockcount`) or an explorer (`/block-height/h`, `/blocks/tip/height`) gives. The only form
+///   that states a tip height, so the only one that can give CURRENT (t = h) or BEHIND (t > h).
 /// - `@<t>`: the source's chain ends at block t: it has no block above t.
 ///
 /// Heights are canonical decimal ([`canonical_decimal`]); a hash is exactly 64 hex digits, either case.
@@ -528,7 +602,12 @@ pub enum TipStatus {
 
 /// How a reader with no source, or one that cannot place the tip, tells its user to check it.
 pub const TIP_HOW: &str = "give a source that can place it: --bitcoin-cli (your node) or --mempool (an explorer), or \
---expect <height>:<hash> for your current tip";
+--expect <height>:<hash>@<your tip height> (your block at the proof's height, and your tip's height)";
+
+/// What a reader's TIP UNCHECKED line says of the tip when no source stated where it stands: none was given, or a bare
+/// `h:hash`, which names a block of the caller's chain but not its tip height.
+pub const TIP_UNPLACED: &str = "its tip was not placed at your current tip (no source, or a bare <height>:<hash>, which \
+names a block of your chain but not your tip height)";
 
 /// What a tip source said about a proof's tip `tip` (internal byte order) at `height`, judged: the status and one check
 /// line saying why. The line's `ok` is false for NOT ON YOUR CHAIN and for a malformed claim; a reader computes its
@@ -547,16 +626,16 @@ or @<tip height>")));
     };
     let not_on = |why: String| (TipStatus::NotOnYourChain, (false, format!("NOT ON YOUR CHAIN: {why}")));
     match claim {
-        TipClaim::Tip { height: h, hash } if h == height && hash == shown =>
-            (TipStatus::Current, (true, format!("CURRENT: your tip is block {h} {hash}, the proof's tip"))),
+        // a bare `h:hash` names a block of the caller's chain, not its tip height: it can place the proof's tip in the
+        // chain or out of it, never say how far the chain runs past it (decided 29.11.2026)
+        TipClaim::Tip { height: h, hash } if h == height && hash == shown => (TipStatus::Unchecked, (true, format!("TIP \
+UNCHECKED: block {h} {hash}, the proof's tip, is on your chain; how far your tip is past it is not known: pass \
+{h}:{hash}@<your tip height>, or --bitcoin-cli / --mempool"))),
         TipClaim::Tip { height: h, hash } if h == height =>
-            not_on(format!("your tip is block {h} {hash}; the proof's tip is block {height} {shown}, another block at that height")),
-        TipClaim::Tip { height: h, .. } if h < height =>
-            not_on(format!("your tip is block {h}; the proof's tip is block {height} {shown}, above it (a fork, privately \
-mined blocks, or your source has not seen them yet)")),
-        TipClaim::Tip { height: h, hash } => (TipStatus::Unchecked, (true, format!("TIP UNCHECKED: your tip is block {h} {hash}, \
-{} block(s) above the proof's tip, block {height} {shown}: a tip alone cannot say whether block {height} is in your chain; \
-{TIP_HOW} (<height>:<hash>@<tip height> names a lower block of your chain)", h - height))),
+            not_on(format!("your block {h} is {hash}; the proof's tip is block {height} {shown}, another block at that height")),
+        TipClaim::Tip { height: h, hash } => (TipStatus::Unchecked, (true, format!("TIP UNCHECKED: your block {h} {hash} is \
+not at the proof's height: the proof's tip is block {height} {shown}, and a block at another height cannot say whether \
+it is in your chain; {TIP_HOW}"))),
         TipClaim::InChain { height: h, .. } if h != height => (TipStatus::Malformed, (false, format!("tip source {c:?} is \
 about block {h}; the proof's tip is block {height}: a lookup must be about the proof's height"))),
         TipClaim::InChain { hash, tip: t, .. } if hash != shown =>
@@ -2341,22 +2420,27 @@ mod tip_tests {
 
     #[test]
     fn every_status() {
-        assert_eq!(st(&format!("200:{H200}")), TipStatus::Current);
-        assert_eq!(st(&format!("200:{H200}@200")), TipStatus::Current);
+        // a bare h:hash names a block, not the caller's tip height: the proof's tip there is in the chain, unplaced
+        assert_eq!(st(&format!("200:{H200}")), TipStatus::Unchecked, "bare h:hash at the proof's tip: never CURRENT");
+        let (_, (ok, line)) = judge_tip(200, &tip(), Some(&format!("200:{H200}")));
+        assert!(ok && line.starts_with("TIP UNCHECKED: block 200") && line.contains(&format!("200:{H200}@<your tip height>"))
+                && line.contains("--bitcoin-cli / --mempool"), "{line}");
+        assert_eq!(st(&format!("200:{H200}@200")), TipStatus::Current, "only a stated tip height gives CURRENT");
         assert_eq!(st(&format!("200:{H200}@212")), TipStatus::Behind(12));
         // controls: the same forms with another block at 200, or a chain that ends below it
         assert_eq!(st(&format!("200:{}", other())), TipStatus::NotOnYourChain);
         assert_eq!(st(&format!("200:{}@212", other())), TipStatus::NotOnYourChain);
         assert_eq!(st("@199"), TipStatus::NotOnYourChain);
-        assert_eq!(st(&format!("199:{H200}")), TipStatus::NotOnYourChain, "a tip below the proof's");
-        assert_eq!(st(&format!("201:{}", other())), TipStatus::Unchecked, "a tip above: --expect alone cannot place it");
+        assert_eq!(st(&format!("199:{H200}")), TipStatus::Unchecked, "a bare block below the proof's tip cannot place it");
+        assert_eq!(st(&format!("201:{}", other())), TipStatus::Unchecked, "a bare block above: it cannot place it either");
         assert_eq!(judge_tip(200, &tip(), None).0, TipStatus::Unchecked);
         assert_eq!(judge_tip(200, &tip(), Some("  ")).0, TipStatus::Unchecked);
         assert_eq!(st(&format!("199:{H200}@212")), TipStatus::Malformed, "a lookup about another height");
         assert_eq!(st("@200"), TipStatus::Malformed, "a chain that reaches 200 has a block 200");
         assert_eq!(st("200:abc"), TipStatus::Malformed);
         // the line's ok: false exactly for NOT ON YOUR CHAIN and a malformed claim
-        for (c, ok) in [(format!("200:{H200}@212"), true), ("@1".into(), false), ("x".into(), false), (format!("201:{H200}"), true)] {
+        for (c, ok) in [(format!("200:{H200}@212"), true), ("@1".into(), false), ("x".into(), false), (format!("201:{H200}"), true),
+                        (format!("200:{H200}"), true), (format!("200:{}", other()), false)] {
             assert_eq!(judge_tip(200, &tip(), Some(&c)).1 .0, ok, "{c}");
         }
         assert!(judge_tip(200, &tip(), Some(&format!("200:{H200}@212"))).1 .1.starts_with("BEHIND 12:"));
@@ -2381,6 +2465,34 @@ mod tip_tests {
         assert_eq!(all.map(|v| v.name()), ["CURRENT", "FAIL", "DEMO", "BEHIND 1", "TIP UNCHECKED", "NOT ON YOUR CHAIN"].map(String::from));
         assert_eq!(all.map(|v| v.json()), ["current", "fail", "demo", "behind", "tip-unchecked", "not-on-your-chain"]);
         assert_eq!(all.map(|v| v.is_valid()), [true, false, false, true, true, false]);
+    }
+
+    #[test]
+    fn facts_are_ok_only_under_current() {
+        let all = [Verdict::Current, Verdict::Behind(12), Verdict::TipUnchecked, Verdict::NotOnYourChain, Verdict::Demo, Verdict::Fail];
+        for v in all {
+            let f = FactStanding::of(true, v, 200);
+            assert_eq!(f.ok, v == Verdict::Current, "{v:?}");
+            assert_eq!(f.holds_at, Some(200), "{v:?}: a fact that holds says where");
+            assert_eq!(f.behind, match v { Verdict::Current => Some(0), Verdict::Behind(n) => Some(n), _ => None }, "{v:?}");
+            assert_eq!(FactStanding::of(false, v, 200), FactStanding { ok: false, holds_at: None, behind: None }, "{v:?}");
+        }
+        let j = FactStanding::of(true, Verdict::Behind(12), 200).json("x");
+        assert_eq!(j, serde_json::json!({"ok": false, "what": "x", "holds_at": 200, "behind": 12}));
+        assert_eq!(FactStanding::of(true, Verdict::Current, 200).json("x")["ok"], true);
+        assert_eq!(FactStanding::of(true, Verdict::TipUnchecked, 200).json("x")["behind"], serde_json::Value::Null);
+        assert_eq!(FactStanding::of(true, Verdict::Current, 200).mark(), "ok");
+        assert_eq!(FactStanding::of(true, Verdict::Behind(3), 200).mark(), "NOT CURRENT: holds at block 200, 3 behind");
+        assert_eq!(FactStanding::of(true, Verdict::TipUnchecked, 200).mark(), "NOT CURRENT: holds at block 200");
+        assert_eq!(FactStanding::of(false, Verdict::Current, 200).mark(), "FAIL");
+        let facts = [Ok("a".to_string()), Err("b".to_string())];
+        let cur = FactStanding::json_all(&facts, Verdict::Current, 200);
+        assert_eq!(cur[0], serde_json::json!({"ok": true, "what": "a", "holds_at": 200, "behind": 0}));
+        assert_eq!(cur[1], serde_json::json!({"ok": false, "what": "b", "holds_at": null, "behind": null}));
+        let beh = FactStanding::json_all(&facts, Verdict::Behind(5), 200);
+        assert_eq!((beh[0]["ok"].clone(), beh[0]["holds_at"].clone(), beh[0]["behind"].clone()), (false.into(), 200.into(), 5.into()));
+        assert!(beh[0]["what"].as_str().unwrap().starts_with("NOT CURRENT: holds as of block 200, 5 block(s)"));
+        assert_eq!(beh[1]["ok"], false);
     }
 
     #[test]

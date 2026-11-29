@@ -122,12 +122,26 @@ fn every_verdict() {
     };
     let s = |x: &str| Some(x.to_string());
     let (h, w) = (format!("200:{H200}"), format!("200:{NOT_H200}"));
-    // T = H: --expect alone is the tip claim
+    // T = H: --expect alone is the tip claim; a bare H:hash places block H but states no tip height (29.11.2026)
     assert_eq!(judge(&z0, true, None, None).0, Verdict::TipUnchecked);
     let (v, r) = judge(&z0, true, s(&h), None);
+    assert!(v == Verdict::TipUnchecked && r.identity_checked, "{:?}", r.checks);
+    assert!(r.checks.iter().any(|(ok, l)| *ok && l.contains("TIP UNCHECKED") && l.contains("@<your tip height>")), "{:?}", r.checks);
+    let (v, r) = judge(&z0, true, s(&format!("{h}@200")), None);
     assert!(v == Verdict::Current && r.identity_checked, "{:?}", r.checks);
+    // the statement as the WASM module gives it: ok only under CURRENT, else ok false + holds_at 200 + behind
+    for (claim, want) in [(format!("{h}@200"), Verdict::Current), (format!("{h}@207"), Verdict::Behind(7)), (h.clone(), Verdict::TipUnchecked)] {
+        let (v, _) = judge(&z0, true, s(&claim), None);
+        assert_eq!(v, want, "{claim}");
+        let f = swiftsync_verify::FactStanding::of(true, v, z0.height);
+        assert_eq!((f.ok, f.holds_at), (want == Verdict::Current, Some(200)), "{claim}: {f:?}");
+        assert_eq!(f.behind, match want { Verdict::Current => Some(0), Verdict::Behind(n) => Some(n), _ => None }, "{claim}");
+    }
     assert_eq!(judge(&z0, true, s(&format!("{h}@207")), None).0, Verdict::Behind(7));
     assert_eq!(judge(&z0, true, s(&w), None).0, Verdict::NotOnYourChain);
+    // T = H: a bare block at another height is not block H (malformed), above or below (29.11.2026)
+    assert_eq!(judge(&z0, true, s(&format!("199:{H200}")), None).0, Verdict::Fail);
+    assert_eq!(judge(&z0, true, s(&format!("201:{H200}")), None).0, Verdict::Fail);
     assert_eq!(judge(&z0, true, None, s("@199")).0, Verdict::NotOnYourChain);
     assert_eq!(judge(&z0, true, s(&h), s(&w)).0, Verdict::NotOnYourChain, "a wrong tip given is judged also when T = H");
     assert_eq!(judge(&z0, true, s(&h), s("xyz")).0, Verdict::Fail, "a malformed tip source");
@@ -143,10 +157,12 @@ fn every_verdict() {
     t.tip_hash = [0x22; 32];
     let th: String = t.tip_hash.iter().rev().map(|b| format!("{b:02x}")).collect();
     assert_eq!(judge(&t, true, s(&h), None).0, Verdict::TipUnchecked, "block H placed, the tip not");
-    assert_eq!(judge(&t, true, s(&h), s(&format!("205:{th}"))).0, Verdict::Current);
+    assert_eq!(judge(&t, true, s(&h), s(&format!("205:{th}@205"))).0, Verdict::Current);
+    assert_eq!(judge(&t, true, s(&h), s(&format!("205:{th}"))).0, Verdict::TipUnchecked, "the tip named bare: no tip height");
     assert_eq!(judge(&t, true, s(&h), s(&format!("205:{th}@230"))).0, Verdict::Behind(25));
-    assert_eq!(judge(&t, true, None, s(&format!("205:{th}"))).0, Verdict::TipUnchecked, "the tip placed, block H not");
+    assert_eq!(judge(&t, true, None, s(&format!("205:{th}@205"))).0, Verdict::TipUnchecked, "the tip placed, block H not");
     assert_eq!(judge(&t, true, s(&w), s(&format!("205:{th}"))).0, Verdict::NotOnYourChain, "another block H");
     assert_eq!(judge(&t, true, s(&format!("201:{H200}")), s(&format!("205:{th}"))).0, Verdict::Fail, "block H named at another height");
-    assert_eq!(judge(&t, true, s(&h), s(&h)).0, Verdict::NotOnYourChain, "block H named as the tip: a tip below T");
+    assert_eq!(judge(&t, true, s(&h), s(&h)).0, Verdict::TipUnchecked, "block H named bare as the tip source: a block below T cannot place it");
+    assert_eq!(judge(&t, true, s(&h), s("@204")).0, Verdict::NotOnYourChain, "a chain ending below T");
 }

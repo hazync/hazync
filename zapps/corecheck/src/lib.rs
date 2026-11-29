@@ -131,8 +131,8 @@ pub fn with_key(image: &'static Image, vk: &[u8], pin: &[u8; 32]) -> Result<&'st
 }
 
 /// A core proof (or .sspf bundle) verified by the core verifier, and its tip judged against `expect` (from a source the
-/// CALLER trusts, in swiftsync_verify::TipClaim's grammar: "<height>:<hash>" the current tip, "<height>:<hash>@<tip
-/// height>" a lookup's answer, "@<tip height>"): what a zAPP resting on a core proof checks first. The report's verdict
+/// CALLER trusts, in swiftsync_verify::TipClaim's grammar: "<height>:<hash>@<tip height>" a lookup's answer, "@<tip
+/// height>", or a bare "<height>:<hash>": a block, not the tip height, at most TIP UNCHECKED): what a zAPP resting on a core proof checks first. The report's verdict
 /// is the core's ([`Verdict::judge`]: CURRENT, BEHIND n, TIP UNCHECKED, NOT ON YOUR CHAIN, DEMO or FAIL); its last check
 /// is the tip line (false for NOT ON YOUR CHAIN). A zAPP adding checks after it makes a failed one FAIL, and must not
 /// read the tip line's `false` as one ([`zapp_failed`]).
@@ -204,8 +204,11 @@ mod tests {
     #[test]
     fn verify_core_and_expect() {
         let r = rd("mainnet_1_200_engine.hze");
-        let ok = verify_core(&r, img(), None, 1_800_000_000, Some(&format!("200:{H200}")));
+        let ok = verify_core(&r, img(), None, 1_800_000_000, Some(&format!("200:{H200}@200")));
         assert_eq!((ok.report.verdict, ok.tip), (Verdict::Demo, TipStatus::Current), "{:?}", ok.report.checks);
+        // a bare h:hash names a block of the caller's chain, not its tip height (29.11.2026): the tip unplaced
+        let bare = verify_core(&r, img(), None, 1_800_000_000, Some(&format!("200:{H200}")));
+        assert_eq!((bare.report.verdict, bare.tip), (Verdict::Demo, TipStatus::Unchecked), "{:?}", bare.report.checks);
         assert!(std::ptr::eq(ok.image, img()), "the image asked for, with its key (cached: the same Image)");
         let bad = verify_core(&r, img(), None, 1_800_000_000, Some(&format!("200:{}1", &H200[..63])));
         assert_eq!((bad.report.verdict, bad.tip), (Verdict::Fail, TipStatus::NotOnYourChain), "DEMO with a tip not on the chain: FAIL");
@@ -240,7 +243,7 @@ mod tests {
     /// A tip that matches in a FAILED report (this clock is before the chain's blocks: time-too-new) leaves FAIL.
     #[test]
     fn failed_report_tip() {
-        let f = verify_core(&rd("mainnet_1_200_engine.hze"), img(), None, 0, Some(&format!("200:{H200}")));
+        let f = verify_core(&rd("mainnet_1_200_engine.hze"), img(), None, 0, Some(&format!("200:{H200}@200")));
         assert_eq!(f.report.verdict, Verdict::Fail, "{:?}", f.report.checks);
         assert!(f.report.state.is_some() && f.report.checks.iter().any(|c| c.1.starts_with("CURRENT")), "the tip WAS compared: {:?}", f.report.checks);
         assert!(zapp_failed(&f.report, f.tip), "a failed check other than the tip's");

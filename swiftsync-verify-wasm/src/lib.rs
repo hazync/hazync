@@ -204,11 +204,13 @@ pub extern "C" fn verify_frame(ptr: *mut u8, len: usize) -> *const u8 {
 /// `verify_facts(ptr, len)`: the `verify_frame` input (network code | 0x10 for a coin-log image) followed by
 /// `[u32 n][JSON {"coins": [CoinFact], "journeys": [CoinJourney], "tries": [TrieFact]}][u32 n][expect]`; expect
 /// (empty for none: "tip-unchecked") is the tip from a source the PAGE trusts, in swiftsync_verify::TipClaim's grammar
-/// ("<height>:<hash>" the current tip, "<height>:<hash>@<tip height>" the block at the proof's height and the tip,
-/// "@<tip height>"), kept out of the facts JSON so a fact server cannot vouch for its own fork (an "expect" key inside it
+/// ("<height>:<hash>@<tip height>" the block at the proof's height and the tip's height, "<height>:<hash>" a block of
+/// the caller's chain with no tip height (at most "tip-unchecked"), "@<tip height>"), kept out of the facts JSON so a fact server cannot vouch for its own fork (an "expect" key inside it
 /// is refused; cold review 11-06). Returns `verify_frame`'s JSON plus `facts`: one {ok, what} per fact, checked
-/// against the verified state; a fact is ok only under "current" or "behind" (under "behind" it is as of the proof's
-/// tip). A failed fact makes the verdict "fail", as `swiftsync-verify --coin` does.
+/// against the verified state, as {ok, what, holds_at, behind}: "ok" is true ONLY when the fact holds AND the verdict
+/// is "current"; a fact that holds under any other verdict is "ok": false, "holds_at": the proof's height, "behind": n
+/// under "behind" (0 under "current", null when unknown), and both are null for a fact that does not hold
+/// (engine/VERIFIER.md "Facts under a verdict"). A failed fact makes the verdict "fail", as `swiftsync-verify --coin` does.
 #[no_mangle]
 pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
     let input = unsafe { Vec::from_raw_parts(ptr, len, len) };
@@ -265,20 +267,10 @@ pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
             // the facts' FAIL first, then the tip against the page's source (ZYNCAPPS.md §8, adversarial review 11-03)
             swiftsync_verify::judge_report_tip(&mut rep, expect.as_deref());
             let h = rep.state.as_ref().map_or(0, |c| c.height);
-            // A fact is "ok" only on a chain placed in the source's: CURRENT, or BEHIND (as of the proof's tip). Under
-            // TIP UNCHECKED, NOT ON YOUR CHAIN and DEMO it holds on a chain not shown to be the network's current one.
-            let note = match rep.verdict {
-                Verdict::Current => None,
-                Verdict::Behind(n) => Some((true, format!("as of block {h}, {n} block(s) below your source's tip (it may have changed since): "))),
-                Verdict::TipUnchecked => Some((false, "holds on this chain, but its tip was compared with no source (pass expect): ".to_string())),
-                Verdict::NotOnYourChain => Some((false, "holds on this chain, but its tip is NOT in your source's chain: ".to_string())),
-                _ => Some((false, "holds on this chain, but the chain is not shown to be the network's: ".to_string())),
-            };
-            let facts: Vec<serde_json::Value> = out.into_iter().map(|r| match (r, &note) {
-                (Ok(w), Some((ok, pre))) => serde_json::json!({"ok": ok, "what": format!("{pre}{w}")}),
-                (Ok(w), None) => serde_json::json!({"ok": true, "what": w}),
-                (Err(w), _) => serde_json::json!({"ok": false, "what": w}),
-            }).collect();
+            // A fact is "ok" ONLY when it holds and the verdict is CURRENT (29.11.2026): one that holds under BEHIND,
+            // TIP UNCHECKED, NOT ON YOUR CHAIN or DEMO is "ok": false with "holds_at": the proof's height and "behind"
+            // (n, or null when unknown), so a page gating on "ok" never acts on a stale or unplaced fact.
+            let facts = swiftsync_verify::FactStanding::json_all(&out, rep.verdict, h);
             ret(serde_json::json!({
                 "verdict": rep.verdict.json(),
                 "behind": rep.verdict.behind(),

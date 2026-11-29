@@ -369,7 +369,7 @@ pub fn statement_verdict(failed: bool, core_demo: bool, challenged: bool, tip: &
     if v == Verdict::Demo {
         if core_demo { why.push("the chain is below Core's minimum chainwork or the pinned checkpoint"); }
         if !challenged { why.push("the statement was not compared with your challenge (purpose and nonce): it may be an old one shown again"); }
-        if *tip == TipStatus::Unchecked { why.push("the tip was not compared with a source you trust (expect, --mempool, --bitcoin-cli)"); }
+        if *tip == TipStatus::Unchecked { why.push("the tip was not placed at your tip by a source you trust (expect h:hash@<tip height>, --mempool, --bitcoin-cli; a bare h:hash names a block, not your tip)"); }
     }
     (v, why)
 }
@@ -563,8 +563,11 @@ mod tests {
         let tip: String = cs.tip_hash.iter().rev().map(|b| format!("{b:02x}")).collect();
         let other = format!("{}1", &tip[..63]);
         for (claim, want) in [
-            (Some(format!("200:{tip}")), Verdict::Current),
+            // a bare h:hash names a block of the source's chain, not its tip height (29.11.2026): never CURRENT
+            (Some(format!("200:{tip}")), Verdict::TipUnchecked),
+            (Some(format!("200:{tip}@200")), Verdict::Current),
             (Some(format!("200:{tip}@209")), Verdict::Behind(9)),
+            (Some(format!("200:{other}")), Verdict::NotOnYourChain),
             (None, Verdict::TipUnchecked),
             (Some(format!("200:{other}@209")), Verdict::NotOnYourChain),
             (Some("@100".to_string()), Verdict::NotOnYourChain),
@@ -577,6 +580,10 @@ mod tests {
             assert_eq!(d, if matches!(want, Verdict::NotOnYourChain | Verdict::Fail) { Verdict::Fail } else { Verdict::Demo }, "{claim:?} unchallenged");
             assert!(d != Verdict::Demo || why.iter().any(|w| w.contains("challenge")));
             assert_eq!(statement_verdict(false, true, true, &t).0, d, "{claim:?} low work");
+            // the statement as the WASM module gives it: ok ONLY under CURRENT; otherwise ok false, holds_at 200, behind
+            let f = swiftsync_verify::FactStanding::of(true, want, cs.height);
+            assert_eq!((f.ok, f.holds_at), (want == Verdict::Current, Some(200)), "{claim:?}");
+            assert_eq!(f.behind, match want { Verdict::Current => Some(0), Verdict::Behind(n) => Some(n), _ => None }, "{claim:?}");
         }
     }
 

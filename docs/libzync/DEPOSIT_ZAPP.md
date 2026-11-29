@@ -29,7 +29,8 @@ an answer that is a valid proof for another transaction is refused).
 **What to gate on: `accepted`** (the CLI's exit 0 or 3, or 4 with `--no-require-identity`, and its `ACCEPTED`; the
 WASM's `accepted`), and nothing else. The verdict says what the caller's tip source said about the proof's tip
 (engine/VERIFIER.md "Verdicts", 28.11.2026; the source is `--expect`, `--mempool` or `--bitcoin-cli`, the WASM's
-`"expect"`: `<height>:<hash>` your current tip, `<height>:<hash>@<tip height>`, `@<tip height>`). `accepted` is true
+`"expect"`: `<height>:<hash>@<tip height>` your block at the proof's tip height and your tip's height, `@<tip height>`;
+a bare `<height>:<hash>` names a block of your chain, not your tip height, and is at most TIP UNCHECKED, 29.11.2026). `accepted` is true
 only when every check passed, the tip proof has Core's `nMinimumChainWork`, and the verdict is:
 
 - `CURRENT` (exit 0): the tip is your source's current tip;
@@ -39,8 +40,8 @@ only when every check passed, the tip proof has Core's `nMinimumChainWork`, and 
 
 The other verdicts are never `accepted`:
 
-- `TIP UNCHECKED` (exit 4): the checks and the work passed, but no source placed the tip (none given, or an `--expect`
-  above the proof's tip, which alone cannot place a lower block). The statement is withheld unless asked for.
+- `TIP UNCHECKED` (exit 4): the checks and the work passed, but no source placed the tip (none given, or a bare
+  `--expect h:hash`, which names a block of your chain but not your tip height, 29.11.2026). The statement is withheld unless asked for.
 - `NOT ON YOUR CHAIN` (exit 5): the tip is not in your source's chain (another block at its height, or a chain that
   ends below it): the deposit's block is not shown to be in yours. Withheld unless asked for.
 - `DEMO` (exit 2): the checks passed, but the chain is below the minimum chain work, or, for a core proof alone, below
@@ -174,7 +175,7 @@ zapp-deposit build --core core.hze --image <core id> --vk core.vk --vk-sha256 <t
 # check (the operator; every expectation is the caller's)
 zapp-deposit --image <core id> --vk core.vk --vk-sha256 <the key file's pin> --headers-image <headers id> --headers-vk headers.vk --headers-vk-sha256 <the key file's pin> \
              --txid f4184fc5…9e16 --vout 0 --amount 1000000000 --script 4104ae1a…ac \
-             --min-depth 6 --min-validated-depth 6 --expect <height>:<hash> --max-tip-age 7200 deposit.json
+             --min-depth 6 --min-validated-depth 6 --expect <height>:<hash>@<your tip height> --max-tip-age 7200 deposit.json
 ```
 
 `--op-return <hex>`: an output (at `--vout`, or any) that is OP_RETURN followed by data pushes only (OP_0, 1-75 byte

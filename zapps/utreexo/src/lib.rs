@@ -142,8 +142,8 @@ pub fn verify_utreexo(receipt: &[u8], image_hex: &str, key: &EngineKey, core_ima
 /// `core_image_hex`: the engine core image it rests on (node format 2: an engine zAPP proof can only rest on an engine
 /// core proof, its child verified in the same VM); `now`: the checker's clock; `expect_at`: "H:hash" (as `getblockhash`
 /// prints it) from the node's own header chain; `expect_tip`: the caller's tip source for the core tip T
-/// (swiftsync_verify::TipClaim's grammar: "T:hash" your current tip, "T:hash@<tip height>" a lookup's answer, "@<tip
-/// height>"); [`place_and_judge`] says how the two give the verdict. The proof checks are here; everything after the journal is decoded is [`judge_verified_statement`]. A FAIL report
+/// (swiftsync_verify::TipClaim's grammar: "T:hash@<tip height>" a lookup's answer, "@<tip height>", or a bare "T:hash":
+/// block T with no tip height, at most TIP UNCHECKED); [`place_and_judge`] says how the two give the verdict. The proof checks are here; everything after the journal is decoded is [`judge_verified_statement`]. A FAIL report
 /// carries no statement. A RISC Zero receipt is checked with v0.27.1's verifier.
 #[allow(clippy::too_many_arguments)]
 pub fn verify_utreexo_on(network: &str, receipt: &[u8], image_hex: &str, key: &EngineKey, core_image_hex: &str, now: u64,
@@ -253,7 +253,8 @@ pub fn judge_verified_statement(z: UtreexoStatement, id: &[u8; 32], img: &Image,
 /// the caller's chain (engine/VERIFIER.md "Verdicts", 28.11.2026). `expect_at`: block H from the caller's chain
 /// (PLACEMENT: `<H>:<hash>`, or `<H>:<hash>@<tip height>`); `expect_tip`: the caller's tip source for T, in
 /// swiftsync_verify::TipClaim's grammar. Without `expect_tip`, when T = H, `expect_at` is the tip claim itself (so
-/// `--expect H:hash` alone is "your current tip is H"). Pushes the placement line (when it is a line of its own) and
+/// `--expect H:hash@t` alone places block H and says your tip is t: CURRENT or BEHIND; a bare `--expect H:hash` places
+/// block H but states no tip height: TIP UNCHECKED, decided 29.11.2026). Pushes the placement line (when it is a line of its own) and
 /// the tip line, both AFTER the caller has taken its other checks' FAIL, and returns the tip's status and whether block
 /// H was placed. Block H not in the caller's chain is NOT ON YOUR CHAIN; a tip placed (CURRENT, BEHIND) while block H
 /// is not (T > H and no `expect_at`) is TIP UNCHECKED: where the proof sits in the caller's chain is one question, asked
@@ -281,10 +282,21 @@ pub fn place_and_judge(checks: &mut Vec<(bool, String)>, what: &str, height: u32
             }
         }
     }
+    // T = H: expect_at is block H's placement AND the tip claim. A bare block at another height places neither (it is
+    // not block H, and names no tip height): malformed, as a placement at another height is when T > H (29.11.2026)
+    if let (true, Some(e)) = (at_is_tip, expect_at) {
+        if let Some(TipClaim::Tip { height: h, .. }) = TipClaim::parse(e).filter(|c| matches!(c, TipClaim::Tip { height: h, .. } if *h != height)) {
+            malformed = true;
+            checks.push((false, format!("--expect {e:?} is about block {h}; {what} block {height}: name block {height}")));
+        }
+    }
     let claim = expect_tip.or(if at_is_tip { expect_at } else { None });
     let (mut status, line) = judge_tip(core_height, tip_hash, claim);
     checks.push((line.0, format!("the core tip: {}", line.1)));
-    if at_is_tip && matches!(status, TipStatus::Current | TipStatus::Behind(_)) {
+    // block H (= T) is placed by any claim that names it: also a bare H:hash, whose tip status is TIP UNCHECKED (it
+    // states no tip height), so the placement is kept while the tip stays unplaced
+    let names_tip = matches!(claim.and_then(TipClaim::parse), Some(TipClaim::Tip { height: h, hash }) if h == core_height && hash == disp(tip_hash));
+    if at_is_tip && (matches!(status, TipStatus::Current | TipStatus::Behind(_)) || names_tip) {
         placed = true;
     }
     if malformed {

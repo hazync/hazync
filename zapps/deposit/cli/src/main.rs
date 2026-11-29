@@ -2,7 +2,7 @@
 //! (docs/libzync/ZYNCAPPS.md §9). Until 15.11.2026 the check was `swiftsync-verify deposit` and the builder `zync-deposit`.
 //!
 //!   zapp-deposit --txid <txid> [--vout <n>] [--amount <sat>] [--script <hex>] [--op-return <hex>] [--min-depth <n>]
-//!                [--min-validated-depth <n>] [--allow-pow-only-block] [--expect <height>:<hash>] [--mempool | --mempool-url <base>]
+//!                [--min-validated-depth <n>] [--allow-pow-only-block] [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>]
 //!                [--bitcoin-cli "<cmd>"] [--max-tip-age <s>]
 //!                [--no-require-identity] [--allow-demo]
 //!                [--now <s>] [--network <name>] --image <hex> --vk <key file> --vk-sha256 <hex> [--headers-image <hex> --headers-vk <key file> --headers-vk-sha256 <hex>]
@@ -14,7 +14,7 @@
 //!       0 `SWIFTSYNC_VERIFY_CURRENT: ACCEPTED` (every check passed, the tip proof has Core's minimum chain work, and
 //!       its tip is your source's current tip: --expect / --mempool / --bitcoin-cli), 3 `SWIFTSYNC_VERIFY_BEHIND:
 //!       ACCEPTED` (the tip is in your source's chain, n blocks below its tip: the deposit's block is in your chain, n
-//!       blocks deeper than the proof shows), 4 `SWIFTSYNC_VERIFY_TIP_UNCHECKED` (no tip source: NOT accepted, the
+//!       blocks deeper than the proof shows), 4 `SWIFTSYNC_VERIFY_TIP_UNCHECKED` (no tip source, or a bare --expect h:hash naming a block but not your tip height: NOT accepted, the
 //!       statement withheld unless --allow-demo), 5 `SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN` (the tip is not in your
 //!       source's chain: NOT accepted), 2 DEMO (valid, but below the minimum work or the core checkpoint: NOT a deposit
 //!       to credit; the statement is printed only with --allow-demo), 1 FAIL. --no-require-identity: TIP UNCHECKED is
@@ -264,7 +264,7 @@ fn verify_main(a: Vec<String>) -> ! {
     }
     for (ok, what) in &rep.checks { println!("  [{}] {what}", if *ok { " ok " } else { "FAIL" }); }
     let code = rep.verdict.exit_code();
-    let no_id = "the tip was not compared with a source you trust (--expect <height>:<hash>, --mempool or --bitcoin-cli)";
+    let no_id = "the tip was not placed at your tip by a source you trust (--expect <height>:<hash>@<your tip height>, --mempool or --bitcoin-cli; a bare <height>:<hash> names a block, not your tip height)";
     let not_on = "the tip is NOT in your source's chain (a fork, privately mined blocks, or a source still syncing): the deposit's block is not shown to be in yours";
     if rep.verdict != Verdict::Fail && rep.statement.is_none() {
         let why = match rep.verdict {

@@ -41,8 +41,10 @@ pub unsafe extern "C" fn swiftsync_verify(receipt: *const u8, receipt_len: usize
 }
 
 /// As `swiftsync_verify`, plus zyncAPP facts (ZYNCAPPS.md §8): `facts_json` (NUL-terminated, may be NULL) is
-/// `{"coins": [CoinFact], "journeys": [CoinJourney], "tries": [TrieFact], "expect": "h:hash"}`, each checked against the verified state. Any fact that does not
-/// hold is FAIL, with its reason in `msg`.
+/// `{"coins": [CoinFact], "journeys": [CoinJourney], "tries": [TrieFact]}`, each checked against the verified state (the
+/// tip claim is `expect`, a separate argument). Any fact that does not hold is FAIL, with its reason in `msg`; the facts
+/// are current only under CURRENT (0): under another code they held at `out->height` only (engine/VERIFIER.md "Facts
+/// under a verdict").
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn swiftsync_verify_facts(receipt: *const u8, receipt_len: usize,
@@ -121,8 +123,8 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
         verify(&Inputs { receipt, image, anchor, now })
     };
     let mut rep = rep;
-    // Step 7: `expect`, the integrator's tip claim from its OWN trusted source (engine/VERIFIER.md's grammar: "h:hash" its
-    // CURRENT tip, "h:hash@t" its block h and tip height t, "@t"),
+    // Step 7: `expect`, the integrator's tip claim from its OWN trusted source (engine/VERIFIER.md's grammar: "h:hash@t" its
+    // block h and tip height t, "h:hash" a block of its chain (no tip height: at most TIP UNCHECKED), "@t"),
     // checked whenever it is given, with facts or without (round 9: without facts it was silently ignored).
     let expect_s: Option<String> = if expect.is_null() { None } else {
         match CStr::from_ptr(expect).to_str() { Ok(e) => Some(e.trim().to_string()).filter(|e| !e.is_empty()), Err(_) => return fail("expect is not UTF-8") }
@@ -170,8 +172,8 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
             None => {}
         }
     }
-    // the facts' FAIL first, then the tip against `expect` ("h:hash" your current tip, "h:hash@t" or "@t" a lookup's
-    // answer: swiftsync_verify::TipClaim), whenever it is given, with facts or without (round 9)
+    // the facts' FAIL first, then the tip against `expect` ("h:hash@t" or "@t" a lookup's answer, "h:hash" a block of
+    // your chain: swiftsync_verify::TipClaim), whenever it is given, with facts or without (round 9)
     let status = swiftsync_verify::judge_report_tip(&mut rep, expect_s.as_deref());
     // Only a journal that passed: under FAIL its fields are the prover's word (review round 3). NOT ON YOUR CHAIN fills
     // it too: valid blocks, whose tip the caller's source does not hold.
@@ -181,9 +183,13 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
     }
     let code = rep.verdict.exit_code();
     match rep.verdict {
-        Verdict::Current => write_msg(msg, msg_len, "CURRENT: proven from genesis, and the tip is the current tip expect names"),
+        Verdict::Current => write_msg(msg, msg_len, "CURRENT: proven from genesis, and the tip is the tip expect names (h:hash@h)"),
         Verdict::Behind(n) => write_msg(msg, msg_len, &format!("BEHIND {n}: proven from genesis, and the tip is in the chain expect names, {n} block(s) below its tip: a stale proof, it shows nothing after out->height")),
-        Verdict::TipUnchecked => write_msg(msg, msg_len, "TIP UNCHECKED: proven from genesis; the tip was compared with no source: out->tip_hash must be the block at out->height on your own node (pass expect)"),
+        // the tip line says why: no expect, or a bare h:hash that names a block but not your tip height
+        Verdict::TipUnchecked => write_msg(msg, msg_len, &match expect_s {
+            None => "TIP UNCHECKED: proven from genesis; the tip was compared with no source: out->tip_hash must be the block at out->height on your own node (pass expect \"h:hash@<your tip height>\")".to_string(),
+            Some(_) => format!("proven from genesis; {}", rep.checks.last().map(|c| c.1.as_str()).unwrap_or("TIP UNCHECKED")),
+        }),
         Verdict::NotOnYourChain => write_msg(msg, msg_len, rep.checks.last().map(|c| c.1.as_str()).unwrap_or("NOT ON YOUR CHAIN")),
         Verdict::Demo => write_msg(msg, msg_len, &format!("a valid chain, but from a given anchor, below minimum work, or below the checkpoint height: not shown to be the network's{}",
             match status { swiftsync_verify::TipStatus::Current => "; its tip is the one expect names", swiftsync_verify::TipStatus::Behind(_) => "; its tip is in the chain expect names", _ => "" })),

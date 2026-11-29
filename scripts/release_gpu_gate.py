@@ -280,7 +280,9 @@ def verify_receipt(verifier, proof, entry, keys, fixtures=None):
     args = ["--image", keys.image, "--vk", keys.vk, "--vk-sha256", keys.pin]
     if entry.get("anchor"):
         args += ["--anchor", os.path.join(fixtures or FIXTURES, entry["anchor"])]
-    args += ["--expect", f"{entry['height']}:{entry['hash']}"]
+    # the fixture's block AND its tip height (h:hash@h): a bare h:hash names a block, not the tip height, and is TIP
+    # UNCHECKED since 29.11.2026 (engine/VERIFIER.md "The tip source grammar")
+    args += ["--expect", f"{entry['height']}:{entry['hash']}@{entry['height']}"]
     try:
         rc, out, err = verifier.run(args, proof)
     except (OSError, subprocess.SubprocessError, RuntimeError) as e:
@@ -295,7 +297,7 @@ def verify_receipt(verifier, proof, entry, keys, fixtures=None):
               # the tip compared: "--expect: ..." before 28.11.2026, the tip verdict's line since (swiftsync_verify::judge_tip)
               and any(x.lstrip().startswith(("[ok] --expect", "[ok] CURRENT:", "[ok] BEHIND", "[ ok ] CURRENT:", "[ ok ] BEHIND")) for x in lines))
     else:
-        # --expect <height>:<hash> names the fixture's tip as the current one: CURRENT, exit 0 (engine/VERIFIER.md
+        # --expect <height>:<hash>@<height> names the fixture's tip as the current one: CURRENT, exit 0 (engine/VERIFIER.md
         # "Verdicts"; SWIFTSYNC_VERIFY_OK before 28.11.2026)
         ok = rc == 0 and verdict.startswith("SWIFTSYNC_VERIFY_CURRENT:") and no_fail
     return ok, f"exit {rc}: {verdict}"

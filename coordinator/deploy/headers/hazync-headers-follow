@@ -12,8 +12,12 @@
 # A run: `hdrtool.py stream-after <base> <headers>` writes the guest's input (engine/zapps/headers), `hzengine prove`
 # proves it with the header-chain image's keys (HDR_KEYS; CPU or the CUDA build: the same commands), `hzengine pack`
 # writes the HZE1 file. Nothing is published unless `zapp-headers`, under the PINNED key (HDR_VK + HDR_VK_PIN, the
-# image's record) and with the node's own hash at the tip, says SWIFTSYNC_VERIFY_CURRENT (a reader before 28.11.2026:
-# SWIFTSYNC_VERIFY_OK). The key file is published beside the proofs; a reader pins it from the image's record, never
+# image's record) and with the node's own hash at the tip AND its tip height (`--expect T:hash@<getblockcount>`: a bare
+# `T:hash` names a block but not the node's tip height, so it is TIP UNCHECKED since 29.11.2026), says
+# SWIFTSYNC_VERIFY_CURRENT, or BEHIND n when the node's tip moved while the run was proved (a reader before 28.11.2026:
+# SWIFTSYNC_VERIFY_OK). A BEHIND run is still an exact proof of the node's chain to T and is published (readers state its
+# freshness themselves; skipping it would publish nothing while each run takes longer than a block); the next run
+# proves to the new tip. The key file is published beside the proofs; a reader pins it from the image's record, never
 # from this folder.
 set -euo pipefail
 
@@ -55,17 +59,31 @@ KID=$(python3 -c 'import json,sys,hashlib; j=json.load(open(sys.argv[1])); print
 [ "$KID" = "$HDR_IMAGE" ] || die "$HDR_KEYS proves image $KID, not HDR_IMAGE $HDR_IMAGE"
 is_hze () { [ "$(head -c 4 "$1" 2>/dev/null)" = HZE1 ]; }
 
-verify_ok () {  # verify_ok <height> <hash> <proof>... : POSITIVE check, the verdict line and exit 0
-  local h=$1 x=$2; shift 2
-  local out; out=$("$VERIFY" --image "$HDR_IMAGE" --vk "$HDR_VK" --vk-sha256 "$HDR_VK_PIN" --expect "$h:$x" "$@" 2>&1) || { echo "$out" | tail -3; return 1; }
-  echo "$out" | grep -qE "^SWIFTSYNC_VERIFY_(OK|CURRENT): header chain from genesis to $h $x " || { echo "$out" | tail -3; return 1; }
+node_tip () {  # the node's tip height, digits only (a garbage answer is an error, never a height)
+  local t; t=$(cli getblockcount) || return 1
+  [[ "$t" =~ ^[0-9]+$ ]] || { log "getblockcount: '$t'"; return 1; }
+  echo "$t"
+}
+
+# verify_as <verdicts> <height> <hash> <proof>... : POSITIVE check: the proofs verify to block <height> <hash> of the
+# node's chain, the claim carrying the node's tip height read now (h:hash@t), and the verdict line is one of <verdicts>
+# (CURRENT exits 0, BEHIND 3: each only with its own line).
+verify_as () {
+  local want=$1 h=$2 x=$3 t out tok rc=0; shift 3
+  t=$(node_tip) || return 1
+  [ "$t" -ge "$h" ] || { log "the node's tip $t is below block $h"; return 1; }
+  out=$("$VERIFY" --image "$HDR_IMAGE" --vk "$HDR_VK" --vk-sha256 "$HDR_VK_PIN" --expect "$h:$x@$t" "$@" 2>&1) || rc=$?
+  case "$rc" in 0) tok=CURRENT ;; 3) tok=BEHIND ;; *) echo "$out" | tail -3; return 1 ;; esac
+  [[ "|$want|" == *"|$tok|"* ]] || { echo "$out" | tail -3; return 1; }
+  echo "$out" | grep -qE "^SWIFTSYNC_VERIFY_$tok: header chain from genesis to $h $x " || { echo "$out" | tail -3; return 1; }
 }
 
 if [ "${1:-}" = "--set-base" ]; then
   R=${2:?proof}; H=${3:?height}; X=${4:?hash}
   is_hze "$R" || die "$R is not an engine proof file (HZE1)"
   [ "$(cli getblockhash "$H")" = "$X" ] || die "the node's hash at $H is not $X"
-  verify_ok "$H" "$X" "$R" || die "the base does not verify as genesis..$H $X"
+  # a base is below the node's tip once the tip has moved on: CURRENT or BEHIND (block H on the node's chain)
+  verify_as 'CURRENT|BEHIND' "$H" "$X" "$R" || die "the base does not verify as genesis..$H $X"
   cp "$R" "$D/base.hze.new" && printf '%s %s\n' "$H" "$X" > "$D/base.meta.new"
   mv "$D/base.hze.new" "$D/base.hze" && mv "$D/base.meta.new" "$D/base.meta"
   rm -f "$D/published"
@@ -114,7 +132,10 @@ $HDRTOOL stream-after "$D/base.hze" "$HDRS" "$W.bin" > "$D/work/prove.log" 2>&1 
 "$HZENGINE" prove --dir "$HDR_KEYS" --input "$W.bin" --out "$W" >> "$D/work/prove.log" 2>&1 || { tail -5 "$D/work/prove.log"; die "prove failed"; }
 "$HZENGINE" pack --dir "$HDR_KEYS" --proof "$W" --out "$D/work/$RUN" >> "$D/work/prove.log" 2>&1 || { tail -5 "$D/work/prove.log"; die "pack failed"; }
 SECS=$(( $(date +%s) - S ))
-verify_ok "$T" "$TX" "$D/base.hze" "$D/work/$RUN" || die "the new run does not verify to the node's tip $T $TX"
+# CURRENT, or BEHIND when the node's tip moved while the run was proved: block T on the node's chain either way
+NT=$(node_tip) || die "the node did not answer getblockcount"
+verify_as 'CURRENT|BEHIND' "$T" "$TX" "$D/base.hze" "$D/work/$RUN" || die "the new run does not verify to the node's block $T $TX"
+[ "$NT" = "$T" ] || log "the node's tip moved from $T to $NT while the run was proved: published to $T (BEHIND $((NT - T))); the next run proves to $NT"
 log "proved and verified $((B + 1))..$T in $SECS s"
 
 # The published folder: base + run + the key file + runs.json (written last; the page reads it first).

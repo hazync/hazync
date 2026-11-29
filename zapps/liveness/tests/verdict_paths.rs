@@ -93,9 +93,12 @@ fn verify_liveness_on_the_real_proof() {
     assert_eq!(o.report.verdict, Verdict::Demo, "{:?} {:?}", o.report.checks, o.facts);
     assert!(o.facts.len() == 2 && o.facts.iter().all(|f| f.is_ok()), "{:?}", o.facts);
     assert_eq!(o.tip, TipStatus::Unchecked);
-    // the tip expected: still DEMO (low work), now with the tip placed
-    let o = verify_liveness(&r, img, None, now, &good, Some(&format!("200:{H200}")), true);
+    // the tip expected: still DEMO (low work), now with the tip placed (h:hash@h); a bare h:hash names a block of the
+    // caller's chain, not its tip height: the tip unplaced (29.11.2026)
+    let o = verify_liveness(&r, img, None, now, &good, Some(&format!("200:{H200}@200")), true);
     assert_eq!((o.report.verdict, o.tip), (Verdict::Demo, TipStatus::Current), "{:?}", o.report.checks);
+    let o = verify_liveness(&r, img, None, now, &good, Some(&format!("200:{H200}")), true);
+    assert_eq!((o.report.verdict, o.tip), (Verdict::Demo, TipStatus::Unchecked), "{:?}", o.report.checks);
     // one false fact among true ones: FAIL, the false one an Err
     let bad = [good[0].clone(), fact("b170_0_at200.hex", format!("{T170}:0@tip=spent"))];
     let o = verify_liveness(&r, img, None, now, &bad, None, true);
@@ -105,7 +108,7 @@ fn verify_liveness_on_the_real_proof() {
     let o = verify_liveness(&r, img, None, now, &[fact("b9_0_at200.hex", format!("{T9}:0@200"))], None, true);
     assert_eq!(o.report.verdict, Verdict::Fail);
     // a wrong expected tip: FAIL, and no fact is checked against that state
-    let o = verify_liveness(&r, img, None, now, &good, Some(&format!("199:{H200}")), true);
+    let o = verify_liveness(&r, img, None, now, &good, Some(&format!("200:{}1", &H200[..63])), true);
     assert_eq!(o.report.verdict, Verdict::Fail);
     assert!(o.facts.iter().all(|f| f.as_ref().is_err_and(|e| e.contains("NOT checked"))), "{:?}", o.facts);
     // a receipt that does not verify: FAIL, nothing checked
@@ -142,8 +145,12 @@ fn every_verdict_on_a_valid_chain() {
     let bad = [good[0].clone(), fact("b170_0_at200.hex", format!("{T170}:0@tip=spent"))];
     let other = format!("{}1", &H200[..63]);
     for (e, want) in [
-        (Some(format!("200:{H200}")), Verdict::Current),
+        // a bare h:hash at the proof's tip: on the caller's chain, its tip height not known (29.11.2026)
+        (Some(format!("200:{H200}")), Verdict::TipUnchecked),
+        (Some(format!("200:{H200}@200")), Verdict::Current),
         (Some(format!("200:{H200}@203")), Verdict::Behind(3)),
+        (Some(format!("200:{other}")), Verdict::NotOnYourChain),
+        (Some(format!("199:{H200}")), Verdict::TipUnchecked),
         (None, Verdict::TipUnchecked),
         (Some(format!("201:{other}")), Verdict::TipUnchecked),
         (Some(format!("200:{other}@203")), Verdict::NotOnYourChain),
@@ -154,6 +161,14 @@ fn every_verdict_on_a_valid_chain() {
         assert_eq!(o.report.verdict, want, "{e:?}: {:?} {:?}", o.report.checks.last(), o.facts);
         assert_eq!(o.report.verdict.exit_code(), want.exit_code());
         if want != Verdict::Fail { assert!(o.facts.iter().all(|f| f.is_ok()), "{e:?}: {:?}", o.facts); }
+        // as the WASM module gives them: ok ONLY under CURRENT; under any other verdict ok false, holds_at 200, behind n
+        if want != Verdict::Fail {
+            for f in FactStanding::json_all(&o.facts, o.report.verdict, 200) {
+                assert_eq!(f["ok"], want == Verdict::Current, "{e:?}: {f}");
+                assert_eq!(f["holds_at"], 200, "{e:?}: {f}");
+                assert_eq!(f["behind"], match want { Verdict::Current => 0.into(), Verdict::Behind(n) => n.into(), _ => serde_json::Value::Null }, "{e:?}: {f}");
+            }
+        }
         assert_eq!(verify_liveness(&r, img, None, now, &bad, e.as_deref(), true).report.verdict, Verdict::Fail, "a false fact under {e:?}");
     }
 }

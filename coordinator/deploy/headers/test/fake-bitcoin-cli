@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # A stand-in for bitcoin-cli over a "height hexheader" file: getblockcount, getblockhash <h>, getblockheader <hash> false.
-# FAKE_TIP caps the tip; FAKE_HASH_AT=<h>:<hash> makes getblockhash lie at one height (a reorg below the base).
+# FAKE_TIP caps the tip; FAKE_HASH_AT=<h>:<hash> makes getblockhash lie at one height (a reorg below the base);
+# FAKE_TIP_MOVES=<state file>:<h>: the first getblockcount answers FAKE_TIP, every later one h (the tip moved).
 import sys, os, hashlib
 rows = {}
 for f in os.environ['FAKE_HEADERS'].split(':'):
@@ -10,7 +11,12 @@ tip = int(os.environ.get('FAKE_TIP', max(rows)))
 hsh = lambda raw: hashlib.sha256(hashlib.sha256(bytes.fromhex(raw)).digest()).digest()[::-1].hex()
 lie = os.environ.get('FAKE_HASH_AT', '')
 a = sys.argv[1:]
-if a[0] == 'getblockcount': print(tip)
+moves = os.environ.get('FAKE_TIP_MOVES', '')
+if a[0] == 'getblockcount' and moves:
+    state, later = moves.rsplit(':', 1)
+    print(later if os.path.exists(state) else tip)
+    open(state, 'a').close()
+elif a[0] == 'getblockcount': print(tip)
 elif a[0] == 'getblockhash':
     h = int(a[1])
     if lie and int(lie.split(':')[0]) == h: print(lie.split(':')[1])

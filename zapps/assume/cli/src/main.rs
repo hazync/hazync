@@ -7,7 +7,7 @@
 //!   zapp-assume assumeutxo --headers <file> [--tracked <file>] [flags] <receipt> <snapshot>
 //!
 //! flags: [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--now <unix seconds>] and the chain-identity flags every zAPP CLI
-//! takes (zapp-common): [--expect <height>:<hash>] [--mempool | --mempool-url <base>] [--bitcoin-cli "<command>"].
+//! takes (zapp-common): [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>] [--bitcoin-cli "<command>"].
 //! The core receipt is verified by the core verifier (`swiftsync_verify::verify`, a receipt or an .sspf bundle) from
 //! genesis: no anchor, a node's shortcut must rest on a chain from genesis. The verdict (engine/VERIFIER.md "Verdicts"),
 //! on a chain past Core's minimum chainwork and the checkpoint, says what your tip source said: CURRENT (exit 0, the tip
@@ -128,7 +128,7 @@ fn main() {
         Verdict::Fail => println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", rep.checks.iter().filter(|(ok, _)| !ok).count().max(1)),
         Verdict::Current => println!("SWIFTSYNC_VERIFY_CURRENT: the chain above and its coin log are proven at height {h}{what}; block {h} is your source's current tip"),
         Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_BEHIND: {n} block(s): the chain above and its coin log are proven at height {h}{what}; your source's chain is {n} block(s) further on: the checks are about the chain to block {h}, nothing after it"),
-        Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height {h}{what}; whether block {h} is on your chain is NOT checked: compare the tip with a source you trust (--bitcoin-cli, --mempool, or --expect <height>:<hash> for your current tip)"),
+        Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height {h}{what}; whether block {h} is on your chain is NOT checked: compare the tip with a source you trust (--bitcoin-cli, --mempool, or --expect <height>:<hash>@<your tip height>)"),
         Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: valid blocks to height {h}{what}, but block {h} is NOT in your source's chain: do not take its -assumevalid block or snapshot"),
         Verdict::Demo if rep.low_work => println!("SWIFTSYNC_VERIFY_DEMO: the chain and its coin log{what}: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for {}: not shown to be the network's chain", image.network),
         Verdict::Demo => println!("SWIFTSYNC_VERIFY_DEMO: the chain and its coin log{what}: not shown to be the network's chain"),

@@ -107,10 +107,10 @@ pub struct DepositAsk {
     pub min_validated_depth: u64,
     /// Accept a block ABOVE the core tip (proof of work only). Off by default; needs `min_validated_depth` 0 too.
     pub allow_pow_only_block: bool,
-    /// The tip from a source the caller trusts, in swiftsync_verify::TipClaim's grammar ("<h>:<hash>" the current tip,
-    /// "<h>:<hash>@<tip height>" the source's block at the proof's tip height and its tip, "@<tip height>"; hashes as
-    /// explorers print them). The verdict is the tip's (engine/VERIFIER.md "Verdicts"): CURRENT, BEHIND n (the deposit's
-    /// block is in the source's chain and n blocks deeper there: its burial only grew), TIP UNCHECKED (none), NOT ON
+    /// The tip from a source the caller trusts, in swiftsync_verify::TipClaim's grammar ("<h>:<hash>@<tip height>" the
+    /// source's block at the proof's tip height and its tip's height, "@<tip height>", or a bare "<h>:<hash>": a block
+    /// of the source's chain, not its tip height, so at most TIP UNCHECKED; hashes as explorers print them). The verdict is the tip's (engine/VERIFIER.md "Verdicts"): CURRENT, BEHIND n (the deposit's
+    /// block is in the source's chain and n blocks deeper there: its burial only grew), TIP UNCHECKED (none, or a bare h:hash), NOT ON
     /// YOUR CHAIN (the tip, and so the deposit's block, is not shown to be in the source's chain).
     pub expect_tip: Option<String>,
     /// The tip's block time must be within this many seconds of `now` (a stale proof is refused).
@@ -434,8 +434,8 @@ pub fn verify_deposit(b: &DepositBundle, ask: &DepositAsk, network: &str, core_i
         _ => false,
     };
     if rep.verdict == Verdict::TipUnchecked && ask.require_identity {
-        rep.checks.push((true, "chain identity NOT checked: not accepted (give the tip from a source you trust, or turn \
-                                require_identity off)".into()));
+        rep.checks.push((true, "chain identity NOT checked: not accepted (give the tip from a source you trust, with its tip \
+                                height: h:hash@t, not a bare h:hash; or turn require_identity off)".into()));
     }
     if rep.verdict != Verdict::Fail && (rep.accepted || ask.allow_demo) {
         rep.statement = Some(DepositStatement {

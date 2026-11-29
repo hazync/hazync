@@ -9,8 +9,9 @@
 // pin (its 32-byte SHA-256, a constant the page is published with) are required.
 //   h.verdict ('current' | 'behind' (h.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
 //   engine/VERIFIER.md "Verdicts"), h.height, h.hash, h.chainwork, h.mmr_root
-//   expect: '<height>:<hash>' your current tip, '<height>:<hash>@<tip height>' your block at the proof's height and your
-//   tip, '@<tip height>' a chain that ends below it
+//   expect: '<height>:<hash>@<tip height>' your block at the proof's height and your tip's height, '@<tip height>' a
+//   chain that ends below it; a bare '<height>:<hash>' names a block of your chain, not your tip height: at most
+//   'tip-unchecked'
 //   v.verifyHeaders({ receipts, include: { height, hash, path } })   // and block <hash> is at <height> on that chain
 //   (path: the lines `zyncapp headers-mmr-path` prints, or the path service's /path answer)
 //   v.verifyHeaders({ receipts, include: { height, hash, path, txid, tx } })   // and transaction <txid> is in it

@@ -5,13 +5,14 @@
 //   import { loadLiveness } from './zapp-liveness.js';
 //   const z = await loadLiveness(fetch('./zapp-liveness.wasm'));
 //   const r = z.verifyLiveness({ network: 'mainnet', image: 'product', receipt,
-//     liveness: [{ proof, ask: '<txid>:<vout>@<h|tip>=unspent' }], expect: '<height>:<hash>' });
+//     liveness: [{ proof, ask: '<txid>:<vout>@<h|tip>=unspent' }], expect: '<height>:<hash>@<tip height>' });
 //   (ask: YOUR question, claiming its answer; expect: your tip from a source YOU trust, never from the fact server:
-//   '<height>:<hash>' your current tip, '<height>:<hash>@<tip height>' your block at the proof's height and your tip,
-//   '@<tip height>' a chain ending below it)
+//   '<height>:<hash>@<tip height>' your block at the proof's height and your tip's height, '@<tip height>' a chain
+//   ending below it; a bare '<height>:<hash>' names a block of your chain, not your tip: at most 'tip-unchecked')
 //   r.verdict  // 'current' | 'behind' (r.behind blocks: an 'unspent' is as of the proof's tip) | 'tip-unchecked' |
 //              // 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
-//   r.facts: one {ok, what} per liveness proof (ok only under 'current' or 'behind')
+//   r.facts: one {ok, what, holds_at, behind} per liveness proof: ok ONLY when it holds and r.verdict is 'current';
+//   one that holds under another verdict is ok: false, holds_at: the proof's height, behind: n | null
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);

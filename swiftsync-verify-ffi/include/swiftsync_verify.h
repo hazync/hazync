@@ -13,13 +13,15 @@ extern "C" {
 
 /* The verdicts (engine/VERIFIER.md "Verdicts", 28.11.2026; the CLI's exit codes). SWIFTSYNC_VERIFY_OK is gone: a proof
  * alone cannot know it is stale, so a valid chain says what `expect` (your tip source) said about its tip. */
-#define SWIFTSYNC_VERIFY_CURRENT           0  /* genesis-anchored, enough work, and the tip is the current tip `expect` names */
+#define SWIFTSYNC_VERIFY_CURRENT           0  /* genesis-anchored, enough work, and the tip is the tip `expect` names: only
+                                                 "h:hash@h" (a stated tip height) gives it, never a bare "h:hash" */
 #define SWIFTSYNC_VERIFY_FAIL              1
 #define SWIFTSYNC_VERIFY_DEMO              2  /* a valid chain, but from a supplied anchor or below the minimum work */
 #define SWIFTSYNC_VERIFY_BEHIND            3  /* as CURRENT, but the tip is in `expect`'s chain below its tip ("h:hash@t":
                                                  t - out->height blocks): a stale proof, it shows nothing after out->height */
-#define SWIFTSYNC_VERIFY_TIP_UNCHECKED     4  /* as CURRENT, but no `expect` (or one above the tip) placed it: compare
-                                                 out->tip_hash with the block at out->height on your own node */
+#define SWIFTSYNC_VERIFY_TIP_UNCHECKED     4  /* as CURRENT, but no `expect` stated where it stands: none, or a bare
+                                                 "h:hash" (on your chain, your tip height not known; or at another
+                                                 height); pass "h:hash@<your tip height>" */
 #define SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN 5  /* valid blocks, but the tip is not in `expect`'s chain (a fork, privately
                                                  mined blocks): a failure for anything that depends on the tip */
 
@@ -58,16 +60,18 @@ int swiftsync_verify(const uint8_t* receipt, size_t receipt_len,
  * tip: coin unspent / spent by / absent, a script's balance or complete history)}, or NULL; any other key, a value
  * that is not an object, or an unknown field inside a fact is FAIL (never read as "no facts"). expect: NUL-terminated,
  * from a source YOU trust (your node, an explorer), or NULL (TIP UNCHECKED); never take it from the fact server (an
- * "expect" key inside facts_json is FAIL). One of: "<height>:<hash>", your CURRENT tip (the proof's tip there: CURRENT;
- * another block there or a tip below the proof's: NOT_ON_YOUR_CHAIN; a tip above it: TIP_UNCHECKED, it cannot be placed);
- * "<height>:<hash>@<tip height>", your block at the proof's height and your tip (getblockhash + getblockcount: CURRENT,
- * BEHIND or NOT_ON_YOUR_CHAIN); "@<tip height>", your chain ends below the proof's tip (NOT_ON_YOUR_CHAIN). Malformed: FAIL. A TrieFact that finds a coin
+ * "expect" key inside facts_json is FAIL). One of: "<height>:<hash>@<tip height>", your block at the proof's height and
+ * your tip's height (getblockhash + getblockcount: CURRENT, BEHIND or NOT_ON_YOUR_CHAIN); "<height>:<hash>" (bare), a
+ * block of your chain, NOT your tip height (the proof's tip there: TIP_UNCHECKED, never CURRENT; another block there:
+ * NOT_ON_YOUR_CHAIN; a block at another height: TIP_UNCHECKED, it cannot place the tip); "@<tip height>", your chain ends below the proof's tip (NOT_ON_YOUR_CHAIN). Malformed: FAIL. A TrieFact that finds a coin
  * must carry its creating transaction ("origin", a TxFact; ZYNCAPPS.md).
  * Each TrieFact must carry its claimed answer in its own "expect" ("absent", "unspent:<sat>",
  * "spent:<sat>:<height>:<tx>:<input>"; for balance / history "never" or "<count>:<sat>"): this result returns only
  * whether the claim holds, so a trie fact without one is FAIL. Any fact that does not hold is FAIL (1), with its
- * reason in msg; facts without expect give TIP_UNCHECKED (4): they hold on a chain not placed in yours. Under BEHIND a
- * fact about the tip (an unspent coin, a balance) is as of out->height, and may have changed since.
+ * reason in msg. THE FACTS ARE CURRENT ONLY WHEN THE RESULT IS SWIFTSYNC_VERIFY_CURRENT (0): under any other code they
+ * held at block out->height of a chain whose tip is not your current one (BEHIND: t - out->height blocks ago; an
+ * unspent coin or a balance may have changed since), or not placed in yours (TIP_UNCHECKED, NOT_ON_YOUR_CHAIN, DEMO):
+ * gate on 0, as the WASM modules' per-fact "ok" does (engine/VERIFIER.md "Facts under a verdict").
  *
  * CURRENT SAYS THE FACTS HOLD, NOT THAT THEY ANSWER YOUR QUESTION. The question's fields come inside facts_json, from the
  * fact server, so a server can truthfully answer a different one. Before acting on a fact, check yourself that its

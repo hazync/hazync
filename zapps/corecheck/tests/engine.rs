@@ -18,7 +18,9 @@ fn image() -> &'static Image {
 #[test]
 fn engine_core_proof_with_expect() {
     let (file, img) = (rd("proof.hze"), image());
-    let c = verify_core(&file, img, None, 1_800_000_000, Some(&format!("200:{TIP_200}")));
+    // the block and the tip height (h:hash@h): a bare h:hash states no tip height and leaves the tip unplaced (29.11.2026)
+    assert_eq!(verify_core(&file, img, None, 1_800_000_000, Some(&format!("200:{TIP_200}"))).tip, TipStatus::Unchecked);
+    let c = verify_core(&file, img, None, 1_800_000_000, Some(&format!("200:{TIP_200}@200")));
     for (ok, s) in &c.report.checks {
         eprintln!("  [{}] {s}", if *ok { "ok" } else { "FAIL" });
     }
@@ -52,7 +54,11 @@ fn every_verdict_on_a_zero_work_image() {
     let other = format!("{}1", &TIP_200[..63]);
     for (e, want) in [
         (None, Verdict::TipUnchecked),
-        (Some(format!("200:{TIP_200}")), Verdict::Current),
+        // a bare h:hash names a block of the caller's chain, not its tip height (29.11.2026): never CURRENT
+        (Some(format!("200:{TIP_200}")), Verdict::TipUnchecked),
+        (Some(format!("200:{TIP_200}@200")), Verdict::Current),
+        (Some(format!("200:{other}")), Verdict::NotOnYourChain),
+        (Some(format!("199:{TIP_200}")), Verdict::TipUnchecked),
         (Some(format!("200:{TIP_200}@205")), Verdict::Behind(5)),
         (Some(format!("200:{other}@205")), Verdict::NotOnYourChain),
         (Some("@150".to_string()), Verdict::NotOnYourChain),

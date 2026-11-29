@@ -164,9 +164,12 @@ these files. Limits:
   - The script, `txid`, `vout` or log position are the ones it asked about, not the server's.
   - A `TrieFact`'s own `expect` (`absent`, `unspent:<sat>`, `spent:…`, `<count>:<sat>`) is the answer it reads. A
     server can send whichever form is true for a script it chose; CURRENT means only that that form holds.
-  - The tip `expect` ("<height>:<hash>" the current tip, "<height>:<hash>@<tip height>" or "@<tip height>": the
-    grammar of engine/VERIFIER.md "Verdicts") comes from a source the caller trusts, never from the fact server. Under
-    BEHIND a fact about the tip (unspent, a balance) is as of the proof's tip, not now.
+  - The tip `expect` ("<height>:<hash>@<tip height>", "@<tip height>", or a bare "<height>:<hash>", which names a
+    block but not the tip height and so gives at most TIP UNCHECKED: the grammar of engine/VERIFIER.md "Verdicts")
+    comes from a source the caller trusts, never from the fact server. A fact's `ok` is true only under CURRENT: under
+    BEHIND (and every other verdict) a fact that holds is `ok: false` with `holds_at` (the proof's height) and
+    `behind` (engine/VERIFIER.md "Facts under a verdict"): a fact about the tip (unspent, a balance) is as of the
+    proof's tip, not now.
 
   Coin check on hazync.org does all of these (`assets/zapp.js`: a fact about another script, kind or height is
   refused before the verifier runs).

@@ -221,10 +221,12 @@ fn network_identity_and_freshness() {
     let mut b = b_tip(); b.kind = "other".into(); refused(&b, &a, "a deposit bundle");
     let r = verify_deposit(&b_tip(), &a, "signet", Image::by_network("signet").unwrap(), HDR_ID.trim(), Some(&hdr_key()), now());
     assert_eq!(r.verdict, Verdict::Fail);
-    // under DEMO (4,032 headers) a tip not on the source's chain is FAIL: another block at 4,031, a tip below it, a chain
-    // that ends below it; a malformed source too
+    // under DEMO (4,032 headers) a tip not on the source's chain is FAIL: another block at 4,031 (bare or with a tip
+    // height), a chain that ends below it; a malformed source too. A bare block below the tip cannot place it (TIP
+    // UNCHECKED, 29.11.2026): it leaves DEMO
     refused(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0, "00".repeat(32))), ..a.clone() }, "NOT ON YOUR CHAIN");
-    refused(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0 - 1, TIP.1)), ..a.clone() }, "NOT ON YOUR CHAIN");
+    refused(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}@4040", TIP.0, "00".repeat(32))), ..a.clone() }, "NOT ON YOUR CHAIN");
+    assert_eq!(run(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0 - 1, TIP.1)), ..a.clone() }).verdict, Verdict::Demo);
     refused(&b_tip(), &DepositAsk { expect_tip: Some("@4000".into()), ..a.clone() }, "NOT ON YOUR CHAIN");
     refused(&b_tip(), &DepositAsk { expect_tip: Some("4031".into()), ..a.clone() }, "tip source");
     // a tip in the source's chain leaves DEMO
@@ -247,7 +249,10 @@ fn the_verdict_gates_and_accepted() {
     let other = format!("200:{}", "00".repeat(32));
     // (tip source, verdict, accepted, identity_checked, statement)
     for (e, v, acc, idc, st) in [
-        (Some(h200.clone()), Verdict::Current, true, true, true),
+        // a bare h:hash names a block of the caller's chain, not its tip height (29.11.2026): never CURRENT, not accepted
+        (Some(h200.clone()), Verdict::TipUnchecked, false, false, false),
+        (Some(format!("{h200}@200")), Verdict::Current, true, true, true),
+        (Some(format!("199:{H200}")), Verdict::TipUnchecked, false, false, false),
         (Some(format!("{h200}@207")), Verdict::Behind(7), true, true, true),
         (None, Verdict::TipUnchecked, false, false, false),
         (Some(format!("201:{H200}")), Verdict::TipUnchecked, false, false, false),
@@ -272,7 +277,7 @@ fn the_verdict_gates_and_accepted() {
     assert_eq!((r.verdict, r.accepted, r.statement.is_some()), (Verdict::NotOnYourChain, false, true));
     // the core proof alone on the real image (below the minimum work and the 970,000 checkpoint), its tip expected:
     // DEMO, withheld
-    let a = DepositAsk { expect_tip: Some(h200), ..base.clone() };
+    let a = DepositAsk { expect_tip: Some(format!("{h200}@200")), ..base.clone() };
     let r = run(&b_core(&id(T170)), &a);
     assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (Verdict::Demo, false, true, false));
     // allow_demo shows it, still not accepted
@@ -337,7 +342,9 @@ fn identity_and_validated_depth_lines_only_where_they_apply() {
     let r = run(&b_core(&id(T170)), &base);
     assert_eq!(r.verdict, Verdict::Demo);
     assert!(!note(&r), "{:?}", r.checks);
-    assert!(!note(&run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: Some(format!("200:{H200}")), ..base.clone() }, z)));
+    assert!(!note(&run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: Some(format!("200:{H200}@200")), ..base.clone() }, z)));
+    // a bare h:hash names a block, not the tip height (29.11.2026): the identity is not checked, and the line says so
+    assert!(note(&run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: Some(format!("200:{H200}")), ..base.clone() }, z)));
     assert!(!note(&run_on(&b_core(&id(T170)), &DepositAsk { require_identity: false, ..base.clone() }, z)));
     let r = run_on(&b_core(&id(T170)), &DepositAsk { min_depth: 32, ..base.clone() }, z);
     assert_eq!(r.verdict, Verdict::Fail);

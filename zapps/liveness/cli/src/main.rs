@@ -4,14 +4,16 @@
 //!
 //! ```text
 //!   zapp-liveness [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--coinlog | --product] [--anchor state.json]
-//!                 [--now <unix seconds>] [--expect <height>:<hash>] [--mempool | --mempool-url <base>] [--bitcoin-cli "<cmd>"]
+//!                 [--now <unix seconds>] [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>] [--bitcoin-cli "<cmd>"]
 //!                 (--liveness <proof> <question>)... <receipt|bundle.sspf>
 //!       check each liveness proof against the verified core proof and against YOUR question
 //!       (`<txid>:<vout>@<h|tip>`, optionally `=unspent` / `=spent[:<h>[:<tx>:<vin>]]`, `,value=<sat>`, `,script=<hex>`, `,created=<h>`, `,coinbase=0|1`;
-//!       without a claim the answer is stated). `--expect` (`<h>:<hash>` your CURRENT tip, `<h>:<hash>@<tip height>` your block h and your tip; engine/VERIFIER.md), `--mempool`
+//!       without a claim the answer is stated). `--expect` (`<h>:<hash>@<tip height>` your block h and your tip's height; a bare `<h>:<hash>` names a block, not your tip: at most TIP UNCHECKED; engine/VERIFIER.md), `--mempool`
 //!       and `--bitcoin-cli` (your node; its chainwork is compared too) are the chain-identity sources every zAPP CLI
 //!       takes (zapp-common), as the core verifier's. The verdict (engine/VERIFIER.md "Verdicts"): exit 0 CURRENT, 3 BEHIND
-//!       (an "unspent" is as of the proof's tip), 4 TIP UNCHECKED (no source), 5 NOT ON YOUR CHAIN, 2 DEMO, 1 FAIL.
+//!       (an "unspent" is as of the proof's tip), 4 TIP UNCHECKED (no source, or a bare --expect), 5 NOT ON YOUR CHAIN, 2 DEMO, 1 FAIL.
+//!       A `--liveness` line is `[ ok ]` only when it holds AND the verdict is CURRENT; one that holds under any other
+//!       verdict is `[NOT CURRENT: holds at block H]` (engine/VERIFIER.md "Facts under a verdict").
 //!   zapp-liveness prove <history.bin> <tip> <at|tip> <txid>:<vout> (--blocks <dir> | --bitcoin-cli "<cmd>") [--height <h>]
 //!       a liveness proof, hex: the outpoint unspent after <at>, or spent and by whom
 //!   zapp-liveness serve <history.bin> <addr:port> (--blocks <dir> | --bitcoin-cli "<cmd>")
@@ -146,9 +148,12 @@ fn check_main(a: Vec<String>) -> ! {
     if extra.iter().any(|c| !c.0) { o.report.verdict = Verdict::Fail; }
     o.report.checks.splice(0..0, extra);
     for (ok, what) in &o.report.checks { println!("  [{}] {what}", if *ok { " ok " } else { "FAIL" }); }
+    // a fact's line is [ ok ] only under CURRENT; one that holds under another verdict says where it held (29.11.2026)
+    let held = swiftsync_verify::FactStanding::of(true, o.report.verdict, o.report.state.as_ref().map_or(0, |c| c.height)).mark();
+    let held = if held == "ok" { " ok ".to_string() } else { held };
     for ((p, _), r) in liveness.iter().zip(o.facts.iter().chain(std::iter::repeat(&Err(String::new())))) {
         match r {
-            Ok(w) => println!("  [ ok ] --liveness {}: {w}", esc(p)),
+            Ok(w) => println!("  [{held}] --liveness {}: {w}", esc(p)),
             Err(e) => println!("  [FAIL] --liveness {}: {e}", esc(p)),
         }
     }
@@ -160,7 +165,7 @@ fn check_main(a: Vec<String>) -> ! {
     match v {
         Verdict::Current => println!("SWIFTSYNC_VERIFY_CURRENT: {n} liveness proof(s) hold on the proven chain, its tip your source's current tip"),
         Verdict::Behind(b) => println!("SWIFTSYNC_VERIFY_BEHIND: {b} block(s): {n} liveness proof(s) hold on the proven chain, its tip in your source's chain {b} block(s) below your source's tip: an \"unspent\" answer is as of the proof's tip, and a spend in the {b} block(s) since is NOT covered (a \"spent\" answer stays true)"),
-        Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: {n} liveness proof(s) hold on the proven chain, but its tip was compared with no source: whether it is your chain's current tip is not known (give --bitcoin-cli, --mempool or --expect <height>:<hash> for your current tip)"),
+        Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: {n} liveness proof(s) hold on the proven chain, but {}: whether it is your chain's current tip is not known ({})", swiftsync_verify::TIP_UNPLACED, swiftsync_verify::TIP_HOW),
         Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: the liveness proof(s) hold on valid blocks whose tip is NOT in your source's chain: do not rely on them"),
         Verdict::Demo => println!("SWIFTSYNC_VERIFY_DEMO: the liveness proof(s) hold, but the chain is not shown to be the network's (below minimum work or the checkpoint, or from an anchor)"),
         Verdict::Fail => println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", o.report.checks.iter().filter(|c| !c.0).count() + o.facts.iter().filter(|r| r.is_err()).count()),

@@ -4,16 +4,19 @@
 //
 //   import { loadHints } from './zapp-hints.js';
 //   const z = await loadHints(fetch('./zapp-hints.wasm'));
-//   const s = z.verifyHints({ receipt, file, undo, imageHex, coreImageHex, vk, pin, expect: '<H>:<hash from YOUR header chain>',
+//   const s = z.verifyHints({ receipt, file, undo, imageHex, coreImageHex, vk, pin, expect: '<H>:<hash from YOUR header chain>@<your tip height>',
 //                             network: 'mainnet', format: 'bip' });
 // `network` (default 'mainnet') is YOUR node's, compared with the proof's; `format` ('bip' or 'crate') the hints format
 // your node reads, compared with the file's: without it the verdict is at most demo.
 // Engine proofs only (27.11.2026): no engine image is published yet, so imageHex, coreImageHex, vk (the hints image's key
 // file) and pin (its 32-byte SHA-256, a constant the page is published with) are all required.
-// `expectTip`: your tip source for the core tip T ('<T>:<hash>' your current tip, '<T>:<hash>@<tip height>' your block T
-// and your tip, '@<tip height>' a chain ending below T); with T = H and no expectTip, `expect` is the tip claim.
+// `expectTip`: your tip source for the core tip T ('<T>:<hash>@<tip height>' your block T and your tip's height,
+// '@<tip height>' a chain ending below T, a bare '<T>:<hash>' your block T with no tip height: at most 'tip-unchecked');
+// with T = H and no expectTip, `expect` is the tip claim (bare: block H placed, the tip 'tip-unchecked').
 //   s.verdict ('current' | 'behind' (s.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
 //   engine/VERIFIER.md "Verdicts", no 'ok' since 28.11.2026), s.height, s.hash, s.format, s.unspent
+//   s.statement: { ok, what, holds_at, behind }: ok ONLY when the file is proven and s.verdict is 'current'; under any
+//   other verdict a proven file is ok: false, holds_at: H, behind: n | null (engine/VERIFIER.md "Facts under a verdict")
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);

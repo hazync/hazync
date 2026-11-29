@@ -17,8 +17,10 @@ const check = (name, ok, got) => { bad += !ok; console.log(`${ok ? 'ok  ' : 'FAI
 
 let r = v.verifyFacts({ ...base, facts: { tries: [fact] } });
 // A 200-block chain is below Core's minimum chainwork, so the verdict is DEMO and a fact that holds reports ok:false with
-// "holds on this chain, but the chain is not shown to be the network's" (ZYNCAPPS.md §8) -- an answer, not a frame error.
-const holds = (r) => r.facts?.length === 1 && /^holds on this chain/.test(r.facts[0].what);
+// holds_at: 200 (the proof's height), behind: null, "NOT CURRENT: holds at block 200 of this chain, but the chain is not
+// shown to be the network's" (engine/VERIFIER.md "Facts under a verdict") -- an answer, not a frame error.
+const holds = (r) => r.facts?.length === 1 && r.facts[0].ok === false && r.facts[0].holds_at === 200 && r.facts[0].behind === null
+  && /^NOT CURRENT: holds at block 200/.test(r.facts[0].what);
 check('verifyFacts with a real balance fact: demo, the fact holds on this chain', r.verdict === 'demo' && holds(r), `${r.verdict} ${JSON.stringify(r.facts ?? r.error)}`);
 r = v.verifyFacts({ ...base, facts: { tries: [fact] }, expect: TIP });
 check('verifyFacts with the fact and the expected tip', r.verdict !== 'fail' && holds(r), `${r.verdict} ${JSON.stringify(r.facts ?? r.error)}`);
@@ -30,7 +32,12 @@ check('a wrong expected tip is refused, by the tip check', r.verdict === 'fail' 
   `${r.verdict} ${JSON.stringify(r.checks ?? r.error)}`);
 // the tip sources' grammar (28.11.2026): under DEMO (low work) a tip in the source's chain leaves demo, a chain that ends
 // below it and a malformed source are fail; the verdict names are the new set, never 'ok'
-for (const [name, e, want] of [['your tip, 12 blocks on', TIP + '@212', 'demo'], ['a chain ending at 199', '@199', 'fail'], ['a malformed source', '200:abc', 'fail']]) {
+// a bare h:hash names a block of your chain, not your tip height (29.11.2026): it also leaves demo, and its tip line
+// says so (TIP UNCHECKED, pass h:hash@<your tip height>)
+r = v.verify({ ...base, expect: TIP });
+check('verify, expect a bare block of your chain: its tip line is TIP UNCHECKED', r.verdict === 'demo'
+  && r.checks?.some((c) => c.ok && /^TIP UNCHECKED: block 200 .*@<your tip height>/.test(c.what)), `${r.verdict} ${JSON.stringify(r.checks?.at(-1))}`);
+for (const [name, e, want] of [['your tip at 200', TIP + '@200', 'demo'], ['your tip, 12 blocks on', TIP + '@212', 'demo'], ['a chain ending at 199', '@199', 'fail'], ['a malformed source', '200:abc', 'fail']]) {
   r = v.verify({ ...base, expect: e });
   check(`verify, expect ${name}`, r.verdict === want, `${r.verdict} ${JSON.stringify((r.checks ?? []).filter((c) => !c.ok))}`);
 }
