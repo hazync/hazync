@@ -1738,6 +1738,9 @@ jobs:
           done
           install -m 0755 "$RUNNER_TEMP/t-regtest/release/host" ../hosts/host_reg
           install -m 0755 "$RUNNER_TEMP/t-signet/release/host" ../hosts/host_sig
+          # pipefail: the step's default shell (bash -e) takes tee's status, so a test binary that crashed after another
+          # printed "test result: ok" would pass the grep below (review round 5)
+          set -o pipefail
           HAZYNC_LIBZYNC=1 CARGO_TARGET_DIR="$RUNNER_TEMP/t-test" cargo test --release --locked -p host 2>&1 | tee "$RUNNER_TEMP/host_unit.log"
           grep -aq '^test result: ok\.' "$RUNNER_TEMP/host_unit.log" && ! grep -aq '^test result: FAILED' "$RUNNER_TEMP/host_unit.log" \
             || { echo "::error::host unit tests failed"; exit 1; }

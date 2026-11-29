@@ -142,8 +142,16 @@ jobs:
         # (another runner image), and the sign job refuses a re-sign that changes a signed asset. The one already there
         # was tested by this job when it was attached.
         run: |
-          if gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name' | grep -qx hazync-verify-aarch64; then
-            echo "the release already carries hazync-verify-aarch64: kept (this build was only tested)"
+          assets=$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name') \
+            || { echo "::error::cannot list the release's assets"; exit 1; }
+          if grep -qx hazync-verify-aarch64 <<< "$assets"; then
+            # the one kept is the one signed: run the same test on THOSE bytes, not only on this build (review round 5)
+            mkdir -p kept && gh release download "$TAG" -R "$REPO" -p hazync-verify-aarch64 -D kept --clobber \
+              || { echo "::error::the release's hazync-verify-aarch64 did not download"; exit 1; }
+            chmod +x kept/hazync-verify-aarch64
+            ./scripts/check-release-verifiers.sh --cli ./kept/hazync-verify-aarch64 \
+              || { echo "::error::the release's own hazync-verify-aarch64 fails the verifier test: refusing to keep it"; exit 1; }
+            echo "the release already carries hazync-verify-aarch64: kept, and it passed the same test"
           else
             gh release upload "$TAG" -R "$REPO" hazync-verify-aarch64
           fi
@@ -259,8 +267,16 @@ jobs:
             -p 'hazync-*' --clobber
           ls -la
           # A manifest this release ALREADY carries (a re-sign): kept apart, checked in the signing step.
+          # Fail closed (review round 5): ask the release whether it carries a manifest; an unreadable answer stops the
+          # job, and a manifest it carries must download, so a transient failure cannot skip the re-sign check.
           mkdir -p ../prev
-          gh release download "$RELEASE_TAG" -R "$REPO" -p 'SHA256SUMS.txt*' -D ../prev --clobber 2>/dev/null || true
+          assets=$(gh release view "$RELEASE_TAG" -R "$REPO" --json assets --jq '.assets[].name') \
+            || { echo "::error::cannot list the release's assets: refusing (the re-sign check needs them)"; exit 1; }
+          if grep -qx 'SHA256SUMS.txt' <<< "$assets"; then
+            gh release download "$RELEASE_TAG" -R "$REPO" -p 'SHA256SUMS.txt*' -D ../prev --clobber \
+              || { echo "::error::the release carries SHA256SUMS.txt but it did not download: refusing"; exit 1; }
+            [ -s ../prev/SHA256SUMS.txt ] || { echo "::error::the previous SHA256SUMS.txt is empty: refusing"; exit 1; }
+          fi
           ls -la ../prev
 
       - name: Write SHA256SUMS over the binaries

@@ -15,8 +15,10 @@ set -uo pipefail
 SHA="${1:?usage: release-ci-gate.sh <sha> [owner/repo]}"
 REPO="${2:-hazync/hazync}"
 # The jobs a release must not ship without (adversarial.yml). A job renamed there must be renamed here: a name that
-# matches nothing is refused as missing, never skipped.
-REQUIRED="reproducible-image-id soundness-suite libzync-hosts libzync-chain libzync-rig libzync-signet libzync-blocks libzync-tests accumulator-tests dependency-audit"
+# matches nothing is refused as missing, never skipped. name[n] is a matrix job of n shards: GitHub names its runs
+# "name (0)" .. "name (n-1)", and every one of them is required (review round 5: a bare "libzync-rig" matched no run
+# once the rig became a matrix, and every release would have been refused).
+REQUIRED="reproducible-image-id soundness-suite libzync-hosts libzync-chain libzync-rig[2] libzync-vectors[8] libzync-signet libzync-blocks libzync-tests accumulator-tests dependency-audit"
 
 if [ -n "${CI_GATE_JSON:-}" ]; then
     json=$(cat "$CI_GATE_JSON" 2>/dev/null) || json=""
@@ -36,8 +38,13 @@ for r in runs:   # a re-run adds a check run with the same name: the newest atte
     k = r.get("name")
     if k not in latest or (r.get("id") or 0) > (latest[k].get("id") or 0):
         latest[k] = r
+def expand(req):
+    import re
+    for n in req.split():
+        m = re.fullmatch(r"([A-Za-z0-9_-]+)\[([1-9][0-9]*)\]", n)
+        yield from ([f"{m.group(1)} ({i})" for i in range(int(m.group(2)))] if m else [n])
 bad = []
-for name in os.environ["REQUIRED"].split():
+for name in expand(os.environ["REQUIRED"]):
     r = latest.get(name)
     if r is None:
         bad.append(f"{name}: no run on this commit")

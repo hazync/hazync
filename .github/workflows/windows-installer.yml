@@ -53,7 +53,7 @@ jobs:
           IN_RELEASE: ${{ inputs.release }}
         run: |
           if [ "$IN_RELEASE" = true ]; then
-            [[ "$IN_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a release tag: '$IN_TAG'"; exit 1; }
+            [[ "$IN_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || { echo "::error::not a release tag: '$IN_TAG'"; exit 1; }
             echo "ref=refs/tags/$IN_TAG" >> "$GITHUB_OUTPUT"
           else
             echo "ref=" >> "$GITHUB_OUTPUT"
@@ -120,7 +120,7 @@ jobs:
         run: |
           tag="$IN_TAG"
           [ -n "$tag" ] || tag=$(gh release view -R hazync/hazync --json tagName --jq .tagName)
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::not a release tag: '$tag'"; exit 1; }
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || { echo "::error::not a release tag: '$tag'"; exit 1; }
           mkdir -p rel && cd rel
           # ⭐ THE ENGINE (OpenVM) RELEASE (engine/RELEASE_TOOLING.md, ROADMAP 2.9): hzengine.exe proves, the product host
           # only drives it (prep input, the board's commands), the image is a key folder. Chosen by what the RELEASE

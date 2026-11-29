@@ -21,7 +21,12 @@ fixture() {
     local f=$1; shift
     python3 - "$f" "$REQ" "$@" <<'PY'
 import json, sys
-f, req, extra = sys.argv[1], sys.argv[2].split(), sys.argv[3:]
+import re
+f, extra = sys.argv[1], sys.argv[3:]
+req = []
+for n in sys.argv[2].split():   # name[n]: a matrix job, its runs "name (0)" .. "name (n-1)" (as the gate expands it)
+    m = re.fullmatch(r"([A-Za-z0-9_-]+)\[([1-9][0-9]*)\]", n)
+    req += [f"{m.group(1)} ({i})" for i in range(int(m.group(2)))] if m else [n]
 runs = {n: {"name": n, "status": "completed", "conclusion": "success", "id": 100 + i} for i, n in enumerate(req)}
 out = list(runs.values())
 for e in extra:
@@ -40,7 +45,10 @@ fixture "$T/green" ;                                              run "$T/green"
 fixture "$T/missing" "soundness-suite:drop::replace";            run "$T/missing" >/dev/null; check "$([ $? = 1 ] && echo 1)" "soundness-suite never ran: refused"
 fixture "$T/running" "libzync-chain:in_progress::replace";       run "$T/running" >/dev/null; check "$([ $? = 1 ] && echo 1)" "libzync-chain still running: refused"
 fixture "$T/queued" "reproducible-image-id:queued::replace";     run "$T/queued" >/dev/null;  check "$([ $? = 1 ] && echo 1)" "reproducible-image-id queued: refused"
-fixture "$T/cancel" "libzync-rig:completed:cancelled:replace";   run "$T/cancel" >/dev/null;  check "$([ $? = 1 ] && echo 1)" "a cancelled job is not a pass: refused"
+fixture "$T/cancel" "libzync-rig (1):completed:cancelled:replace"; run "$T/cancel" >/dev/null; check "$([ $? = 1 ] && echo 1)" "a cancelled job is not a pass: refused"
+fixture "$T/shard" "libzync-vectors (7):drop::replace";          run "$T/shard" >/dev/null;   check "$([ $? = 1 ] && echo 1)" "one shard of a matrix job never ran: refused"
+fixture "$T/bare" "libzync-rig (0):drop::replace" "libzync-rig (1):drop::replace" "libzync-rig:completed:success:998"
+run "$T/bare" >/dev/null; check "$([ $? = 1 ] && echo 1)" "a run named just libzync-rig does not stand in for its shards: refused"
 fixture "$T/rerun_ok" "libzync-chain:completed:failure:replace" "libzync-chain:completed:success:999"
 run "$T/rerun_ok" >/dev/null; check "$([ $? = 0 ] && echo 1)" "failed, then re-run green: the newest attempt counts (green)"
 fixture "$T/rerun_bad" "libzync-chain:completed:failure:999";    run "$T/rerun_bad" >/dev/null; check "$([ $? = 1 ] && echo 1)" "green, then re-run red: the newest attempt counts (refused)"
