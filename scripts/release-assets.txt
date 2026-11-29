@@ -24,6 +24,10 @@ release hazync-host-x86_64-linux-gnu
 # proves with the CUDA one (scripts/release_gpu_gate.py).
 release hazync-engine-x86_64-linux-gnu
 release hazync-engine-x86_64-linux-gnu-cuda
+# ...and the record of what built them (review round 5, agreed 29.11.2026): reproduce/hzengine-release.sh's HZENGINE_BUILD
+# (the commit, the build image's recipe hash, rustc and nvcc versions, the CUDA architectures, the OpenVM pins, each
+# patch's and the lock's SHA-256), signed with the binaries, so anyone can rebuild them and compare the bytes.
+release hazync-engine-build.txt
 # hzengine.exe for Windows with its CUDA runtime, zipped: .github/workflows/engine-windows.yml's artifact
 # (hzengine-windows-x86_64-cuda; sm_61..sm_120). PENDING: a release step that fetches it for the release commit (as
 # scripts/windows-host.sh does for the product host) and a proof on a real Windows card (ROADMAP 2.9, the gate's

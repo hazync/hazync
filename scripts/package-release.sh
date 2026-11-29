@@ -197,7 +197,7 @@ fi
 # hzengine: the release build of THIS commit (reproduce/hzengine-release.sh, the pinned container), CPU and CUDA 12.9.
 HZD="${HZENGINE_DIR:-}"
 if [ -z "$HZD" ] && ! command -v docker >/dev/null; then
-    skip "hazync-engine-x86_64-linux-gnu[-cuda]" "reproduce/hzengine-release.sh needs docker (or HZENGINE_DIR=<its --out dir>)"
+    skip "hazync-engine-x86_64-linux-gnu[-cuda], hazync-engine-build.txt" "reproduce/hzengine-release.sh needs docker (or HZENGINE_DIR=<its --out dir>)"
 else
     if [ -z "$HZD" ]; then
         HZD="$OUT/.hzengine"
@@ -240,13 +240,15 @@ else
         fi
         install -m 0755 "$src" "$OUT/$asset"
     done
+    # the recipe record, checked above against this commit's files: shipped (and signed) beside the binaries
+    install -m 0644 "$HZD/HZENGINE_BUILD" "$OUT/hazync-engine-build.txt"
 fi
 
 echo "packaged into $OUT:"
 # List everything this script stages, not a subset. A summary that under-reports is how an asset gets
 # dropped without anyone noticing — the operator reads the summary, not the source.
 for f in hazync-worker hazync-coordinator.py hazync-run-workers.sh hazync-verify.wasm hazync-verify.js \
-         hazync-zapp-* hazync-keys-* hazync-engine-x86_64-linux-gnu hazync-engine-x86_64-linux-gnu-cuda; do
+         hazync-zapp-* hazync-keys-* hazync-engine-x86_64-linux-gnu hazync-engine-x86_64-linux-gnu-cuda hazync-engine-build.txt; do
     for g in "$OUT"/$f; do
         [ -f "$g" ] && printf '  %-40s %10d bytes  %s\n' "$(basename "$g")" "$(stat -c%s "$g")" "$(sha256sum "$g" | cut -c1-16)"
     done

@@ -42,6 +42,7 @@ its record). It does not exist yet, so all of them refuse: that is the intended 
 |---|---|---|
 | hazync-host-x86_64-linux-gnu | prover/build-release.sh cpu (release.sh step 2) | PENDING cutover C8 (RISC Zero backend removed first); the CUDA product host is dropped (proving is hzengine's): to confirm |
 | hazync-engine-x86_64-linux-gnu, -cuda | reproduce/hzengine-release.sh (package-release.sh runs it) | built and byte-reproducible on two machines (below); not yet proved with on a GPU (the real-GPU gate, release.sh step 4b) |
+| hazync-engine-build.txt | the same build's HZENGINE_BUILD (package-release.sh, after checking it against the commit's files) | added 29.11.2026 (review round 5, agreed): the recipe record signed with the binaries, so anyone can rebuild and compare |
 | hazync-engine-x86_64-windows-cuda.zip | engine-windows.yml artifact | PENDING: a release step fetching it for the release commit; 2.9 (a real Windows prove) |
 | hazync-verify-x86_64-linux-gnu, .wasm, .js | release.sh step 3, package-release.sh | as before (engine verifier) |
 | hazync-zapp-<8>-x86_64-linux-gnu | build-linux-verifier.sh with the zAPP crate | built (dry run below) |
