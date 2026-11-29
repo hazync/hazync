@@ -176,3 +176,45 @@ These replace, at heads from 2753ddeb on: core 755f5c5a, zeroconf 132969d8, core
 hints 84b54258, utreexo 340f6675, utreexo-tip 6ecf6f43, headers 25b32ac5, handover verifier 7992e373. The fixtures
 that name the old ids (zapps/*/tests/data/engine*, swiftsync-verify/tests/data/engine200 and its vectors) are proofs
 OF those images and test them as such: unchanged. No test needs the current image's id, so no fixture was regenerated.
+
+## Round 4's ids and the wasm pins on a second machine (29.11.2026)
+
+Commit 53c03bf8 (the merge of r4-integration), hazync-coord, a fresh clone, every docker run limited to 8 CPUs.
+
+**Engine images.** `IMAGES="core core-signet zeroconf hints utreexo utreexo-tip headers handover-verifier" KEEP_VMEXE=1
+DOCKER_CPUS=8 reproduce/engine-ids.sh`, one run, 1,046 s (hzengine 242 s, keygen 64.0 s, then 72-136 s per image).
+Keygen gave sdk.pk f0155abe, agg.vk 15d415ec, openvm.toml 75b745db, so vm 00e00077... for all.
+
+| image | hazync-coord, container (53c03bf8) | laptop, container (2753ddeb, above) | |
+|---|---|---|---|
+| core | a9a65f56..., exe fcb20326, vmexe 69e27a03 | a9a65f56..., exe fcb20326, vmexe 69e27a03 | equal |
+| core-signet | 3f1055bc..., exe be5ebc00, vmexe f2e814ef | the same | equal |
+| zeroconf | 79626375..., exe 496fab34, vmexe 82c60d9a | the same | equal |
+| hints | ba54c0ec..., exe abbb8648, vmexe 96fdcdda | the same | equal |
+| utreexo | 3d6c4538..., exe 63fa345f, vmexe 720843d2 | the same | equal |
+| utreexo-tip | 652ae7f1..., exe 7cb99944, vmexe 82d4555c | the same | equal |
+| headers | f80ff27c..., exe 79d9164a, vmexe ff3e4645 | the same | equal |
+| handover verifier | c7686741..., exe 4454244a, vmexe cf53f682 | the same | equal |
+
+Every full image id equals the 64-hex id in the round 4 table above. The handover verifier's `--locked` failure of
+28.11.2026 did not come back (it built eighth in the run).
+
+**WASM modules.** Each build.sh in the same clone, HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1 (the
+published build image), 28-37 s each; the tree was clean after. No wasm input changed between 13206a7e (the laptop's
+pins) and 53c03bf8: the only changed staged file, swiftsync-verify/src (zync_serve.rs, zync_path.rs), gave the same
+bytes.
+
+| module | sha256 (hazync-coord, 53c03bf8) | bytes | pin (laptop, 13206a7e) | |
+|---|---|---|---|---|
+| core (swiftsync-verify-wasm) | ed29ea19b3edff70e0d2ec38223475ec722291f5ec763bf587633b3413415cb4 | 429,328 | ed29ea19 | equal |
+| assume | d8c157f0152e54ecc046cdbb2e8bdd8d8aeb28ce8b03c0b0022e397aedd5839e | 356,100 | d8c157f0 | equal |
+| deposit | 77a49dfef53d5382fed95c73acc3550b9cf76d4a10891187603172c818aed023 | 397,061 | 77a49dfe | equal |
+| headers | 76a73e1b543161563c2e56c9559d461eb2e1f7ba15beb9158e3c4030ee23cf3f | 337,002 | 76a73e1b | equal |
+| hints | 53a2ef46c3d1a8e963ec49dceefa05e9dc6b65f1504a3c377154b84419407e7c | 293,078 | 53a2ef46 | equal |
+| liveness | 844f86f2fa79a6a663bc0724e4dfb80b10b26be71751dad663611bad838b0e6d | 388,530 | 844f86f2 | equal |
+| statement | 0e08e54947ef221933c8c6dbfd270b96cd6fa318241161c8c694abe45e9c02c4 | 1,688,174 | 0e08e549 | equal |
+| utreexo | 4b0fe466d20770d4aa4baeab9711aeed30faa606f2965c96ec564edcefbc91bb | 306,361 | 4b0fe466 | equal |
+| zeroconf | fd6b898690c9c25b4fe32e0e91532a31c94b8b151f7069145354dfd212906c0c | 340,384 | fd6b8986 | equal |
+
+Still open: a third machine and a second host toolchain; the layout-independent remap (a freeze-time decision);
+regtest-test (a test image, not built).
