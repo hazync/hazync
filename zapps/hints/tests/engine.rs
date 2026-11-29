@@ -79,19 +79,25 @@ fn engine_hints_review_r3() {
     assert!(has(&base, "core image") , "{:?}", base.checks);
     assert!(has(&base, "was not compared with the one your node reads: at most DEMO"), "{:?}", base.checks);
     // the node's format: the same passes (DEMO only for low work), the other one FAILs
-    let same = go(&HintsAsk { network: "mainnet", format: Some(fmt) }, Some(&undo));
+    let same = go(&HintsAsk { network: "mainnet", format: Some(fmt), own_image: false }, Some(&undo));
     assert_eq!(same.verdict, Verdict::Demo, "{:?}", same.checks);
     assert!(same.checks.iter().all(|(ok, _)| *ok));
     let other = if fmt == libzync::hints::FORMAT_BIP { libzync::hints::FORMAT_CRATE } else { libzync::hints::FORMAT_BIP };
-    assert_eq!(go(&HintsAsk { network: "mainnet", format: Some(other) }, Some(&undo)).verdict, Verdict::Fail);
+    assert_eq!(go(&HintsAsk { network: "mainnet", format: Some(other), own_image: false }, Some(&undo)).verdict, Verdict::Fail);
     // the node's network: a mainnet proof is not a signet node's
-    let sig = go(&HintsAsk { network: "signet", format: Some(fmt) }, Some(&undo));
+    let sig = go(&HintsAsk { network: "signet", format: Some(fmt), own_image: false }, Some(&undo));
     assert_eq!(sig.verdict, Verdict::Fail);
     assert!(sig.checks.iter().any(|(ok, l)| !ok && l.contains("your node is on signet")), "{:?}", sig.checks);
     // no undo file: said, not silently skipped
     let nou = go(&HintsAsk::default(), None);
     assert!(has(&nou, "no undo-hash file given"), "{:?}", nou.checks);
     assert!(!has(&base, "no undo-hash file given"));
+    // the images named without --own-image say they cap the verdict (29.11.2026); with it, that they are your builds
+    assert!(has(&base, "at most DEMO") && has(&base, "--own-image"), "{:?}", base.checks);
+    let own = go(&HintsAsk { own_image: true, ..HintsAsk::default() }, Some(&undo));
+    assert_eq!(own.verdict, Verdict::Demo, "low work: DEMO either way");
+    assert!(has(&own, "the hints image") && has(&own, "is an image you built yourself (--own-image)") && !has(&own, "one you named"), "{:?}", own.checks);
+    assert!(!own.caller_image && base.caller_image);
     // the parsers the CLI and wasm use
     assert_eq!((parse_format("bip"), parse_format("crate"), parse_format("2"), parse_format("x")),
                (Some(libzync::hints::FORMAT_BIP), Some(libzync::hints::FORMAT_CRATE), Some(libzync::hints::FORMAT_CRATE), None));
@@ -101,6 +107,10 @@ fn engine_hints_review_r3() {
 /// mainnet record with no minimum work and no checkpoint, re-pointed at the core image: no real proof is past the minimum
 /// work, so this is how CURRENT, BEHIND, TIP UNCHECKED and NOT ON YOUR CHAIN are reached; T > H by moving the statement's
 /// core tip. Each with a control that must not reach it.
+fn fact_ok(v: Verdict, h: u32) -> bool {
+    swiftsync_verify::FactStanding::of(true, v, h).ok
+}
+
 #[test]
 fn every_verdict() {
     let (file, vk, id) = (rd("proof.hze"), rd("vk.bin"), txt("image_id"));
@@ -113,12 +123,22 @@ fn every_verdict() {
         network: m.network, method_id_hex: CORE_ID, profile: m.profile, genesis_hash_hex: m.genesis_hash_hex,
         genesis_time: m.genesis_time, genesis_bits: m.genesis_bits, genesis_work: m.genesis_work,
         min_work_hex: "0000000000000000000000000000000000000000000000000000000000000000", genesis_anchor_hex: m.genesis_anchor_hex,
-        checkpoint_height: 0, lineage: &[], engine_key: None,
+        checkpoint_height: 0, lineage: &[], engine_key: None, own_build: false,
     }));
     let judge = |z: &HintsStatement, fmt: bool, at: Option<String>, tip: Option<String>| {
-        let mut r = HintsReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked };
-        judge_chain(&mut r, z, zero, NOW, fmt, at.as_deref(), tip.as_deref());
+        let mut r = HintsReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
+                                  caller_image: false, image_capped: false };
+        // the core image is one this test names: its own build (--own-image), so the verdicts of a published one
+        judge_chain(&mut r, z, zero.as_own_build(), NOW, fmt, at.as_deref(), tip.as_deref());
         (r.verdict, r)
+    };
+    // the same without --own-image (29.11.2026): the core image named caps CURRENT / BEHIND / TIP UNCHECKED at DEMO, and
+    // a hints image named without it (rep.caller_image, as verify_hints sets it) caps under an own core image too
+    let named = |z: &HintsStatement, at: Option<String>, tip: Option<String>, hints_named: bool, core: &'static Image| {
+        let mut r = HintsReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
+                                  caller_image: hints_named, image_capped: false };
+        judge_chain(&mut r, z, core, NOW, true, at.as_deref(), tip.as_deref());
+        r
     };
     let s = |x: &str| Some(x.to_string());
     let (h, w) = (format!("200:{H200}"), format!("200:{NOT_H200}"));
@@ -145,6 +165,17 @@ fn every_verdict() {
     assert_eq!(judge(&z0, true, None, s("@199")).0, Verdict::NotOnYourChain);
     assert_eq!(judge(&z0, true, s(&h), s(&w)).0, Verdict::NotOnYourChain, "a wrong tip given is judged also when T = H");
     assert_eq!(judge(&z0, true, s(&h), s("xyz")).0, Verdict::Fail, "a malformed tip source");
+    for (at, tip, want) in [(s(&format!("{h}@200")), None, Verdict::Current), (s(&format!("{h}@207")), None, Verdict::Behind(7)),
+                            (s(&h), None, Verdict::TipUnchecked), (s(&w), None, Verdict::NotOnYourChain), (s(&h), s("xyz"), Verdict::Fail)] {
+        let capped = if want.is_valid() { Verdict::Demo } else { want };
+        for (hn, core) in [(false, zero), (true, zero.as_own_build()), (true, zero)] {
+            let r = named(&z0, at.clone(), tip.clone(), hn, core);
+            assert_eq!((r.verdict, r.image_capped), (capped, capped != want), "{at:?} {tip:?} (hints named {hn}, core own {})", core.own_build);
+            if want != Verdict::Fail { assert_eq!(fact_ok(r.verdict, z0.height), false, "a capped file is not current"); }
+        }
+        let r = named(&z0, at.clone(), tip.clone(), false, zero.as_own_build());
+        assert_eq!(r.verdict, want, "{at:?} {tip:?}: both images the caller's own builds");
+    }
     // the format not compared, or a failed check: DEMO, FAIL, whatever the tip
     assert_eq!(judge(&z0, false, s(&h), None).0, Verdict::Demo);
     assert_eq!(judge(&z0, false, s(&w), None).0, Verdict::Fail);

@@ -6,23 +6,25 @@
 //!   zapp-assume assumevalid [--block <hash>] [--headers <file>] [flags] <receipt>
 //!   zapp-assume assumeutxo --headers <file> [--tracked <file>] [flags] <receipt> <snapshot>
 //!
-//! flags: [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--now <unix seconds>] and the chain-identity flags every zAPP CLI
+//! flags: [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--now <unix seconds>] and the chain-identity flags every zAPP CLI
 //! takes (zapp-common): [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>] [--bitcoin-cli "<command>"].
 //! The core receipt is verified by the core verifier (`swiftsync_verify::verify`, a receipt or an .sspf bundle) from
 //! genesis: no anchor, a node's shortcut must rest on a chain from genesis. The verdict (engine/VERIFIER.md "Verdicts"),
 //! on a chain past Core's minimum chainwork and the checkpoint, says what your tip source said: CURRENT (exit 0, the tip
 //! is its current tip), BEHIND (3, in its chain n blocks below its tip: the checks are about the chain to the proof's
 //! tip), TIP UNCHECKED (4, no source), NOT ON YOUR CHAIN (5); DEMO (2) below the minimum work; FAIL (1) on any failed check.
+//! `--image` names an image that is not a published one (none is until the Stage 4 freeze): the verdict is then at most
+//! DEMO unless `--own-image` says you built it yourself (decided 29.11.2026; FAIL and NOT ON YOUR CHAIN stay).
 
 use std::process::exit;
 use swiftsync_verify::{ChainState, Verdict};
 use zapp_common::{expect_for_core, Identity, IDENTITY_USAGE};
-use zapp_corecheck::{image_for, verify_core};
+use zapp_corecheck::{image_for_own, verify_core};
 
 fn usage() -> ! {
     println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: zapp-assume assumevalid [--block <hash>] [--headers <file>] [--network <name>] --image <hex> --vk <key file> --vk-sha256 <hex> [--now <s>] {IDENTITY_USAGE} <proof.hze>");
-    eprintln!("       zapp-assume assumeutxo --headers <file> [--tracked <file>] [--network <name>] --image <hex> --vk <key file> --vk-sha256 <hex> [--now <s>] {IDENTITY_USAGE} <proof.hze> <snapshot>");
+    eprintln!("usage: zapp-assume assumevalid [--block <hash>] [--headers <file>] [--network <name>] --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--now <s>] {IDENTITY_USAGE} <proof.hze>");
+    eprintln!("       zapp-assume assumeutxo --headers <file> [--tracked <file>] [--network <name>] --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--now <s>] {IDENTITY_USAGE} <proof.hze> <snapshot>");
     exit(1);
 }
 
@@ -50,6 +52,7 @@ fn main() {
     let (mut block, mut headers, mut tracked, mut pos) = (None, None, None, Vec::new());
     let mut vk: Option<String> = None;
     let mut vk_pin: Option<String> = None;
+    let mut own_image = false;
     let mut it = a.into_iter().skip(1);
     while let Some(x) = it.next() {
         match x.as_str() {
@@ -57,6 +60,7 @@ fn main() {
             "--image" => image_hex = it.next().unwrap_or_else(|| usage()),
             "--vk" => vk = Some(it.next().unwrap_or_else(|| usage())),
             "--vk-sha256" => vk_pin = Some(it.next().unwrap_or_else(|| usage())),
+            "--own-image" => own_image = true,
             "--now" => now = Some(it.next().unwrap_or_else(|| usage()).parse::<u64>().unwrap_or_else(|_| fail("--now: not a number"))),
             "--block" => block = Some(it.next().unwrap_or_else(|| usage())),
             "--headers" => headers = Some(it.next().unwrap_or_else(|| usage())),
@@ -83,7 +87,7 @@ fn main() {
     // the key pinned by the CALLER (review R1-6 #1): never pinned to itself
     let vkb = swiftsync_verify::read_pinned_key(&vk, vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(&esc(&e)));
     let pin = swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default();
-    let image = zapp_corecheck::with_key(image_for(&network, &image_hex, false, false).unwrap_or_else(|e| fail(&e)), &vkb, &pin)
+    let image = zapp_corecheck::with_key(image_for_own(&network, &image_hex, false, false, own_image).unwrap_or_else(|e| fail(&e)), &vkb, &pin)
         .unwrap_or_else(|e| fail(&e));
     println!("  image id given on the command line: {}; its key {} matches the pin you gave", image.method_id_hex, esc(&vk));
     let rb = std::fs::read(&receipt).unwrap_or_else(|e| fail(&format!("{}: {e}", esc(&receipt))));
@@ -123,13 +127,16 @@ fn main() {
     let h = rep.state.as_ref().map(|c| c.height).unwrap_or(0);
     let what = assume_what(&lines);
     // the verdict (engine/VERIFIER.md "Verdicts"): the assume checks are about the proof's chain to its tip, block h
-    let v = Verdict::judge(failed, rep.verdict == Verdict::Demo, &tip);
+    // (a DEMO of the statement's own, not the caller-image cap, which is applied last: NOT ON YOUR CHAIN stays)
+    let v0 = Verdict::judge(failed, rep.statement_demo(), &tip);
+    let v = v0.cap_caller_image(rep.caller_image);
     match v {
         Verdict::Fail => println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", rep.checks.iter().filter(|(ok, _)| !ok).count().max(1)),
         Verdict::Current => println!("SWIFTSYNC_VERIFY_CURRENT: the chain above and its coin log are proven at height {h}{what}; block {h} is your source's current tip"),
         Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_BEHIND: {n} block(s): the chain above and its coin log are proven at height {h}{what}; your source's chain is {n} block(s) further on: the checks are about the chain to block {h}, nothing after it"),
         Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height {h}{what}; whether block {h} is on your chain is NOT checked: compare the tip with a source you trust (--bitcoin-cli, --mempool, or --expect <height>:<hash>@<your tip height>)"),
         Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: valid blocks to height {h}{what}, but block {h} is NOT in your source's chain: do not take its -assumevalid block or snapshot"),
+        Verdict::Demo if v != v0 => println!("SWIFTSYNC_VERIFY_DEMO: the chain and its coin log are proven at height {h}{what}, {}", swiftsync_verify::capped_reason()),
         Verdict::Demo if rep.low_work => println!("SWIFTSYNC_VERIFY_DEMO: the chain and its coin log{what}: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for {}: not shown to be the network's chain", image.network),
         Verdict::Demo => println!("SWIFTSYNC_VERIFY_DEMO: the chain and its coin log{what}: not shown to be the network's chain"),
     }

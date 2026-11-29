@@ -68,6 +68,20 @@ int main(int argc, char** argv) {
     printf("%s expect @199: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
     rc = CALL(r, rn, f, fn, u, un, id, core, pin, "200");
     printf("%s expect malformed: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
+    /* ZAPP_HINTS_OWN_IMAGE (0x80 in format, 29.11.2026): accepted with and without a format; DEMO here either way (low
+       work), a chain ending below FAIL; an unknown format with the bit still FAIL */
+    fmt = ZAPP_HINTS_OWN_IMAGE;
+    rc = CALL(r, rn, f, fn, u, un, id, core, pin, e2);
+    printf("%s own image bit, expect H:hash@207: rc %d (%.90s)\n", rc == 2 ? "PASS" : "WRONG", rc, msg); bad += rc != 2;
+    fmt = real_fmt | ZAPP_HINTS_OWN_IMAGE;
+    rc = CALL(r, rn, f, fn, u, un, id, core, pin, e2);
+    printf("%s own image bit with the node's format: rc %d (%.90s)\n", rc == 2 ? "PASS" : "WRONG", rc, msg); bad += rc != 2;
+    rc = CALL(r, rn, f, fn, u, un, id, core, pin, "@199");
+    printf("%s own image bit, expect @199: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
+    fmt = 7 | ZAPP_HINTS_OWN_IMAGE;
+    rc = CALL(r, rn, f, fn, u, un, id, core, pin, exp);
+    printf("%s own image bit, an unknown format: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
+    fmt = 0;
     rc = CALL(r, rn, tiny, 9, NULL, 0, id, core, pin, exp);
     printf("%s 9-byte file claiming H = 2^32 - 1: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
     unsigned char pin2[32]; memcpy(pin2, pin, 32); pin2[0] ^= 1;

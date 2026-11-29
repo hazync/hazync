@@ -18,6 +18,7 @@ static unsigned char* slurp(const char* p, size_t* n) {
 static int bad = 0, n = 0;
 static char IMG[65]; static unsigned char *VK, PIN[32]; static size_t VN;
 static const char* CORE = "../../../swiftsync-verify/vectors/";
+static uint8_t net = 0x20;  /* the product image; | ZAPP_LIVENESS_OWN_IMAGE in the own-image cases */
 
 /* A liveness proof: `flip` >= 0 flips that hex digit. */
 static void live(const char* name, const char* rc, const char* proof, const char* ask, int flip, const char* expect, int want) {
@@ -30,7 +31,7 @@ static void live(const char* name, const char* rc, const char* proof, const char
     if (flip >= 0) p[flip] = p[flip] == '0' ? '1' : '0';
     char* facts = malloc(pn + strlen(ask) + 64);
     sprintf(facts, "{\"liveness\": [{\"proof\": \"%.*s\", \"ask\": \"%s\"}]}", (int)pn, (const char*)p, ask);
-    int got = zapp_liveness_verify(r, rn, 0x20, (uint64_t)time(NULL), IMG, VK, VN, PIN, NULL, facts, expect, msg, sizeof msg);
+    int got = zapp_liveness_verify(r, rn, net, (uint64_t)time(NULL), IMG, VK, VN, PIN, NULL, facts, expect, msg, sizeof msg);
     printf("%s  %-24s verdict %d (want %d)  %.150s\n", got == want ? "PASS" : "WRONG", name, got, want, msg);
     bad += got != want; n++; free(r); free(p); free(facts);
 }
@@ -71,6 +72,13 @@ int main(void) {
     char behind[128]; snprintf(behind, sizeof behind, "%s@212", TIP);
     live("liveness_expect_behind", R, "b170_0_at200.hex", q, -1, behind, ZAPP_LIVENESS_DEMO);
     live("liveness_expect_ends_below", R, "b170_0_at200.hex", q, -1, "@199", ZAPP_LIVENESS_FAIL);
+    /* ZAPP_LIVENESS_OWN_IMAGE (0x80, 29.11.2026): accepted; DEMO here either way (low work), a chain ending below FAIL */
+    net = 0x20 | ZAPP_LIVENESS_OWN_IMAGE;
+    live("own_image_behind", R, "b170_0_at200.hex", q, -1, behind, ZAPP_LIVENESS_DEMO);
+    live("own_image_ends_below", R, "b170_0_at200.hex", q, -1, "@199", ZAPP_LIVENESS_FAIL);
+    net = 7 | ZAPP_LIVENESS_OWN_IMAGE;
+    live("own_image_unknown_network", R, "b170_0_at200.hex", q, -1, behind, ZAPP_LIVENESS_FAIL);
+    net = 0x20;
     live("liveness_spent", R, "b9_0_at200.hex", "0437cd7f8525ceed2324359c2d0ba26006d92d856a9c20fa0241106ee5a597c9:0@200=spent:170:1:0", -1, NULL, ZAPP_LIVENESS_DEMO);
     snprintf(q, sizeof q, "%s=spent", H);
     live("liveness_false_claim", R, "b170_0_at200.hex", q, -1, NULL, ZAPP_LIVENESS_FAIL);

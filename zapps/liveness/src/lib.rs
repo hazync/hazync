@@ -268,8 +268,15 @@ pub fn make_liveness(recs: &[libzync::history::Rec], tip: u32, at: u32, coin: &l
 }
 
 /// The image a caller names (zapp_corecheck::image_for, shared by every zAPP; cached, so a call leaks nothing new).
+/// An id that is not a published one caps the verdict at DEMO unless the caller built it ([`image_for_own`]).
 pub fn image_for(network: &str, image_hex: &str, coinlog: bool, product: bool) -> Result<&'static Image, String> {
     zapp_corecheck::image_for(network, image_hex, coinlog, product)
+}
+
+/// [`image_for`] with `own`: the caller built the image it names (`--own-image`, the C ABI's bit 0x80, the WASM frame's
+/// own-image chunk): the verdicts of a published one (zapp_corecheck::image_for_own, decided 29.11.2026).
+pub fn image_for_own(network: &str, image_hex: &str, coinlog: bool, product: bool, own: bool) -> Result<&'static Image, String> {
+    zapp_corecheck::image_for_own(network, image_hex, coinlog, product, own)
 }
 
 /// What [`verify_liveness`] found: the core report (its verdict now covering the liveness checks: CURRENT, BEHIND n,

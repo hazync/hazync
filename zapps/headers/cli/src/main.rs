@@ -14,7 +14,7 @@ use zapp_common::{Identity, IDENTITY_USAGE};
 
 fn usage() -> ! {
     println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: zapp-headers --image <hex> --vk <key file> --vk-sha256 <hex> {IDENTITY_USAGE} [--now <s>] [--include <height>:<hash> --path <file> [--tx <txid>:<tx.json>]] <receipt>...");
+    eprintln!("usage: zapp-headers --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] {IDENTITY_USAGE} [--now <s>] [--include <height>:<hash> --path <file> [--tx <txid>:<tx.json>]] <receipt>...");
     exit(1);
 }
 
@@ -38,7 +38,7 @@ fn main() {
     run(std::env::args().skip(1).collect());
 }
 
-/// `zapp-headers --image <hex> --vk <key file> --vk-sha256 <hex> [--expect <height>:<hash>[@<tip height>]] [--now <unix seconds>]
+/// `zapp-headers --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--expect <height>:<hash>[@<tip height>]] [--now <unix seconds>]
 /// [--include <height>:<hash> --path <file> [--tx <txid>:<tx.json>]] <proof.hze>...`: a
 /// proof of the mainnet header chain from genesis (the header-chain zyncAPP), as one engine proof file or a chain of
 /// runs, the first from genesis and each next one starting where the one before ended. `--image` / `--vk`: the headers
@@ -58,6 +58,8 @@ fn run(a: Vec<String>) -> ! {
     let mut vk_path: Option<String> = None;
     let mut vk_pin: Option<String> = None;
     let (mut include, mut path, mut tx) = (None, None, None);
+    // you built the headers image --image names yourself: else (no headers image is published yet) the verdict is at most DEMO
+    let mut own_image = false;
     let mut it = a.into_iter();
     while let Some(x) = it.next() {
         match x.as_str() {
@@ -68,6 +70,7 @@ fn run(a: Vec<String>) -> ! {
             "--include" => include = Some(it.next().unwrap_or_else(|| usage())),
             "--path" => path = Some(it.next().unwrap_or_else(|| usage())),
             "--tx" => tx = Some(it.next().unwrap_or_else(|| usage())),
+            "--own-image" => own_image = true,
             f if id.take(f, &mut || it.next()).unwrap_or_else(|e| fail(&e)) => {}
             f if f.starts_with("--") => fail(&format!("unknown flag {}", esc(f))),
             f => files.push(f.to_string()),
@@ -109,7 +112,7 @@ fn run(a: Vec<String>) -> ! {
     // at the proven header tip, which the receipts give; their claim is judged by the library, as --expect is
     let (mut expect, mut extra) = (id.expect.clone(), Vec::new());
     if id.needs_lookup() {
-        let pre = zapp_headers::verify_headers(&refs, &image, &key, now, None, None);
+        let pre = zapp_headers::verify_headers_own(&refs, &image, &key, now, None, None, own_image);
         if let Some(st) = pre.state.as_ref().filter(|_| pre.verdict != Verdict::Fail) {
             let h = u32::try_from(st.height).unwrap_or_else(|_| fail("the proven tip height is not a block height"));
             let (x, c) = zapp_common::tip_claim(&id, "mainnet", h, &st.hash, Some(&st.work));
@@ -117,7 +120,7 @@ fn run(a: Vec<String>) -> ! {
             extra = c;
         }
     }
-    let mut rep = zapp_headers::verify_headers(&refs, &image, &key, now, expect.as_deref(), inc.as_ref());
+    let mut rep = zapp_headers::verify_headers_own(&refs, &image, &key, now, expect.as_deref(), inc.as_ref(), own_image);
     if extra.iter().any(|c| !c.0) { rep.verdict = Verdict::Fail; }
     rep.checks.splice(0..0, extra);
     for (ok, what) in &rep.checks { println!("  [{}] {what}", if *ok { " ok " } else { "FAIL" }); }
@@ -134,6 +137,7 @@ fn run(a: Vec<String>) -> ! {
                 Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: {what}; chain identity NOT checked: whether its tip is on your chain is not known (give --expect <height>:<hash>@<your tip height>, --mempool or --bitcoin-cli: a source you trust; a bare <height>:<hash> names a block, not your tip height)"),
                 Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: {what}; but its tip is NOT in your source's chain (a fork, privately mined headers, or a source still syncing){}",
                     if rep.included.is_some() { ": the inclusion is on THIS chain, not yours" } else { "" }),
+                Verdict::Demo if rep.image_capped => println!("SWIFTSYNC_VERIFY_DEMO: {what}; {}", swiftsync_verify::capped_reason()),
                 _ => {
                     let note = match rep.tip {
                         swiftsync_verify::TipStatus::Current => "; its tip is your source's current tip",

@@ -26,6 +26,10 @@ cp target/wasm32-unknown-unknown/release/swiftsync_verify_wasm.wasm . && python3
 | engine frame / facts frame | `test-engine-frame.mjs`: block 200 DEMO and its four refusals; `test-facts-frame.mjs`: 11/11 (28.11.2026: with the tip sources' grammar and the new verdict names) |
 | browser | checked 27.11.2026 in headless Chromium: block 200's engine proof with its image id, key and pin gives DEMO, a wrong pin FAIL; 390 px wide at phone width; no console errors (engine/CUTOVER.md) |
 
+**Caller-named images** (29.11.2026, engine/VERIFIER.md): an image id the frame names that is not a published one caps
+the verdict at "demo" (`image_capped` true) unless the frame ends with the own-image chunk `[u32 1][1]` after the lineage
+chunk (given empty): you built it yourself. The glue's `ownImage: true` adds both.
+
 **What a browser cannot do:** step 7 of the proposal's §5 (the tip is on your own most-work chain) needs your
 node, so the page prints the proven tip and chainwork for you to compare, as the CLI does without `--bitcoin-cli`.
 WebAssembly has no clock, so the page passes the device's time for `time-too-new`.

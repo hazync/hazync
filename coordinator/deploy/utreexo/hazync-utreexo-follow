@@ -202,7 +202,9 @@ checker () {
   else
     base+=(--image "$BASE_ID" --vk "$BASE_VK" --vk-sha256 "$BASE_VK_PIN")   # a base proof: the base image is ITS image (review L4)
   fi
-  base+=(--core-image "$CORE_IMAGE")
+  # --own-image: the utreexo, tip and core images are this operator's own builds (the keys it proves with), not published
+  # ones; without it the reader caps the verdict at DEMO (decided 29.11.2026) and nothing would ever publish
+  base+=(--core-image "$CORE_IMAGE" --own-image)
   out=$("$VERIFY" verify "$r" --network "$NETWORK" --expect "$h:$x" "${base[@]}" --json --allow-demo 2>/dev/null) || json_exit $? || return 1
   t=$(echo "$out" | python3 -c 'import json,sys; print(json.load(sys.stdin)["core_height"])') || return 1
   # errexit does not apply here (callers run `V=$(checker …) || die`), so every substitution is checked explicitly
@@ -310,7 +312,7 @@ if [ "${1:-}" = "--set-base" ]; then
   is_hze "$R" || die "$R is not an engine proof file (HZE1)"
   NX=$(node_hash "$H"); [ "$NX" = "$X" ] || die "the node's hash at $H is not $X"
   B=$H
-  bimg=(--image "$BASE_ID" --vk "$BASE_VK" --vk-sha256 "$BASE_VK_PIN" --core-image "$CORE_IMAGE")
+  bimg=(--image "$BASE_ID" --vk "$BASE_VK" --vk-sha256 "$BASE_VK_PIN" --core-image "$CORE_IMAGE" --own-image)
   out=$("$VERIFY" verify "$R" --network "$NETWORK" --expect "$H:$X" "${bimg[@]}" --json --allow-demo 2>/dev/null) || json_exit $? || die "the base does not verify as block $H $X"
   echo "$out" | python3 -c 'import json,sys; assert "mode" not in json.load(sys.stdin)' || die "not a base proof (a tip step's?)"
   V=$(checker "$R" "$H" "$X") || die "the base is not OK$([ "$ALLOW_DEMO" = 1 ] && echo ' or DEMO') for block $H $X with the node's chain"

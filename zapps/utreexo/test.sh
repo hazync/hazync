@@ -107,6 +107,16 @@ want 2 "tip 150 --json --allow-demo" -- verify $R $TK --expect 150:$H150 --expec
 python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j['mode']=='tip' and j['steps']==1 and j['from']==100 and j['base_height']==100 and j['height']==150 and j['n_live'] is None and j['core_height']==200 and j['image_source']=='caller', j" "$T/out"
 want 2 "tip 150 --floresta --allow-demo" -- verify $R $TK --expect 150:$H150 --floresta --allow-demo
 grep -q 'height: 150,' "$T/out" && head -1 "$T/out" | grep -q '^// mainnet:' || { cat "$T/out"; echo "::error::--floresta output (tip)"; exit 1; }
+# --own-image (29.11.2026): you built the images you name; DEMO here either way (low work), a chain ending below FAIL;
+# the lines say whether the images cap the verdict; the JSON says image_capped (false here: the DEMO is the work's)
+want 2 "base, --own-image, the core tip 12 behind (DEMO)" -- verify $P $B --own-image --expect 100:$H100 --expect-tip 200:$H200@212
+grep -q "the utreexo image $BASE is an image you built yourself (--own-image)" "$T/out" && grep -q "the core image $CORE is an image you built yourself" "$T/out" \
+  || { cat "$T/out"; echo "::error::--own-image's lines"; exit 1; }
+want 1 "base, --own-image, a chain ending below T" -- verify $P $B --own-image --expect 100:$H100 --expect-tip @150
+want 2 "base, without --own-image (DEMO)" -- verify $P $B --expect 100:$H100 --expect-tip 200:$H200@212
+grep -q "the utreexo image $BASE is one you named, not a published one: .*at most DEMO" "$T/out" || { cat "$T/out"; echo "::error::the cap's line"; exit 1; }
+want 2 "tip 150, --own-image (DEMO)" -- verify $R $TK --own-image --expect 150:$H150 --expect-tip 200:$H200 --json --allow-demo
+python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j['verdict']=='demo' and j['image_capped'] is False, j" "$T/out"
 echo "ZAPP_UTREEXO_CLI $n cases"
 ./wasm/build.sh
 wasm_sha_is_the_readmes wasm/target/wasm32-unknown-unknown/release/zapp_utreexo_wasm.wasm wasm/README.md

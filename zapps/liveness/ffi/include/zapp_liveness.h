@@ -22,9 +22,13 @@ extern "C" {
 #define ZAPP_LIVENESS_TIP_UNCHECKED     4  /* the claims held at the proof's height, but no expect placed the tip at
                                               yours (none, or a bare "h:hash": a block, not your tip height) */
 #define ZAPP_LIVENESS_NOT_ON_YOUR_CHAIN 5  /* valid blocks, the tip not in expect's chain: do not rely on the claims */
+#define ZAPP_LIVENESS_OWN_IMAGE         0x80  /* OR into network: you built the core image you name (see network) */
 
 /* Verify a core receipt (or .sspf bundle) as swiftsync_verify does, then each liveness proof against it.
- * network: 0 mainnet, 1 signet; | 0x10 a coin-log image, | 0x20 the product image (as swiftsync_verify_facts).
+ * network: 0 mainnet, 1 signet; | 0x10 a coin-log image, | 0x20 the product image (as swiftsync_verify_facts);
+ *   | ZAPP_LIVENESS_OWN_IMAGE (0x80): you built the core image image_hex names yourself. Without it an image id you name
+ *   that is not a published one caps the code at ZAPP_LIVENESS_DEMO (CURRENT, BEHIND, TIP_UNCHECKED become DEMO; FAIL
+ *   and NOT_ON_YOUR_CHAIN stay; msg says why); with it the codes are a published image's (decided 29.11.2026).
  * image_hex, vk, vk_len, vk_pin: the engine core image id (64 hex digits), its verifying key file and that file's
  *   32-byte SHA-256, which you hold as the image's published pin (or your own build's); a key whose SHA-256 is not vk_pin
  *   is FAIL. No engine image is published yet, so all four are required. anchor_json: a ChainState, or NULL for genesis.

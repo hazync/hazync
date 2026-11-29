@@ -22,6 +22,11 @@
 //! engine image is published yet (the Stage 4 freeze), so all three are needed. The image id alone adds no security:
 //! it does not bind the key, so a key that came with the proof, unpinned, proves nothing (review R1-6 #1).
 //!
+//! `--own-image`: you built the image `--image` names yourself (§5 step 9). An image id you name that is not a
+//! published one caps the verdict at DEMO (decided 29.11.2026, review R3-4 M1: this checker does not know which code
+//! the id stands for, so a valid chain under it is not shown to be the network's program; NOT ON YOUR CHAIN and FAIL
+//! stay); with `--own-image` the verdicts are those of a published image. A published image is never capped.
+//!
 //! `--handover <image hex>:<first height>` (repeat, oldest first): the lineage an image pins, for a reader who rebuilt
 //! one that pins any (docs/libzync/HANDOVER.md).
 //!
@@ -59,7 +64,7 @@ use swiftsync_verify::{check_bundle, hex, verify, Bundle, ChainState, Image, Inp
 
 fn usage() -> ! {
     println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: swiftsync-verify [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--coinlog] [--anchor state.json] [--bitcoin-cli \"<command>\"] [--now <unix seconds, earlier than the clock>] [--product] [--expect <height>:<block hash>[@<tip height>]] [--mempool | --mempool-url <url>] [--coin <fact.json>]... [--journey <journey.json>]... [--trie <fact.json>]... <proof.hze|bundle.sspf>");
+    eprintln!("usage: swiftsync-verify [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--coinlog] [--anchor state.json] [--bitcoin-cli \"<command>\"] [--now <unix seconds, earlier than the clock>] [--product] [--expect <height>:<block hash>[@<tip height>]] [--mempool | --mempool-url <url>] [--coin <fact.json>]... [--journey <journey.json>]... [--trie <fact.json>]... <proof.hze|bundle.sspf>");
     eprintln!("       swiftsync-verify [--network ...] --image <hex> --vk <key file> bundle <proof.hze> <out.sspf>   (a valid chain, or DEMO for low work only; never from an anchor)");
     exit(1);
 }
@@ -88,6 +93,7 @@ fn main() {
     let mut vk_pin: Option<String> = None;
     let mut handovers: Vec<swiftsync_verify::Handover> = Vec::new();
     let mut coinlog = false;
+    let mut own_image = false;
     let mut product = false;
     let mut trie_facts: Vec<String> = Vec::new();
     let (mut expect, mut mempool): (Option<String>, Option<String>) = (None, None);
@@ -106,6 +112,7 @@ fn main() {
             "--vk-sha256" => vk_pin = Some(args.next().unwrap_or_else(|| usage())),
             "--now" => now_arg = Some(args.next().unwrap_or_else(|| usage())),
             "--coinlog" => coinlog = true,
+            "--own-image" => own_image = true,
             "--product" => { coinlog = true; product = true }
             "--trie" => trie_facts.push(args.next().unwrap_or_else(|| usage())),
             "--expect" => expect = Some(args.next().unwrap_or_else(|| usage())),
@@ -150,6 +157,9 @@ fn main() {
     }
     if !handovers.is_empty() {
         image = image.with_lineage(handovers);
+    }
+    if own_image {
+        image = image.as_own_build();
     }
     match (&image_hex, &vk_path) {
         (Some(_), Some(vk)) => {
@@ -368,6 +378,7 @@ fn main() {
             if n_facts > 0 { format!(" (a fact about the tip, an unspent coin or a balance, is as of block {h}: it may have changed since; the facts' lines are NOT CURRENT, not ok)") } else { String::new() }),
         Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height {h}{avs}{facts}; whether block {h} is your chain's current tip is NOT checked: {unchecked}{facts_nc}"),
         Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: valid blocks to height {h}, but its tip {tiph} is NOT in your source's chain (a fork, privately mined blocks, or a source still syncing): nothing that depends on the tip holds"),
+        Verdict::Demo if rep.image_capped => println!("SWIFTSYNC_VERIFY_DEMO: {what}: a valid chain at height {h}{avs}, but {}{tipnote}", swiftsync_verify::capped_reason()),
         Verdict::Demo if rep.low_work && anchor_given => println!("SWIFTSYNC_VERIFY_DEMO: {what}: FROM THE GIVEN ANCHOR ONLY, and below Core's minimum chainwork or the pinned checkpoint{tipnote}"),
         Verdict::Demo if rep.low_work => println!("SWIFTSYNC_VERIFY_DEMO: {what}: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for {}: not shown to be the network's chain{tipnote}", image.network),
         Verdict::Demo => println!("SWIFTSYNC_VERIFY_DEMO: consistent with {what} FROM THE GIVEN ANCHOR ONLY -- not a proof{tipnote}"),

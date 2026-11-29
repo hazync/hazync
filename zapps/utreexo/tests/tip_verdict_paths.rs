@@ -13,7 +13,15 @@ fn disp(b: &[u8; 32]) -> String {
     b.iter().rev().map(|x| format!("{x:02x}")).collect()
 }
 
+/// The network's record, stated as the caller's own build (`--own-image`, 29.11.2026): the utreexo images these tests
+/// name are the caller's, so without that statement every verdict past DEMO is capped ([`named`]).
 fn img(net: &str) -> &'static Image {
+    Image::by_network(net).unwrap().as_own_build()
+}
+
+/// The network's record without the own-image statement: the caller-named images cap the verdict at DEMO.
+#[allow(dead_code)]
+fn named(net: &str) -> &'static Image {
     Image::by_network(net).unwrap()
 }
 
@@ -67,6 +75,18 @@ fn current_is_reachable_on_both_networks() {
         let r = judge_tip_statement(z, &TIP, &BASE, img(net), NOW, Some(&a), None);
         assert_eq!(r.report.verdict, Verdict::TipUnchecked, "{net}: a bare H:hash");
         assert!(r.report.identity_checked, "{net}: block H placed by the bare form");
+        // without --own-image (29.11.2026): the tip and base images named cap CURRENT at DEMO; NOT ON YOUR CHAIN stays
+        let z = good(net);
+        let a = format!("{}:{}@{}", z.height, disp(&z.block_hash), z.height);
+        let r = judge_tip_statement(z.clone(), &TIP, &BASE, named(net), NOW, Some(&a), None).report;
+        assert_eq!((r.verdict, r.image_capped), (Verdict::Demo, true), "{net}: {:?}", r.checks);
+        assert!(r.checks.iter().any(|c| c.0 && c.1.contains("the tip image") && c.1.contains("at most DEMO")), "{:?}", r.checks);
+        assert!(r.checks.iter().any(|c| c.0 && c.1.contains("the base image") && c.1.contains("is one you named")), "{:?}", r.checks);
+        let r = judge_tip_statement(z.clone(), &TIP, &BASE, img(net), NOW, Some(&a), None).report;
+        assert!(r.checks.iter().any(|c| c.1.contains("the tip image") && c.1.contains("an image you built yourself (--own-image)")), "{:?}", r.checks);
+        let off = format!("{}:{}", z.height, "00".repeat(32));
+        let r = judge_tip_statement(z, &TIP, &BASE, named(net), NOW, Some(&off), None).report;
+        assert_eq!((r.verdict, r.image_capped), (Verdict::NotOnYourChain, false), "{net}: NOT ON YOUR CHAIN stays");
     }
 }
 

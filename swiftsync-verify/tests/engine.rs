@@ -26,6 +26,7 @@ fn image() -> &'static Image {
         checkpoint_height: m.checkpoint_height,
         lineage: &[],
         engine_key: None,
+        own_build: false,
     }))
 }
 
@@ -290,7 +291,7 @@ fn tip_verdicts_on_the_real_proof() {
         network: m.network, method_id_hex: m.method_id_hex, profile: m.profile, genesis_hash_hex: m.genesis_hash_hex,
         genesis_time: m.genesis_time, genesis_bits: m.genesis_bits, genesis_work: m.genesis_work,
         min_work_hex: "0000000000000000000000000000000000000000000000000000000000000000", genesis_anchor_hex: m.genesis_anchor_hex,
-        checkpoint_height: 0, lineage: &[], engine_key: None,
+        checkpoint_height: 0, lineage: &[], engine_key: None, own_build: false,
     }));
     let (file, vk) = (rd("proof.hze"), rd("vk.bin"));
     let judged = |img: &'static Image, claim: Option<&str>| {
@@ -298,30 +299,47 @@ fn tip_verdicts_on_the_real_proof() {
         judge_report_tip(&mut r, claim);
         r
     };
-    assert_eq!(run(&file, zero, &vk, pin()).verdict, Verdict::TipUnchecked);
-    let cases: Vec<(Option<String>, Verdict, Verdict)> = vec![
-        (None, Verdict::TipUnchecked, Verdict::Demo),
+    // the zero-work image is one the CALLER names (none is published): capped at DEMO without --own-image (29.11.2026)
+    let own = zero.as_own_build();
+    assert!(zero.caps_verdict() && !own.caps_verdict());
+    assert_eq!(run(&file, own, &vk, pin()).verdict, Verdict::TipUnchecked);
+    let r = run(&file, zero, &vk, pin());
+    assert_eq!((r.verdict, r.caller_image, r.image_capped), (Verdict::Demo, true, true));
+    assert!(r.checks.iter().any(|(ok, l)| *ok && l.contains("is one you named, not a published one") && l.contains("at most DEMO")
+                                          && l.contains("--own-image")), "{:?}", r.checks);
+    let r = run(&file, own, &vk, pin());
+    assert!(!r.caller_image && !r.image_capped);
+    assert!(r.checks.iter().any(|(ok, l)| *ok && l.contains("an image you built yourself (--own-image): verdicts as for a published one")), "{:?}", r.checks);
+    // (claim, under --own-image, under the caller-named image without it, on the real mainnet record)
+    use Verdict::*;
+    let cases: Vec<(Option<String>, Verdict, Verdict, Verdict)> = vec![
+        (None, TipUnchecked, Demo, Demo),
         // a bare h:hash names a block of your chain, not your tip height (29.11.2026): never CURRENT
-        (Some(format!("200:{H200}")), Verdict::TipUnchecked, Verdict::Demo),
-        (Some(format!("200:{H200}@200")), Verdict::Current, Verdict::Demo),
-        (Some(format!("200:{H200}@212")), Verdict::Behind(12), Verdict::Demo),
-        (Some(format!("201:{other}")), Verdict::TipUnchecked, Verdict::Demo),
-        (Some(format!("200:{other}")), Verdict::NotOnYourChain, Verdict::Fail),
-        (Some(format!("200:{other}@212")), Verdict::NotOnYourChain, Verdict::Fail),
-        (Some("@199".into()), Verdict::NotOnYourChain, Verdict::Fail),
-        (Some(format!("199:{H200}")), Verdict::TipUnchecked, Verdict::Demo),
-        (Some("200:nothex".into()), Verdict::Fail, Verdict::Fail),
+        (Some(format!("200:{H200}")), TipUnchecked, Demo, Demo),
+        (Some(format!("200:{H200}@200")), Current, Demo, Demo),
+        (Some(format!("200:{H200}@212")), Behind(12), Demo, Demo),
+        (Some(format!("201:{other}")), TipUnchecked, Demo, Demo),
+        // NOT ON YOUR CHAIN stays under the cap (the more severe); under a statement DEMO (low work) it is FAIL, as before
+        (Some(format!("200:{other}")), NotOnYourChain, NotOnYourChain, Fail),
+        (Some(format!("200:{other}@212")), NotOnYourChain, NotOnYourChain, Fail),
+        (Some("@199".into()), NotOnYourChain, NotOnYourChain, Fail),
+        (Some(format!("199:{H200}")), TipUnchecked, Demo, Demo),
+        (Some("200:nothex".into()), Fail, Fail, Fail),
     ];
-    for (c, want_zero, want_main) in cases {
+    for (c, want_own, want_named, want_main) in cases {
+        let r = judged(own, c.as_deref());
+        assert_eq!(r.verdict, want_own, "{c:?}: {:?}", r.checks.last());
         let r = judged(zero, c.as_deref());
-        assert_eq!(r.verdict, want_zero, "{c:?}: {:?}", r.checks.last());
+        assert_eq!(r.verdict, want_named, "{c:?} under the caller-named image: {:?}", r.checks.last());
+        assert_eq!(r.image_capped, want_own.is_valid(), "{c:?}: capped only where the cap lowered a valid verdict");
         assert_eq!(judged(m, c.as_deref()).verdict, want_main, "{c:?} on the mainnet record");
+        assert_eq!(judged(m.as_own_build(), c.as_deref()).verdict, want_main, "{c:?}: --own-image does not lift a low-work DEMO");
     }
     // control: a broken proof is FAIL whatever the claim (no state: nothing to place)
     let mut bad = file.clone();
     let n = bad.len();
     bad[n / 2] ^= 1;
-    let mut r = run(&bad, zero, &vk, pin());
+    let mut r = run(&bad, own, &vk, pin());
     judge_report_tip(&mut r, Some(&format!("200:{H200}")));
     assert_eq!(r.verdict, Verdict::Fail);
 }

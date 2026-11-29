@@ -168,6 +168,9 @@ pub struct DepositReport {
     /// Whether the caller's source (`expect_tip`) placed the tip in its chain (CURRENT or BEHIND).
     pub identity_checked: bool,
     pub statement: Option<DepositStatement>,
+    /// The verdict is DEMO ONLY because an image named on this call is not a published one and the call did not state
+    /// the caller built it (`--own-image`; decided 29.11.2026): uncapped it would be CURRENT, BEHIND or TIP UNCHECKED.
+    pub image_capped: bool,
 }
 
 impl DepositReport {
@@ -214,9 +217,16 @@ pub fn op_return_payload(spk: &[u8]) -> Option<Vec<u8>> {
 /// zapp_corecheck::with_key) and `headers_image` / `headers_key` (the header-chain image and its pinned key, needed when
 /// the bundle carries header runs) are the caller's (the bundle's own `network` must agree); `now` is the caller's
 /// clock (unix seconds). Engine (OpenVM) proofs only since the cutover (engine/CUTOVER.md).
+///
+/// Caller-named images (decided 29.11.2026): an image id the caller names that is not a published one (none is until the
+/// Stage 4 freeze) caps the verdict at DEMO (CURRENT, BEHIND, TIP UNCHECKED; FAIL and NOT ON YOUR CHAIN stay), so the
+/// deposit is not `accepted` unless `allow_demo`. The caller states it built the images itself with ONE flag for the
+/// call: the core image's (zapp_corecheck::image_for_own, Image::as_own_build; the CLI's `--own-image`, the WASM
+/// frame's own-image chunk), which covers the headers image too.
 pub fn verify_deposit(b: &DepositBundle, ask: &DepositAsk, network: &str, core_image: &'static Image, headers_image: &str,
                       headers_key: Option<&swiftsync_verify::EngineKey>, now: u64) -> DepositReport {
-    let mut rep = DepositReport { checks: Vec::new(), verdict: Verdict::Fail, accepted: false, identity_checked: false, statement: None };
+    let mut rep = DepositReport { checks: Vec::new(), verdict: Verdict::Fail, accepted: false, identity_checked: false, statement: None,
+                                  image_capped: false };
     if !rep.check(b.kind == BUNDLE_KIND && b.version == BUNDLE_VERSION,
                   format!("a deposit bundle, version {BUNDLE_VERSION} (kind {:?}, version {})", b.kind, b.version)) {
         return rep;
@@ -235,8 +245,12 @@ pub fn verify_deposit(b: &DepositBundle, ask: &DepositAsk, network: &str, core_i
         (Verdict::Fail, _) | (_, None) => return rep.fail("the core chain proof verifies (see the core: checks)"),
         (_, Some(cs)) => (cs.clone(), cr.undo_from),
     };
-    // valid from genesis with the minimum work and the checkpoint (its tip is judged below, against the bundle's tip)
-    let core_ok = cr.verdict.is_valid();
+    // valid from genesis with the minimum work and the checkpoint (its tip is judged below, against the bundle's tip);
+    // a DEMO that is only the caller-image cap counts as valid here: the cap is applied once, to the deposit's verdict
+    let core_ok = cr.verdict.is_valid() || cr.image_capped;
+    // the call's own-image statement covers every image it names: the core image's, given to the headers image too
+    let own = core_image.own_build;
+    let mut caller_image = cr.caller_image;
 
     // 2. The header-chain proof, bound to the core tip.
     let mut hs: Option<HeaderState> = None;
@@ -250,13 +264,14 @@ pub fn verify_deposit(b: &DepositBundle, ask: &DepositAsk, network: &str, core_i
         let Some(hk) = headers_key else {
             return rep.fail("header runs given: give the header-chain image's verifying key (no engine image is published yet)");
         };
-        let hr = headers::verify_headers(&refs, headers_image, hk, now, None, None);
+        let hr = headers::verify_headers_own(&refs, headers_image, hk, now, None, None, own);
+        caller_image |= hr.caller_image;
         for (ok, w) in &hr.checks { rep.checks.push((*ok, format!("headers: {w}"))); }
         let s = match (&hr.verdict, hr.state) {
             (Verdict::Fail, _) | (_, None) => return rep.fail("the header-chain proof verifies (see the headers: checks)"),
             (_, Some(s)) => s,
         };
-        headers_ok = hr.verdict.is_valid();
+        headers_ok = hr.verdict.is_valid() || hr.image_capped;
         let path = match hashes(&b.core_tip_mmr_path, "core_tip_mmr_path") { Ok(p) => p, Err(e) => return rep.fail(e) };
         if !rep.check(s.height >= cs.height as i64,
                       format!("the header chain ({}) reaches the core tip ({})", s.height, cs.height)) {
@@ -426,7 +441,14 @@ pub fn verify_deposit(b: &DepositBundle, ask: &DepositAsk, network: &str, core_i
         rep.checks.push((true, format!("the deposit's block {} is in your chain, {n} block(s) deeper than this proof shows: {} \
                                         confirmation(s) as of your tip", d.height, confirmations + u64::from(n))));
     }
-    rep.verdict = Verdict::judge(failed, !enough, &status);
+    // the caller-image cap last (NOT ON YOUR CHAIN stays): an image named on this call, not a published one, without
+    // the own-image statement
+    let v = Verdict::judge(failed, !enough, &status);
+    rep.verdict = v.cap_caller_image(caller_image);
+    rep.image_capped = rep.verdict != v;
+    if rep.image_capped {
+        rep.checks.push((true, format!("{} capped at DEMO: {}", v.name(), swiftsync_verify::CAPPED_REASON)));
+    }
     rep.identity_checked = !failed && matches!(status, TipStatus::Current | TipStatus::Behind(_));
     rep.accepted = match rep.verdict {
         Verdict::Current | Verdict::Behind(_) => true,

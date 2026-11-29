@@ -43,8 +43,10 @@ hid 1 "--bitcoin-cli, a node with no tip height" COUNT=soon -- "${K[@]}" --bitco
 # the whole chain 0..975,278 (tests/data/engine975278, proved 27.11.2026): above Core's minimum work, so every verdict
 # (engine/VERIFIER.md "Verdicts"): CURRENT with the tip from a source, BEHIND, TIP UNCHECKED, NOT ON YOUR CHAIN; a
 # malformed source FAIL. A follower reads "SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to <h> <hash> " (its
-# --expect <h>:<hash>@<the node's tip height>).
-D=tests/data/engine975278; K=(--image "$(cat "$D/image_id")" --vk "$D/vk.bin" --vk-sha256 "$(pin "$D/vk.bin")")
+# --expect <h>:<hash>@<the node's tip height>). The image is one this test names (none is published yet), so these give
+# the verdicts of a published one only with --own-image (decided 29.11.2026; a follower names its operator's own build
+# and passes it); without it, after these, CURRENT / BEHIND / TIP UNCHECKED cap at DEMO and NOT ON YOUR CHAIN / FAIL stay.
+D=tests/data/engine975278; K0=(--image "$(cat "$D/image_id")" --vk "$D/vk.bin" --vk-sha256 "$(pin "$D/vk.bin")"); K=("${K0[@]}" --own-image)
 TIP=00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3
 hid 0 "the whole chain, its tip your current tip: CURRENT" X=1 -- "${K[@]}" --expect 975278:$TIP@975278 $D/proof.hze
 grep -q "SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to 975278 $TIP " "$T/id.out" \
@@ -61,6 +63,16 @@ hid 4 "the whole chain, your tip above it (--expect alone cannot place it): TIP 
 hid 5 "the whole chain, another tip hash: NOT ON YOUR CHAIN" X=1 -- "${K[@]}" --expect 975278:${TIP%3}4 $D/proof.hze
 hid 5 "the whole chain, your chain ends at 975,000: NOT ON YOUR CHAIN" X=1 -- "${K[@]}" --expect @975000 $D/proof.hze
 hid 1 "the whole chain, a malformed source: FAIL" X=1 -- "${K[@]}" --expect 975278:$TIP@975000 $D/proof.hze
+grep -q "an image you built yourself (--own-image): verdicts as for a published one" "$T/id.out" || { cat "$T/id.out"; echo "::error::--own-image's line"; exit 1; }
+# the same image without --own-image: at most DEMO, saying why; NOT ON YOUR CHAIN and FAIL as they were
+hid 2 "the whole chain, its tip your current tip, the image you named without --own-image: DEMO" X=1 -- "${K0[@]}" --expect 975278:$TIP@975278 $D/proof.hze
+grep -q "is one you named, not a published one: .*at most DEMO" "$T/id.out" \
+  && grep -q "SWIFTSYNC_VERIFY_DEMO: header chain from genesis to 975278 $TIP .*under an image you named, not a published one: at most DEMO.*--own-image" "$T/id.out" \
+  || { cat "$T/id.out"; echo "::error::the capped DEMO's lines"; exit 1; }
+hid 2 "the whole chain, 12 behind, without --own-image: DEMO" X=1 -- "${K0[@]}" --expect 975278:$TIP@975290 $D/proof.hze
+hid 2 "the whole chain, no source, without --own-image: DEMO" X=1 -- "${K0[@]}" $D/proof.hze
+hid 5 "the whole chain, another tip hash, without --own-image: NOT ON YOUR CHAIN" X=1 -- "${K0[@]}" --expect 975278:${TIP%3}4 $D/proof.hze
+hid 1 "the whole chain, a malformed source, without --own-image: FAIL" X=1 -- "${K0[@]}" --expect 975278:$TIP@975000 $D/proof.hze
 ./wasm/build.sh
 wasm_sha_is_the_readmes wasm/target/wasm32-unknown-unknown/release/zapp_headers_wasm.wasm wasm/README.md
 node wasm/test-headers.mjs

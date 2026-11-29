@@ -25,10 +25,17 @@ ok   a byte appended (rc 1): liveness proof: bytes after the end of the proof
 ok   no --image / --vk (rc 1)
 ok   another core image id (rc 1)  [FAIL] engine proof verifies against image abababababababababababababababababababababababababababababababab 
 ok   a key that is not the image's (rc 1)  [FAIL] engine proof verifies against image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 
+ok   the key without --vk-sha256 (review R1-6 #1) (rc 1)
+ok   the key with another pin (rc 1)
 ok   a proof with one bit flipped (rc 1)  [FAIL] engine proof verifies against image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 
 ok   your node agrees (hash and chainwork) (rc 2)
-ok   your node names another block (rc 1)  [FAIL] your node's getblockheader 0000000000000000000000000000000000000000000000000000000000000001 has no ch
-ok   an --expect your node contradicts (rc 1)  [FAIL] your node says block 200 is 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320, --expec
+ok   your node is 12 blocks on (BEHIND, under DEMO) (rc 2)
+ok   your node's chain ends at 199 (rc 1)  [FAIL] NOT ON YOUR CHAIN: your source's chain ends at block 199; the proof's tip is block 200 000000008f1a70
+ok   your node names another block (rc 1)  [FAIL] NOT ON YOUR CHAIN: your source's chain ends at block 1; the proof's tip is block 200 000000008f1a7008
+ok   an --expect your node contradicts (rc 1)  [FAIL] --expect 200:0000000000000000000000000000000000000000000000000000000000000000: not the block your oth
+ok   --own-image, your node 12 blocks on (rc 2)
+ok   --own-image, your node's chain ends at 199 (rc 1)  [FAIL] NOT ON YOUR CHAIN: your source's chain ends at block 199; the proof's tip is block 200 000000008f1a70
+ok   the caller-named image line, and --own-image's
 ok   zapp-liveness prove reproduces b9_0_at200.hex
 ok   zapp-liveness prove refuses an output that does not exist
-LIVENESS_CLI: 33 passed, 0 failed
+LIVENESS_CLI: 40 passed, 0 failed

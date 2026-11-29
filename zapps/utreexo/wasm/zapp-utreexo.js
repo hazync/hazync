@@ -15,6 +15,8 @@
 //   (network: the one the proof must be for, 'mainnet' (the default) or 'signet'; a proof of another network is 'fail')
 //   a TIP receipt (UTREEXO_ZAPP.md §10) is recognised by its journal: r.mode === 'tip', r.steps, r.from, r.base_height;
 //   baseImageHex names a base image other than the built-in one (tip receipts only)
+//   ownImage: true when you built the images you name yourself. No image is published yet, so without it the verdict
+//   is at most 'demo' (r.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
 //   (a root "empty" is rustreexo's Empty: load it as BitcoinNodeHash::Empty, never as the hash of 32 zero bytes)
 
 function readString(memory, ptr) {
@@ -34,11 +36,12 @@ export async function loadUtreexo(source) {
      *  image is published yet, so imageHex, coreImageHex, vk (the image's key file) and pin (its 32-byte SHA-256, a
      *  constant the page is published with) are required, and baseImageHex for a tip proof. `now` defaults to this
      *  device's clock. */
-    verify({ receipt, now, imageHex, expectAt, expectTip, network, coreImageHex, vk, pin, baseImageHex }) {
+    verify({ receipt, now, imageHex, expectAt, expectTip, network, coreImageHex, vk, pin, baseImageHex, ownImage }) {
       const enc = new TextEncoder();
       const parts = [receipt, enc.encode(imageHex || ''), enc.encode(expectAt || ''), enc.encode(expectTip || ''),
                      enc.encode(network || 'mainnet'), enc.encode(coreImageHex || ''), vk || new Uint8Array(0), pin || new Uint8Array(0)];
-      if (baseImageHex) parts.push(enc.encode(baseImageHex));
+      if (baseImageHex || ownImage) parts.push(enc.encode(baseImageHex || ''));
+      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, after the (possibly empty) base image id
       const bytes = new Uint8Array(8 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(bytes.buffer);
       view.setBigUint64(0, BigInt(Math.floor(now ?? Date.now() / 1000)), true);

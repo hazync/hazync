@@ -16,7 +16,8 @@ compile_error!("zapp-corecheck's `regtest-test` feature is for tests only: it ne
 /// ONLY: the engine build keys-rtch (node format 2), which proved the harness's block 110 for the zeroconf zAPP
 /// (engine/zapps/zeroconf/real_proofs.sh, zapps/zeroconf/tests/data/engine/core_image_id). No key here: a test gives the
 /// key file of that build ([`with_key`]). Core's regtest has no minimum chain work and the guest pins no checkpoint, so a
-/// genesis-anchored proof reaches OK: that is the point (an `--anchor` caps it at DEMO). Not in swiftsync-verify's
+/// genesis-anchored proof reaches OK: that is the point (an `--anchor` caps it at DEMO; so does naming it without
+/// [`image_for_own`]'s own-build statement, as for any image that is not a published one, 29.11.2026). Not in swiftsync-verify's
 /// IMAGES, so the core verifier, its CLI and its .wasm do not change.
 #[cfg(feature = "regtest-test")]
 pub static REGTEST_IMAGE: Image = Image {
@@ -37,6 +38,9 @@ pub static REGTEST_IMAGE: Image = Image {
     checkpoint_height: 0,
     lineage: &[],
     engine_key: None,
+    // the harness's image is not a published one: a test that wants its uncapped verdicts says it built it
+    // (image_for_own, --own-image), as any reader of its own build does
+    own_build: false,
 };
 
 /// The first check of every report on the regtest image, so its verdict cannot be read as a mainnet one.
@@ -64,13 +68,23 @@ pub const MAX_CACHED_KEYS: usize = 16;
 /// empty for the network's built-in image, else a built-in image by id (with its own lineage) or the network's current
 /// image re-pointed at that id; `coinlog` / `product` as the core's network bits 0x10 / 0x20. (No lineage text: an image
 /// the built-in table does not list, with its own handovers, is checked by the core verifier.)
+///
+/// An id the caller names that is not a published one caps every verdict on it at DEMO (decided 29.11.2026, review
+/// R3-4 M1; swiftsync_verify::Image::caps_verdict) unless the caller states it built it: [`image_for_own`].
 pub fn image_for(network: &str, image_hex: &str, coinlog: bool, product: bool) -> Result<&'static Image, String> {
+    image_for_own(network, image_hex, coinlog, product, false)
+}
+
+/// [`image_for`], with `own`: the caller built the image it names itself (`--own-image`, the C ABIs' bit 0x80, the WASM
+/// frames' own-image chunk), so a caller-named image gives the verdicts of a published one
+/// (swiftsync_verify::Image::as_own_build). No effect on a published image.
+pub fn image_for_own(network: &str, image_hex: &str, coinlog: bool, product: bool, own: bool) -> Result<&'static Image, String> {
     // Image's with_* helpers leak a new Image per call; a long-lived caller (a server, a page verifying many times)
     // would grow without bound. One leaked Image per distinct request, cached.
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
-    static CACHE: OnceLock<Mutex<HashMap<(String, String, bool, bool), &'static Image>>> = OnceLock::new();
-    let key = (network.to_string(), image_hex.trim().to_lowercase(), coinlog, product);
+    static CACHE: OnceLock<Mutex<HashMap<(String, String, bool, bool, bool), &'static Image>>> = OnceLock::new();
+    let key = (network.to_string(), image_hex.trim().to_lowercase(), coinlog, product, own);
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     let mut c = cache.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(i) = c.get(&key) {
@@ -81,6 +95,7 @@ pub fn image_for(network: &str, image_hex: &str, coinlog: bool, product: bool) -
                             (each is kept for the life of the process)"));
     }
     let i = image_for_uncached(network, image_hex, coinlog, product)?;
+    let i = if own { i.as_own_build() } else { i };
     c.insert(key, i);
     Ok(i)
 }

@@ -48,7 +48,7 @@ fn every_verdict_on_a_zero_work_image() {
         network: m.network, method_id_hex: m.method_id_hex, profile: m.profile, genesis_hash_hex: m.genesis_hash_hex,
         genesis_time: m.genesis_time, genesis_bits: m.genesis_bits, genesis_work: m.genesis_work,
         min_work_hex: "0000000000000000000000000000000000000000000000000000000000000000", genesis_anchor_hex: m.genesis_anchor_hex,
-        checkpoint_height: 0, lineage: &[], engine_key: None,
+        checkpoint_height: 0, lineage: &[], engine_key: None, own_build: false,
     })).with_engine_key_unchecked(rd("vk.bin"));
     let file = rd("proof.hze");
     let other = format!("{}1", &TIP_200[..63]);
@@ -64,8 +64,16 @@ fn every_verdict_on_a_zero_work_image() {
         (Some("@150".to_string()), Verdict::NotOnYourChain),
         (Some("200".to_string()), Verdict::Fail),
     ] {
-        let c = verify_core(&file, zero, None, 1_800_000_000, e.as_deref());
+        // the zero-work image is caller-named: with --own-image (image_for_own / as_own_build) the verdict above ...
+        let c = verify_core(&file, zero.as_own_build(), None, 1_800_000_000, e.as_deref());
         assert_eq!(c.report.verdict, want, "{e:?}: {:?}", c.report.checks.last());
         assert_eq!(zapp_failed(&c.report, c.tip), want == Verdict::Fail, "{e:?}");
+        // ... and without it capped at DEMO (29.11.2026): CURRENT, BEHIND, TIP UNCHECKED -> DEMO; FAIL and NOT ON YOUR CHAIN stay
+        let capped = match want { Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked => Verdict::Demo, v => v };
+        let c = verify_core(&file, zero, None, 1_800_000_000, e.as_deref());
+        assert_eq!(c.report.verdict, capped, "{e:?} under the caller-named image: {:?}", c.report.checks.last());
+        assert_eq!(zapp_failed(&c.report, c.tip), want == Verdict::Fail, "{e:?}");
+        assert_eq!(c.report.image_capped, capped != want, "{e:?}");
+        assert!(c.report.checks.iter().any(|x| x.0 && x.1.contains("at most DEMO") && x.1.contains("--own-image")), "{e:?}");
     }
 }

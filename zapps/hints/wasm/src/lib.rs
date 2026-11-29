@@ -55,23 +55,27 @@ impl<'a> Frame<'a> {
 /// grammar ("T:hash", "T:hash@<tip height>", "@<tip height>"; n = 0: none; with T = H the "H:hash" is the tip claim), the hints
 /// image's verifying key file, its 32-byte pin (SHA-256 of that file, a constant the page is published with), the
 /// node's network ("mainnet" or "signet"; n = 0: mainnet) and the format it reads ("bip" or "crate"; n = 0: not
-/// compared, so at most DEMO; review R3-4 L1, L2). No
+/// compared, so at most DEMO; review R3-4 L1, L2), then optionally the own-image chunk `[u32 1][1]`: you built both
+/// images you name yourself (without it, no image being published yet, the verdict is at most "demo"; "fail" and
+/// "not-on-your-chain" stay; `image_capped`; decided 29.11.2026). No
 /// engine image is published yet, so both ids and the key are required. The file is hashed here: a page streams
 /// nothing to a server. The JSON's `verdict` is "current", "behind" (with `behind`, the block count), "tip-unchecked",
 /// "not-on-your-chain", "demo" or "fail" (engine/VERIFIER.md "Verdicts", 28.11.2026; zapp_hints::place_and_judge).
 #[no_mangle]
 pub extern "C" fn verify_hints(ptr: *const u8, len: usize) -> *const u8 {
     let input = unsafe { std::slice::from_raw_parts(ptr, len) };
-    type In<'a> = (u64, [&'a [u8]; 11]);
+    type In<'a> = (u64, [&'a [u8]; 11], bool);
     let parsed = (|| -> Result<In, String> {
         let mut f = Frame { b: input, i: 0 };
         let now = u64::from_le_bytes(f.take(8)?.try_into().unwrap());
         let c = [f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?,
                  f.chunk()?, f.chunk()?];
+        // optional, last: the own-image chunk ([u32 1][1]: you built both images you name; 29.11.2026)
+        let own = if f.i < input.len() { swiftsync_verify::own_image_chunk(f.chunk()?)? } else { false };
         if f.i != input.len() { return Err("input frame has trailing bytes".into()); }
-        Ok((now, c))
+        Ok((now, c, own))
     })();
-    let (now, c) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
+    let (now, c, own_image) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
     let s = |b: &[u8]| -> Result<String, String> { std::str::from_utf8(b).map(|x| x.to_string()).map_err(|_| "not UTF-8".to_string()) };
     let (image, core, exp, tip, net, fmt) = match (s(c[3]), s(c[4]), s(c[5]), s(c[6]), s(c[9]), s(c[10])) {
         (Ok(a), Ok(b), Ok(d), Ok(e), Ok(n), Ok(m)) => (a, b, d, e, n, m),
@@ -90,7 +94,7 @@ pub extern "C" fn verify_hints(ptr: *const u8, len: usize) -> *const u8 {
     fn opt(e: &str) -> Option<&str> { Some(e.trim()).filter(|e| !e.is_empty()) }
     let rep = zapp_hints::verify_hints(c[0], c[1], (!c[2].is_empty()).then_some(c[2]), &image,
                                                     &swiftsync_verify::EngineKey { bytes: c[7], pin }, &core,
-                                                    &zapp_hints::HintsAsk { network: &network, format }, now, opt(&exp), opt(&tip));
+                                                    &zapp_hints::HintsAsk { network: &network, format, own_image }, now, opt(&exp), opt(&tip));
     let z = rep.statement.as_ref().filter(|_| rep.verdict != Verdict::Fail);
     let d = |b: &[u8; 32]| -> String { b.iter().rev().map(|x| format!("{x:02x}")).collect() };
     // the file's statement as a fact (engine/VERIFIER.md "Facts under a verdict", 29.11.2026): "ok" ONLY under CURRENT;
@@ -103,6 +107,7 @@ pub extern "C" fn verify_hints(ptr: *const u8, len: usize) -> *const u8 {
     ret(serde_json::json!({
         "verdict": rep.verdict.json(),
         "behind": rep.verdict.behind(),
+        "image_capped": rep.image_capped && z.is_some(),
         "image": image,
         "network": network,
         "undo_checked": !c[2].is_empty(),

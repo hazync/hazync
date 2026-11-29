@@ -8,7 +8,7 @@ use zapp_common::{Identity, IDENTITY_USAGE};
 
 fn usage() -> ! {
     println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: zapp-hints --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--network mainnet|signet] [--format bip|crate] {IDENTITY_USAGE} [--expect-tip <T>:<hash>[@<tip height>]] [--undo <file>] [--now <unix seconds>] <proof.hze> <hints file>");
+    eprintln!("usage: zapp-hints --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--own-image] [--network mainnet|signet] [--format bip|crate] {IDENTITY_USAGE} [--expect-tip <T>:<hash>[@<tip height>]] [--undo <file>] [--now <unix seconds>] <proof.hze> <hints file>");
     exit(1);
 }
 
@@ -32,7 +32,7 @@ fn main() {
     run(std::env::args().skip(1).collect());
 }
 
-/// `zapp-hints --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--expect <H>:<hash>] [--expect-tip <T>:<hash>[@<tip height>]]
+/// `zapp-hints --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--own-image] [--expect <H>:<hash>] [--expect-tip <T>:<hash>[@<tip height>]]
 /// [--undo <file>] [--now <unix seconds>] <proof.hze> <hints file>`: the SwiftSync hints zyncAPP (docs/libzync/HINTS_ZAPP.md).
 /// `--expect` is block H from YOUR node's header chain; `--expect-tip` your tip source for the core tip T
 /// (swiftsync_verify::TipClaim's grammar: `T:hash@<tip height>` your block T and your tip's height, `@<tip height>` a
@@ -48,7 +48,9 @@ fn main() {
 /// of the hints image that proved it, from your own build of that image: its SHA-256 is the pin (engine/VERIFIER.md).
 /// No engine image is published yet, so `--image`, `--vk` and `--core-image` are all required. `--network` (default
 /// mainnet) is YOUR node's network, compared with the proof's; `--format` (bip or crate) the hints format your node reads,
-/// compared with the file's: without it the verdict is at most DEMO (review R3-4 L1, L2).
+/// compared with the file's: without it the verdict is at most DEMO (review R3-4 L1, L2). `--own-image`: you built both
+/// images you name yourself; without it (none is published yet) the verdict is at most DEMO (decided 29.11.2026; FAIL and
+/// NOT ON YOUR CHAIN stay).
 fn run(a: Vec<String>) -> ! {
     let (mut image, mut core, mut id, mut expect_tip, mut undo, mut now, mut files) =
         (String::new(), None, Identity::default(), None, None, None, Vec::new());
@@ -56,6 +58,8 @@ fn run(a: Vec<String>) -> ! {
     let mut vk_pin: Option<String> = None;
     let mut network = "mainnet".to_string();
     let mut format: Option<u32> = None;
+    // you built both images you name (--image, --core-image) yourself: else (none is published yet) at most DEMO
+    let mut own_image = false;
     let mut it = a.into_iter();
     while let Some(x) = it.next() {
         match x.as_str() {
@@ -68,6 +72,7 @@ fn run(a: Vec<String>) -> ! {
                 .unwrap_or_else(|| fail("--format: bip or crate"))),
             "--expect-tip" => expect_tip = Some(it.next().unwrap_or_else(|| usage())),
             "--undo" => undo = Some(it.next().unwrap_or_else(|| usage())),
+            "--own-image" => own_image = true,
             "--now" => now = Some(it.next().unwrap_or_else(|| usage()).parse::<u64>().unwrap_or_else(|_| fail("--now: not a number"))),
             f if id.take(f, &mut || it.next()).unwrap_or_else(|e| fail(&e)) => {}
             f if f.starts_with("--") => fail(&format!("unknown flag {}", esc(f))),
@@ -76,7 +81,7 @@ fn run(a: Vec<String>) -> ! {
     }
     if files.len() != 2 { usage(); }
     if network != "mainnet" && network != "signet" { fail("--network: mainnet or signet") }
-    let ask = zapp_hints::HintsAsk { network: &network, format };
+    let ask = zapp_hints::HintsAsk { network: &network, format, own_image };
     let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let now = match now { Some(t) if t <= clock => t, Some(_) => fail("--now must not be later than this clock"), None => clock };
     let rd = |f: &str| std::fs::read(f).unwrap_or_else(|e| fail(&format!("{}: {e}", esc(f))));
@@ -117,16 +122,18 @@ fn run(a: Vec<String>) -> ! {
             let what = format!("{} is the {network} hints file (format {}, {}) for block {} {h}: {} outputs indexed, {} unspent ({} sat){}",
                                esc(&files[1]), zapp_hints::format_name(z.format), z.format, z.height, z.n_counted, z.n_unspent, z.unspent_value,
                                if u.is_some() { "" } else { "; undo hashes not checked (no --undo)" });
-            // every hints image is one the caller named until the Stage 4 freeze (review R3-4 M1)
+            // every hints image is one the caller named until the Stage 4 freeze (review R3-4 M1): without --own-image the
+            // verdict is at most DEMO, so CURRENT / BEHIND / TIP UNCHECKED come only with it (29.11.2026)
             let tok = v.token();
-            let images = " (under the images you named: trust it only if you built them)";
+            let images = " (under images you built yourself: --own-image)";
             match v {
                 Verdict::Current => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images}; the core tip is your current tip"),
                 Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images}; the core proof is {n} block(s) behind your tip: the file for block {} stands while block {} stays in your chain", z.height, z.height),
                 Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images} -- but block H or the core tip was not placed at your tip (--expect H:hash@<your tip height>, --expect-tip T:hash@<your tip height>, --mempool or --bitcoin-cli; a bare h:hash names a block, not your tip height)"),
                 Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_{tok}: {what} -- but block H or the core tip is NOT in your chain (a fork, privately mined blocks, or a source still syncing): do not use this file"),
                 _ => {
-                    let why = if format.is_none() { "the format was not compared with your node's (--format bip|crate)" }
+                    let why = if rep.image_capped { swiftsync_verify::CAPPED_REASON }
+                              else if format.is_none() { "the format was not compared with your node's (--format bip|crate)" }
                               else { "the core chain is below Core's minimum work or the checkpoint" };
                     println!("SWIFTSYNC_VERIFY_{tok}: {what} -- but {why}")
                 }

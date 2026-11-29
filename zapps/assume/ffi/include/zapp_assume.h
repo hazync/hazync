@@ -21,6 +21,7 @@ extern "C" {
 #define ZAPP_ASSUME_NOT_ON_YOUR_CHAIN 5  /* valid blocks, the tip not in expect's chain: do not take the block or snapshot */
 #define ZAPP_ASSUME_NET_MAINNET 0
 #define ZAPP_ASSUME_NET_SIGNET 1
+#define ZAPP_ASSUME_OWN_IMAGE 0x80  /* OR into network: you built the core image image_hex names yourself (see image_hex) */
 
 /* The verified chain: the core's swiftsync_result, field for field. */
 typedef struct {
@@ -36,7 +37,10 @@ typedef struct {
  *   image_hex, vk, vk_len, vk_pin: the core image id (64 hex digits), its verifying key file and that file's 32-byte
  *                      SHA-256, which you hold as the image's published pin (or your own build's); a key whose SHA-256 is
  *                      not vk_pin is FAIL. Engine (OpenVM) proofs only; no engine image is published yet, so all four
- *                      are required (as swiftsync_verify_engine_facts).
+ *                      are required (as swiftsync_verify_engine_facts). An image id you name that is not a published
+ *                      one caps the code at ZAPP_ASSUME_DEMO (CURRENT, BEHIND, TIP_UNCHECKED become DEMO; FAIL and
+ *                      NOT_ON_YOUR_CHAIN stay; msg says why) unless network has ZAPP_ASSUME_OWN_IMAGE (0x80): you built
+ *                      it yourself, and the codes are a published image's (decided 29.11.2026).
  *   expect:            as swiftsync_verify_facts (your tip: "<h>:<hash>@<tip height>" or "@<tip height>"; a bare
  *                      "<h>:<hash>" names a block, not your tip height: at most TIP_UNCHECKED); CURRENT needs
  *                      "<proof height>:<hash>@<proof height>" (and enough work); NULL: TIP_UNCHECKED.

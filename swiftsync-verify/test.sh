@@ -36,7 +36,8 @@ run 1 env MODE=good $V $K --bitcoin-cli $T/cli --expect 200:00000000000000000000
 run 2 $V $K --expect 200:$TIP $P
 run 2 $V $K --expect 200:$TIP@212 $P
 run 2 $V $K --expect 201:$TIP $P
-run 1 $V $K --expect 199:$TIP $P
+# a bare block below the proof's tip cannot place it (29.11.2026): TIP UNCHECKED, so DEMO here (it was NOT ON YOUR CHAIN)
+run 2 $V $K --expect 199:$TIP $P
 run 1 $V $K --expect @199 $P
 run 1 $V $K --expect 200:$TIP@199 $P
 run 1 $V $K --expect 200:0000000000000000000000000000000000000000000000000000000000000abc $P
@@ -56,6 +57,20 @@ run 1 $V $K $T/junk.hze
 run 1 $V $K /nonexistent.hze
 run 1 $V $K --now 1231006505 $P
 run 1 $V $K --now 99999999999 $P
+# an image id you name (none is published yet) caps the verdict at DEMO unless you say you built it (--own-image,
+# 29.11.2026): both lines checked here; this proof is DEMO either way (low work), the capped verdicts are tests/engine.rs
+# tip_verdicts_on_the_real_proof
+run 2 $V $K --own-image $P
+run 2 env MODE=good $V $K --own-image --bitcoin-cli $T/cli $P
+run 1 env MODE=fork $V $K --own-image --bitcoin-cli $T/cli $P
+N=$((N+1))
+if $V $K $P 2>&1 | grep -q 'is one you named, not a published one: .*at most DEMO.*--own-image' \
+   && $V $K --own-image $P 2>&1 | grep -q 'an image you built yourself (--own-image): verdicts as for a published one' \
+   && ! $V $K --own-image $P 2>&1 | grep -q 'one you named'; then
+  echo "== the caller-named image line, and --own-image's: PASS"
+else
+  echo "== the caller-named image line, and --own-image's: WRONG"; BAD=$((BAD+1))
+fi
 run 1 $V $K $P $D/signet2600.hints
 run 1 $V $K $P -
 echo "swiftsync-verify test.sh: $((N-BAD))/$N as expected"

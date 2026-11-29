@@ -37,6 +37,7 @@ pub const IMAGES: &[Image] = &[
         checkpoint_height: 970_000,
         lineage: &[],
         engine_key: None,
+        own_build: false,
     },
     Image {
         network: "signet",
@@ -53,6 +54,7 @@ pub const IMAGES: &[Image] = &[
         checkpoint_height: 325_000,
         lineage: &[],
         engine_key: None,
+        own_build: false,
     },
 ];
 
@@ -103,6 +105,11 @@ pub struct Image {
     /// the record alone. A published engine image embeds its key here; a reader's own rebuild sets it with
     /// [`Image::with_pinned_engine_key`].
     pub engine_key: Option<EngineVk>,
+    /// The caller stated it built this image itself (`--own-image`, the C ABI's and WASM frames' own-image flag;
+    /// [`Image::as_own_build`]): a caller-named image then gives the verdicts of a published one. Without it a
+    /// caller-named image caps the verdict at DEMO ([`Image::caps_verdict`], decided 29.11.2026, review R3-4 M1).
+    /// Meaningless for a published image, which is never capped.
+    pub own_build: bool,
 }
 
 /// An engine image's verifying key file and its pin (SHA-256 of the file, 64 hex). The pin, not the image id,
@@ -128,7 +135,8 @@ impl Image {
     /// an older image. Leaked so it can live in `Inputs` like the built-in table.
     pub fn with_method_id(&'static self, hex: &str) -> Option<&'static Image> {
         hex32(hex)?;
-        Some(Box::leak(Box::new(Image { method_id_hex: Box::leak(hex.to_string().into_boxed_str()), ..*self })))
+        // another id: the caller's statement that they built this one is made again for it ([`Image::as_own_build`])
+        Some(Box::leak(Box::new(Image { method_id_hex: Box::leak(hex.to_string().into_boxed_str()), own_build: false, ..*self })))
     }
     /// The same image with a stated lineage: for a reader who rebuilt an image that pins one.
     pub fn with_lineage(&'static self, list: Vec<Handover>) -> &'static Image {
@@ -163,10 +171,20 @@ impl Image {
         hex32(self.method_id_hex).is_some()
     }
     /// Is the image one of this verifier's built-in, published records (not an id a reader gave)? None is until the
-    /// Stage 4 freeze. A reader-named image is the reader's own rebuild (§5 step 9): the verdict is the same, and every
-    /// report says where the id came from (review R3-4 M1).
+    /// Stage 4 freeze. Every report says where the id came from (review R3-4 M1).
     pub fn is_published(&self) -> bool {
         self.has_image() && Image::by_id(self.network, self.method_id_hex).is_some_and(|i| i.has_image())
+    }
+    /// The same image, stated by the caller to be their own build (`--own-image`): its verdicts are those of a
+    /// published image. Leaked like the other with_* helpers (a long-lived caller caches: zapp_corecheck::image_for).
+    pub fn as_own_build(&'static self) -> &'static Image {
+        if self.own_build { self } else { Box::leak(Box::new(Image { own_build: true, ..*self })) }
+    }
+    /// Does this image cap the verdict at DEMO (decided 29.11.2026, review R3-4 M1)? An image id the CALLER named, not a
+    /// published one, without the caller's statement that they built it ([`Image::as_own_build`]): the reader cannot
+    /// know which code such an id stands for, so a valid chain under it is not shown to be the network's program.
+    pub fn caps_verdict(&self) -> bool {
+        self.has_image() && !self.is_published() && !self.own_build
     }
     /// The first height whose block leaf carries an undo hash (docs/libzync/UNDO.md) in a chain this image proved with
     /// its whole lineage, or [`pin::NO_UNDO`]: from the image that proved each block (`pin::leaf_has_undo`). A proof by
@@ -450,6 +468,18 @@ impl Verdict {
         matches!(self, Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked)
     }
 
+    /// The verdict under a caller-named image (decided 29.11.2026, review R3-4 M1): with `caller_image` (an image the
+    /// caller named, not a published one, and no `--own-image`) CURRENT, BEHIND n and TIP UNCHECKED become DEMO (not
+    /// shown to be the network's program); FAIL, DEMO and NOT ON YOUR CHAIN stay (NOT ON YOUR CHAIN is already a failure
+    /// for anything tip-dependent: the more severe of the two is kept). Applied LAST, after [`Verdict::judge`], so the
+    /// cap never turns NOT ON YOUR CHAIN into FAIL as a statement-level DEMO does.
+    pub fn cap_caller_image(self, caller_image: bool) -> Verdict {
+        match self {
+            Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked if caller_image => Verdict::Demo,
+            v => v,
+        }
+    }
+
     /// The verdict a reader gives: `failed` (any check other than the tip's failed), `demo` (a supplied anchor, below the
     /// minimum work or the checkpoint, or another reason of the reader's for DEMO), and what the tip source said.
     /// A malformed or self-contradicting source is FAIL. Under DEMO a tip that is not on the source's chain is FAIL, as
@@ -658,14 +688,15 @@ has a block {height}: ask it for that block"))),
 /// WASM module and every zAPP resting on a core proof do with a report. A report with no state stays FAIL.
 pub fn judge_report_tip(rep: &mut Report, claim: Option<&str>) -> TipStatus {
     let failed = rep.verdict == Verdict::Fail || rep.failed();
-    let demo = rep.verdict == Verdict::Demo;
+    // a DEMO of the statement's own (an anchor, low work), not the caller-image cap, which is applied after the tip
+    let demo = rep.statement_demo();
     let Some(cs) = rep.state.as_ref() else {
-        rep.verdict = Verdict::Fail;
+        rep.set_verdict(Verdict::Fail);
         return TipStatus::Unchecked;
     };
     let (status, line) = judge_tip(cs.height, &cs.tip_hash, claim);
     rep.checks.push(line);
-    rep.verdict = Verdict::judge(failed, demo, &status);
+    rep.set_verdict(Verdict::judge(failed, demo, &status));
     status
 }
 
@@ -709,9 +740,25 @@ pub struct Report {
     /// The first height whose block leaf commits an undo hash in the verified chain (docs/libzync/UNDO.md), from the
     /// image that verified it and the lineage its proof commits; [`pin::NO_UNDO`] if none. Fact checks take it.
     pub undo_from: u32,
+    /// The proof was checked against an image the caller named, not a published one, without `--own-image`
+    /// ([`Image::caps_verdict`]): the verdict is capped at DEMO ([`Verdict::cap_caller_image`]).
+    pub caller_image: bool,
+    /// The verdict is DEMO ONLY because of that cap: uncapped it would be CURRENT, BEHIND or TIP UNCHECKED.
+    pub image_capped: bool,
 }
 
 impl Report {
+    /// Set the verdict, capped at DEMO under a caller-named image ([`Report::caller_image`]), and record whether the
+    /// cap is what made it DEMO ([`Report::image_capped`]). Every place that sets a core report's final verdict uses it.
+    pub fn set_verdict(&mut self, v: Verdict) {
+        self.image_capped = self.caller_image && v.is_valid();
+        self.verdict = v.cap_caller_image(self.caller_image);
+    }
+    /// DEMO for a reason of the statement's own (a supplied anchor, below the minimum work or the checkpoint), not the
+    /// caller-image cap: what a reader that re-judges the verdict passes to [`Verdict::judge`] as `demo`.
+    pub fn statement_demo(&self) -> bool {
+        self.verdict == Verdict::Demo && !self.image_capped
+    }
     fn check(&mut self, ok: bool, what: impl Into<String>) -> bool {
         self.checks.push((ok, what.into()));
         ok
@@ -762,7 +809,7 @@ pub fn proof_journal(file: &[u8]) -> Result<Journal, String> {
 /// [`verify`] for an engine (OpenVM) proof file: steps 1 and 8 by OpenVM's verifier under the pinned key (the STARK,
 /// the image id recomputed from the key, the public values = SHA-256(journal)), then the same statement checks.
 pub fn verify_engine(inp: &Inputs, key: &EngineKey) -> Report {
-    let mut rep = Report { checks: Vec::new(), state: None, verdict: Verdict::Fail, low_work: false, undo_from: pin::NO_UNDO };
+    let mut rep = Report { checks: Vec::new(), state: None, verdict: Verdict::Fail, low_work: false, undo_from: pin::NO_UNDO, caller_image: false, image_capped: false };
     let m = inp.image.method_id();
     let journal = match engine_front(inp, &m, key, &mut rep) {
         Some(j) => j,
@@ -784,17 +831,57 @@ fn engine_front(inp: &Inputs, m: &[u8; 32], key: &EngineKey, rep: &mut Report) -
                        inp.image.method_id_hex, inp.image.network, hex(&key.pin),
                        r.as_ref().err().map(|e| format!(": {e}")).unwrap_or_default()));
     if ok && !inp.image.is_published() {
-        rep.checks.push((true, caller_image_note("core image", inp.image.method_id_hex)));
+        rep.checks.push((true, image_note("core image", inp.image.method_id_hex, inp.image.own_build)));
+        rep.caller_image = inp.image.caps_verdict();
     }
     if ok { r.ok() } else { None }
 }
 
 /// The line every reader adds for an image id the CALLER named rather than one built into the reader (review R3-4 M1):
-/// the reader cannot know which code such an id stands for, so the verdict rests on the caller having built it.
-/// `what`: "core image", "hints image", ...
+/// the reader cannot know which code such an id stands for, so the verdict is capped at DEMO (decided 29.11.2026)
+/// unless the caller states they built it ([`own_image_note`]). `what`: "core image", "hints image", ...
 pub fn caller_image_note(what: &str, id_hex: &str) -> String {
-    format!("the {what} {} is one you named, not a published one: this checker does not know its code (trust it only if you built it)",
-            id_hex.to_lowercase())
+    format!("the {what} {} is one you named, not a published one: this checker does not know its code, so the verdict is \
+at most DEMO; if you built it yourself, say so ({OWN_IMAGE_HOW}) for the verdicts of a published one", id_hex.to_lowercase())
+}
+
+/// How a caller states it built the images it names: the CLIs' flag, the C ABIs' bit, the WASM frames' last chunk.
+pub const OWN_IMAGE_HOW: &str = "--own-image; the C ABI's own-image bit 0x80, the WASM frame's own-image chunk";
+
+/// The C ABIs' own-image bit, ORed into the network argument (into `format` for the hints C ABI, whose network is a
+/// string): the caller built the images it names on that call itself ([`Image::as_own_build`]). An older library
+/// refuses the bit (an unknown network or format: FAIL), never ignores it.
+pub const OWN_IMAGE_BIT: u8 = 0x80;
+
+/// The WASM frames' own-image chunk, read as the frame's LAST chunk (after every optional one, which a caller then gives
+/// empty): absent or empty, or the single byte 0, for no statement; the single byte 1 for "I built the images I name on
+/// this call myself". Anything else is refused, so a malformed frame never reads as either.
+pub fn own_image_chunk(c: &[u8]) -> Result<bool, String> {
+    match c {
+        [] | [0] => Ok(false),
+        [1] => Ok(true),
+        _ => Err("the own-image chunk is one byte, 0 or 1".into()),
+    }
+}
+
+/// The line for a caller-named image the caller stated it built itself (`--own-image`): not capped.
+pub fn own_image_note(what: &str, id_hex: &str) -> String {
+    format!("the {what} {} is an image you built yourself (--own-image): verdicts as for a published one", id_hex.to_lowercase())
+}
+
+/// [`own_image_note`] when `own`, else [`caller_image_note`]: the line for a caller-named image.
+pub fn image_note(what: &str, id_hex: &str, own: bool) -> String {
+    if own { own_image_note(what, id_hex) } else { caller_image_note(what, id_hex) }
+}
+
+/// The verdict line's reason under the cap: what a CLI / C ABI / WASM module says for a DEMO that is DEMO only because
+/// of it ([`OWN_IMAGE_HOW`] spelled out, so it can be a `&'static str`).
+pub const CAPPED_REASON: &str = "under an image you named, not a published one: at most DEMO (the reader does not know its \
+code); if you built it yourself, say so (--own-image; the C ABI's own-image bit 0x80, the WASM frame's own-image chunk)";
+
+/// [`CAPPED_REASON`] as a String.
+pub fn capped_reason() -> String {
+    CAPPED_REASON.to_string()
 }
 
 /// Any engine proof file (a core proof or a zAPP's) checked against image `image_id` under the pinned `key`: the
@@ -822,7 +909,7 @@ pub fn decode_journal<T: serde::de::DeserializeOwned>(j: &Journal) -> Result<T, 
 /// (published, or the reader's own build's, [`Image::with_pinned_engine_key`]), then steps 2-12. Anything else is a FAIL with
 /// the reason: a RISC Zero receipt (v0.27.1's verifier checks those), a record with no image, or no key.
 pub fn verify(inp: &Inputs) -> Report {
-    let mut rep = Report { checks: Vec::new(), state: None, verdict: Verdict::Fail, low_work: false, undo_from: pin::NO_UNDO };
+    let mut rep = Report { checks: Vec::new(), state: None, verdict: Verdict::Fail, low_work: false, undo_from: pin::NO_UNDO, caller_image: false, image_capped: false };
     if !is_engine_proof(inp.receipt) {
         rep.check(false, "the file is an engine (OpenVM) proof (HZE1); a RISC Zero receipt is checked with v0.27.1's verifier");
         return rep;
@@ -911,13 +998,15 @@ fn statement_checks(inp: &Inputs, m: &[u8; 32], journal: &Journal, mut rep: Repo
     rep.low_work = !enough_work;
     // The tip is not compared here: no source is given to `verify`. A valid chain is TIP UNCHECKED until a reader
     // judges its tip against a source ([`judge_tip`], [`Verdict::judge`]).
-    rep.verdict = if rep.failed() {
+    let v = if rep.failed() {
         Verdict::Fail
     } else if inp.anchor.is_some() || !enough_work {
         Verdict::Demo
     } else {
         Verdict::TipUnchecked
     };
+    // capped at DEMO under a caller-named image without --own-image (engine_front set caller_image)
+    rep.set_verdict(v);
     rep.state = Some(cs);
     rep
 }
@@ -2301,7 +2390,8 @@ impl Bundle {
         // TipUnchecked, or Demo only for low work on a chain from genesis (a valid chain, e.g. a signet test range). Never an
         // anchored proof: the bundle's reader would have to trust the same anchor.
         let anchored = anchor.is_some();
-        if rep.verdict == Verdict::Fail || (rep.verdict == Verdict::Demo && (anchored || !rep.low_work)) {
+        // (a DEMO that is only the caller-image cap is a valid chain: the bundle's reader judges its own image)
+        if rep.verdict == Verdict::Fail || (rep.statement_demo() && (anchored || !rep.low_work)) {
             return Err(format!("the receipt's verdict is {:?}{}; refusing to bundle it", rep.verdict,
                                if anchored { " from a given anchor" } else { "" }));
         }
@@ -2330,7 +2420,7 @@ pub fn check_bundle(bundle: &Bundle, img: &'static Image, anchor: Option<ChainSt
         rep.check(same, "bundle header: height, tip, work and trie_root equal the verified journal's");
     }
     if rep.failed() {
-        rep.verdict = Verdict::Fail;
+        rep.set_verdict(Verdict::Fail);
     }
     rep
 }
@@ -2465,6 +2555,37 @@ mod tip_tests {
         assert_eq!(all.map(|v| v.name()), ["CURRENT", "FAIL", "DEMO", "BEHIND 1", "TIP UNCHECKED", "NOT ON YOUR CHAIN"].map(String::from));
         assert_eq!(all.map(|v| v.json()), ["current", "fail", "demo", "behind", "tip-unchecked", "not-on-your-chain"]);
         assert_eq!(all.map(|v| v.is_valid()), [true, false, false, true, true, false]);
+        // the caller-image cap (29.11.2026): CURRENT, BEHIND, TIP UNCHECKED -> DEMO; FAIL, DEMO, NOT ON YOUR CHAIN stay
+        assert_eq!(all.map(|v| v.cap_caller_image(true)),
+                   [Verdict::Demo, Verdict::Fail, Verdict::Demo, Verdict::Demo, Verdict::Demo, Verdict::NotOnYourChain]);
+        assert_eq!(all.map(|v| v.cap_caller_image(false)), all, "no cap without a caller-named image");
+    }
+
+    /// Which images cap (29.11.2026): a caller-named id without --own-image; not the same id stated as the caller's own
+    /// build, not a record with no image (it verifies nothing). A published image (none until the Stage 4 freeze) is
+    /// never capped: is_published() short-circuits caps_verdict.
+    #[test]
+    fn caller_named_images_cap() {
+        let net = Image::by_network("mainnet").unwrap();
+        let named = net.with_method_id(&"ab".repeat(32)).unwrap();
+        assert!(!net.caps_verdict(), "the network record names no image");
+        assert!(named.caps_verdict() && !named.is_published());
+        let own = named.as_own_build();
+        assert!(!own.caps_verdict() && own.own_build && std::ptr::eq(own, own.as_own_build()));
+        // the flag survives the helpers applied after it (the key, the product profile)
+        assert!(!own.with_product().with_engine_key_unchecked(vec![1, 2, 3]).caps_verdict());
+        assert!(named.with_product().with_engine_key_unchecked(vec![1, 2, 3]).caps_verdict());
+        let mut r = Report { checks: Vec::new(), state: None, verdict: Verdict::Fail, low_work: false, undo_from: pin::NO_UNDO,
+                             caller_image: true, image_capped: false };
+        r.set_verdict(Verdict::Behind(3));
+        assert_eq!((r.verdict, r.image_capped, r.statement_demo()), (Verdict::Demo, true, false));
+        r.set_verdict(Verdict::Demo);
+        assert_eq!((r.verdict, r.image_capped, r.statement_demo()), (Verdict::Demo, false, true));
+        r.set_verdict(Verdict::NotOnYourChain);
+        assert_eq!((r.verdict, r.image_capped), (Verdict::NotOnYourChain, false));
+        assert!(own_image_chunk(&[]).unwrap() == false && own_image_chunk(&[0]).unwrap() == false && own_image_chunk(&[1]).unwrap());
+        assert!(own_image_chunk(&[2]).is_err() && own_image_chunk(&[1, 1]).is_err());
+        assert!(CAPPED_REASON.contains(OWN_IMAGE_HOW), "one spelling of how to opt in");
     }
 
     #[test]

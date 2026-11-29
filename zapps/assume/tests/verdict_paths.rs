@@ -340,7 +340,7 @@ fn every_verdict_on_a_valid_chain() {
         network: m.network, method_id_hex: Box::leak(id.to_string().into_boxed_str()), profile: m.profile,
         genesis_hash_hex: m.genesis_hash_hex, genesis_time: m.genesis_time, genesis_bits: m.genesis_bits,
         genesis_work: m.genesis_work, min_work_hex: "0000000000000000000000000000000000000000000000000000000000000000",
-        genesis_anchor_hex: m.genesis_anchor_hex, checkpoint_height: 0, lineage: &[], engine_key: None,
+        genesis_anchor_hex: m.genesis_anchor_hex, checkpoint_height: 0, lineage: &[], engine_key: None, own_build: false,
     })).with_engine_key_unchecked(vk);
     const H200: &str = "000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320";
     let other = format!("{}1", &H200[..63]);
@@ -357,15 +357,20 @@ fn every_verdict_on_a_valid_chain() {
         (Some("@1".to_string()), Verdict::NotOnYourChain),
         (Some("tip".to_string()), Verdict::Fail),
     ] {
-        let mut rep = verify(&Inputs { receipt: RCPT, image: zero, anchor: None, now });
-        assert_eq!(rep.verdict, Verdict::TipUnchecked);
-        judge_report_tip(&mut rep, e.as_deref());
-        assert_eq!(rep.verdict, want, "{e:?}: {:?}", rep.checks.last());
-        let cs = rep.state.clone().unwrap();
-        for (snap, holds) in [(SNAP_200, true), (&bad_snap[..], false)] {
-            let o = run_assume(&cs, AssumeRequest { assumevalid: Some(None), headers: Some(HDRS), snapshot: Some(snap), tracked: None });
-            let v = if o.checks.iter().any(|c| !c.0) { Verdict::Fail } else { rep.verdict };
-            assert_eq!(v, if holds { want } else { Verdict::Fail }, "{e:?}, snapshot holds: {holds}: {:?}", o.checks);
+        // the zero-work image is caller-named: --own-image gives `want`; without it CURRENT / BEHIND / TIP UNCHECKED cap
+        // at DEMO, FAIL and NOT ON YOUR CHAIN stay (29.11.2026)
+        let capped = match want { Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked => Verdict::Demo, v => v };
+        for (img, want) in [(zero.as_own_build(), want), (zero, capped)] {
+            let mut rep = verify(&Inputs { receipt: RCPT, image: img, anchor: None, now });
+            assert_eq!(rep.verdict, Verdict::TipUnchecked.cap_caller_image(img.caps_verdict()));
+            judge_report_tip(&mut rep, e.as_deref());
+            assert_eq!(rep.verdict, want, "{e:?} (own build: {}): {:?}", img.own_build, rep.checks.last());
+            let cs = rep.state.clone().unwrap();
+            for (snap, holds) in [(SNAP_200, true), (&bad_snap[..], false)] {
+                let o = run_assume(&cs, AssumeRequest { assumevalid: Some(None), headers: Some(HDRS), snapshot: Some(snap), tracked: None });
+                let v = if o.checks.iter().any(|c| !c.0) { Verdict::Fail } else { rep.verdict };
+                assert_eq!(v, if holds { want } else { Verdict::Fail }, "{e:?}, snapshot holds: {holds}: {:?}", o.checks);
+            }
         }
     }
 }

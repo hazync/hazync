@@ -20,3 +20,9 @@ node test-liveness.mjs     # 30 cases on the engine chain's proof of mainnet 1..
 
 No lineage text here (the core's optional last chunk): an image the built-in table does not list, with its own
 handovers, is checked with the core verifier.
+
+**Caller-named images** (decided 29.11.2026, engine/VERIFIER.md "Caller-named images"): no engine image is published
+yet, so every image id the frame names is the caller's and caps the verdict at "demo" (CURRENT, BEHIND, TIP UNCHECKED;
+"fail" and "not-on-your-chain" stay; `image_capped` says so where the JSON has it) unless the frame ends with the
+own-image chunk `[u32 1][1]` (after every optional chunk, given empty to reach it): you built the images you name
+yourself. One chunk covers every image on the call. The glue's `ownImage: true` adds it.

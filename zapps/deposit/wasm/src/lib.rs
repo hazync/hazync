@@ -108,7 +108,10 @@ fn parse_ask(v: &serde_json::Value) -> Result<(zapp_deposit::DepositAsk, String)
 /// given as null (NaN and Infinity become null in JSON): leave a key out for its default. The bundle is refused when it has a field its format does not name.
 /// Then (engine proofs only since 27.11.2026; no engine image is published yet) `[u32 n][core image id hex][u32 n][its
 /// verifying key file][u32 32][the key's pin][u32 n][header-chain image id hex][u32 n][its key file][u32 n][its pin]`,
-/// the header fields n = 0 for a bundle without header runs.
+/// the header fields n = 0 for a bundle without header runs. Optional, last: the own-image chunk `[u32 1][1]`: you built
+/// the images you name (core and header-chain; one statement for both) yourself. Without it an image id that is not a
+/// published one caps the verdict at "demo" (so `accepted` is false; "fail" and "not-on-your-chain" stay; `image_capped`
+/// true and a check says why; decided 29.11.2026).
 ///
 /// `now` is the CALLER's clock (the glue passes the device's unless given one). Unlike the CLI, which refuses a `--now`
 /// later than its own clock, the module has no clock to compare it with (wasm32-unknown-unknown, no imports): a page
@@ -128,7 +131,7 @@ pub extern "C" fn verify_deposit(ptr: *const u8, len: usize) -> *const u8 {
     use zapp_deposit::{disp, DepositAsk, DepositBundle};
     let input = unsafe { std::slice::from_raw_parts(ptr, len) };
     #[allow(clippy::type_complexity)]
-    let parsed = (|| -> Result<(u64, DepositBundle, DepositAsk, String, String, &[u8], [u8; 32], String, Option<(&[u8], [u8; 32])>), String> {
+    let parsed = (|| -> Result<(u64, DepositBundle, DepositAsk, String, String, &[u8], [u8; 32], String, Option<(&[u8], [u8; 32])>, bool), String> {
         let mut f = Frame { b: input, i: 0 };
         let now = u64::from_le_bytes(f.take(8)?.try_into().unwrap());
         let b: DepositBundle = serde_json::from_slice(f.chunk()?).map_err(|e| format!("bundle: not a deposit bundle ({e})"))?;
@@ -142,15 +145,16 @@ pub extern "C" fn verify_deposit(ptr: *const u8, len: usize) -> *const u8 {
         let hvk = f.chunk()?;
         let hpin = f.chunk()?;
         let hk = if hvk.is_empty() { None } else { Some((hvk, <[u8; 32]>::try_from(hpin).map_err(|_| "the header key's pin is 32 bytes".to_string())?)) };
+        let own = if f.i < input.len() { swiftsync_verify::own_image_chunk(f.chunk()?)? } else { false };
         if f.i != input.len() { return Err("input frame has trailing bytes".into()); }
         let (ask, network) = parse_ask(&v)?;
-        Ok((now, b, ask, network, core, cvk, cpin, himage, hk))
+        Ok((now, b, ask, network, core, cvk, cpin, himage, hk, own))
     })();
-    let (now, b, ask, network, core, cvk, cpin, himage, hk) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
+    let (now, b, ask, network, core, cvk, cpin, himage, hk, own) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
     if core.is_empty() || cvk.is_empty() {
         return fail("no engine core image is published yet: give the core image id, its verifying key and pin".into());
     }
-    let image = match zapp_corecheck::image_for(&network, &core, false, false).and_then(|i| zapp_corecheck::with_key(i, cvk, &cpin)) {
+    let image = match zapp_corecheck::image_for_own(&network, &core, false, false, own).and_then(|i| zapp_corecheck::with_key(i, cvk, &cpin)) {
         Ok(i) => i,
         Err(e) => return fail(e),
     };
@@ -159,6 +163,7 @@ pub extern "C" fn verify_deposit(ptr: *const u8, len: usize) -> *const u8 {
     ret(serde_json::json!({
         "verdict": rep.verdict.json(),
         "behind": rep.verdict.behind(),
+        "image_capped": rep.image_capped,
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
         "accepted": rep.accepted,
         "identity_checked": rep.identity_checked,

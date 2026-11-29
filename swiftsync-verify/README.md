@@ -47,6 +47,13 @@ exactly those bytes. The image id alone adds no security: it does not bind the k
 proof, unpinned, proves nothing (review R1-6 #1, 27.11.2026). Without them the verifier fails with "no engine image is published for <network> yet: give the image id
 and its key". A reader rebuilds the image and takes the key from that build.
 
+**An image you name caps the verdict at DEMO** (decided 29.11.2026, review R3-4 M1; engine/VERIFIER.md "Caller-named
+images"): an `--image` that is not one of the verifier's published records (none is until the Stage 4 freeze) is one
+this checker does not know the code of, so a valid chain under it is at most DEMO (CURRENT, BEHIND and TIP UNCHECKED
+become DEMO; FAIL and NOT ON YOUR CHAIN stay), and the report says so. `--own-image` states that you built it yourself:
+the verdicts are then those of a published image ("an image you built yourself (--own-image): verdicts as for a
+published one"). The C ABI takes the bit `SWIFTSYNC_IMG_OWN` (0x80) in `network`, the WASM frame an own-image chunk.
+
 **What it checks:**
 1. the file is an engine proof that verifies against image M under the pinned key (the STARK, the image id from the
    key, the public values = SHA-256 of the journal), and its journal is that image's `ChainState` (kind, version,

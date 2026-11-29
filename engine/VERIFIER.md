@@ -109,6 +109,46 @@ real 1..200 proof under a zero-work image, DEMO / FAIL under the real record), `
 (`every_verdict_on_a_zero_work_image`), and each zAPP's own; the facts' standing: `swiftsync-verify/src/lib.rs`
 `facts_are_ok_only_under_current`, the liveness and statement verdict tests, hints `every_verdict`.
 
+**Caller-named images** (decided 29.11.2026, review round 3 R3-4 M1, engine/reviews/round3/ASSESSMENT.md). A reader
+checks a proof against an image id; a PUBLISHED one is in the reader's built-in records (swiftsync-verify's `IMAGES`,
+the zAPPs' built-in ids; none exists until the Stage 4 freeze), any other is one the CALLER names. The reader cannot know
+which code a caller-named id stands for, so a valid chain under it is not shown to be the network's chain or program:
+
+| verdict without a caller-named image | with one, no opt-in | with one and the opt-in |
+|---|---|---|
+| CURRENT, BEHIND n, TIP UNCHECKED | DEMO | unchanged |
+| DEMO (anchor, low work, the format not compared, an unpinned built-in zAPP image) | DEMO | DEMO |
+| NOT ON YOUR CHAIN | NOT ON YOUR CHAIN (already a failure for anything that depends on the tip: the more severe of the two is kept) | NOT ON YOUR CHAIN |
+| FAIL | FAIL | FAIL |
+
+The cap is applied LAST (`Verdict::cap_caller_image`, after `Verdict::judge`), so it never turns NOT ON YOUR CHAIN into
+FAIL the way a statement-level DEMO does; a report keeps whether the cap is what made it DEMO (`Report::image_capped`;
+`Report::statement_demo` is the DEMO of the statement's own, what a reader re-judging the verdict passes on). Facts under
+a capped DEMO are `ok: false` with `holds_at`, as under any DEMO. Every report says which images are the caller's: "the
+<what> <id> is one you named, not a published one: this checker does not know its code, so the verdict is at most DEMO;
+if you built it yourself, say so (--own-image; ...)", or with the opt-in "the <what> <id> is an image you built
+yourself (--own-image): verdicts as for a published one". The opt-in, one statement covering every image named on the
+call (the core image and the zAPP's own: hints, headers, utreexo base / tip, zeroconf, deposit's header-chain image):
+
+- every reader CLI that takes an image id: `--own-image`;
+- the C ABIs: the bit 0x80 ORed into the `network` byte (`SWIFTSYNC_IMG_OWN`, `ZAPP_ASSUME_OWN_IMAGE`,
+  `ZAPP_LIVENESS_OWN_IMAGE`), into `format` for the hints C ABI (`ZAPP_HINTS_OWN_IMAGE`; its network is a string). A
+  library from before the bit refuses it (unknown network / format: FAIL), never ignores it;
+- the WASM frames: an optional LAST chunk, the own-image chunk (`swiftsync_verify::own_image_chunk`: `[u32 1][1]`; absent,
+  empty or `[u32 1][0]` is no statement, anything else is refused), after every optional chunk (the core's lineage, the
+  headers include JSON, the utreexo base image id: given empty to reach it); the glue's `ownImage: true`; the JSON's
+  `image_capped` (the statement module says it in `demo_because`).
+
+In the library the statement is the core image's `own_build` (`Image::as_own_build`, `zapp_corecheck::image_for_own`),
+which the zAPPs read for their own images too; the hints library takes `HintsAsk::own_image`, the headers library
+`verify_headers_own`, the utreexo library `verify_utreexo_on_own` / `verify_utreexo_tip_on_own`. A published image is
+never capped (`Image::caps_verdict` is false for it). The followers (`hazync-headers-follow`, `hazync-utreexo-follow`)
+name their operator's own builds and pass `--own-image`; so does the release gate (`scripts/release_gpu_gate.py`),
+whose images are the release's own builds (once the records are embedded, the flag changes nothing). Tests:
+swiftsync-verify `tests/engine.rs` `tip_verdicts_on_the_real_proof` and `lib` `caller_named_images_cap`, corecheck
+`every_verdict_on_a_zero_work_image`, and each zAPP's verdict paths, each under the caller-named image with and without
+the opt-in.
+
 ## What changes and what does not
 
 `swiftsync_verify::verify(&Inputs) -> Report` today does, in order:

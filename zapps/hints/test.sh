@@ -52,6 +52,13 @@ echo "ok   --format: the file's format passes, the other FAILs (exits $fx)"
 grep -q "undo hashes not checked" "$W/out" && grep -q "is one you named, not a published one" "$W/out" \
     || { cat "$W/out"; echo "::error::the DEMO report does not say the undo hashes were not checked and the images are the caller's"; exit 1; }
 echo "ok   no --undo and caller-named images are said (review R3-4 L3, M1)"
+# --own-image (29.11.2026): without it the images you name cap the verdict at DEMO (said), with it they are your builds;
+# DEMO here either way (low work), a chain ending below FAIL
+grep -q "is one you named, not a published one: .*at most DEMO.*--own-image" "$W/out" || { cat "$W/out"; echo "::error::the cap is not said"; exit 1; }
+want 2 "--own-image, --expect H:hash@207 (DEMO: low work)" "$Z" "${K[@]}" --own-image --expect 200:$H200@207 $V/proof.hze $V/mainnet-200.hints
+grep -q "the hints image .* is an image you built yourself (--own-image)" "$W/out" && grep -q "the core image .* is an image you built yourself (--own-image)" "$W/out" \
+    && ! grep -q "one you named" "$W/out" || { cat "$W/out"; echo "::error::--own-image's lines"; exit 1; }
+want 1 "--own-image, --expect-tip @199" "$Z" "${K[@]}" --own-image --expect 200:$H200 --expect-tip @199 $V/proof.hze $V/mainnet-200.hints
 # the chain identity through the other sources (zapp-common, every zAPP CLI's flags). A fake node answers getblockcount
 # ($COUNT, default 200), getblockhash 200, and getblockheader with that block's chainwork (difficulty 1: 0x100010001 per block).
 mknode() { # mknode <file> <hash at 200>

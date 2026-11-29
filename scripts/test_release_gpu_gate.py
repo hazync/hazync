@@ -233,14 +233,16 @@ class FakeTransport:
 # A stand-in for the staged verifiers: accepts exactly an untouched GOOD proof for the --expect height under the right
 # record (--image / --vk-sha256 as published, the key file's sha256 = the pin), refuses anything else (exit 1). With
 # --anchor: DEMO, exit 2, with the --expect line (the core CLI); without: OK, exit 0 (the headers CLI, whole chain).
-# LAX accepts everything: a verifier that checks nothing.
+# LAX accepts everything: a verifier that checks nothing. As the real readers (29.11.2026): the record's id is not one
+# built into the verifier until the Stage 4 freeze, so without --own-image the verdict is capped at DEMO (exit 2).
 VERIFIER = r'''#!/bin/bash
-r="${@: -1}"; h=""; an=0; im=""; pin=""; vk=""
+r="${@: -1}"; h=""; an=0; im=""; pin=""; vk=""; own=0
 # --expect must state the tip height (h:hash@h, 29.11.2026): a bare h:hash is TIP UNCHECKED, never CURRENT, so it is refused
-while [ $# -gt 1 ]; do case "$1" in --expect) h="${2%%:*}"; [ "${2##*@}" = "$h" ] || h=bare;; --anchor) an=1;; --image) im="$2";; --vk-sha256) pin="$2";; --vk) vk="$2";; esac; shift; done
+while [ $# -gt 1 ]; do case "$1" in --expect) h="${2%%:*}"; [ "${2##*@}" = "$h" ] || h=bare;; --anchor) an=1;; --image) im="$2";; --vk-sha256) pin="$2";; --vk) vk="$2";; --own-image) own=1;; esac; shift; done
 good=0; [ "$(tr -d 'x' < "$r")" = "GOOD-PROOF-$h-" ] && grep -q " $im $pin\$" "$RECORDS" && [ "$(sha256sum "$vk" | cut -c1-64)" = "$pin" ] && good=1
 if [ "$LAX" = 1 ] || [ $good = 1 ]; then
   if [ $an = 1 ]; then echo "  [ok] --expect: block $h is ..."; echo "SWIFTSYNC_VERIFY_DEMO: consistent with the chain FROM THE GIVEN ANCHOR ONLY"; exit 2; fi
+  [ $own = 1 ] || { echo "  [ok] the headers image $im is one you named, not a published one: at most DEMO"; echo "SWIFTSYNC_VERIFY_DEMO: header chain from genesis to $h; under an image you named, not a published one"; exit 2; }
   echo "  [ ok ] the tip is $h"; echo "SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to $h"; exit 0
 fi
 echo "  [FAIL] proof does not verify"; echo "SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed"; exit 1

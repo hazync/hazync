@@ -84,6 +84,11 @@ pub struct HeadersReport {
     /// What the caller's source (`expect`) said about the tip. The verdict already says it (a valid chain whose tip no
     /// source placed is TIP UNCHECKED, never CURRENT: review 11-16's gate, now the verdict itself).
     pub tip: TipStatus,
+    /// The headers image is one the caller named (none is built in until the Stage 4 freeze) without `--own-image`: the
+    /// verdict is capped at DEMO (swiftsync_verify::Verdict::cap_caller_image, decided 29.11.2026).
+    pub caller_image: bool,
+    /// The verdict is DEMO ONLY because of that cap (uncapped it would be CURRENT, BEHIND or TIP UNCHECKED).
+    pub image_capped: bool,
 }
 
 /// A block (and optionally a transaction in it) shown to be on the verified chain.
@@ -122,17 +127,29 @@ pub const MAX_RUNS: usize = 4096;
 ///
 /// Every run is an ENGINE (OpenVM) proof file of the headers image, checked under its pinned `key` (engine/VERIFIER.md:
 /// the key, not the image id, authenticates it); a RISC Zero receipt is checked with v0.27.1's verifier.
+///
+/// No headers image is built in until the Stage 4 freeze: `image_hex` is the caller's, and caps the verdict at DEMO
+/// unless the caller built it ([`verify_headers_own`], decided 29.11.2026).
 pub fn verify_headers(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, now: u64, expect: Option<&str>,
                       include: Option<&Inclusion>) -> HeadersReport {
+    verify_headers_own(receipts, image_hex, key, now, expect, include, false)
+}
+
+/// [`verify_headers`], with `own`: the caller built the headers image it names itself (`--own-image`, the WASM frame's
+/// own-image chunk), so the verdicts are those of a published one.
+pub fn verify_headers_own(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, now: u64, expect: Option<&str>,
+                          include: Option<&Inclusion>, own: bool) -> HeadersReport {
     let mainnet = IMAGES.iter().find(|i| i.network == "mainnet").expect("IMAGES holds mainnet");
-    verify_headers_under(receipts, image_hex, key, now, expect, include, mainnet.min_work_hex)
+    verify_headers_under(receipts, image_hex, key, now, expect, include, mainnet.min_work_hex, own)
 }
 
 /// [`verify_headers`] against the minimum work `min_work_hex` (mainnet's in every caller; the unit tests reach the
 /// verdicts above it with a lower one, as the real 4,032-header proof is below mainnet's).
+#[allow(clippy::too_many_arguments)]
 fn verify_headers_under(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, now: u64, expect: Option<&str>,
-                        include: Option<&Inclusion>, min_work_hex: &str) -> HeadersReport {
-    let mut rep = HeadersReport { checks: Vec::new(), state: None, verdict: Verdict::Fail, included: None, tip: TipStatus::Unchecked };
+                        include: Option<&Inclusion>, min_work_hex: &str, own: bool) -> HeadersReport {
+    let mut rep = HeadersReport { checks: Vec::new(), state: None, verdict: Verdict::Fail, included: None, tip: TipStatus::Unchecked,
+                                  caller_image: false, image_capped: false };
     let Some(id) = hex32(image_hex) else {
         rep.check(false, format!("the headers image id is 32 bytes of hex ({image_hex})"));
         return rep;
@@ -149,8 +166,12 @@ fn verify_headers_under(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, no
         let journal = match engine_run(bytes, key, &id) {
             Ok(j) => {
                 rep.check(true, format!("receipt {n} (an engine proof) verifies against the headers image {image_hex} under the pinned key {}", swiftsync_verify::hex(&key.pin)));
-                // no headers image is built in until the Stage 4 freeze: every one is the caller's (review R3-4 M1)
-                if n == 1 { rep.checks.push((true, swiftsync_verify::caller_image_note("headers image", image_hex))); }
+                // no headers image is built in until the Stage 4 freeze: every one is the caller's (review R3-4 M1), and
+                // caps the verdict at DEMO unless the caller built it (29.11.2026)
+                if n == 1 {
+                    rep.checks.push((true, swiftsync_verify::image_note("headers image", image_hex, own)));
+                    rep.caller_image = !own;
+                }
                 j
             }
             Err(e) => { rep.check(false, format!("receipt {n} (an engine proof) verifies against the headers image {image_hex}: {e}")); return rep; }
@@ -203,7 +224,10 @@ fn verify_headers_under(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, no
     };
     rep.checks.push(line);
     rep.tip = status;
-    rep.verdict = Verdict::judge(failed, !enough, &status);
+    // the caller-image cap last: NOT ON YOUR CHAIN stays (a statement-level DEMO makes it FAIL)
+    let v = Verdict::judge(failed, !enough, &status);
+    rep.image_capped = rep.caller_image && v.is_valid();
+    rep.verdict = v.cap_caller_image(rep.caller_image);
     if rep.verdict == Verdict::Fail { rep.included = None; }
     rep.state = Some(s);
     rep
@@ -854,9 +878,17 @@ mod tests {
                           (Some(format!("4031:{TIP}@4040")), Verdict::Behind(9)), (Some(other), Verdict::NotOnYourChain),
                           (Some("@4000".into()), Verdict::NotOnYourChain), (Some(format!("4032:{TIP}")), Verdict::TipUnchecked),
                           (Some("4031".into()), Verdict::Fail)] {
-            let r = verify_headers_under(&[&f], &eng_id(), &eng_key(), now(), e.as_deref(), Some(&include_200(H200)), &zero);
+            // the image is caller-named: with --own-image the verdict above ...
+            let r = verify_headers_under(&[&f], &eng_id(), &eng_key(), now(), e.as_deref(), Some(&include_200(H200)), &zero, true);
             assert_eq!(r.verdict, want, "{e:?}: {:?}", r.checks.last());
             assert_eq!(r.included.is_some(), want != Verdict::Fail, "{e:?}");
+            assert!(!r.caller_image && r.checks.iter().any(|c| c.1.contains("an image you built yourself (--own-image)")));
+            // ... and without it capped at DEMO (29.11.2026): CURRENT, BEHIND, TIP UNCHECKED -> DEMO; FAIL, NOT ON YOUR CHAIN stay
+            let capped = match want { Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked => Verdict::Demo, v => v };
+            let r = verify_headers_under(&[&f], &eng_id(), &eng_key(), now(), e.as_deref(), Some(&include_200(H200)), &zero, false);
+            assert_eq!((r.verdict, r.image_capped), (capped, capped != want), "{e:?} under the caller-named image: {:?}", r.checks.last());
+            assert_eq!(r.included.is_some(), want != Verdict::Fail, "{e:?}: a block on the chain stays included under the cap");
+            assert!(r.checks.iter().any(|c| c.0 && c.1.contains("at most DEMO") && c.1.contains("--own-image")), "{e:?}");
         }
         // under mainnet's minimum work the same tip is DEMO, and one not on the source's chain FAIL
         assert_eq!(verify_eng(&[&f], Some(&format!("4031:{TIP}@4040")), None).verdict, Verdict::Demo);

@@ -69,21 +69,25 @@ pub unsafe extern "C" fn swiftsync_verify_hints(receipt: *const u8, receipt_len:
         match CStr::from_ptr(network).to_str() { Ok(n) => n.to_string(), Err(_) => return fail("network is not UTF-8") }
     };
     if net != "mainnet" && net != "signet" { return fail("network: mainnet or signet"); }
-    let fmt = match format { 0 => None, 1 | 2 => Some(format), _ => return fail("format: 0 (not compared), 1 (bip) or 2 (crate)") };
+    // bit 0x80 of format (ZAPP_HINTS_OWN_IMAGE): the caller built both images it names; else they cap the code at DEMO
+    let own_image = format & u32::from(swiftsync_verify::OWN_IMAGE_BIT) != 0;
+    let format = format & !u32::from(swiftsync_verify::OWN_IMAGE_BIT);
+    let fmt = match format { 0 => None, 1 | 2 => Some(format), _ => return fail("format: 0 (not compared), 1 (bip) or 2 (crate), | 0x80 (own image)") };
     let u = slice(undo, undo_len);
     let rep = zapp_hints::verify_hints(slice(receipt, receipt_len), slice(file, file_len), (!u.is_empty()).then_some(u),
                                                     &image, &swiftsync_verify::EngineKey { bytes: vkb, pin }, &core,
-                                                    &zapp_hints::HintsAsk { network: &net, format: fmt }, now,
+                                                    &zapp_hints::HintsAsk { network: &net, format: fmt, own_image }, now,
                                                     exp.as_deref(), None);
     if let (Some(z), false, false) = (&rep.statement, out.is_null(), rep.verdict == Verdict::Fail) {
         *out = SwiftsyncHints { height: z.height, block_hash: z.block_hash, format: z.format, n_unspent: z.n_unspent, unspent_value: z.unspent_value };
     }
     let undo_note = if u.is_empty() { "; undo hashes not checked" } else { "" };
     match rep.verdict {
-        Verdict::Current => write_msg(msg, msg_len, &format!("CURRENT: the {net} hints file is proven for block H, the tip expect names (H:hash@H){undo_note} (under the images you named: trust it only if you built them)")),
+        Verdict::Current => write_msg(msg, msg_len, &format!("CURRENT: the {net} hints file is proven for block H, the tip expect names (H:hash@H){undo_note} (under images you built yourself: ZAPP_HINTS_OWN_IMAGE)")),
         Verdict::Behind(n) => write_msg(msg, msg_len, &format!("BEHIND {n}: the {net} hints file is proven for block H, {n} block(s) below the tip expect names: the file stands while block H stays in your chain{undo_note}")),
         Verdict::TipUnchecked => write_msg(msg, msg_len, "TIP UNCHECKED: a proven hints file, but block H was not placed at your tip (no expect, or a bare H:hash: pass H:hash@<your tip height>), or the core tip is above H (this call takes no tip source: use the CLI's --expect-tip)"),
         Verdict::NotOnYourChain => write_msg(msg, msg_len, rep.checks.iter().find(|(ok, w)| !ok && w.contains("NOT ON YOUR CHAIN")).map(|(_, w)| w.as_str()).unwrap_or("NOT ON YOUR CHAIN")),
+        Verdict::Demo if rep.image_capped => write_msg(msg, msg_len, &format!("DEMO: a proven hints file, {}", swiftsync_verify::CAPPED_REASON)),
         Verdict::Demo => write_msg(msg, msg_len, "a proven hints file, but the format was not compared (format 0), or the core chain is below minimum work or the checkpoint"),
         Verdict::Fail => return fail(rep.checks.iter().find(|(ok, _)| !ok).map(|(_, w)| w.as_str()).unwrap_or("failed")),
     }
