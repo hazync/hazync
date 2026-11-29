@@ -10,7 +10,11 @@ IMG=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff
 PIN=e2519a33fb7193e64596e6b2ec1904ae13d35f7b9dcf33d9a84907afeff405ba
 words=$(python3 -c "import struct;print(', '.join(hex(w) for w in struct.unpack('<8I', bytes.fromhex('$IMG'))))")
 pinb=$(python3 -c "print(', '.join(hex(b) for b in bytes.fromhex('$PIN')))")
-mkdir -p "$T/keys" && touch "$T/keys/$PIN.vk"
+keyat() { # <"" | v2.0.2 | both>: where the carried key file sits
+    rm -rf "$T/keys"; mkdir -p "$T/keys/v2.0.2"
+    case $1 in both) touch "$T/keys/$PIN.vk" "$T/keys/v2.0.2/$PIN.vk";; *) touch "$T/keys/$1/$PIN.vk";; esac
+}
+keyat ""
 lineage() { # <file name>: one lineage file handing over across versions from IMG under PIN
     rm -rf "$T/lin"; mkdir -p "$T/lin"
     printf 'pub const LINEAGE: &[crate::handover_pin::Handover] = &[Handover { image: [%s], first_height: 100, verifier: [%s] }];\n' "$words" "$pinb" > "$T/lin/$1"
@@ -31,7 +35,14 @@ lineage main.rs; record ', "openvm": "v2.0.2"' false;  case_ "a NON-test v2.0.2 
 lineage main.rs; record ', "openvm": "v2.0.0"' false;  case_ "a NON-test v2.0.0 record"                         1
 lineage main.rs; record '' false;                      case_ "a NON-test record without an openvm version"      1
 lineage main.rs; record ', "openvm": "2.1"' false;     case_ "a NON-test record with an unparseable version"    1
+keyat v2.0.2
 lineage test.rs; record ', "openvm": "v2.0.2"' true;   case_ "a test v2.0.2 record, used by lineage/test.rs"    0
+lineage main.rs; record ', "openvm": "v2.1.0"' false;  case_ "a v2.1.0 record whose key sits under v2.0.2/ (R5)" 1
+keyat ""
+lineage test.rs; record ', "openvm": "v2.0.2"' true;   case_ "a v2.0.2 record whose key sits at the top (R5)"   1
+keyat both
+lineage main.rs; record ', "openvm": "v2.1.0"' false;  case_ "the key in both places (R5)"                      1
+keyat ""
 lineage main.rs; record ', "openvm": "v2.0.2"' true;   case_ "a test record used by a published lineage"        1
 lineage main.rs; record ', "openvm": "v3.0.0"' false;  case_ "a released v3.0.0 predecessor"                    0
 # under -O the script refuses to run at all (review R4-4 L-2)

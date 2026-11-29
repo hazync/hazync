@@ -75,8 +75,18 @@ for f in sorted(os.listdir(lin_dir)):
         die(f"lineage/{f}: the lineage pins key {p}, but the predecessor's published record says {r['key_pin']}")
     if r.get("test") and f != "test.rs":
         die(f"lineage/{f}: the record for {image} is a TEST record (a rehearsal's predecessor): only lineage/test.rs may use it")
-    if not any(os.path.exists(os.path.join(keys_dir, d, p + ".vk")) for d in ("", "v2.0.2")):
+    # The guest takes the verifier by where the key sits (v2.0.2/<pin>.vk: OpenVM v2.0.2's; <pin>.vk: this one's), so the
+    # place must agree with the record's version, or a record saying v2.1.0 gets v2.0.2's verifier (review round 5)
+    at = [d for d in ("", "v2.0.2") if os.path.exists(os.path.join(keys_dir, d, p + ".vk"))]
+    if not at:
         die(f"lineage/{f}: no carried key {p}.vk in {keys_dir}")
+    if len(at) > 1:
+        die(f"lineage/{f}: the key {p}.vk is in both {keys_dir} and its v2.0.2/: which verifier checks it is ambiguous")
+    rv = openvm_version(r.get("openvm"))
+    want = "v2.0.2" if rv == (2, 0, 2) else ""
+    if rv is None or at[0] != want or (want == "" and rv < MIN_OPENVM):
+        die(f"lineage/{f}: the record says OpenVM {r.get('openvm')!r} but its key is under {keys_dir}/{at[0]}: the key "
+            f"must sit {'under v2.0.2/' if want else 'at the top of the keys dir'} (the verifier is chosen by where it sits)")
     print(f"  provenance: lineage/{f} hands over at {first} from {image[:16]}... under the published key {p[:16]}..."
           f"{' (TEST record)' if r.get('test') else ''}")
 if crossing == 0:
