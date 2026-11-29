@@ -264,6 +264,13 @@ changes from run to run (the effect hzengine-release.sh already avoids). engine/
 [[patch.unused]] entries and nothing else; the image is unchanged (7992e373 before review round 4's fixes, two container
 builds after headers on the laptop; c7686741 after them).
 
+Fixed on the way by the local run (engine/results/c85_heavy): blocks.sh and engine/scripts/negatives_engine.py ran
+libzync-hints / engine-export without HAZYNC_ENGINE (required since step 4), and negatives_engine.py took an aggregate
+that ended in an exit code (hzengine exits 0, EXECUTE_EXIT) as valid: it now needs EXECUTE_OK; prover/test_bip68_*.sh
+read the verdict from the host's whole stdout, which on the engine starts with the engine's own line: they read the
+LOCKS line. Not ported: blocks.sh's undo check on 962,000's aggregate log (the ten edge blocks keep the check, the
+largest 5,569 inputs).
+
 For the other branches: a guest change (r4-integration) moves ids: that merge must update reproduce/engine-ids.expected
 from engine-ids.sh's output, or reproducible-image-id and libzync-hosts fail by design. No heavy step greps a reader
 verdict (the `verdicts` merge, d819c8ff): the verdict-reading steps are libzync-tests' release gate (light).
