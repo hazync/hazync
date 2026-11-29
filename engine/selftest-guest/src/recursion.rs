@@ -31,7 +31,9 @@ impl Image {
 }
 
 /// Verify one child proof of `image` whose journal is `journal`. `input_commit` names the proof among the
-/// deferral inputs (host side); it binds nothing by itself — the returned output is what is checked.
+/// deferral inputs (host side). TEST ONLY: M1's self-test image, never pinned or read by a reader. It takes the input
+/// commitment as the host gives it; every production image computes it in the guest instead
+/// (engine/platform/risc0-zkvm `deferral_input_commit`, review round 4), and no new guest may copy this function.
 pub fn verify_child(image: &Image, input_commit: &Commit, journal: &[u8]) {
     let out = verify_stark_unchecked::<VERIFY_STARK>(input_commit);
     assert!(out.app_exe_commit == image.exe, "child proof is not of this image (exe)");
