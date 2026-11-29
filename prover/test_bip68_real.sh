@@ -33,7 +33,7 @@ check() {  # check <label> <expected-rc> <coin_mtp> <coin_h> <spend_h>
     out=$(HAZYNC_LOCK_RAWTX=$RAWTX HAZYNC_LOCK_IDX=0 HAZYNC_LOCK_COINMTP=$cmtp \
           HAZYNC_LOCK_SPENDMTP=$SMTP HAZYNC_LOCK_COINH=$ch HAZYNC_LOCK_SPENDH=$sh \
           RUST_LOG=error $H test-locks 2>/dev/null)
-    rc=$(sed -E 's/.*rc=(-?[0-9]+).*/\1/' <<<"$out")
+    rc=$(sed -nE 's/^LOCKS rc=(-?[0-9]+).*/\1/p' <<<"$out")   # the LOCKS line only (the engine host prints its own lines too)
     if [ "$rc" = "$want" ]; then echo "ok:   $label (rc=$rc)"
     else echo "FAIL: $label — expected rc=$want, got rc=${rc:-?}"; echo "      $out"; fail=1; fi
 }

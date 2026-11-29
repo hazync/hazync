@@ -28,7 +28,7 @@ run() { # label  want_rc  seq  coin_mtp  [coin_h  spend_h]
   out=$(HAZYNC_LOCK_SEQ=$3 HAZYNC_LOCK_COINMTP=$4 HAZYNC_LOCK_SPENDMTP=$SMTP \
         HAZYNC_LOCK_COINH=${5:-700000} HAZYNC_LOCK_SPENDH=${6:-700100} HAZYNC_LOCK_CB=0 \
         RUST_LOG=error $H test-locks 2>/dev/null)
-  rc=$(sed -E 's/.*rc=(-?[0-9]+).*/\1/' <<<"$out")
+  rc=$(sed -nE 's/^LOCKS rc=(-?[0-9]+).*/\1/p' <<<"$out")   # the LOCKS line only (the engine host prints its own lines too)
   if [ "$rc" = "$want" ]; then echo "  ok:   $label (rc=$rc)"
   else echo "  FAIL: $label — expected rc=$want, got rc=${rc:-?}"; echo "        $out"; fail=1; fi
 }
