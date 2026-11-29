@@ -15,7 +15,10 @@
 //! `[u32 n][verifying key file][u32 32][the key's pin: SHA-256 of that file]`; a key whose SHA-256 is not the pin is
 //! refused. The pin is a constant the page is published with, never computed from the key it fetched
 //! (engine/VERIFIER.md: OpenVM's verifier trusts the key it is given). No engine image is published yet, so a frame
-//! without the key is refused, with the reason.
+//! without the key is refused, with the reason. Optional, LAST (after the lineage chunk, given empty to reach it): the
+//! own-image chunk `[u32 1][1]`: you built the image you name yourself. Without it an image id the frame names that is
+//! not a published one caps the verdict at "demo" ("current", "behind" and "tip-unchecked" become "demo"; "fail" and
+//! "not-on-your-chain" stay; a check says why), with it the verdicts are a published image's (decided 29.11.2026).
 //!
 //! The JSON always has `verdict` and `checks`: "current", "behind" (with `behind`: the block count), "tip-unchecked",
 //! "not-on-your-chain", "demo" or "fail", the CLI's 0 / 3 / 4 / 5 / 2 / 1 (engine/VERIFIER.md "Verdicts"). There is no
@@ -71,10 +74,18 @@ fn run(input: &[u8]) -> Result<(Report, &'static Image), String> {
     let mut f = Frame { b: input, i: 0 };
     let base = read_base(&mut f)?;
     let lineage = lineage_chunk(&mut f)?;
+    let own = own_chunk(&mut f)?;
     if f.i != input.len() {
         return Err("input frame has trailing bytes".into());
     }
-    run_base(base, lineage)
+    run_base(base, lineage, own)
+}
+
+/// Optional, after the lineage chunk (give that empty to reach it), LAST in either frame: the own-image chunk
+/// (swiftsync_verify::own_image_chunk: `[u32 1][1]` = you built the image you name yourself). Without it an image id the
+/// frame names that is not a published one caps the verdict at "demo" (decided 29.11.2026, review R3-4 M1).
+fn own_chunk(f: &mut Frame) -> Result<bool, String> {
+    if f.i < f.b.len() { swiftsync_verify::own_image_chunk(f.chunk()?) } else { Ok(false) }
 }
 
 /// The frame's fixed head: network code, now, receipt, anchor JSON, image id; with code bit 0x40 the engine key and
@@ -105,7 +116,7 @@ fn lineage_chunk<'a>(f: &mut Frame<'a>) -> Result<&'a [u8], String> {
     if f.i < f.b.len() { f.chunk() } else { Ok(&[][..]) }
 }
 
-fn run_base(b: Base, lineage_txt: &[u8]) -> Result<(Report, &'static Image), String> {
+fn run_base(b: Base, lineage_txt: &[u8], own: bool) -> Result<(Report, &'static Image), String> {
     let Base { code, now, receipt, anchor_json, image_hex, key } = b;
     // Network code: 0 mainnet, 1 signet; bit 0x10 = a coin-log image (COINLOG.md), whose proofs carry coin facts.
     // bit 0x20 = the product image (coin log, counting trie, live-coin hash), whose proofs carry trie facts.
@@ -133,6 +144,9 @@ fn run_base(b: Base, lineage_txt: &[u8]) -> Result<(Report, &'static Image), Str
     }
     if product {
         image = image.with_product();
+    }
+    if own {
+        image = image.as_own_build();
     }
     if !lineage_txt.is_empty() {
         let t = std::str::from_utf8(lineage_txt).map_err(|_| "lineage is not text")?;
@@ -188,6 +202,7 @@ pub extern "C" fn verify_frame(ptr: *mut u8, len: usize) -> *const u8 {
             ret(serde_json::json!({
                 "verdict": rep.verdict.json(),
                 "behind": rep.verdict.behind(),
+                "image_capped": rep.image_capped,
                 "image": image.method_id_hex,
                 "network": image.network,
                 "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
@@ -219,10 +234,11 @@ pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
         let facts = f.chunk()?;
         let expect = std::str::from_utf8(f.chunk()?).map_err(|_| "expect: not UTF-8".to_string())?.trim().to_string();
         let lineage = lineage_chunk(&mut f)?;
+        let own = own_chunk(&mut f)?;
         if f.i != input.len() {
             return Err("input frame has trailing bytes".to_string());
         }
-        let r = run_base(base, lineage)?;
+        let r = run_base(base, lineage, own)?;
         let v: serde_json::Value = serde_json::from_slice(facts).map_err(|e| format!("facts JSON: {e}"))?;
         swiftsync_verify::check_facts_wrapper(&v)?;
         let coins: Vec<swiftsync_verify::CoinFact> = serde_json::from_value(v.get("coins").cloned().unwrap_or_else(|| serde_json::json!([])))
@@ -274,6 +290,7 @@ pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
             ret(serde_json::json!({
                 "verdict": rep.verdict.json(),
                 "behind": rep.verdict.behind(),
+                "image_capped": rep.image_capped,
                 "image": image.method_id_hex,
                 "network": image.network,
                 "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
@@ -299,6 +316,35 @@ pub extern "C" fn image_id(network: u32) -> *const u8 {
 #[cfg(test)]
 mod frame_tests {
     use super::Frame;
+
+    /// The own-image chunk (29.11.2026) on the real engine proof of 1..200 (DEMO either way: low work): absent, the
+    /// caller-named image line says it caps the verdict; given, the line says it is your own build; after an empty
+    /// lineage chunk only; any other content refused.
+    #[test]
+    fn the_own_image_chunk() {
+        let d = concat!(env!("CARGO_MANIFEST_DIR"), "/../swiftsync-verify/tests/data/engine200");
+        let rd = |n: &str| std::fs::read(format!("{d}/{n}")).unwrap();
+        let (proof, vk) = (rd("proof.hze"), rd("vk.bin"));
+        let id = String::from_utf8(rd("image_id")).unwrap().trim().to_string();
+        let pin = swiftsync_verify::hex32(String::from_utf8(rd("vk.sha256")).unwrap().trim()).unwrap();
+        let chunk = |b: &[u8]| [&(b.len() as u32).to_le_bytes()[..], b].concat();
+        let frame = |tail: &[&[u8]]| {
+            let mut f = vec![super::ENGINE];
+            f.extend_from_slice(&1_790_000_000u64.to_le_bytes());
+            for c in [&proof[..], b"", id.as_bytes(), &vk[..], &pin[..]] { f.extend(chunk(c)); }
+            for c in tail { f.extend(chunk(c)); }
+            f
+        };
+        let line = |r: &swiftsync_verify::Report, s: &str| r.checks.iter().any(|(ok, l)| *ok && l.contains(s));
+        let (r, _) = super::run(&frame(&[])).unwrap();
+        assert!(r.verdict == swiftsync_verify::Verdict::Demo && r.caller_image && line(&r, "at most DEMO"), "{:?}", r.checks);
+        let (r, _) = super::run(&frame(&[b"", &[1]])).unwrap();
+        assert!(r.verdict == swiftsync_verify::Verdict::Demo && !r.caller_image && line(&r, "an image you built yourself (--own-image)"), "{:?}", r.checks);
+        let (r, _) = super::run(&frame(&[b"", &[0]])).unwrap();
+        assert!(r.caller_image, "the byte 0: no statement");
+        assert!(super::run(&frame(&[b"", &[2]])).is_err(), "another byte is refused");
+        assert!(super::run(&frame(&[b"", &[1], b""])).is_err(), "nothing after it");
+    }
 
     #[test]
     fn take_refuses_a_length_that_would_wrap() {

@@ -33,6 +33,15 @@ want 2 "the tip in your chain, 3 behind (DEMO: a given anchor)"  "${B[@]}" --txi
 want 2 "a tip above the proof's (DEMO; unchecked)"               "${B[@]}" --txid $TXID --expect "111:${TIP#110:}"
 want 1 "a chain that ends below the proof's tip"                 "${B[@]}" --txid $TXID --expect @105
 want 1 "a malformed tip source"                                  "${B[@]}" --txid $TXID --expect 110:xyz
+# --own-image (29.11.2026): you built both images you name; DEMO here either way (a given anchor), a chain ending below
+# FAIL; the report says the images cap the verdict at DEMO without it, and that they are your own builds with it
+want 2 "--own-image, 3 behind (DEMO: a given anchor)"            "${B[@]}" --own-image --txid $TXID --expect "$TIP@113"
+grep -q "the zeroconf image $ZC is an image you built yourself (--own-image)" "$W/out" && grep -q "the core image $CORE is an image you built yourself (--own-image)" "$W/out" \
+  || { cat "$W/out"; echo "::error::--own-image's lines"; exit 1; }
+want 1 "--own-image, a chain that ends below the proof's tip"    "${B[@]}" --own-image --txid $TXID --expect @105
+want 2 "without --own-image (DEMO)"                              "${B[@]}" --txid $TXID --expect "$TIP@113"
+grep -q "the zeroconf image $ZC is one you named, not a published one: .*at most DEMO" "$W/out" && grep -q "the core image $CORE is one you named, not a published one" "$W/out" \
+  || { cat "$W/out"; echo "::error::the caller-named image lines"; exit 1; }
 cat > "$W/node" <<NODE
 #!/bin/sh
 case "\$1" in -regtest) shift;; esac

@@ -80,7 +80,10 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
     let fail = |m: &str| { write_msg(msg, msg_len, m); FAIL };
     // network: 0 mainnet, 1 signet; bit 0x10 = a coin-log image (the one whose proofs carry coin facts); bit 0x20 = the
     // product image (coin log, counting trie, live-coin hash: the one whose proofs carry trie facts).
-    let Some(mut image) = Image::by_network(match network & !0x30 { 0 => "mainnet", 1 => "signet", _ => "" }) else {
+    // bit 0x80 (SWIFTSYNC_IMG_OWN): the caller built the image it names itself; without it a caller-named image caps
+    // the verdict at DEMO (decided 29.11.2026, review R3-4 M1)
+    let own = network & swiftsync_verify::OWN_IMAGE_BIT != 0;
+    let Some(mut image) = Image::by_network(match network & !(0x30 | swiftsync_verify::OWN_IMAGE_BIT) { 0 => "mainnet", 1 => "signet", _ => "" }) else {
         return fail("unknown network");
     };
     if network & 0x10 != 0 {
@@ -93,6 +96,9 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
         let Ok(h) = CStr::from_ptr(image_hex).to_str() else { return fail("image id is not UTF-8") };
         let Some(i) = image.with_method_id(&h.trim().to_lowercase()) else { return fail("image id is not 64 hex digits") };
         image = i;
+    }
+    if own {
+        image = image.as_own_build();
     }
     let anchor: Option<ChainState> = if anchor_json.is_null() {
         None
@@ -191,6 +197,7 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
             Some(_) => format!("proven from genesis; {}", rep.checks.last().map(|c| c.1.as_str()).unwrap_or("TIP UNCHECKED")),
         }),
         Verdict::NotOnYourChain => write_msg(msg, msg_len, rep.checks.last().map(|c| c.1.as_str()).unwrap_or("NOT ON YOUR CHAIN")),
+        Verdict::Demo if rep.image_capped => write_msg(msg, msg_len, &format!("DEMO: a valid chain, {}", swiftsync_verify::capped_reason())),
         Verdict::Demo => write_msg(msg, msg_len, &format!("a valid chain, but from a given anchor, below minimum work, or below the checkpoint height: not shown to be the network's{}",
             match status { swiftsync_verify::TipStatus::Current => "; its tip is the one expect names", swiftsync_verify::TipStatus::Behind(_) => "; its tip is in the chain expect names", _ => "" })),
         Verdict::Fail => return fail(rep.checks.iter().find(|(ok, _)| !ok).map(|(_, w)| w.as_str()).unwrap_or("failed")),

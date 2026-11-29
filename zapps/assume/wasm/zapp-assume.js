@@ -10,6 +10,8 @@
 //   a.verdict  // 'current' | 'behind' (a.behind blocks: the checks are about the chain to the proof's tip) |
 //              // 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
 //   a.assume.assumeutxo.hash_serialized_3
+// ownImage: true when you built the core image imageHex names yourself. Without it an image you name that is not a
+// published one caps the verdict at 'demo' (a.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);
@@ -31,10 +33,11 @@ export async function loadAssume(source) {
      *  proof's height and your tip's height, CURRENT needs it; '@<tip height>'; a bare '<height>:<hash>' names a block,
      *  not your tip height: at most 'tip-unchecked'). `image`: 'product', 'coinlog' or the
      *  built-in profile; `now` defaults to this device's clock. */
-    verifyAssume({ network, image, now, receipt, imageHex, vk, pin, expect, assumevalid, headers, snapshot, tracked }) {
+    verifyAssume({ network, image, now, receipt, imageHex, vk, pin, expect, assumevalid, headers, snapshot, tracked, ownImage }) {
       const enc = new TextEncoder();
       const parts = [receipt, enc.encode(imageHex || ''), vk || new Uint8Array(0), pin || new Uint8Array(0), enc.encode(expect || ''), enc.encode(assumevalid || ''),
         headers || new Uint8Array(0), snapshot || new Uint8Array(0), enc.encode(tracked || '')];
+      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, last
       const out = new Uint8Array(1 + 8 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(out.buffer);
       out[0] = (network === 'signet' ? 1 : network === 'mainnet' ? 0 : 255)

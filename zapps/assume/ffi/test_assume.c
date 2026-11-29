@@ -16,6 +16,7 @@ static unsigned char* slurp(const char* p, size_t* n) {
 
 static int bad = 0, n = 0;
 static char id[65]; static unsigned char *vk, pin[32]; static size_t vn;
+static uint8_t net = ZAPP_ASSUME_NET_MAINNET;
 static void run_assume(const char* name, const char* rc, const char* snap, int flip, const uint8_t* block, const char* expect,
                        int want, const char* want_h3) {
     size_t rn, sn = 0, hn; char msg[512];
@@ -23,7 +24,7 @@ static void run_assume(const char* name, const char* rc, const char* snap, int f
     unsigned char *h = slurp("../vectors/headers_0_200.bin", &hn);
     if (s && flip >= 0) s[flip] ^= 1;
     zapp_assume_chain out; swiftsync_assume_result a; memset(&out, 0, sizeof out); memset(&a, 0, sizeof a);
-    int got = swiftsync_verify_assume(r, rn, ZAPP_ASSUME_NET_MAINNET, (uint64_t)time(NULL), id, vk, vn, pin, expect, block, h, hn, s, sn, NULL,
+    int got = swiftsync_verify_assume(r, rn, net, (uint64_t)time(NULL), id, vk, vn, pin, expect, block, h, hn, s, sn, NULL,
                                       &out, &a, msg, sizeof msg);
     int ok = got == want && (!want_h3 || (strcmp(a.hash_serialized_3, want_h3) == 0 && a.snapshot_coins == 204 && out.height == 200));
     printf("%s  %-24s verdict %d (want %d)  coins %llu h3 %s height %u  %s\n", ok ? "PASS" : "WRONG", name, got, want,
@@ -53,6 +54,13 @@ int main(void) {
     run_assume("assumeutxo_199", R, "../vectors/utxo_199.dat", -1, NULL, NULL, ZAPP_ASSUME_FAIL, NULL);
     run_assume("assumeutxo_flipped_proof", F, "../vectors/utxo_200.dat", -1, NULL, NULL, ZAPP_ASSUME_FAIL, NULL);
     run_assume("assumeutxo_wrong_tip", R, "../vectors/utxo_200.dat", -1, NULL, "200:00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee", ZAPP_ASSUME_FAIL, NULL);
+    /* ZAPP_ASSUME_OWN_IMAGE (0x80, 29.11.2026): accepted; DEMO here either way (low work), a chain ending below FAIL */
+    net = ZAPP_ASSUME_NET_MAINNET | ZAPP_ASSUME_OWN_IMAGE;
+    run_assume("assumeutxo_200_own_image", R, "../vectors/utxo_200.dat", -1, ZERO, behind, ZAPP_ASSUME_DEMO, H3);
+    run_assume("own_image_ends_below", R, "../vectors/utxo_200.dat", -1, ZERO, "@199", ZAPP_ASSUME_FAIL, NULL);
+    net = 7 | ZAPP_ASSUME_OWN_IMAGE;
+    run_assume("own_image_unknown_network", R, "../vectors/utxo_200.dat", -1, ZERO, behind, ZAPP_ASSUME_FAIL, NULL);
+    net = ZAPP_ASSUME_NET_MAINNET;
     const uint8_t NOT_IN[32] = {7};
     run_assume("assumevalid_not_in_chain", R, NULL, -1, NOT_IN, NULL, ZAPP_ASSUME_FAIL, NULL);
     /* review R3-5 L3: NULL is "not given"; a non-NULL pointer with length 0 is GIVEN, and empty. The WASM frame has no

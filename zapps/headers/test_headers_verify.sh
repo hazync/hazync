@@ -37,6 +37,9 @@ t 1 "no --vk" --image "$ID" "$P"
 t 1 "the key without --vk-sha256 (never pinned to itself: review R1-6 #1)" --image "$ID" --vk "$D/vk.bin" "$P"
 t 1 "the key with a pin that is not its SHA-256" --image "$ID" --vk "$D/vk.bin" --vk-sha256 0000000000000000000000000000000000000000000000000000000000000000 "$P"
 t 1 "not a proof" "${K[@]}" "$D/image_id"
+# --own-image (29.11.2026): accepted; DEMO here either way (below minimum work), a chain ending below FAIL
+t 2 "--own-image, the tip in your chain, 9 behind (DEMO)" "${K[@]}" --own-image --expect 4031:$TIP@4040 "$P"
+t 1 "--own-image, a chain that ends at 4,000 (FAIL under DEMO)" "${K[@]}" --own-image --expect @4000 "$P"
 # MMR inclusion (block 200 = leaf 200, at the tip 4,031)
 PA="$D/mmr_path_200_tip4031.txt"
 head -n -1 "$PA" > "$T/short.txt"; { cat "$PA"; tail -1 "$PA"; } > "$T/long.txt"

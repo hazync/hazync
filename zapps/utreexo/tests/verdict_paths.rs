@@ -15,7 +15,15 @@ fn disp(b: &[u8; 32]) -> String {
     b.iter().rev().map(|x| format!("{x:02x}")).collect()
 }
 
+/// The network's record, stated as the caller's own build (`--own-image`, 29.11.2026): the utreexo images these tests
+/// name are the caller's, so without that statement every verdict past DEMO is capped ([`named`]).
 fn img(net: &str) -> &'static Image {
+    Image::by_network(net).unwrap().as_own_build()
+}
+
+/// The network's record without the own-image statement: the caller-named images cap the verdict at DEMO.
+#[allow(dead_code)]
+fn named(net: &str) -> &'static Image {
     Image::by_network(net).unwrap()
 }
 
@@ -88,7 +96,18 @@ fn current_is_reachable_on_both_networks() {
         assert_eq!(r.verdict, Verdict::TipUnchecked, "{net}: {:?}", r.checks);
         assert!(r.identity_checked, "{net}: block H is placed by the bare form");
         assert!(r.checks.iter().any(|c| c.0 && c.1.contains("TIP UNCHECKED") && c.1.contains("@<your tip height>")), "{net}: {:?}", r.checks);
-        assert!(r.checks.iter().any(|c| c.1.contains("the one you named")), "{:?}", r.checks);
+        assert!(r.checks.iter().any(|c| c.1.contains("is an image you built yourself (--own-image)")), "{:?}", r.checks);
+        // without --own-image (29.11.2026): the utreexo image named caps CURRENT / TIP UNCHECKED at DEMO, saying why; a
+        // block H not on your chain stays NOT ON YOUR CHAIN, a malformed source FAIL
+        let r = judge_verified_statement(good(net), &ID, named(net), NOW, Some(&format!("{}:{}@{}", a.0, a.1, a.0)), None);
+        assert_eq!((r.verdict, r.image_capped), (Verdict::Demo, true), "{net}: {:?}", r.checks);
+        assert!(r.checks.iter().any(|c| c.0 && c.1.contains("is one you named, not a published one") && c.1.contains("at most DEMO")), "{:?}", r.checks);
+        let r = judge_verified_statement(good(net), &ID, named(net), NOW, Some(&format!("{}:{}@{}", a.0, a.1, a.0 + 5)), None);
+        assert_eq!((r.verdict, r.image_capped), (Verdict::Demo, true), "{net} behind 5: {:?}", r.checks);
+        let r = judge_verified_statement(good(net), &ID, named(net), NOW, Some(&format!("{}:{}", a.0, "00".repeat(32))), None);
+        assert_eq!((r.verdict, r.image_capped), (Verdict::NotOnYourChain, false), "{net}: NOT ON YOUR CHAIN stays: {:?}", r.checks);
+        let r = judge_verified_statement(good(net), &ID, named(net), NOW, Some(&format!("{}:xyz", a.0)), None);
+        assert_eq!(r.verdict, Verdict::Fail, "{net}: FAIL stays");
     }
 }
 

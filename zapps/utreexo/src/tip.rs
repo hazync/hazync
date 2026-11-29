@@ -84,11 +84,20 @@ pub struct TipReport {
 /// Verifies a tip proof for the network the CALLER names: an ENGINE proof file of the tip image `tip_image_hex` under
 /// its pinned `key`; `base_image_hex`: the base utreexo image; the rest as [`crate::verify_utreexo_on`]. A FAIL report
 /// carries no statement.
+/// Caller-named images cap the verdict at DEMO unless the call states the caller built them: [`verify_utreexo_tip_on_own`].
 #[allow(clippy::too_many_arguments)]
 pub fn verify_utreexo_tip_on(network: &str, receipt: &[u8], tip_image_hex: &str, key: &EngineKey, base_image_hex: &str,
                              core_image_hex: &str, now: u64, expect_at: Option<&str>, expect_tip: Option<&str>) -> TipReport {
+    verify_utreexo_tip_on_own(network, receipt, tip_image_hex, key, base_image_hex, core_image_hex, now, expect_at, expect_tip, false)
+}
+
+/// [`verify_utreexo_tip_on`], with `own`: the caller built the images it names (tip, base and core) itself (one
+/// statement for all three, carried as the core image's own-build flag; decided 29.11.2026).
+#[allow(clippy::too_many_arguments)]
+pub fn verify_utreexo_tip_on_own(network: &str, receipt: &[u8], tip_image_hex: &str, key: &EngineKey, base_image_hex: &str,
+                                 core_image_hex: &str, now: u64, expect_at: Option<&str>, expect_tip: Option<&str>, own: bool) -> TipReport {
     let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
-                                  network: network.to_string(), image_source: hex32(tip_image_hex).as_ref().map(tip_image_source) };
+                                  network: network.to_string(), image_source: hex32(tip_image_hex).as_ref().map(tip_image_source), image_capped: false };
     let fail = |rep: UtreexoReport| TipReport { report: rep, tip: None };
     let Some(img) = NETWORKS.contains(&network).then(|| Image::by_network(network)).flatten() else {
         rep_check(&mut rep, false, format!("the network is mainnet or signet ({network:?})"));
@@ -98,6 +107,7 @@ pub fn verify_utreexo_tip_on(network: &str, receipt: &[u8], tip_image_hex: &str,
         rep_check(&mut rep, false, format!("the core image id is 64 hex digits ({core_image_hex})"));
         return fail(rep);
     };
+    let img = if own { img.as_own_build() } else { img };
     let (Some(id), Some(base)) = (hex32(tip_image_hex), hex32(base_image_hex)) else {
         rep_check(&mut rep, false, format!("the tip and base image ids are 32 bytes of hex ({tip_image_hex}, {base_image_hex})"));
         return fail(rep);
@@ -131,12 +141,14 @@ fn rep_check(rep: &mut UtreexoReport, ok: bool, what: impl Into<String>) -> bool
 /// The verdict on a decoded tip statement (a pure function of it; its verdict means nothing unless the receipt verified
 /// under `id` first, as [`verify_utreexo_tip_on`] does). FAIL if any check fails; DEMO below minimum work or the
 /// checkpoint, or under the unpinned built-in tip or base image; otherwise the tip's verdict ([`place_and_judge`]:
-/// CURRENT, BEHIND n, TIP UNCHECKED or NOT ON YOUR CHAIN).
+/// CURRENT, BEHIND n, TIP UNCHECKED or NOT ON YOUR CHAIN). Last, the caller-image cap (29.11.2026): any of the tip, base
+/// or core images named by the caller and not published, unless `img.own_build` (the call's one own-image statement),
+/// caps CURRENT, BEHIND and TIP UNCHECKED at DEMO; FAIL and NOT ON YOUR CHAIN stay.
 pub fn judge_tip_statement(z: TipStatement, id: &[u8; 32], base: &[u8; 32], img: &Image, now: u64, expect_at: Option<&str>,
                            expect_tip: Option<&str>) -> TipReport {
     let net = img.network;
     let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
-                                  network: net.to_string(), image_source: Some(tip_image_source(id)) };
+                                  network: net.to_string(), image_source: Some(tip_image_source(id)), image_capped: false };
     let core_words = swiftsync_verify::words(&img.method_id());
     rep_check(&mut rep, z.kind == KIND_UTREEXO_TIP, "a utreexo tip statement (kind 'ZU' 2)");
     // every earlier step was verified inside the zkVM under the self_id this statement commits: it must be this image
@@ -153,7 +165,7 @@ pub fn judge_tip_statement(z: TipStatement, id: &[u8; 32], base: &[u8; 32], img:
     rep_check(&mut rep, z.base_core_id == core_words, format!("the base rested on the trusted {net} core image {}", img.method_id_hex));
     rep_check(&mut rep, z.core_id == core_words, format!("this step rests on the trusted {net} core image {}", img.method_id_hex));
     if !img.is_published() {
-        rep.checks.push((true, swiftsync_verify::caller_image_note("core image", img.method_id_hex)));
+        rep.checks.push((true, swiftsync_verify::image_note("core image", img.method_id_hex, img.own_build)));
     }
     // the core verifier's lineage rule: a step needs no undo commitment, so a handover lineage of the image is fine
     rep_check(&mut rep, z.lineage == [0u8; 32] || z.lineage == swiftsync_verify::lineage_of(img.lineage), "the core lineage is zero or the core image's own");
@@ -170,15 +182,19 @@ pub fn judge_tip_statement(z: TipStatement, id: &[u8; 32], base: &[u8; 32], img:
     if src == IMAGE_BUILTIN_UNPINNED {
         rep.checks.push((true, format!("the tip image {} is the built-in one ({UTREEXO_IMAGE_LABEL}): at most DEMO", hex(id))));
     } else if src == IMAGE_CALLER {
-        rep.checks.push((true, format!("the tip image {} is the one you named: this checker does not know its code (trust it only if you built it)", hex(id))));
+        rep.checks.push((true, swiftsync_verify::image_note("tip image", &hex(id), img.own_build)));
     }
     if bsrc == IMAGE_BUILTIN_UNPINNED {
         rep.checks.push((true, format!("the base image {} is the built-in one ({UTREEXO_IMAGE_LABEL}): at most DEMO", hex(base))));
     } else if bsrc == IMAGE_CALLER {
-        rep.checks.push((true, format!("the base image {} is the one you named: this checker does not know its code", hex(base))));
+        rep.checks.push((true, swiftsync_verify::image_note("base image", &hex(base), img.own_build)));
     }
     let pinned = src != IMAGE_BUILTIN_UNPINNED && bsrc != IMAGE_BUILTIN_UNPINNED;
-    rep.verdict = Verdict::judge(failed, !enough || !pinned, &rep.tip);
+    // the caller-image cap last (NOT ON YOUR CHAIN stays; an unpinned built-in image is a DEMO of its own, as before)
+    let caller = img.caps_verdict() || ((src == IMAGE_CALLER || bsrc == IMAGE_CALLER) && !img.own_build);
+    let v = Verdict::judge(failed, !enough || !pinned, &rep.tip);
+    rep.verdict = v.cap_caller_image(caller);
+    rep.image_capped = rep.verdict != v;
     rep.statement = Some(z.as_value());
     TipReport { report: rep, tip: Some(z) }
 }

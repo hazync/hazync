@@ -13,6 +13,8 @@
 // height and your tip's height (BEHIND: the spends in the blocks since are NOT covered), '@<tip height>'; a bare '<height>:<hash>' names a block of your chain, not your tip height: at most 'tip-unchecked'.
 //   s.verdict ('current' | 'behind' (s.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
 //   engine/VERIFIER.md "Verdicts"), s.checks, s.txid, s.wtxid, s.next_block, s.tip, s.fee, s.weight, s.sigops
+//   ownImage: true when you built both images you name yourself. No image is published yet, so without it the verdict
+//   is at most 'demo' (s.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);
@@ -38,13 +40,14 @@ export async function loadZeroconf(source) {
      *  from instead of genesis (then at most DEMO); `network` 'mainnet' (default) or 'signet'; `now` defaults to this
      *  device's clock (Date.now()): the module has no clock of its own and cannot bound a `now` you pass, so let a
      *  user type one only if moving time-too-new is what you mean. */
-    verifyZeroconf({ proof, txid, wtxid, expectTip, anchor, network, now, imageHex, coreImageHex, vk, pin }) {
+    verifyZeroconf({ proof, txid, wtxid, expectTip, anchor, network, now, imageHex, coreImageHex, vk, pin, ownImage }) {
       const code = NETWORKS[network || 'mainnet'];
       if (code === undefined) throw new Error(`unknown network ${network}`);
       const enc = new TextEncoder();
       const parts = [proof, anchor ? enc.encode(anchor) : new Uint8Array(0), enc.encode(imageHex || ''),
         enc.encode(coreImageHex || ''), enc.encode(txid || ''), enc.encode(wtxid || ''), enc.encode(expectTip || ''),
         vk || new Uint8Array(0), pin || new Uint8Array(0)];
+      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, last
       const bytes = new Uint8Array(9 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(bytes.buffer);
       bytes[0] = code;

@@ -72,7 +72,9 @@ verify_as () {
   local want=$1 h=$2 x=$3 t out tok rc=0; shift 3
   t=$(node_tip) || return 1
   [ "$t" -ge "$h" ] || { log "the node's tip $t is below block $h"; return 1; }
-  out=$("$VERIFY" --image "$HDR_IMAGE" --vk "$HDR_VK" --vk-sha256 "$HDR_VK_PIN" --expect "$h:$x@$t" "$@" 2>&1) || rc=$?
+  # --own-image: HDR_IMAGE is this operator's own build (the keys it proves with), not a published image; without it
+  # the reader caps the verdict at DEMO (decided 29.11.2026) and nothing would ever publish
+  out=$("$VERIFY" --image "$HDR_IMAGE" --vk "$HDR_VK" --vk-sha256 "$HDR_VK_PIN" --own-image --expect "$h:$x@$t" "$@" 2>&1) || rc=$?
   case "$rc" in 0) tok=CURRENT ;; 3) tok=BEHIND ;; *) echo "$out" | tail -3; return 1 ;; esac
   [[ "|$want|" == *"|$tok|"* ]] || { echo "$out" | tail -3; return 1; }
   echo "$out" | grep -qE "^SWIFTSYNC_VERIFY_$tok: header chain from genesis to $h $x " || { echo "$out" | tail -3; return 1; }

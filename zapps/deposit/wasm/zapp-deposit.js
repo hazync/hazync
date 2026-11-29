@@ -16,6 +16,9 @@
 //   expect     // '<height>:<hash>@<tip height>' your block at the proof's tip height and your tip's height,
 //              // '@<tip height>' a chain that ends below it; a bare '<height>:<hash>' names a block of your chain,
 //              // not your tip height: at most 'tip-unchecked', not accepted
+//   ownImage   // true when you built the images you name (core and header-chain) yourself. Without it an image you
+//              // name that is not a published one caps the verdict at 'demo' (r.image_capped; not accepted; 'fail' and
+//              // 'not-on-your-chain' stay), 29.11.2026
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);
@@ -37,11 +40,12 @@ export async function loadDeposit(source) {
      *  allow_demo? (default false), network? }. Gate on `accepted` only. statement is null unless accepted,
      *  or under any other verdict but 'fail' with allow_demo (a DEMO chain is cheap to forge). Leave an option out for its default: an unknown key,
      *  or one that is null (as NaN and Infinity become in JSON), is refused. `now` defaults to this device's clock. */
-    verifyDeposit({ bundle, ask, now, coreImageHex, coreVk, corePin, headersImageHex, headersVk, headersPin }) {
+    verifyDeposit({ bundle, ask, now, coreImageHex, coreVk, corePin, headersImageHex, headersVk, headersPin, ownImage }) {
       const enc = new TextEncoder();
       const z = new Uint8Array(0);
       const parts = [enc.encode(typeof bundle === 'string' ? bundle : JSON.stringify(bundle)), enc.encode(JSON.stringify(ask)),
         enc.encode(coreImageHex || ''), coreVk || z, corePin || z, enc.encode(headersImageHex || ''), headersVk || z, headersPin || z];
+      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, last
       const bytes = new Uint8Array(8 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(bytes.buffer);
       view.setBigUint64(0, BigInt(Math.floor(now ?? Date.now() / 1000)), true);

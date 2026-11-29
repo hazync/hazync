@@ -120,6 +120,11 @@ pub struct UtreexoReport {
     /// [`image_source`] of the utreexo image checked against ([`IMAGE_BUILTIN_UNPINNED`] caps the verdict at DEMO);
     /// None when the image id given is not 64 hex digits.
     pub image_source: Option<&'static str>,
+    /// The verdict is DEMO ONLY because an image named on this call (the utreexo image, the core image; in tip mode the
+    /// tip and base images too) is not a published one and the call did not state the caller built it
+    /// (`--own-image`, the WASM frame's own-image chunk; decided 29.11.2026): uncapped it would be CURRENT, BEHIND or
+    /// TIP UNCHECKED. FAIL and NOT ON YOUR CHAIN are never capped.
+    pub image_capped: bool,
 }
 
 impl UtreexoReport {
@@ -145,11 +150,24 @@ pub fn verify_utreexo(receipt: &[u8], image_hex: &str, key: &EngineKey, core_ima
 /// (swiftsync_verify::TipClaim's grammar: "T:hash@<tip height>" a lookup's answer, "@<tip height>", or a bare "T:hash":
 /// block T with no tip height, at most TIP UNCHECKED); [`place_and_judge`] says how the two give the verdict. The proof checks are here; everything after the journal is decoded is [`judge_verified_statement`]. A FAIL report
 /// carries no statement. A RISC Zero receipt is checked with v0.27.1's verifier.
+///
+/// Caller-named images (decided 29.11.2026): an image id the caller names that is not a published one (the core image;
+/// the utreexo image unless it is the pinned built-in one) caps the verdict at DEMO unless the call states the caller
+/// built them: [`verify_utreexo_on_own`] (`own`: ONE statement for every image named on the call).
 #[allow(clippy::too_many_arguments)]
 pub fn verify_utreexo_on(network: &str, receipt: &[u8], image_hex: &str, key: &EngineKey, core_image_hex: &str, now: u64,
                          expect_at: Option<&str>, expect_tip: Option<&str>) -> UtreexoReport {
+    verify_utreexo_on_own(network, receipt, image_hex, key, core_image_hex, now, expect_at, expect_tip, false)
+}
+
+/// [`verify_utreexo_on`], with `own`: the caller built the images it names (the utreexo image and the core image)
+/// itself, so they give the verdicts of a published image (the core image marked Image::as_own_build, which
+/// [`judge_verified_statement`] reads for the utreexo image too).
+#[allow(clippy::too_many_arguments)]
+pub fn verify_utreexo_on_own(network: &str, receipt: &[u8], image_hex: &str, key: &EngineKey, core_image_hex: &str, now: u64,
+                             expect_at: Option<&str>, expect_tip: Option<&str>, own: bool) -> UtreexoReport {
     let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
-                                  network: network.to_string(), image_source: hex32(image_hex).as_ref().map(image_source) };
+                                  network: network.to_string(), image_source: hex32(image_hex).as_ref().map(image_source), image_capped: false };
     let Some(img) = NETWORKS.contains(&network).then(|| Image::by_network(network)).flatten() else {
         rep.check(false, format!("the network is mainnet or signet ({network:?})"));
         return rep;
@@ -158,6 +176,7 @@ pub fn verify_utreexo_on(network: &str, receipt: &[u8], image_hex: &str, key: &E
         rep.check(false, format!("the core image id is 64 hex digits ({core_image_hex})"));
         return rep;
     };
+    let img = if own { img.as_own_build() } else { img };
     let Some(id) = hex32(image_hex) else {
         rep.check(false, format!("the utreexo image id is 32 bytes of hex ({image_hex})"));
         return rep;
@@ -206,11 +225,14 @@ pub(crate) fn proven_journal(checks: &mut Vec<(bool, String)>, file: &[u8], id: 
 /// unpinned built-in utreexo image ([`image_source`]); otherwise the tip's verdict ([`place_and_judge`]): CURRENT,
 /// BEHIND n, TIP UNCHECKED or NOT ON YOUR CHAIN. ⚠ It sees only the journal: its verdict means nothing unless the
 /// receipt was verified under `id` first, as [`verify_utreexo_on`] does (public so that tests can reach every branch).
+/// Last, the caller-image cap (29.11.2026): a core image that is not a published one, or a utreexo image the caller
+/// named ([`IMAGE_CALLER`]), unless `img` is the caller's own build (`img.own_build`, the call's one own-image
+/// statement), caps CURRENT, BEHIND and TIP UNCHECKED at DEMO; FAIL and NOT ON YOUR CHAIN stay.
 pub fn judge_verified_statement(z: UtreexoStatement, id: &[u8; 32], img: &Image, now: u64, expect_at: Option<&str>,
                         expect_tip: Option<&str>) -> UtreexoReport {
     let net = img.network;
     let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
-                                  network: net.to_string(), image_source: Some(image_source(id)) };
+                                  network: net.to_string(), image_source: Some(image_source(id)), image_capped: false };
     rep.check(z.kind == KIND_UTREEXO, "a utreexo statement (kind 'ZU' 1)");
     rep.check(z.done == 1 && z.to == z.height, "the final run: it ended at H and checked the core receipt");
     // every earlier run was verified, inside the zkVM, under the id this statement commits: it must be this image
@@ -227,7 +249,7 @@ pub fn judge_verified_statement(z: UtreexoStatement, id: &[u8; 32], img: &Image,
     };
     rep.check(swiftsync_verify::words(&img.method_id()) == z.core_id, format!("rests on the trusted {net} core image {}", img.method_id_hex));
     if !img.is_published() {
-        rep.checks.push((true, swiftsync_verify::caller_image_note("core image", img.method_id_hex)));
+        rep.checks.push((true, swiftsync_verify::image_note("core image", img.method_id_hex, img.own_build)));
     }
     rep.check(z.profile == img.profile, format!("core profile 0x{:x} == the {net} image's 0x{:x} ({})", z.profile, img.profile, swiftsync_verify::describe_profile(z.profile)));
     rep.check(hex32(img.genesis_anchor_hex) == Some(z.anchor_id), format!("anchored at the {net} genesis"));
@@ -242,9 +264,13 @@ pub fn judge_verified_statement(z: UtreexoStatement, id: &[u8; 32], img: &Image,
     if src == IMAGE_BUILTIN_UNPINNED {
         rep.checks.push((true, format!("the utreexo image {} is the built-in one ({UTREEXO_IMAGE_LABEL}): at most DEMO", hex(id))));
     } else if src == IMAGE_CALLER {
-        rep.checks.push((true, format!("the utreexo image {} is the one you named: this checker does not know its code (trust it only if you built it)", hex(id))));
+        rep.checks.push((true, swiftsync_verify::image_note("utreexo image", &hex(id), img.own_build)));
     }
-    rep.verdict = Verdict::judge(failed, !enough || src == IMAGE_BUILTIN_UNPINNED, &rep.tip);
+    // the caller-image cap last (NOT ON YOUR CHAIN stays; the unpinned built-in image is a DEMO of its own, as before)
+    let caller = img.caps_verdict() || (src == IMAGE_CALLER && !img.own_build);
+    let v = Verdict::judge(failed, !enough || src == IMAGE_BUILTIN_UNPINNED, &rep.tip);
+    rep.verdict = v.cap_caller_image(caller);
+    rep.image_capped = rep.verdict != v;
     rep.statement = Some(z);
     rep
 }

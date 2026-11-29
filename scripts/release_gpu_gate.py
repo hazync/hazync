@@ -277,7 +277,10 @@ def verify_receipt(verifier, proof, entry, keys, fixtures=None):
     verdict, which the headers CLI gives only with the tip compared (--expect)."""
     if isinstance(verifier, str):
         verifier = LocalVerifier(verifier)
-    args = ["--image", keys.image, "--vk", keys.vk, "--vk-sha256", keys.pin]
+    # --own-image: the record's images are this release's own builds (the gate checks the release it is about to sign);
+    # until the Stage 4 freeze embeds the records in the verifiers an id named on the command line caps the verdict at
+    # DEMO without it (decided 29.11.2026), and once they are embedded it changes nothing
+    args = ["--image", keys.image, "--vk", keys.vk, "--vk-sha256", keys.pin, "--own-image"]
     if entry.get("anchor"):
         args += ["--anchor", os.path.join(fixtures or FIXTURES, entry["anchor"])]
     # the fixture's block AND its tip height (h:hash@h): a bare h:hash names a block, not the tip height, and is TIP

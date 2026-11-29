@@ -25,7 +25,9 @@
 //! your tip: the roots for block H stand while block H stays in your chain), 4 `ZAPP_UTREEXO_TIP_UNCHECKED` (block H
 //! or the core tip not placed in your chain, or no tip height stated), 5 `ZAPP_UTREEXO_NOT_ON_YOUR_CHAIN` (block H or the core tip is not in
 //! your chain), 2 `ZAPP_UTREEXO_DEMO` (below minimum work or the checkpoint, or the utreexo image is the unpinned
-//! built-in one), 1 `ZAPP_UTREEXO_FAIL` or a usage error.
+//! built-in one, or an image you named without `--own-image`), 1 `ZAPP_UTREEXO_FAIL` or a usage error.
+//! `--own-image`: you built the images you name (`--image`, `--base-image`, `--core-image`) yourself. No engine image is
+//! published yet, so without it the verdict is at most DEMO (decided 29.11.2026; FAIL and NOT ON YOUR CHAIN stay).
 //!
 //! Output: the check lines and the verdict line on stdout. With `--json` or `--floresta`, stdout holds ONLY that
 //! output (the checks and the verdict line go to stderr), and it is printed only on CURRENT or BEHIND, or on TIP
@@ -37,10 +39,10 @@
 //! `--floresta` source starts with a comment line naming the network.
 use swiftsync_verify::Verdict;
 use zapp_common::Identity;
-use zapp_utreexo::{journal_kind, verify_utreexo_on, verify_utreexo_tip_on, TipStatement, UtreexoReport, IMAGE_BUILTIN_UNPINNED, IMAGE_CALLER,
+use zapp_utreexo::{journal_kind, verify_utreexo_on_own, verify_utreexo_tip_on_own, TipStatement, UtreexoReport, IMAGE_BUILTIN_UNPINNED, IMAGE_CALLER,
                    KIND_UTREEXO_TIP, NETWORKS, UTREEXO_IMAGE_ID, UTREEXO_IMAGE_LABEL, UTREEXO_TIP_IMAGE_ID};
 
-const USAGE: &str = "usage: zapp-utreexo verify <proof.hze> --image hex --vk <key file> --vk-sha256 hex --core-image hex [--base-image hex] [--network mainnet|signet] [--expect H:hash] [--mempool | --mempool-url <base>] [--bitcoin-cli \"<cmd>\"] [--expect-tip T:hash[@tip height]] [--json] [--floresta] [--allow-demo] | id";
+const USAGE: &str = "usage: zapp-utreexo verify <proof.hze> --image hex --vk <key file> --vk-sha256 hex --core-image hex [--base-image hex] [--network mainnet|signet] [--expect H:hash] [--mempool | --mempool-url <base>] [--bitcoin-cli \"<cmd>\"] [--expect-tip T:hash[@tip height]] [--json] [--floresta] [--allow-demo] [--own-image] | id";
 
 fn usage(m: &str) -> ! {
     eprintln!("zapp-utreexo: {m}\n{USAGE}");
@@ -61,6 +63,8 @@ struct Opts {
     json: bool,
     floresta: bool,
     allow_demo: bool,
+    /// `--own-image`: the caller built every image it names (29.11.2026)
+    own_image: bool,
 }
 
 fn parse(a: &[String]) -> Opts {
@@ -96,6 +100,7 @@ fn parse(a: &[String]) -> Opts {
             "--json" => o.json = true,
             "--floresta" => o.floresta = true,
             "--allow-demo" => o.allow_demo = true,
+            "--own-image" => o.own_image = true,
             f if o.id.take(f, &mut || match it.next() { Some(v) if !v.starts_with("--") => Some(v.clone()), _ => None })
                 .unwrap_or_else(|e| usage(&e)) => {}
             f if f.starts_with("--") => usage(&format!("unknown flag {f}")),
@@ -143,10 +148,10 @@ fn main() {
             if tip { say(&format!("  a tip receipt (UTREEXO_ZAPP.md §10): base image {base_image}")); }
             let check = |e1: Option<&str>, e2: Option<&str>| -> (UtreexoReport, Option<TipStatement>) {
                 if tip {
-                    let t = verify_utreexo_tip_on(net, &r, image, &key, base_image, core, now, e1, e2);
+                    let t = verify_utreexo_tip_on_own(net, &r, image, &key, base_image, core, now, e1, e2, o.own_image);
                     (t.report, t.tip)
                 } else {
-                    (verify_utreexo_on(net, &r, image, &key, core, now, e1, e2), None)
+                    (verify_utreexo_on_own(net, &r, image, &key, core, now, e1, e2, o.own_image), None)
                 }
             };
             say(&format!("  network {net} (the proof must be for it{})", if o.network.is_none() { "; the default, --network names another" } else { "" }));
@@ -185,6 +190,8 @@ fn main() {
                                                        "roots": z.roots_hex(), "empty_root_encoding": "\"empty\" (32 zero bytes in the journal)",
                                                        "n_live": z.n_live, "runs": z.runs, "core_height": z.core_height, "image": image.to_lowercase(),
                                                        "image_source": rep.image_source,
+                                                       // DEMO only because an image named is not a published one and --own-image was not given
+                                                       "image_capped": rep.image_capped,
                                                        "image_label": (rep.image_source == Some(IMAGE_BUILTIN_UNPINNED)).then_some(UTREEXO_IMAGE_LABEL),
                                                        // the roots as a fact (engine/VERIFIER.md "Facts under a verdict"): ok ONLY under CURRENT
                                                        "statement": swiftsync_verify::FactStanding::of(true, rep.verdict, z.height).json(&format!("{}the utreexo roots at block {} {}",
@@ -215,13 +222,15 @@ fn main() {
                 Some(t) => format!("{} Utreexo accumulator (Floresta's) after block {} {} is leaves={} roots={} (tip mode: {} steps from the base at {}, the last from {}; core tip {})",
                                    rep.network, z.height, z.block_hash_hex(), z.leaves, z.roots_hex().join(","), t.steps, t.base_height, t.from, z.core_height),
             };
-            let caller = if rep.image_source == Some(IMAGE_CALLER) { " (under the utreexo image you named; this checker does not know its code)" } else { "" };
+            // CURRENT / BEHIND / TIP UNCHECKED under a caller-named image come only with --own-image (29.11.2026)
+            let caller = if rep.image_source == Some(IMAGE_CALLER) { " (under images you built yourself: --own-image)" } else { "" };
             let tok = rep.verdict.token();
             match rep.verdict {
                 Verdict::Current => say(&format!("ZAPP_UTREEXO_{tok}: {line}{caller}")),
                 Verdict::Behind(n) => say(&format!("ZAPP_UTREEXO_{tok}: {line}{caller} -- the core proof is {n} block(s) behind your tip: the roots for block {} stand while block {} stays in your chain", z.height, z.height)),
                 Verdict::TipUnchecked => say(&format!("ZAPP_UTREEXO_{tok}: {line}{caller} -- but block H or the core tip was not placed at your tip (--expect H:hash@<your tip height>, --expect-tip T:hash@<your tip height>, --mempool or --bitcoin-cli; a bare h:hash names a block, not your tip height)")),
                 Verdict::NotOnYourChain => say(&format!("ZAPP_UTREEXO_{tok}: {line} -- but block H or the core tip is NOT in your chain (a fork, privately mined blocks, or a source still syncing): do not start from these roots")),
+                _ if rep.image_capped => say(&format!("ZAPP_UTREEXO_{tok}: {line} -- but {}", swiftsync_verify::CAPPED_REASON)),
                 _ => say(&format!("ZAPP_UTREEXO_{tok}: {line} -- but {}", if rep.image_source != Some(IMAGE_BUILTIN_UNPINNED) { "the chain is not shown to be the network's (below minimum work or the checkpoint)" } else { "the utreexo image is the built-in one, not yet a pinned reproducible build (or the chain is not shown to be the network's)" })),
             }
             std::process::exit(rep.verdict.exit_code())

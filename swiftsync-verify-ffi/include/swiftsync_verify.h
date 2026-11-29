@@ -29,6 +29,11 @@ extern "C" {
 #define SWIFTSYNC_NET_SIGNET  1
 #define SWIFTSYNC_IMG_COINLOG 0x10  /* OR into network: a coin-log image */
 #define SWIFTSYNC_IMG_PRODUCT 0x20  /* OR into network: the product image (coin log, counting trie, live-coin hash) */
+#define SWIFTSYNC_IMG_OWN     0x80  /* OR into network: you built the image image_hex names yourself. Without it an image
+                                       id you name that is not a published one caps the result at SWIFTSYNC_VERIFY_DEMO
+                                       (CURRENT, BEHIND and TIP_UNCHECKED become DEMO; FAIL and NOT_ON_YOUR_CHAIN stay;
+                                       msg says why); with it the codes are those of a published image (decided
+                                       29.11.2026). A library before the bit refuses it (unknown network: FAIL). */
 
 typedef struct {
     uint32_t height;         /* H */
@@ -43,7 +48,8 @@ typedef struct {
  * swiftsync_verify_engine_facts with your own build's image id and key.
  *   network:     SWIFTSYNC_NET_*, OR SWIFTSYNC_IMG_COINLOG / SWIFTSYNC_IMG_PRODUCT.
  *   now:         the caller's clock, unix seconds (for time-too-new, §5 step 11).
- *   image_hex:   NULL for the published image id, or 64 hex digits (an id you rebuilt, §5 step 9).
+ *   image_hex:   NULL for the published image id, or 64 hex digits (an id you rebuilt, §5 step 9): the result is
+ *                then at most SWIFTSYNC_VERIFY_DEMO unless network has SWIFTSYNC_IMG_OWN.
  *   anchor_json: NULL for genesis, or a ChainState JSON; the result is then at best SWIFTSYNC_VERIFY_DEMO.
  *   out:         filled under every verdict but FAIL (under FAIL its fields would be the prover's word); may be NULL.
  *   msg/msg_len: optional buffer for a NUL-terminated description of the first failed check.

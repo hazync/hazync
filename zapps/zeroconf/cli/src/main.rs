@@ -2,7 +2,7 @@
 //! verifier's library.
 //!
 //! ```text
-//!   zapp-zeroconf <proof.hze> --vk <key file> --vk-sha256 <hex> --image <hex> --core-image <hex> --txid <txid>
+//!   zapp-zeroconf <proof.hze> --vk <key file> --vk-sha256 <hex> --image <hex> --core-image <hex> [--own-image] --txid <txid>
 //!                 [--wtxid <wtxid>] [--network mainnet|signet] [--anchor state.json] [--now <unix seconds>]
 //!                 [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>] [--bitcoin-cli "<cmd>"] [--json]
 //! ```
@@ -28,7 +28,7 @@ use zapp_common::{Identity, IDENTITY_USAGE};
 
 fn usage() -> ! {
     println!("ZAPP_ZEROCONF_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: zapp-zeroconf <proof.hze> --vk <key file> --vk-sha256 <hex> --image <hex> --core-image <hex> --txid <txid> [--wtxid <wtxid>] [--network mainnet|signet] [--anchor state.json] [--now <unix seconds>] {IDENTITY_USAGE} [--json]");
+    eprintln!("usage: zapp-zeroconf <proof.hze> --vk <key file> --vk-sha256 <hex> --image <hex> --core-image <hex> [--own-image] --txid <txid> [--wtxid <wtxid>] [--network mainnet|signet] [--anchor state.json] [--now <unix seconds>] {IDENTITY_USAGE} [--json]");
     exit(1);
 }
 
@@ -54,6 +54,8 @@ fn main() {
         ("mainnet".to_string(), None, None, None, None, None, None, false, Identity::default(), Vec::new());
     let mut vk_pin: Option<String> = None;
     let mut wtxid: Option<String> = None;
+    // you built both images you name (--image, --core-image) yourself: else (none is published yet) at most DEMO
+    let mut own_image = false;
     let mut it = a.into_iter();
     while let Some(x) = it.next() {
         let mut val = |f: &str| it.next().unwrap_or_else(|| fail(&format!("{f} needs a value")));
@@ -68,6 +70,7 @@ fn main() {
             "--anchor" => anchor = Some(val("--anchor")),
             "--now" => now = Some(val("--now").parse::<u64>().unwrap_or_else(|_| fail("--now: not a number"))),
             "--json" => json = true,
+            "--own-image" => own_image = true,
             "-h" | "--help" => usage(),
             f if id.take(f, &mut || it.next()).unwrap_or_else(|e| fail(&e)) => {}
             f if f.starts_with("--") => fail(&format!("unknown flag {}", esc(f))),
@@ -85,7 +88,8 @@ fn main() {
     let pin: [u8; 32] = swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default();
     let key = EngineKey { bytes: &key, pin };
     // the trusted core image: the network's record re-pointed at --core-image (an engine build: node format 2)
-    let img = zapp_corecheck::image_for(&network, &core, true, true).unwrap_or_else(|e| fail(&e));
+    // (--own-image marks it the caller's own build: the one statement covers the zeroconf image too)
+    let img = zapp_corecheck::image_for_own(&network, &core, true, true, own_image).unwrap_or_else(|e| fail(&e));
     let anchor: Option<ChainState> = anchor.map(|p| serde_json::from_slice(&rd(&p)).unwrap_or_else(|e| fail(&format!("{}: not a ChainState: {e}", esc(&p)))));
     let run = |tip: Option<&str>| zapp_zeroconf::verify_zeroconf_asked(&file, &image, &key, img, anchor.as_ref(), now,
                                                                       zapp_zeroconf::Asked { txid: &txid, wtxid: wtxid.as_deref() }, tip);
@@ -119,6 +123,7 @@ fn main() {
                 Verdict::Behind(n) => format!(" -- but your chain is {n} block(s) past that tip: T was valid for block {}, and the {n} block(s) since are NOT covered (one may already spend its coins, so T may conflict with a confirmed transaction): ask for a proof at your current tip", z.tip_height + 1),
                 Verdict::TipUnchecked => format!(" -- but {}: whether it is your chain's current tip is not known ({})", swiftsync_verify::TIP_UNPLACED, swiftsync_verify::TIP_HOW),
                 Verdict::NotOnYourChain => " -- but that tip is NOT in your chain (a fork, privately mined blocks, or your source is still syncing): the coins' state there says nothing about yours".to_string(),
+                Verdict::Demo if r.image_capped => format!(" -- but {}", swiftsync_verify::CAPPED_REASON),
                 _ => " -- but the core chain is not shown to be the network's (a given anchor, below minimum work or the checkpoint)".to_string(),
             };
             say(&format!("ZAPP_ZEROCONF_{}: {what}{why}", v.token()));

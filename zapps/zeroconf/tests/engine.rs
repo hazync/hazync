@@ -36,6 +36,7 @@ fn core() -> &'static Image {
         checkpoint_height: 0,
         lineage: &[],
         engine_key: None,
+        own_build: false,
     }))
 }
 
@@ -125,7 +126,7 @@ fn statement_limits_and_wtxid() {
     let t: serde_json::Value = serde_json::from_slice(&rd("T.json")).unwrap();
     let wtxid = t["wtxid"].as_str().unwrap();
     let z = verify_zeroconf(&file, ZC_ID, &key, core(), Some(&anchor), NOW, TXID, Some(TIP110.as_str())).statement.unwrap();
-    let empty = || ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip: TipStatus::Unchecked };
+    let empty = || ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip: TipStatus::Unchecked, caller_image: false, image_capped: false };
     let run = |z: &ZeroconfStatement, w: Option<&str>| {
         check_statement(empty(), z.clone(), core(), Some(&anchor), NOW, Asked { txid: TXID, wtxid: w }, Some(TIP110.as_str()))
     };
@@ -181,16 +182,29 @@ fn every_verdict_on_the_statement() {
     let anchor: ChainState = serde_json::from_slice(&rd("anchor_state_109.json")).unwrap();
     let z = verify_zeroconf(&file, ZC_ID, &key, core(), Some(&anchor), NOW, TXID, None).statement.unwrap();
     let g = ZeroconfStatement { anchor_id: hex32(core().genesis_anchor_hex).unwrap(), ..z };
-    let empty = || ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip: TipStatus::Unchecked };
+    let empty = || ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip: TipStatus::Unchecked, caller_image: false, image_capped: false };
     let other = format!("110:{}", TIP.replace('d', "e"));
     for (tip, want) in [(None, Verdict::TipUnchecked), (Some(TIP110.clone()), Verdict::TipUnchecked),
                         (Some(format!("{}@110", *TIP110)), Verdict::Current), (Some(format!("109:{TIP}")), Verdict::TipUnchecked),
                         (Some(format!("{}@113", *TIP110)), Verdict::Behind(3)), (Some(other), Verdict::NotOnYourChain),
                         (Some("@100".into()), Verdict::NotOnYourChain), (Some(format!("111:{TIP}")), Verdict::TipUnchecked),
                         (Some("110:xyz".into()), Verdict::Fail)] {
-        let r = check_statement(empty(), g.clone(), core(), None, NOW, Asked { txid: TXID, wtxid: None }, tip.as_deref());
+        // the core image is one this test names: with --own-image (as_own_build) the verdict above ...
+        let r = check_statement(empty(), g.clone(), core().as_own_build(), None, NOW, Asked { txid: TXID, wtxid: None }, tip.as_deref());
         assert_eq!(r.verdict, want, "{tip:?}: {:?}", r.checks.last());
         assert_eq!(r.statement.is_some(), want != Verdict::Fail, "{tip:?}");
+        // ... and without it capped at DEMO (29.11.2026): CURRENT, BEHIND, TIP UNCHECKED -> DEMO; FAIL, NOT ON YOUR CHAIN stay
+        let capped = if want.is_valid() { Verdict::Demo } else { want };
+        let r = check_statement(empty(), g.clone(), core(), None, NOW, Asked { txid: TXID, wtxid: None }, tip.as_deref());
+        assert_eq!((r.verdict, r.image_capped), (capped, capped != want), "{tip:?} under the caller-named image: {:?}", r.checks.last());
+        assert_eq!(r.statement.is_some(), want != Verdict::Fail, "{tip:?}");
+        assert!(r.checks.iter().any(|c| c.0 && c.1.contains("at most DEMO") && c.1.contains("--own-image")), "{tip:?}");
+        // the zeroconf image the call names caps too: a report that carries its cap (verify_zeroconf_asked sets it) stays
+        // capped even under an own core image only when the call did not state it (one flag covers both images)
+        let mut named = empty();
+        named.caller_image = true;
+        let r = check_statement(named, g.clone(), core().as_own_build(), None, NOW, Asked { txid: TXID, wtxid: None }, tip.as_deref());
+        assert_eq!(r.verdict, capped, "{tip:?} under a caller-named zeroconf image");
     }
     // DEMO with the anchor given, whatever tip in the chain
     let r = check_statement(empty(), z, core(), Some(&anchor), NOW, Asked { txid: TXID, wtxid: None }, Some(&format!("{}@113", *TIP110)));

@@ -94,6 +94,9 @@ if not (vk and pin and img and opt('--core-image')) or hashlib.sha256(open(vk, '
     print('ZAPP_UTREEXO_FAIL: stub: no pinned key'); sys.exit(1)
 if img != (os.environ['TIP_IMAGE'] if steps else os.environ['BASE_ID']) or (steps and opt('--base-image') != os.environ['BASE_ID']):
     print('ZAPP_UTREEXO_FAIL: stub: another image'); sys.exit(1)
+# the images are the operator's own builds, none published: the real reader caps the verdict at DEMO without
+# --own-image (29.11.2026), so a follower that drops the flag would publish nothing past DEMO: refused here
+if '--own-image' not in a: print('ZAPP_UTREEXO_FAIL: stub: the operator\'s own images need --own-image'); sys.exit(1)
 eh, ex = opt('--expect').split(':')
 ok = int(eh) == h and ex == x
 tip = opt('--expect-tip')

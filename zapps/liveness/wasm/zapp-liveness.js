@@ -13,6 +13,8 @@
 //              // 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
 //   r.facts: one {ok, what, holds_at, behind} per liveness proof: ok ONLY when it holds and r.verdict is 'current';
 //   one that holds under another verdict is ok: false, holds_at: the proof's height, behind: n | null
+//   ownImage: true when you built the core image imageHex names yourself. Without it an image you name that is not a
+//   published one caps the verdict at 'demo' (r.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);
@@ -32,10 +34,11 @@ export async function loadLiveness(source) {
      *  no engine image is published yet, so imageHex, vk (the core image's key file) and pin (its 32-byte SHA-256, a
      *  constant the page is published with) are required. `image`: 'product', 'coinlog' or
      *  the built-in profile; `now` defaults to this device's clock. */
-    verifyLiveness({ network, image, now, receipt, anchorJson, imageHex, vk, pin, liveness, expect }) {
+    verifyLiveness({ network, image, now, receipt, anchorJson, imageHex, vk, pin, liveness, expect, ownImage }) {
       const enc = new TextEncoder();
       const parts = [receipt, enc.encode(anchorJson || ''), enc.encode(imageHex || ''),
         enc.encode(JSON.stringify({ liveness: liveness || [] })), enc.encode(expect || ''), vk || new Uint8Array(0), pin || new Uint8Array(0)];
+      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, last
       const out = new Uint8Array(1 + 8 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(out.buffer);
       out[0] = (network === 'signet' ? 1 : network === 'mainnet' ? 0 : 255)

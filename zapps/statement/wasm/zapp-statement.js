@@ -22,12 +22,15 @@ function readString(memory, ptr) {
 
 // Engine proofs only (27.11.2026): no engine image is published yet, so imageHex, vk (the core image's key file) and pin
 // (its 32-byte SHA-256, a constant the page is published with) are required.
-function frame({ network, now, receipt, imageHex, vk, pin, statement, expect, purpose, nonce, maxAge, tipHeight }) {
+// ownImage: true when you built the core image imageHex names yourself. Without it an image you name that is not a
+// published one caps the verdict at 'demo' (s.demo_because says why; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
+function frame({ network, now, receipt, imageHex, vk, pin, statement, expect, purpose, nonce, maxAge, tipHeight, ownImage }) {
   const enc = new TextEncoder();
   const parts = [receipt, enc.encode(imageHex || ''), vk || new Uint8Array(0), pin || new Uint8Array(0),
     enc.encode(typeof statement === 'string' ? statement : JSON.stringify(statement)),
     enc.encode(expect || ''), enc.encode(purpose || ''), enc.encode(nonce || ''),
     enc.encode(maxAge == null ? '' : String(maxAge)), enc.encode(tipHeight == null ? '' : String(tipHeight))];
+  if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, last
   const out = new Uint8Array(1 + 8 + parts.reduce((n, p) => n + 4 + p.length, 0));
   const view = new DataView(out.buffer);
   out[0] = network === 'signet' ? 1 : network === 'mainnet' ? 0 : 255;

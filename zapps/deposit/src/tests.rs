@@ -42,7 +42,12 @@ fn core_img() -> &'static Image {
 }
 /// The same image with no minimum work and no checkpoint: the only way a 200-block chain reaches OK, for the verdict's
 /// OK paths (a state no network has, labelled as such).
+/// It is an image this test names (none is published yet), so it is the test's own build (`--own-image`): the verdicts
+/// of a published one. [`zero_work_named`] is the same image without that statement: capped at DEMO (29.11.2026).
 fn zero_work_img() -> &'static Image {
+    zero_work_named().as_own_build()
+}
+fn zero_work_named() -> &'static Image {
     Box::leak(Box::new(Image { min_work_hex: "0000000000000000000000000000000000000000000000000000000000000000", checkpoint_height: 0, ..*core_img() }))
 }
 fn hdr_key() -> swiftsync_verify::EngineKey<'static> {
@@ -262,6 +267,18 @@ fn the_verdict_gates_and_accepted() {
     ] {
         let r = run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: e.clone(), ..base.clone() }, z);
         assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (v, acc, idc, st), "{e:?}: {:?}", r.checks.last());
+        // the same image named without --own-image (29.11.2026): CURRENT, BEHIND, TIP UNCHECKED cap at DEMO, so nothing is
+        // accepted and the statement is withheld (allow_demo off); NOT ON YOUR CHAIN and FAIL stay; the lines say why
+        let capped = if v.is_valid() { Verdict::Demo } else { v };
+        let r = run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: e.clone(), ..base.clone() }, zero_work_named());
+        assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (capped, false, idc, false), "{e:?} capped: {:?}", r.checks.last());
+        if v != Verdict::Fail {
+            assert!(r.checks.iter().any(|c| c.0 && c.1.contains("is one you named, not a published one") && c.1.contains("--own-image")), "{e:?}");
+        }
+        assert_eq!(r.checks.iter().any(|c| c.0 && c.1.contains("capped at DEMO")), v.is_valid(), "{e:?}: {:?}", r.checks);
+        // allow_demo shows the capped statement (never accepted), as for any DEMO
+        let r = run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: e.clone(), allow_demo: true, ..base.clone() }, zero_work_named());
+        assert_eq!((r.accepted, r.statement.is_some()), (false, v != Verdict::Fail), "{e:?} capped, allow_demo");
     }
     // BEHIND says how deep the deposit is in the caller's chain: 31 confirmations at 200, 7 blocks on
     let r = run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: Some(format!("{h200}@207")), ..base.clone() }, z);

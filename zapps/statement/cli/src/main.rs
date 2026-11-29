@@ -2,12 +2,14 @@
 //! (docs/libzync/ZYNCAPPS.md §9) on the core verifier's library. The checker, and as subcommands the producer (until
 //! 15.11.2026 the separate `zync-statement`):
 //!
-//!   zapp-statement [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>]
+//!   zapp-statement [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>]
 //!                  [--bitcoin-cli "<command>"] [--purpose <text> --nonce <text>] [--max-age <blocks>] [--now <unix seconds>]
 //!                  <proof.hze> <statement.json>
 //!
 //! `--image` / `--vk`: the engine core image id and its verifying key file (engine/VERIFIER.md). No engine image is
-//! published yet, so both are needed, and the key is taken as your own build's, pinned as given.
+//! published yet, so both are needed, and the key is taken as your own build's, pinned as given. An image id that is
+//! not a published one caps the verdict at DEMO unless `--own-image` says you built it yourself (decided 29.11.2026;
+//! FAIL and NOT ON YOUR CHAIN stay).
 //!
 //! The core proof is verified by `swiftsync_verify::verify`, the same checks as `swiftsync-verify` (real proof, image,
 //! profile, anchor, block forest, time-too-new). Then the statement: its network, core image, height and block are the
@@ -219,6 +221,8 @@ fn check(a: Vec<String>) {
     let mut vk_pin: Option<String> = None;
     let (mut purpose, mut nonce, mut now_arg, mut files) = (None, None, None, Vec::new());
     let mut max_age: Option<u32> = None;
+    // you built the core image --image names yourself: else an image that is not a published one caps the verdict at DEMO
+    let mut own_image = false;
     let need = |it: &mut dyn Iterator<Item = String>, f: &str| it.next().unwrap_or_else(|| fail(&format!("{f} needs a value")));
     // each flag once, as zapp-common's identity flags: a repeat would silently keep whichever came last (a wrapper that
     // appends its caller's arguments would have its --purpose / --nonce overridden; review 11-18)
@@ -235,6 +239,7 @@ fn check(a: Vec<String>) {
             "--nonce" => nonce = Some(need(&mut it, &a)),
             "--now" => now_arg = Some(need(&mut it, &a)),
             "--max-age" => max_age = Some(need(&mut it, &a).parse().unwrap_or_else(|_| fail("--max-age: a number of blocks"))),
+            "--own-image" => own_image = true,
             f if id.take(f, &mut || it.next()).unwrap_or_else(|e| fail(&e)) => {}
             f if f.starts_with("--") => fail(&format!("unknown flag {f:?} (see the source header)")),
             _ => files.push(a),
@@ -248,7 +253,7 @@ fn check(a: Vec<String>) {
     // the key pinned by the CALLER (review R1-6 #1): never pinned to itself
     let vk = swiftsync_verify::read_pinned_key(vkp, vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(&e));
     let pinb = swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default();
-    let image = zapp_corecheck::image_for(&network, ih, false, false).and_then(|i| zapp_corecheck::with_key(i, &vk, &pinb))
+    let image = zapp_corecheck::image_for_own(&network, ih, false, false, own_image).and_then(|i| zapp_corecheck::with_key(i, &vk, &pinb))
         .unwrap_or_else(|e| fail(&format!("--image: {e}")));
     let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("clock").as_secs();
     let now = match now_arg.map(|v| v.parse::<u64>()) {
@@ -274,7 +279,8 @@ fn check(a: Vec<String>) {
     };
     let core = zapp_corecheck::verify_core(&rb, image, None, now, claim.as_deref());
     let (mut rep, tip) = (core.report, core.tip);
-    let core_demo = rep.verdict == Verdict::Demo;
+    // the core's OWN DEMO (low work), not the caller-image cap, which statement_verdict applies last
+    let core_demo = rep.statement_demo();
     let mut failed = zapp_corecheck::zapp_failed(&rep, tip) || sources.iter().any(|c| !c.0);
     rep.checks.splice(0..0, sources);
     let mut challenged = false;
@@ -308,7 +314,7 @@ fn check(a: Vec<String>) {
         failed = true;
     }
     // the verdict (engine/VERIFIER.md "Verdicts"): a statement not compared with your challenge is DEMO, as low work is
-    let (v, why) = statement::statement_verdict(failed, core_demo, challenged, &tip);
+    let (v, why) = statement::statement_verdict(failed, core_demo, challenged, rep.caller_image, &tip);
     let h = st.height;
     for (i, (ok, what)) in rep.checks.iter().enumerate() {
         let mark = if stmt_line == Some(i) { swiftsync_verify::FactStanding::of(*ok, v, h).mark() }

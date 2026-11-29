@@ -15,7 +15,9 @@
 //! key file][u32 32][the key's pin: SHA-256 of that file, a constant the page is published with]`. The network is the
 //! caller's: a proof of another network is FAIL. Engine proofs only since the cutover (27.11.2026): no engine image is
 //! published yet, so the image id, the core image id and the key are required. Optional last field, for tip mode:
-//! `[u32 n][base image id hex]` (required for a tip proof).
+//! `[u32 n][base image id hex]` (required for a tip proof), then optionally (the base given empty for a base proof) the
+//! own-image chunk `[u32 1][1]`: you built the images you name yourself. Without it (no image is published yet) the
+//! verdict is at most "demo" ("fail" and "not-on-your-chain" stay; `image_capped`; decided 29.11.2026).
 //! A TIP receipt (the journal's kind word 'ZU' 2) is checked as a tip statement: the image id is then the tip image's,
 //! the base image the built-in one unless named; its JSON adds `mode: "tip"`, `steps`, `from`, `base_height`,
 //! `base_image`, and `n_live` is not reported.
@@ -81,7 +83,7 @@ fn expect(s: String) -> Option<String> {
 pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
     let input = unsafe { std::slice::from_raw_parts(ptr, len) };
     #[allow(clippy::type_complexity)]
-    let parsed = (|| -> Result<(u64, &[u8], String, Option<String>, Option<String>, String, String, &[u8], [u8; 32], String), String> {
+    let parsed = (|| -> Result<(u64, &[u8], String, Option<String>, Option<String>, String, String, &[u8], [u8; 32], String, bool), String> {
         let mut f = Frame { b: input, i: 0 };
         let now = u64::from_le_bytes(f.take(8)?.try_into().unwrap());
         let r = f.chunk()?;
@@ -93,10 +95,12 @@ pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
         let vk = f.chunk()?;
         let pin: [u8; 32] = f.chunk()?.try_into().map_err(|_| "the key's pin is 32 bytes".to_string())?;
         let base = if f.i < input.len() { f.text("base image id")? } else { String::new() };
+        // optional, after the base image id (give it empty to reach it), last: the own-image chunk (29.11.2026)
+        let own = if f.i < input.len() { swiftsync_verify::own_image_chunk(f.chunk()?)? } else { false };
         if f.i != input.len() { return Err("input frame has trailing bytes".into()); }
-        Ok((now, r, image, at, tip, network, core, vk, pin, base))
+        Ok((now, r, image, at, tip, network, core, vk, pin, base, own))
     })();
-    let (now, r, image, at, tip, network, core, vk, pin, base) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
+    let (now, r, image, at, tip, network, core, vk, pin, base, own) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
     if image.is_empty() || core.is_empty() || vk.is_empty() {
         return fail("no engine utreexo image is published yet: give the image id, the core image id, the key and its pin".into());
     }
@@ -107,10 +111,10 @@ pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
     if is_tip && base.is_empty() { return fail("a tip proof: give the base image id (no engine base image is published yet)".into()); }
     let (at, tip) = (at.as_deref(), tip.as_deref());
     let (rep, tz) = if is_tip {
-        let t = zapp_utreexo::verify_utreexo_tip_on(&network, r, &image, &key, &base, &core, now, at, tip);
+        let t = zapp_utreexo::verify_utreexo_tip_on_own(&network, r, &image, &key, &base, &core, now, at, tip, own);
         (t.report, t.tip)
     } else {
-        (zapp_utreexo::verify_utreexo_on(&network, r, &image, &key, &core, now, at, tip), None)
+        (zapp_utreexo::verify_utreexo_on_own(&network, r, &image, &key, &core, now, at, tip, own), None)
     };
     let ok = rep.verdict != Verdict::Fail;
     let z = rep.statement.as_ref().filter(|_| ok);
@@ -127,6 +131,7 @@ pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
         "behind": rep.verdict.behind(),
         "image": image.to_lowercase(),
         "image_source": rep.image_source,
+        "image_capped": ok && rep.image_capped,
         "image_label": (rep.image_source == Some(zapp_utreexo::IMAGE_BUILTIN_UNPINNED)).then_some(zapp_utreexo::UTREEXO_IMAGE_LABEL),
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
         "height": z.map(|z| z.height),

@@ -51,7 +51,10 @@ impl<'a> Frame<'a> {
 /// `[u32 n][receipt]`, `[u32 n][image id hex]`, `[u32 n][its verifying key file]`, `[u32 32][the key's pin: SHA-256 of that file]`, `[u32 n][expect "<height>:<hash>": OK needs it]`,
 /// `[u32 n][assumevalid: empty = no check, "tip", or a block hash in display order]`, `[u32 n][headers: raw 80-byte
 /// headers ending at the proven tip]`, `[u32 n][a Core dumptxoutset file, n = 0 for no assumeutxo check]`, `[u32 n][tracked
-/// list text]`. From genesis only (no anchor); a receipt, not a bundle. Returns {verdict, image, network, checks,
+/// list text]`, and optionally, last, the own-image chunk `[u32 1][1]` (swiftsync_verify::own_image_chunk): you built the
+/// core image you name yourself. Without it an image id the page names that is not a published one caps the verdict at
+/// "demo" ("fail" and "not-on-your-chain" stay; `image_capped` true, a check says why; decided 29.11.2026). From genesis
+/// only (no anchor); a receipt, not a bundle. Returns {verdict, image, network, checks,
 /// height, assume: {checks, assumevalid: {block, height, proven_to}, assumeutxo: {coins, value, hash_serialized_3}}};
 /// any failed check makes the verdict "fail", and without a matching expect it is at most "demo".
 #[no_mangle]
@@ -71,6 +74,8 @@ pub extern "C" fn verify_assume(ptr: *mut u8, len: usize) -> *const u8 {
         let headers = f.chunk()?;
         let snapshot = f.chunk()?;
         let tracked = text(f.chunk()?, "tracked")?;
+        // optional, last: the own-image chunk ([u32 1][1]: you built the core image you name; 29.11.2026)
+        let own = if f.i < input.len() { swiftsync_verify::own_image_chunk(f.chunk()?)? } else { false };
         if f.i != input.len() {
             return Err("input frame has trailing bytes".to_string());
         }
@@ -78,7 +83,7 @@ pub extern "C" fn verify_assume(ptr: *mut u8, len: usize) -> *const u8 {
         if image_hex.is_empty() || vk.is_empty() {
             return Err("no engine core image is published yet: give the image id, its verifying key and pin".to_string());
         }
-        let image = zapp_corecheck::with_key(zapp_corecheck::image_for(network, &image_hex, code & 0x10 != 0, code & 0x20 != 0)?, vk, &pin)?;
+        let image = zapp_corecheck::with_key(zapp_corecheck::image_for_own(network, &image_hex, code & 0x10 != 0, code & 0x20 != 0, own)?, vk, &pin)?;
         if receipt.starts_with(swiftsync_verify::BUNDLE_MAGIC) {
             return Err("assume: a proof bundle is not accepted here: give the receipt".to_string());
         }
@@ -121,6 +126,8 @@ pub extern "C" fn verify_assume(ptr: *mut u8, len: usize) -> *const u8 {
     ret(serde_json::json!({
         "verdict": rep.verdict.json(),
         "behind": rep.verdict.behind(),
+        // DEMO only because the core image is one the page named, not a published one, without the own-image chunk
+        "image_capped": rep.image_capped && rep.verdict == Verdict::Demo,
         // the image the receipt verified against: the one given, or (none given) the earlier built-in image it names
         "image": used.method_id_hex,
         "network": image.network,

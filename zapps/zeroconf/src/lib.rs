@@ -68,6 +68,11 @@ pub struct ZeroconfReport {
     pub statement: Option<ZeroconfStatement>,
     /// what the caller's source said about the proven tip (`expect_tip`: swiftsync_verify::TipClaim's grammar)
     pub tip: TipStatus,
+    /// An image named on this call (the zeroconf image: none is built in until the Stage 4 freeze; or the core image) is
+    /// not a published one, and the call did not state the caller built it: the verdict is capped at DEMO (29.11.2026).
+    pub caller_image: bool,
+    /// The verdict is DEMO ONLY because of that cap (uncapped it would be CURRENT, BEHIND or TIP UNCHECKED).
+    pub image_capped: bool,
 }
 
 impl ZeroconfReport {
@@ -91,6 +96,11 @@ fn disp(b: &[u8; 32]) -> String {
 /// block of the caller's chain, not its tip height, at most TIP UNCHECKED). With
 /// genesis as the anchor and the core chain at Core's minimum work and the image's checkpoint, the verdict is the tip's:
 /// CURRENT, BEHIND n, TIP UNCHECKED (no source, or a bare claim) or NOT ON YOUR CHAIN; otherwise DEMO. A FAIL report carries no statement.
+///
+/// Caller-named images (decided 29.11.2026): both images are the caller's until the Stage 4 freeze, and an image that is
+/// not a published one caps the verdict at DEMO (CURRENT, BEHIND, TIP UNCHECKED; FAIL and NOT ON YOUR CHAIN stay) unless
+/// the call states the caller built them: ONE statement for both, the core image's own-build flag
+/// (zapp_corecheck::image_for_own, Image::as_own_build; the CLI's `--own-image`, the WASM frame's own-image chunk).
 #[allow(clippy::too_many_arguments)]
 pub fn verify_zeroconf(file: &[u8], image_hex: &str, key: &EngineKey, core: &Image, anchor: Option<&ChainState>, now: u64,
                        txid: &str, expect_tip: Option<&str>) -> ZeroconfReport {
@@ -101,7 +111,8 @@ pub fn verify_zeroconf(file: &[u8], image_hex: &str, key: &EngineKey, core: &Ima
 #[allow(clippy::too_many_arguments)]
 pub fn verify_zeroconf_asked(file: &[u8], image_hex: &str, key: &EngineKey, core: &Image, anchor: Option<&ChainState>,
                              now: u64, asked: Asked, expect_tip: Option<&str>) -> ZeroconfReport {
-    let mut rep = ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip: TipStatus::Unchecked };
+    let mut rep = ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip: TipStatus::Unchecked,
+                                   caller_image: false, image_capped: false };
     let Some(id) = hex32(image_hex) else {
         rep.check(false, format!("the zeroconf image id is 32 bytes of hex ({image_hex})"));
         return rep;
@@ -113,8 +124,10 @@ pub fn verify_zeroconf_asked(file: &[u8], image_hex: &str, key: &EngineKey, core
     let journal = match engine_run(file, key, &id) {
         Ok(j) => {
             rep.check(true, format!("the engine proof verifies against the zeroconf image {image_hex} under the pinned key {}", hex(&key.pin)));
-            // no zeroconf image is built in until the Stage 4 freeze: every one is the caller's (review R3-4 M1)
-            rep.checks.push((true, swiftsync_verify::caller_image_note("zeroconf image", image_hex)));
+            // no zeroconf image is built in until the Stage 4 freeze: every one is the caller's (review R3-4 M1), capped
+            // unless the call states the caller built its images (the core image's flag covers this one too)
+            rep.checks.push((true, swiftsync_verify::image_note("zeroconf image", image_hex, core.own_build)));
+            rep.caller_image = !core.own_build;
             j
         }
         Err(e) => {
@@ -223,8 +236,9 @@ pub fn check_statement(mut rep: ZeroconfReport, z: ZeroconfStatement, core: &Ima
     let net = core.network;
     rep.check(words(&core.method_id()) == z.core_id, format!("rests on the trusted {net} core image {}", core.method_id_hex));
     if !core.is_published() {
-        rep.checks.push((true, swiftsync_verify::caller_image_note("core image", core.method_id_hex)));
+        rep.checks.push((true, swiftsync_verify::image_note("core image", core.method_id_hex, core.own_build)));
     }
+    rep.caller_image |= core.caps_verdict();
     rep.check(z.profile == core.profile, format!("core profile 0x{:x} == the image's 0x{:x} ({})", z.profile, core.profile,
                                                  swiftsync_verify::describe_profile(z.profile)));
     rep.check(z.lineage == [0u8; 32] || z.lineage == lineage_of(core.lineage), "the core lineage is zero or the image's");
@@ -241,7 +255,10 @@ pub fn check_statement(mut rep: ZeroconfReport, z: ZeroconfStatement, core: &Ima
     let (status, line) = judge_tip(z.tip_height, &z.tip_hash, expect_tip);
     rep.checks.push(line);
     rep.tip = status;
-    rep.verdict = Verdict::judge(failed, !enough || anchor.is_some(), &status);
+    // the caller-image cap last: NOT ON YOUR CHAIN stays (a statement-level DEMO makes it FAIL)
+    let v = Verdict::judge(failed, !enough || anchor.is_some(), &status);
+    rep.verdict = v.cap_caller_image(rep.caller_image);
+    rep.image_capped = rep.verdict != v;
     if rep.verdict != Verdict::Fail {
         rep.statement = Some(z);
     }

@@ -58,7 +58,10 @@ impl<'a> Frame<'a> {
 /// about (as explorers print it; the CALLER's, never the service's) and the path service's /tx answer (pos, header,
 /// raw, branch, coinbase, coinbase_branch; zapp_headers::TxInclusion::from_json, which does not read the
 /// answer's own txid: the raw transaction must hash to the asked one)}`. Those keys only, each once; in `tx` the /tx
-/// answer's documented keys only (zapp_headers::parse_include_json, review 11-18).
+/// answer's documented keys only (zapp_headers::parse_include_json, review 11-18). Optional, after the include chunk
+/// (give it empty to reach it), last: the own-image chunk `[u32 1][1]`: you built the headers image you name yourself.
+/// No headers image is published yet, so without it the verdict is at most "demo" ("fail" and "not-on-your-chain" stay;
+/// `image_capped` true when the cap lowered it; decided 29.11.2026).
 ///
 /// Output beside verdict, checks, height, hash, chainwork, max_time, mmr_root, identity_checked:
 ///   `included`: null when nothing was asked; true ONLY when the verdict is "current" or "behind" and the block (and
@@ -71,7 +74,8 @@ impl<'a> Frame<'a> {
 #[no_mangle]
 pub extern "C" fn verify_headers(ptr: *const u8, len: usize) -> *const u8 {
     let input = unsafe { std::slice::from_raw_parts(ptr, len) };
-    let parsed = (|| -> Result<(u64, Vec<&[u8]>, String, String, &[u8], [u8; 32], Option<zapp_headers::Inclusion>), String> {
+    #[allow(clippy::type_complexity)]
+    let parsed = (|| -> Result<(u64, Vec<&[u8]>, String, String, &[u8], [u8; 32], Option<zapp_headers::Inclusion>, bool), String> {
         let mut f = Frame { b: input, i: 0 };
         let now = u64::from_le_bytes(f.take(8)?.try_into().unwrap());
         let n = u32::from_le_bytes(f.take(4)?.try_into().unwrap()) as usize;
@@ -86,16 +90,17 @@ pub extern "C" fn verify_headers(ptr: *const u8, len: usize) -> *const u8 {
             let j = f.chunk()?;
             if j.is_empty() { None } else { Some(parse_include(j)?) }
         };
+        let own = if f.i < input.len() { swiftsync_verify::own_image_chunk(f.chunk()?)? } else { false };
         if f.i != input.len() { return Err("input frame has trailing bytes".into()); }
-        Ok((now, rs, image, expect, vk, pin, include))
+        Ok((now, rs, image, expect, vk, pin, include, own))
     })();
-    let (now, rs, image, expect, vk, pin, include) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
+    let (now, rs, image, expect, vk, pin, include, own) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
     if image.is_empty() {
         return fail("no engine header-chain image is published yet: give the image id, its verifying key and pin".into());
     }
     // judged by the library: a malformed source is a FAIL line there, naming the grammar
     let exp = Some(expect.trim()).filter(|e| !e.is_empty());
-    let rep = zapp_headers::verify_headers(&rs, &image, &swiftsync_verify::EngineKey { bytes: vk, pin }, now, exp, include.as_ref());
+    let rep = zapp_headers::verify_headers_own(&rs, &image, &swiftsync_verify::EngineKey { bytes: vk, pin }, now, exp, include.as_ref(), own);
     // a chain whose tip no source placed is "tip-unchecked", never "current" (review 11-16's gate is the verdict itself),
     // and `included` is true only on a chain placed in the source's (current or behind)
     let verdict = rep.verdict;
@@ -105,6 +110,7 @@ pub extern "C" fn verify_headers(ptr: *const u8, len: usize) -> *const u8 {
     ret(serde_json::json!({
         "verdict": verdict.json(),
         "behind": verdict.behind(),
+        "image_capped": rep.image_capped && verdict == Verdict::Demo,
         "image": image,
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
         "height": s.map(|s| s.height),

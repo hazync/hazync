@@ -4,6 +4,7 @@
 //   import { loadVerifier } from './swiftsync-verify.js';
 //   const v = await loadVerifier(fetch('./swiftsync_verify_wasm.wasm'));
 //   const r = v.verify({ network: 'mainnet', image: 'product', receipt, imageHex, vk, pin });   // Uint8Arrays; optional anchorJson
+//   (ownImage: true if you built imageHex's image yourself: else an image you name caps the verdict at 'demo')
 //   const f = v.verifyFacts({ ...same, facts: { tries: [trieFact] }, expect: '<height>:<hash>@<tip height>' });
 //   (expect: your tip from a source YOU trust, never from the fact server: '<height>:<hash>@<tip height>' your block at
 //    the proof's height and your tip's height, '@<tip height>' a chain ending below it; a bare '<height>:<hash>' names a
@@ -23,11 +24,15 @@ function readString(memory, ptr) {
 // image: 'product' (coin log + counting trie + live-coin hash), 'coinlog', or the built-in profile.
 // Engine proofs (the only kind since 27.11.2026): imageHex, vk (the key file's bytes) and pin (32 bytes: the SHA-256 the
 // page is published with, never computed from the fetched key). No engine image is published yet, so all three are needed.
-function frame({ network, image, now, receipt, anchorJson, imageHex, vk, pin, facts, expect }) {
+// ownImage: true when you built the image imageHex names yourself. Without it an image id you name that is not a
+// published one caps the verdict at 'demo' (r.image_capped says so; 'fail' and 'not-on-your-chain' stay): the frame's
+// own-image chunk, after an empty lineage chunk (decided 29.11.2026).
+function frame({ network, image, now, receipt, anchorJson, imageHex, vk, pin, facts, expect, ownImage }) {
   const enc = new TextEncoder();
   const parts = [receipt, enc.encode(anchorJson || ''), enc.encode(imageHex || '')];
   if (vk !== undefined) parts.push(vk, pin);
   if (facts !== undefined) parts.push(enc.encode(JSON.stringify(facts)), enc.encode(expect || ''));
+  if (ownImage) parts.push(new Uint8Array(0), Uint8Array.of(1));
   const out = new Uint8Array(1 + 8 + parts.reduce((n, p) => n + 4 + p.length, 0));
   const view = new DataView(out.buffer);
   out[0] = (network === 'signet' ? 1 : network === 'mainnet' ? 0 : 255)

@@ -25,3 +25,9 @@ the C ABI, which stream it (docs/libzync/ASSUME_ZAPPS.md §1).
 
 The frame has no lineage chunk (the core's optional last one): an image the built-in table does not list, with its own
 handovers, is checked with the core verifier.
+
+**Caller-named images** (decided 29.11.2026, engine/VERIFIER.md "Caller-named images"): no engine image is published
+yet, so every image id the frame names is the caller's and caps the verdict at "demo" (CURRENT, BEHIND, TIP UNCHECKED;
+"fail" and "not-on-your-chain" stay; `image_capped` says so where the JSON has it) unless the frame ends with the
+own-image chunk `[u32 1][1]` (after every optional chunk, given empty to reach it): you built the images you name
+yourself. One chunk covers every image on the call. The glue's `ownImage: true` adds it.

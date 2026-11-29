@@ -3,7 +3,7 @@
 //! `swiftsync-verify --liveness`, the producer `zync-path live` and the server route `zync-serve /live`.
 //!
 //! ```text
-//!   zapp-liveness [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--coinlog | --product] [--anchor state.json]
+//!   zapp-liveness [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--coinlog | --product] [--anchor state.json]
 //!                 [--now <unix seconds>] [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>] [--bitcoin-cli "<cmd>"]
 //!                 (--liveness <proof> <question>)... <receipt|bundle.sspf>
 //!       check each liveness proof against the verified core proof and against YOUR question
@@ -32,7 +32,7 @@ use zapp_liveness::{coin_source, LivenessAsk, LivenessFact};
 
 fn usage() -> ! {
     println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: zapp-liveness [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--coinlog | --product] [--anchor state.json] [--now <unix seconds>] {IDENTITY_USAGE} (--liveness <proof> <txid>:<vout>@<h|tip>[=unspent|=spent[:<h>[:<tx>:<vin>]]][,value=<sat>][,script=<hex>][,created=<h>][,coinbase=0|1])... <proof.hze|bundle.sspf>");
+    eprintln!("usage: zapp-liveness [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--coinlog | --product] [--anchor state.json] [--now <unix seconds>] {IDENTITY_USAGE} (--liveness <proof> <txid>:<vout>@<h|tip>[=unspent|=spent[:<h>[:<tx>:<vin>]]][,value=<sat>][,script=<hex>][,created=<h>][,coinbase=0|1])... <proof.hze|bundle.sspf>");
     eprintln!("       zapp-liveness prove <history.bin> <tip> <at|tip> <txid>:<vout> (--blocks <dir> | --bitcoin-cli \"<cmd>\") [--height <h>]");
     eprintln!("       zapp-liveness serve <history.bin> <addr:port> (--blocks <dir> | --bitcoin-cli \"<cmd>\")");
     exit(1);
@@ -86,6 +86,8 @@ fn check_main(a: Vec<String>) -> ! {
     let mut vk: Option<String> = None;
     let mut vk_pin: Option<String> = None;
     let (mut coinlog, mut product, mut liveness, mut files) = (false, false, Vec::<(String, String)>::new(), Vec::new());
+    // you built the image --image names yourself: else an image that is not a published one caps the verdict at DEMO
+    let mut own_image = false;
     let mut it = a.into_iter();
     while let Some(x) = it.next() {
         match x.as_str() {
@@ -97,6 +99,7 @@ fn check_main(a: Vec<String>) -> ! {
             "--now" => now = Some(it.next().unwrap_or_else(|| usage()).parse::<u64>().unwrap_or_else(|_| fail("--now: not a number"))),
             "--coinlog" => coinlog = true,
             "--product" => { coinlog = true; product = true }
+            "--own-image" => own_image = true,
             "--liveness" => {
                 let f = it.next().unwrap_or_else(|| usage());
                 liveness.push((f, it.next().unwrap_or_else(|| usage())));
@@ -114,7 +117,7 @@ fn check_main(a: Vec<String>) -> ! {
     // the core image's id and key (engine/VERIFIER.md): no engine image is published yet, so both are your own build's
     if image_hex.is_empty() { fail("--image <hex>: no engine core image is published yet: give the id of the image you rebuilt") }
     let vk = vk.unwrap_or_else(|| fail("--vk <file>: the verifying key from that image's build"));
-    let image = zapp_liveness::image_for(&network, &image_hex, coinlog, product)
+    let image = zapp_liveness::image_for_own(&network, &image_hex, coinlog, product, own_image)
         .and_then(|i| {
             // the key pinned by the CALLER (review R1-6 #1): never pinned to itself
             let b = swiftsync_verify::read_pinned_key(&vk, vk_pin.as_deref(), "--vk")?;
@@ -167,6 +170,7 @@ fn check_main(a: Vec<String>) -> ! {
         Verdict::Behind(b) => println!("SWIFTSYNC_VERIFY_BEHIND: {b} block(s): {n} liveness proof(s) hold on the proven chain, its tip in your source's chain {b} block(s) below your source's tip: an \"unspent\" answer is as of the proof's tip, and a spend in the {b} block(s) since is NOT covered (a \"spent\" answer stays true)"),
         Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: {n} liveness proof(s) hold on the proven chain, but {}: whether it is your chain's current tip is not known ({})", swiftsync_verify::TIP_UNPLACED, swiftsync_verify::TIP_HOW),
         Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: the liveness proof(s) hold on valid blocks whose tip is NOT in your source's chain: do not rely on them"),
+        Verdict::Demo if o.report.image_capped => println!("SWIFTSYNC_VERIFY_DEMO: the liveness proof(s) hold on a valid chain, {}", swiftsync_verify::capped_reason()),
         Verdict::Demo => println!("SWIFTSYNC_VERIFY_DEMO: the liveness proof(s) hold, but the chain is not shown to be the network's (below minimum work or the checkpoint, or from an anchor)"),
         Verdict::Fail => println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", o.report.checks.iter().filter(|c| !c.0).count() + o.facts.iter().filter(|r| r.is_err()).count()),
     }

@@ -14,6 +14,13 @@ fn an_image_id_is_the_networks_record_re_pointed() {
     let cur = Image::by_network("mainnet").unwrap();
     assert!(i.method_id_hex == other && i.lineage.len() == cur.lineage.len() && i.min_work_hex == cur.min_work_hex);
     assert!(std::ptr::eq(i, image_for("mainnet", &other.to_uppercase(), false, false).unwrap()), "any case, cached");
+    // a caller-named id caps the verdict unless the caller built it (29.11.2026): image_for_own, cached apart
+    let own = image_for_own("mainnet", &other, false, false, true).unwrap();
+    assert!(i.caps_verdict() && !own.caps_verdict() && own.method_id_hex == other && !std::ptr::eq(i, own));
+    assert!(std::ptr::eq(own, image_for_own("mainnet", &other, false, false, true).unwrap()));
+    assert!(std::ptr::eq(i, image_for_own("mainnet", &other, false, false, false).unwrap()));
+    // the network's record (no image published yet) caps nothing: it verifies nothing
+    assert!(!image_for("mainnet", "", false, false).unwrap().caps_verdict());
 }
 
 #[test]

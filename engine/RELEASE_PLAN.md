@@ -57,10 +57,11 @@ reader to reproduce the ids.
 
 ## For the freeze (open)
 
-- **Caller-named images** (review round 3, R3-4 M1): every reader gives CURRENT on an image id the caller names (the
-  "image you rebuilt" path) and now says so ("one you named, not a published one: trust it only if you built it").
-  Once the freeze publishes records, decide whether a caller-named id should cap the verdict at DEMO unless an
-  explicit flag says the caller built it (engine/reviews/round3/ASSESSMENT.md).
+- **Caller-named images** (review round 3, R3-4 M1): decided 29.11.2026: an image id the caller names (not a published
+  record) caps the verdict at DEMO unless the caller states they built it (`--own-image`; the C ABIs' bit 0x80, the
+  WASM frames' own-image chunk); NOT ON YOUR CHAIN and FAIL stay. **Done (branch own-image, 29.11.2026)** in every
+  reader, the followers and the release gate (engine/VERIFIER.md "Caller-named images"). The zAPP wasm modules and
+  swiftsync-verify-wasm change bytes: re-pin with the other reader fixes.
 - **The Windows app's key pin** (CANONICAL_ENGINE_VK_PIN, tools/win-gui) and image id are set with the published records.
 - **From review round 5** (29.11.2026; each assessed, none reachable before a release, since release.sh refuses at
   preflight):

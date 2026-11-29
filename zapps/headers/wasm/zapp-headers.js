@@ -29,6 +29,8 @@
 //   h.inclusion      { height, hash, txid } of what was shown, or null (non-null under every verdict but 'fail')
 //   ASKING ABOUT A TRANSACTION, also check h.inclusion.txid === the txid you asked about (and height / hash): included
 //   says something was shown, inclusion says WHAT. Leave txid and tx out (not null: refused) to ask about the block alone.
+//   ownImage: true when you built the headers image imageHex names yourself. No headers image is published yet, so
+//   without it the verdict is at most 'demo' (h.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);
@@ -50,10 +52,11 @@ export async function loadHeaders(source) {
      *  about, by the /tx answer tx) is on the proven chain. included is true only for verdict 'current' or 'behind';
      *  included_demo for 'demo', 'tip-unchecked' and 'not-on-your-chain'; inclusion names what was shown: asking about a transaction, check inclusion.txid is the txid asked
      *  about. txid / tx null are refused (leave both out for the block alone). */
-    verifyHeaders({ receipts, now, imageHex, vk, pin, expect, include }) {
+    verifyHeaders({ receipts, now, imageHex, vk, pin, expect, include, ownImage }) {
       const enc = new TextEncoder();
       const parts = [...receipts, enc.encode(imageHex || ''), enc.encode(expect || ''), vk || new Uint8Array(0),
                      pin || new Uint8Array(0), enc.encode(include ? JSON.stringify(include) : '')];
+      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, after the (possibly empty) include chunk
       const bytes = new Uint8Array(12 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(bytes.buffer);
       view.setBigUint64(0, BigInt(Math.floor(now ?? Date.now() / 1000)), true);

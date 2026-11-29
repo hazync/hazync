@@ -17,6 +17,8 @@
 //   engine/VERIFIER.md "Verdicts", no 'ok' since 28.11.2026), s.height, s.hash, s.format, s.unspent
 //   s.statement: { ok, what, holds_at, behind }: ok ONLY when the file is proven and s.verdict is 'current'; under any
 //   other verdict a proven file is ok: false, holds_at: H, behind: n | null (engine/VERIFIER.md "Facts under a verdict")
+//   ownImage: true when you built both images you name yourself. No hints image is published yet, so without it the
+//   verdict is at most 'demo' (s.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);
@@ -35,11 +37,12 @@ export async function loadHints(source) {
     /** `file` is the hints file the receipt proves for block H; `undo` (optional) the undo-hash file; `expect`
      *  ('<H>:<hash>') block H from YOUR node's header chain; `expectTip` your tip source for the core tip T. The file is
      *  checked here, on the device. `now` defaults to this device's clock. */
-    verifyHints({ receipt, file, undo, now, imageHex, coreImageHex, expect, expectTip, vk, pin, network, format }) {
+    verifyHints({ receipt, file, undo, now, imageHex, coreImageHex, expect, expectTip, vk, pin, network, format, ownImage }) {
       const enc = new TextEncoder();
       const parts = [receipt, file, undo || new Uint8Array(0), enc.encode(imageHex || ''), enc.encode(coreImageHex || ''),
         enc.encode(expect || ''), enc.encode(expectTip || ''), vk || new Uint8Array(0), pin || new Uint8Array(0),
         enc.encode(network || ''), enc.encode(format === undefined || format === null ? '' : String(format))];
+      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, last
       const bytes = new Uint8Array(8 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(bytes.buffer);
       view.setBigUint64(0, BigInt(Math.floor(now ?? Date.now() / 1000)), true);

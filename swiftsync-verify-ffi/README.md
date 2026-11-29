@@ -15,6 +15,10 @@ The return code is the verdict (engine/VERIFIER.md "Verdicts", 28.11.2026; the C
 ends below it), and TIP UNCHECKED without one. A bare `<height>:<hash>` names a block of your chain, not your tip
 height (29.11.2026): the proof's tip there is TIP UNCHECKED, never CURRENT (another block there: NOT ON YOUR CHAIN).
 Facts are current only under CURRENT (0); under any other code they held at `out->height` only.
+An `image_hex` that is not a published image (none is until the Stage 4 freeze) caps the code at DEMO (CURRENT, BEHIND and
+TIP UNCHECKED become DEMO; FAIL and NOT ON YOUR CHAIN stay; `msg` says why) unless `network` has `SWIFTSYNC_IMG_OWN`
+(0x80): you built that image yourself (decided 29.11.2026; engine/VERIFIER.md "Caller-named images"). `test_engine.c`
+checks the bit (accepted, an unknown network with it refused).
 
 `test.c` runs 18 cases through the C ABI: the vectors' engine proof of mainnet 1..200 under its image id and pinned
 key (`DEMO`), the same proof as signet, against another image id, with no image id, with a key whose SHA-256 is not the

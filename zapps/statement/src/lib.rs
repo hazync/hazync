@@ -362,10 +362,17 @@ pub fn check_statement(cs: &ChainState, undo_from: u32, st: &Statement, ch: &Cha
 /// report is DEMO: below the minimum work or the checkpoint), `challenged` (the statement was compared with the
 /// verifier's purpose and nonce: without that it may be an old one shown again, DEMO), and the tip as the source placed
 /// it. CURRENT: block H is the source's current tip; BEHIND n: H is in its chain n blocks below its tip, the balances as
-/// of H, n blocks ago (`--max-age` bounds n); TIP UNCHECKED: no source placed H. Returns the verdict and, under DEMO, why.
-pub fn statement_verdict(failed: bool, core_demo: bool, challenged: bool, tip: &TipStatus) -> (Verdict, Vec<&'static str>) {
-    let v = Verdict::judge(failed, core_demo || !challenged, tip);
+/// of H, n blocks ago (`--max-age` bounds n); TIP UNCHECKED: no source placed H. `caller_image`: the core image is one
+/// the caller named, not a published one, without `--own-image` (the core report's `caller_image`): CURRENT, BEHIND and
+/// TIP UNCHECKED are then capped at DEMO, applied last so NOT ON YOUR CHAIN stays (decided 29.11.2026); `core_demo` must
+/// then be the core's OWN DEMO (`Report::statement_demo`), not the cap. Returns the verdict and, under DEMO, why.
+pub fn statement_verdict(failed: bool, core_demo: bool, challenged: bool, caller_image: bool, tip: &TipStatus) -> (Verdict, Vec<&'static str>) {
+    let v0 = Verdict::judge(failed, core_demo || !challenged, tip);
+    let v = v0.cap_caller_image(caller_image);
     let mut why = Vec::new();
+    if v != v0 {
+        why.push(swiftsync_verify::CAPPED_REASON);
+    }
     if v == Verdict::Demo {
         if core_demo { why.push("the chain is below Core's minimum chainwork or the pinned checkpoint"); }
         if !challenged { why.push("the statement was not compared with your challenge (purpose and nonce): it may be an old one shown again"); }
@@ -574,12 +581,19 @@ mod tests {
             (Some("200".to_string()), Verdict::Fail),
         ] {
             let (t, _) = swiftsync_verify::judge_tip(cs.height, &cs.tip_hash, claim.as_deref());
-            assert_eq!(statement_verdict(false, false, c.challenged, &t).0, want, "{claim:?}");
-            assert_eq!(statement_verdict(true, false, c.challenged, &t).0, Verdict::Fail, "{claim:?}: a failed check");
-            let (d, why) = statement_verdict(false, false, false, &t);
+            assert_eq!(statement_verdict(false, false, c.challenged, false, &t).0, want, "{claim:?}");
+            assert_eq!(statement_verdict(true, false, c.challenged, false, &t).0, Verdict::Fail, "{claim:?}: a failed check");
+            // a caller-named core image without --own-image (29.11.2026): CURRENT / BEHIND / TIP UNCHECKED cap at DEMO,
+            // saying why; NOT ON YOUR CHAIN and FAIL stay
+            let (cv, cwhy) = statement_verdict(false, false, c.challenged, true, &t);
+            assert_eq!(cv, if want.is_valid() { Verdict::Demo } else { want }, "{claim:?} under a caller-named image");
+            assert_eq!(cwhy.iter().any(|w| w.contains("--own-image")), want.is_valid(), "{claim:?}: {cwhy:?}");
+            assert_eq!(statement_verdict(true, false, c.challenged, true, &t).0, Verdict::Fail, "{claim:?}: a failed check, capped");
+            let (d, why) = statement_verdict(false, false, false, false, &t);
             assert_eq!(d, if matches!(want, Verdict::NotOnYourChain | Verdict::Fail) { Verdict::Fail } else { Verdict::Demo }, "{claim:?} unchallenged");
             assert!(d != Verdict::Demo || why.iter().any(|w| w.contains("challenge")));
-            assert_eq!(statement_verdict(false, true, true, &t).0, d, "{claim:?} low work");
+            assert_eq!(statement_verdict(false, true, true, false, &t).0, d, "{claim:?} low work");
+            assert_eq!(statement_verdict(false, false, false, true, &t).0, d, "{claim:?} unchallenged, capped: the more severe stays");
             // the statement as the WASM module gives it: ok ONLY under CURRENT; otherwise ok false, holds_at 200, behind
             let f = swiftsync_verify::FactStanding::of(true, want, cs.height);
             assert_eq!((f.ok, f.holds_at), (want == Verdict::Current, Some(200)), "{claim:?}");

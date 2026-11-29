@@ -21,7 +21,9 @@
 //! checked), the tip from the page's own source in swiftsync_verify::TipClaim's grammar ("<h>:<hash>@<tip height>",
 //! "@<tip height>", or a bare "<h>:<hash>": a block, not the tip height, so at most "tip-unchecked"; n = 0: none, then
 //! "tip-unchecked"), the zeroconf
-//! image's verifying key file, and its 32-byte pin (SHA-256 of that file, a constant the page is published with).
+//! image's verifying key file, and its 32-byte pin (SHA-256 of that file, a constant the page is published with);
+//! optionally, last, the own-image chunk `[u32 1][1]`: you built both images you name yourself. Without it (no image is
+//! published yet) the verdict is at most "demo" ("fail" and "not-on-your-chain" stay; `image_capped`; 29.11.2026).
 //! The checks are zapp_zeroconf::verify_zeroconf_asked's, the CLI zapp-zeroconf's: one implementation. No engine image is
 //! published yet, so both ids and the key are required. Glue: zapp-zeroconf.js. The JSON's `verdict` is "current",
 //! "behind" (with `behind`: the block count; T's spends in those blocks are not covered), "tip-unchecked",
@@ -91,12 +93,14 @@ pub extern "C" fn verify_zeroconf(ptr: *mut u8, len: usize) -> *const u8 {
     // dropped when this returns, after the report is built (review R3-6 #5)
     let owned = unsafe { Vec::from_raw_parts(ptr, len, len) };
     let input = &owned[..];
-    type In<'a> = (&'static str, u64, [&'a [u8]; 9]);
+    type In<'a> = (&'static str, u64, [&'a [u8]; 9], bool);
     let parsed = (|| -> Result<In, String> {
         let mut f = Frame { b: input, i: 0 };
         let code = f.take(1)?[0];
         let now = u64::from_le_bytes(f.take(8)?.try_into().unwrap());
         let c = [f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?];
+        // optional, last: the own-image chunk ([u32 1][1]: you built both images you name; 29.11.2026)
+        let own = if f.i < input.len() { swiftsync_verify::own_image_chunk(f.chunk()?)? } else { false };
         if f.i != input.len() {
             return Err("input frame has trailing bytes".into());
         }
@@ -105,9 +109,9 @@ pub extern "C" fn verify_zeroconf(ptr: *mut u8, len: usize) -> *const u8 {
             1 => "signet",
             n => return Err(format!("unknown network code {n}")),
         };
-        Ok((network, now, c))
+        Ok((network, now, c, own))
     })();
-    let (network, now, c) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
+    let (network, now, c, own) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
     let fields = (|| -> Result<_, String> {
         let (image, core, txid, wtxid, expect) =
             (text(c[2], "image id")?, text(c[3], "core image id")?, text(c[4], "txid")?, text(c[5], "wtxid")?, text(c[6], "expect")?);
@@ -124,7 +128,8 @@ pub extern "C" fn verify_zeroconf(ptr: *mut u8, len: usize) -> *const u8 {
         // judged by the library (a malformed claim is a FAIL line there, naming the grammar)
         let tip = Some(expect).filter(|e| !e.is_empty());
         // the trusted core image: the network's record re-pointed at the core image id (an engine build), as the CLI
-        let img = zapp_corecheck::image_for(network, &core, true, true)?;
+        // (the own-image chunk marks it the caller's own build: the one statement covers the zeroconf image too)
+        let img = zapp_corecheck::image_for_own(network, &core, true, true, own)?;
         Ok((image, txid, wtxid, anchor, tip, pin, img))
     })();
     let (image, txid, wtxid, anchor, tip, pin, img) = match fields { Ok(x) => x, Err(e) => return fail(e) };
@@ -136,6 +141,7 @@ pub extern "C" fn verify_zeroconf(ptr: *mut u8, len: usize) -> *const u8 {
     ret(serde_json::json!({
         "verdict": if z.is_some() { rep.verdict.json() } else { "fail" },
         "behind": rep.verdict.behind(),
+        "image_capped": rep.image_capped && z.is_some(),
         "network": network,
         "image": image,
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),

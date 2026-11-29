@@ -59,7 +59,9 @@ pub unsafe extern "C" fn swiftsync_verify_assume(receipt: *const u8, receipt_len
     let fail = |m: &str| { write_msg(msg, msg_len, m); FAIL };
     // the receipt and the chain identity as the core's swiftsync_verify_facts checks them (zapp_corecheck::verify_core: the
     // core verifier's checks; no anchor: a node's shortcut must rest on a chain from genesis; a .rcpt, not a bundle)
-    let Some(base) = Image::by_network(match network & !0x30 { 0 => "mainnet", 1 => "signet", _ => "" }) else { return fail("unknown network") };
+    // bit 0x80 (ZAPP_ASSUME_OWN_IMAGE): the caller built the core image it names; else that image caps the code at DEMO
+    let own = network & swiftsync_verify::OWN_IMAGE_BIT != 0;
+    let Some(base) = Image::by_network(match network & !(0x30 | swiftsync_verify::OWN_IMAGE_BIT) { 0 => "mainnet", 1 => "signet", _ => "" }) else { return fail("unknown network") };
     let image_hex = if image_hex.is_null() { String::new() } else {
         match CStr::from_ptr(image_hex).to_str() { Ok(h) => h.to_string(), Err(_) => return fail("image id is not UTF-8") }
     };
@@ -68,7 +70,7 @@ pub unsafe extern "C" fn swiftsync_verify_assume(receipt: *const u8, receipt_len
         return fail("no engine core image is published yet: give the image id, its verifying key and the key's 32-byte pin");
     }
     let pin: [u8; 32] = slice(vk_pin, 32).try_into().unwrap();
-    let image = match zapp_corecheck::image_for(base.network, &image_hex, network & 0x10 != 0, network & 0x20 != 0)
+    let image = match zapp_corecheck::image_for_own(base.network, &image_hex, network & 0x10 != 0, network & 0x20 != 0, own)
         .and_then(|i| zapp_corecheck::with_key(i, slice(vk, vk_len), &pin)) {
         Ok(i) => i,
         Err(e) => return fail(&e),
@@ -129,6 +131,7 @@ pub unsafe extern "C" fn swiftsync_verify_assume(receipt: *const u8, receipt_len
         Verdict::Behind(n) => format!("BEHIND {n}: proven from genesis, the tip in expect's chain {n} block(s) below its tip; the assumevalid block / snapshot is proven, for the chain to out->height"),
         Verdict::TipUnchecked => format!("TIP UNCHECKED: the assumevalid block / snapshot is proven on this chain, but {} (pass expect \"h:hash@<your tip height>\")", swiftsync_verify::TIP_UNPLACED),
         Verdict::NotOnYourChain => format!("the assumevalid block / snapshot matches valid blocks whose tip is not in expect's chain: {}", rep.checks.last().map(|c| c.1.as_str()).unwrap_or("NOT ON YOUR CHAIN")),
+        Verdict::Demo if rep.image_capped => format!("DEMO: the assumevalid block / snapshot matches the proof, {}", swiftsync_verify::capped_reason()),
         _ => "the assumevalid block / snapshot matches the proof, but the chain is below minimum work or the checkpoint: not shown to be the network's".to_string(),
     };
     write_msg(msg, msg_len, &what);

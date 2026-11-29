@@ -10,6 +10,8 @@
 extern "C" {
 #endif
 
+#define ZAPP_HINTS_OWN_IMAGE 0x80  /* OR into format: you built the images you name yourself (see format) */
+
 /* The SwiftSync hints zyncAPP (docs/libzync/HINTS_ZAPP.md): `receipt` proves that `file` is the hints file for block H
    of a chain a trusted core image proved from genesis. `undo` (may be NULL) is the per-block undo-hash file 1..H. `expect`
    (NUL-terminated, may be NULL) is block H from YOUR node's header chain, "H:hash"; when the core tip T is H it is your
@@ -22,7 +24,10 @@ extern "C" {
    5 NOT ON YOUR CHAIN, 2 DEMO, 1 FAIL (reason in msg); `out` is filled unless FAIL. The file is current only under
    CURRENT (0); under another code it was proven for block H only (engine/VERIFIER.md "Facts under a verdict").
    `network` (NUL-terminated "mainnet" or "signet"; NULL: mainnet) is YOUR node's network, compared with the proof's;
-   `format` the hints format your node reads (1: bip, 2: crate; 0: not compared, and the verdict is at most DEMO).
+   `format` the hints format your node reads (1: bip, 2: crate; 0: not compared, and the verdict is at most DEMO), ORed
+   with ZAPP_HINTS_OWN_IMAGE (0x80) when you built both images you name (image_hex, core_image_hex) yourself: no hints
+   image is published yet, so without it the code is at most DEMO (CURRENT, BEHIND, TIP UNCHECKED become DEMO; FAIL and
+   NOT ON YOUR CHAIN stay; msg says why; decided 29.11.2026). A library before the bit refuses it (FAIL).
    Pointers that are optional (undo, expect, network) are absent when NULL; undo with undo_len 0 is absent too. */
 typedef struct {
     uint32_t height;

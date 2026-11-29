@@ -51,6 +51,16 @@ run 2 $V $HK --txid $T --min-depth 6 --expect $TIP@4040 $W/tip.json
 run 1 $V $HK --txid $T --min-depth 6 --expect @4000 $W/tip.json
 run 1 $V $HK --txid $T --min-depth 6 --expect 4031 $W/tip.json
 run 1 $V $HK --txid $T --max-tip-age 60 $W/tip.json
+# --own-image (29.11.2026): you built the images you name (one flag for core and header-chain); DEMO here either way (low
+# work), a chain ending below FAIL; the report says which images capped the verdict, or that they are your own builds
+run 2 $V $HK --own-image --txid $T --min-depth 6 --expect $TIP@4040 $W/tip.json
+run 1 $V $HK --own-image --txid $T --min-depth 6 --expect @4000 $W/tip.json
+N=$((N+1)); O1=$($V $HK --txid $T --min-depth 6 --allow-demo $W/tip.json 2>&1); O2=$($V $HK --own-image --txid $T --min-depth 6 --allow-demo $W/tip.json 2>&1)
+if echo "$O1" | grep -aq "core: the core image .* is one you named, not a published one: .*at most DEMO" \
+   && echo "$O1" | grep -aq "headers: the headers image .* is one you named, not a published one" \
+   && echo "$O2" | grep -aq "core: the core image .* is an image you built yourself (--own-image)" \
+   && echo "$O2" | grep -aq "headers: the headers image .* is an image you built yourself (--own-image)"; then
+  echo "== the caller-named image lines, and --own-image's for both images: PASS"; else echo "== the caller-named image lines: WRONG"; BAD=$((BAD+1)); fi
 # the image ids and keys (no engine image is published yet)
 run 1 $Z --txid $T --allow-demo --no-require-identity $W/core.json
 run 1 $Z --image "$(printf 'ab%.0s' $(seq 32))" --vk $X/mainnet_1_200_engine.vk --vk-sha256 "$(pin $X/mainnet_1_200_engine.vk)" --txid $T --allow-demo --no-require-identity $W/core.json
@@ -80,10 +90,12 @@ head -c 500 /dev/urandom > $W/junk.json; run 1 $V --txid $T $W/junk.json
 # minimum work, so CURRENT (accepted) with the tip from a source the caller trusts, BEHIND (accepted, the deposit
 # deeper) with a tip past it, TIP UNCHECKED (not accepted) without one, NOT ON YOUR CHAIN for another tip hash or a
 # chain that ends below; asking past the burial, the 4,031 chain's key for this proof, the 4,031 chain's path, or a
-# malformed source: FAIL; --no-require-identity (the caller compares the tip itself): TIP UNCHECKED and accepted
-G=zapps/headers/tests/data/engine975278; GK="--headers-image $(cat $G/image_id) --headers-vk $G/vk.bin --headers-vk-sha256 $(pin $G/vk.bin)"
+# malformed source: FAIL; --no-require-identity (the caller compares the tip itself): TIP UNCHECKED and accepted.
+# The images are ones this test names (none is published yet): these verdicts are with --own-image (29.11.2026; GK
+# carries it); after them, the same without it: at most DEMO, not accepted, NOT ON YOUR CHAIN and FAIL as they were.
+G=zapps/headers/tests/data/engine975278; GK0="--headers-image $(cat $G/image_id) --headers-vk $G/vk.bin --headers-vk-sha256 $(pin $G/vk.bin)"; GK="$GK0 --own-image"
 GTIP=975278:00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3
-run 0 $MK $GK --txid $T --headers $G/proof.hze --tip-path $G/mmr_path_200_tip975278.txt -o $W/whole.json
+run 0 $MK $GK0 --txid $T --headers $G/proof.hze --tip-path $G/mmr_path_200_tip975278.txt -o $W/whole.json
 run 0 $V $GK --txid $T --vout 0 --amount 1000000000 --min-depth 975109 --min-validated-depth 31 --expect $GTIP@975278 $W/whole.json
 # the bare form names block 975,278 of your chain but not your tip height: TIP UNCHECKED, NOT accepted (29.11.2026)
 run 4 $V $GK --txid $T --vout 0 --amount 1000000000 --min-depth 975109 --expect $GTIP $W/whole.json
@@ -96,6 +108,15 @@ run 5 $V $GK --txid $T --min-depth 6 --expect @975000 $W/whole.json
 run 1 $V $GK --txid $T --min-depth 6 --expect $GTIP@975000 $W/whole.json
 run 1 $V $HK --txid $T --min-depth 6 --expect $GTIP $W/whole.json
 run 4 $V $GK --txid $T --min-depth 6 --no-require-identity $W/whole.json   # documented: TIP UNCHECKED, accepted
-run 1 $MK $GK --txid $T --headers $G/proof.hze --tip-path $H/mmr_path_200_tip4031.txt -o $W/none.json
+run 1 $MK $GK0 --txid $T --headers $G/proof.hze --tip-path $H/mmr_path_200_tip4031.txt -o $W/none.json
+run 2 $V $GK0 --txid $T --vout 0 --amount 1000000000 --min-depth 975109 --min-validated-depth 31 --expect $GTIP@975278 $W/whole.json
+run 2 $V $GK0 --txid $T --min-depth 6 --expect $GTIP@975290 $W/whole.json
+run 2 $V $GK0 --txid $T --min-depth 6 --no-require-identity $W/whole.json
+run 5 $V $GK0 --txid $T --min-depth 6 --expect 975278:${GTIP: -64:63}4 $W/whole.json
+run 1 $V $GK0 --txid $T --min-depth 6 --expect $GTIP@975000 $W/whole.json
+N=$((N+1)); O=$($V $GK0 --txid $T --min-depth 6 --expect $GTIP@975278 $W/whole.json 2>&1)
+if echo "$O" | grep -aq "CURRENT capped at DEMO: under an image you named, not a published one" \
+   && echo "$O" | grep -aq "SWIFTSYNC_VERIFY_DEMO: deposit NOT accepted: valid checks, but under an image you named, not a published one: at most DEMO.*--own-image"; then
+  echo "== the whole chain without --own-image: capped at DEMO, the lines say why: PASS"; else echo "== the capped lines: WRONG"; echo "$O" | tail -3; BAD=$((BAD+1)); fi
 echo "test_deposit.sh: $((N-BAD))/$N as expected"
 [ "$N" -gt 0 ] && [ "$BAD" = 0 ]

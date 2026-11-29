@@ -29,6 +29,11 @@ A="--expect $TIP"
 # 1. the statement holds (zero balances: no key of ours was paid in 1..200; P2WPKH, P2TR, P2PK compressed and
 #    uncompressed), asked with the same challenge
 run 2 $V $A $C $R $T/s.json
+# --own-image (29.11.2026): you built the core image you name; DEMO here either way (low work), the line says which
+run 2 $V --own-image $A $C $R $T/s.json
+N=$((N+1)); if $V $A $C $R $T/s.json 2>&1 | grep -aq "one you named, not a published one: .*at most DEMO" \
+   && $V --own-image $A $C $R $T/s.json 2>&1 | grep -aq "an image you built yourself (--own-image)"; then
+  echo "== the caller-named image line, and --own-image's: PASS"; else echo "== the caller-named image lines: WRONG"; BAD=$((BAD+1)); fi
 # 2. without the challenge, without the tip compared: still DEMO, and says why
 run 2 $V $R $T/s.json
 # 3. replay under another purpose / nonce

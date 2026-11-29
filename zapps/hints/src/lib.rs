@@ -49,6 +49,12 @@ pub struct HintsReport {
     pub identity_checked: bool,
     /// What the caller's tip source said about the core tip T (with the placement of block H: [`place_and_judge`])
     pub tip: TipStatus,
+    /// An image named on this call (the hints image: none is built in until the Stage 4 freeze; or the core image) is not
+    /// a published one, and the call did not state the caller built it ([`HintsAsk::own_image`]): the verdict is capped
+    /// at DEMO (decided 29.11.2026).
+    pub caller_image: bool,
+    /// The verdict is DEMO ONLY because of that cap (uncapped it would be CURRENT, BEHIND or TIP UNCHECKED).
+    pub image_capped: bool,
 }
 
 impl HintsReport {
@@ -68,11 +74,16 @@ pub struct HintsAsk<'a> {
     /// proven file's. None: not compared, and the verdict is at most DEMO (a proven file in the other bit order would be
     /// misread, and the SwiftSync sync it was meant to save would fail at its end).
     pub format: Option<u32>,
+    /// The caller built the images it names on this call (the hints image and the core image) itself (`--own-image`, the
+    /// C ABI's format bit 0x80, the WASM frame's own-image chunk): the verdicts of a published image. Without it an
+    /// image that is not a published one (none is until the Stage 4 freeze) caps the verdict at DEMO; FAIL and NOT ON
+    /// YOUR CHAIN stay (decided 29.11.2026).
+    pub own_image: bool,
 }
 
 impl Default for HintsAsk<'_> {
     fn default() -> Self {
-        HintsAsk { network: "mainnet", format: None }
+        HintsAsk { network: "mainnet", format: None, own_image: false }
     }
 }
 
@@ -101,7 +112,8 @@ fn disp(b: &[u8; 32]) -> String {
 #[allow(clippy::too_many_arguments)]
 pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex: &str, key: &EngineKey, core_image_hex: &str,
                     ask: &HintsAsk, now: u64, expect: Option<&str>, expect_tip: Option<&str>) -> HintsReport {
-    let mut rep = HintsReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked };
+    let mut rep = HintsReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
+                                caller_image: false, image_capped: false };
     let Some(id) = hex32(image_hex) else {
         rep.check(false, format!("the hints image id is 32 bytes of hex ({image_hex})"));
         return rep;
@@ -109,8 +121,10 @@ pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex:
     let journal = match engine_run(receipt, key, &id) {
         Ok(j) => {
             rep.check(true, format!("the engine proof verifies against the hints image {image_hex} under the pinned key {}", hex(&key.pin)));
-            // no hints image is built in until the Stage 4 freeze: every one is the caller's (review R3-4 M1)
-            rep.checks.push((true, swiftsync_verify::caller_image_note("hints image", image_hex)));
+            // no hints image is built in until the Stage 4 freeze: every one is the caller's (review R3-4 M1), capped at
+            // DEMO unless the call states the caller built it (29.11.2026)
+            rep.checks.push((true, swiftsync_verify::image_note("hints image", image_hex, ask.own_image)));
+            rep.caller_image = !ask.own_image;
             j
         }
         Err(e) => { rep.check(false, format!("the engine proof verifies against the hints image {image_hex}: {e}")); return rep; }
@@ -153,6 +167,8 @@ pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex:
         rep.check(false, format!("the core image id is 64 hex digits ({core_image_hex})"));
         return rep;
     };
+    // the call's own-image statement covers the core image too
+    let img = if ask.own_image { img.as_own_build() } else { img };
     judge_chain(&mut rep, &z, img, now, format_ok, expect, expect_tip);
     rep.statement = Some(z);
     rep
@@ -163,15 +179,18 @@ pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex:
 /// proof sits in the caller's chain ([`place_and_judge`]). FAIL if any check failed; DEMO below Core's minimum work or
 /// the checkpoint, or with the format not compared (`format_ok` false); otherwise CURRENT, BEHIND n, TIP UNCHECKED or
 /// NOT ON YOUR CHAIN. ⚠ It sees only the journal: its verdict means nothing unless the proof verified first, as
-/// [`verify_hints`] does.
+/// [`verify_hints`] does. Last, the caller-image cap (29.11.2026): `img` not a published image and not the caller's own
+/// build ([`Image::caps_verdict`]), or `rep.caller_image` already set (the hints image): CURRENT, BEHIND, TIP UNCHECKED
+/// become DEMO; FAIL and NOT ON YOUR CHAIN stay.
 #[allow(clippy::too_many_arguments)]
 pub fn judge_chain(rep: &mut HintsReport, z: &HintsStatement, img: &Image, now: u64, format_ok: bool, expect: Option<&str>,
                    expect_tip: Option<&str>) {
     let net = img.network;
     rep.check(swiftsync_verify::words(&img.method_id()) == z.core_id, format!("rests on the trusted {net} core image {}", img.method_id_hex));
     if !img.is_published() {
-        rep.checks.push((true, swiftsync_verify::caller_image_note("core image", img.method_id_hex)));
+        rep.checks.push((true, swiftsync_verify::image_note("core image", img.method_id_hex, img.own_build)));
     }
+    rep.caller_image |= img.caps_verdict();
     // the whole profile, as the core verifier compares it (review H5): network, scripts checked, coin log, trie, live hash
     rep.check(z.profile == img.profile, format!("core profile 0x{:x} == the image's 0x{:x} ({})", z.profile, img.profile, swiftsync_verify::describe_profile(z.profile)));
     rep.check(hex32(img.genesis_anchor_hex) == Some(z.anchor_id), format!("anchored at the {net} genesis"));
@@ -184,7 +203,9 @@ pub fn judge_chain(rep: &mut HintsReport, z: &HintsStatement, img: &Image, now: 
                                                       &z.tip_hash, expect, expect_tip);
     let enough = work_at_least(&z.cum_work, img.min_work_hex) && z.core_height >= img.checkpoint_height;
     rep.checks.push((true, (if enough { "the core chain reaches Core's minimum work and the checkpoint" } else { "the core chain is below Core's minimum work or the checkpoint" }).to_string()));
-    rep.verdict = Verdict::judge(failed, !enough || !format_ok, &rep.tip);
+    let v = Verdict::judge(failed, !enough || !format_ok, &rep.tip);
+    rep.verdict = v.cap_caller_image(rep.caller_image);
+    rep.image_capped = rep.verdict != v;
 }
 
 /// Where a statement about block H (`height`, `block_hash`) over a core chain to T (`core_height`, `tip_hash`) sits in

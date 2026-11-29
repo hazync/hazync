@@ -10,7 +10,10 @@
 //! Input frame (little-endian): `[u8 network: 0 mainnet, 1 signet; | 0x10 coin-log image, | 0x20 product image]`
 //! `[u64 now][u32 n][engine proof file or .sspf bundle][u32 n][anchor JSON, n = 0 for genesis][u32 n][image id hex]
 //! [u32 n][JSON {"liveness": [{"proof": hex, "ask": question}]}][u32 n][expect "<height>:<hash>@<tip height>", n = 0 for
-//! none][u32 n][the core image's verifying key file][u32 32][the key's pin: SHA-256 of that file]`. Each question must claim its answer (=unspent / =spent...): this returns whether the claims hold, each as
+//! none][u32 n][the core image's verifying key file][u32 32][the key's pin: SHA-256 of that file]`, and optionally, last,
+//! the own-image chunk `[u32 1][1]`: you built the core image you name yourself. Without it an image id the page names
+//! that is not a published one caps the verdict at "demo" ("fail" and "not-on-your-chain" stay; `image_capped` true;
+//! decided 29.11.2026). Each question must claim its answer (=unspent / =spent...): this returns whether the claims hold, each as
 //! {ok, what, holds_at, behind}: "ok" only when it holds AND the verdict is "current" (engine/VERIFIER.md "Facts under a
 //! verdict"). `expect` is
 //! the caller's tip claim in engine/VERIFIER.md's grammar (`<h>:<hash>@<tip height>` your block at the proof's height
@@ -70,6 +73,8 @@ pub extern "C" fn verify_liveness(ptr: *mut u8, len: usize) -> *const u8 {
         let (receipt, anchor_json, image_hex, facts, expect) = (f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?);
         let vk = f.chunk()?;
         let pin: [u8; 32] = f.chunk()?.try_into().map_err(|_| "the key's pin is 32 bytes".to_string())?;
+        // optional, last: the own-image chunk ([u32 1][1]: you built the core image you name; 29.11.2026)
+        let own = if f.i < input.len() { swiftsync_verify::own_image_chunk(f.chunk()?)? } else { false };
         if f.i != input.len() {
             return Err("input frame has trailing bytes".to_string());
         }
@@ -82,7 +87,7 @@ pub extern "C" fn verify_liveness(ptr: *mut u8, len: usize) -> *const u8 {
         if image_hex.trim().is_empty() || vk.is_empty() {
             return Err("no engine core image is published yet: give the image id, its verifying key and pin".to_string());
         }
-        let image = zapp_corecheck::with_key(zapp_liveness::image_for(network, image_hex, code & 0x10 != 0, code & 0x20 != 0)?, vk, &pin)?;
+        let image = zapp_corecheck::with_key(zapp_liveness::image_for_own(network, image_hex, code & 0x10 != 0, code & 0x20 != 0, own)?, vk, &pin)?;
         let anchor: Option<ChainState> = if anchor_json.is_empty() { None } else {
             Some(serde_json::from_slice(anchor_json).map_err(|e| format!("anchor is not a ChainState: {e}"))?)
         };
@@ -102,6 +107,8 @@ pub extern "C" fn verify_liveness(ptr: *mut u8, len: usize) -> *const u8 {
     ret(serde_json::json!({
         "verdict": rep.verdict.json(),
         "behind": rep.verdict.behind(),
+        // DEMO only because the core image is one the page named, not a published one, without the own-image chunk
+        "image_capped": rep.image_capped && rep.verdict == Verdict::Demo,
         // the image the receipt verified against: the one given, or (none given) the earlier built-in image it names
         "image": o.image.method_id_hex,
         "network": image.network,

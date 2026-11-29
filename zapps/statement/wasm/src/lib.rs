@@ -19,7 +19,9 @@
 //! `behind` n: the balances as of block H, n blocks ago, "tip-unchecked", "not-on-your-chain", "demo", "fail";
 //! engine/VERIFIER.md "Verdicts"), `checks`, `statement` {ok (true ONLY when it holds AND the verdict is "current"), what, holds_at (H when it holds, else null),
 //! behind (n under "behind", 0 under "current", else null), total, scripts} (engine/VERIFIER.md "Facts under a verdict"),
-//! `age_checked` and `demo_because`.
+//! `age_checked` and `demo_because`. Optional, last: the own-image chunk `[u32 1][1]`: you built the core image you name
+//! yourself. Without it an image id the page names that is not a published one caps the verdict at "demo" ("fail" and
+//! "not-on-your-chain" stay; `demo_because` says why; decided 29.11.2026).
 
 use zapp_statement::{check_statement, Challenge, Statement};
 use swiftsync_verify::{TipStatus, Verdict};
@@ -78,6 +80,8 @@ fn run(input: &[u8]) -> Result<serde_json::Value, String> {
     };
     let max_age = num(f.text()?, "max age")?;
     let tip_height = num(f.text()?, "tip height")?;
+    // optional, last: the own-image chunk ([u32 1][1]: you built the core image you name; 29.11.2026)
+    let own = if f.i < input.len() { swiftsync_verify::own_image_chunk(f.chunk()?)? } else { false };
     if f.i != input.len() {
         return Err("input frame has trailing bytes".into());
     }
@@ -85,11 +89,12 @@ fn run(input: &[u8]) -> Result<serde_json::Value, String> {
     if image_hex.trim().is_empty() || vk.is_empty() {
         return Err("no engine core image is published yet: give the image id, its verifying key and pin".into());
     }
-    let image = zapp_corecheck::with_key(zapp_corecheck::image_for(network, &image_hex, false, false)?, vk, &pin)?;
+    let image = zapp_corecheck::with_key(zapp_corecheck::image_for_own(network, &image_hex, false, false, own)?, vk, &pin)?;
     // the core proof and its tip judged against the page's source (`expect`, swiftsync_verify::TipClaim's grammar)
     let core = zapp_corecheck::verify_core(receipt, image, None, now, Some(expect.as_str()).filter(|e| !e.trim().is_empty()));
     let (mut rep, image, tip) = (core.report, core.image, core.tip);
-    let core_demo = rep.verdict == Verdict::Demo;
+    // the core's OWN DEMO (low work), not the caller-image cap, which statement_verdict applies last
+    let core_demo = rep.statement_demo();
     let core_failed = zapp_corecheck::zapp_failed(&rep, tip);
     let mut why: Vec<&str> = Vec::new();
     let mut age_checked = false;
@@ -120,7 +125,7 @@ fn run(input: &[u8]) -> Result<serde_json::Value, String> {
         }
     };
     // the verdict (engine/VERIFIER.md "Verdicts"): a statement not compared with the challenge is DEMO, as low work is
-    let (v, w) = zapp_statement::statement_verdict(core_failed || statement.is_err(), core_demo, challenged, &tip);
+    let (v, w) = zapp_statement::statement_verdict(core_failed || statement.is_err(), core_demo, challenged, rep.caller_image, &tip);
     rep.verdict = v;
     why.extend(w);
     let h = rep.state.as_ref().map_or(0, |c| c.height);

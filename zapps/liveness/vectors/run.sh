@@ -81,6 +81,14 @@ case_ "your node is 12 blocks on (BEHIND, under DEMO)"  2 --bitcoin-cli "$T/node
 case_ "your node's chain ends at 199"                 1 --bitcoin-cli "$T/node199" --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R"
 case_ "your node names another block"                 1 --bitcoin-cli "$T/badnode" --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R"
 case_ "an --expect your node contradicts"             1 --bitcoin-cli "$T/node" --expect "200:$(printf '%064d' 0)" --liveness "$D/b9_0_at200.hex" "$T9:0@200" "$R"
+# --own-image (29.11.2026): you built the core image you name; DEMO here either way (low work), a node off the chain FAIL;
+# without it the report says the image caps the verdict at DEMO, with it that it is your own build
+case_ "--own-image, your node 12 blocks on"            2 --own-image --bitcoin-cli "$T/node212" --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R"
+case_ "--own-image, your node's chain ends at 199"     1 --own-image --bitcoin-cli "$T/node199" --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R"
+if "$V" $IMG --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R" 2>&1 | grep -aq "one you named, not a published one: .*at most DEMO" \
+   && "$V" $IMG --own-image --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R" 2>&1 | grep -aq "an image you built yourself (--own-image)"; then
+  pass=$((pass+1)); echo "ok   the caller-named image line, and --own-image's"
+else fail=$((fail+1)); echo "FAIL the caller-named image lines"; fi
 if true; then
   # the producer: the same bytes again, and no proof for an outpoint that never existed
   B=$D/../../../../prover/testdata/libzync/mainnet; HIST=$C/../tests/data/engine200/history.bin

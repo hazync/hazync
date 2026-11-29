@@ -38,7 +38,9 @@ pub unsafe extern "C" fn zapp_liveness_verify(receipt: *const u8, receipt_len: u
                                               facts_json: *const c_char, expect: *const c_char,
                                               msg: *mut c_char, msg_len: usize) -> i32 {
     let fail = |m: &str| { write_msg(msg, msg_len, m); FAIL };
-    let net = match network & !0x30 { 0 => "mainnet", 1 => "signet", _ => return fail("unknown network") };
+    // bit 0x80 (ZAPP_LIVENESS_OWN_IMAGE): the caller built the core image it names; else that image caps the code at DEMO
+    let own = network & swiftsync_verify::OWN_IMAGE_BIT != 0;
+    let net = match network & !(0x30 | swiftsync_verify::OWN_IMAGE_BIT) { 0 => "mainnet", 1 => "signet", _ => return fail("unknown network") };
     let (image_hex, anchor_json, facts_json, expect) =
         match (text(image_hex, "image id"), text(anchor_json, "anchor"), text(facts_json, "facts JSON"), text(expect, "expect")) {
             (Ok(a), Ok(b), Ok(c), Ok(d)) => (a, b, c, d),
@@ -49,7 +51,7 @@ pub unsafe extern "C" fn zapp_liveness_verify(receipt: *const u8, receipt_len: u
         return fail("no engine core image is published yet: give the image id, its verifying key and the key's 32-byte pin");
     }
     let pin: [u8; 32] = slice(vk_pin, 32).try_into().unwrap();
-    let image = match zapp_liveness::image_for(net, image_hex.unwrap_or(""), network & 0x10 != 0, network & 0x20 != 0)
+    let image = match zapp_liveness::image_for_own(net, image_hex.unwrap_or(""), network & 0x10 != 0, network & 0x20 != 0, own)
         .and_then(|i| zapp_corecheck::with_key(i, slice(vk, vk_len), &pin)) {
         Ok(i) => i,
         Err(e) => return fail(&e),
@@ -73,6 +75,7 @@ pub unsafe extern "C" fn zapp_liveness_verify(receipt: *const u8, receipt_len: u
         Verdict::TipUnchecked => write_msg(msg, msg_len, &format!("TIP UNCHECKED: the liveness claims hold on the proven chain, but {} (pass expect \"h:hash@<your tip height>\")", swiftsync_verify::TIP_UNPLACED)),
         Verdict::NotOnYourChain => write_msg(msg, msg_len, &format!("the liveness claims hold on valid blocks whose tip is not in expect's chain: {}",
             o.report.checks.last().map(|c| c.1.as_str()).unwrap_or("NOT ON YOUR CHAIN"))),
+        Verdict::Demo if o.report.image_capped => write_msg(msg, msg_len, &format!("DEMO: the liveness claims hold on a valid chain, {}", swiftsync_verify::capped_reason())),
         Verdict::Demo => write_msg(msg, msg_len, "the liveness claims hold, but the chain is not shown to be the network's (below minimum work or the checkpoint, or from an anchor)"),
         Verdict::Fail => return fail(o.report.checks.iter().filter(|(ok, _)| !ok).map(|(_, w)| w.as_str())
             .chain(o.facts.iter().filter_map(|r| r.as_ref().err().map(|e| e.as_str()))).next().unwrap_or("failed")),

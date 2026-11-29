@@ -99,6 +99,11 @@ run 1 "" $V assumeutxo --image $ID --vk swiftsync-verify/vectors/mainnet_1_200_e
 run 1 "needs its pin" $V assumeutxo --image $ID --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --headers $A/headers_0_200.bin $R $A/utxo_200.dat
 run 1 "not the pinned key" $V assumeutxo --image $ID --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 0000000000000000000000000000000000000000000000000000000000000000 --headers $A/headers_0_200.bin $R $A/utxo_200.dat
 run 2 "is the proven UTXO set" $U $R $A/utxo_200.dat
+# an image id you name caps the verdict at DEMO unless --own-image (29.11.2026; DEMO here either way: low work): the line
+# says which, and a tip off your chain stays FAIL
+run 2 "is one you named, not a published one: .*at most DEMO" $U --expect 200:$TIP@200 $R $A/utxo_200.dat
+run 2 "an image you built yourself (--own-image): verdicts as for a published one" $U --own-image --expect 200:$TIP@200 $R $A/utxo_200.dat
+run 1 "NOT ON YOUR CHAIN" $U --own-image --bitcoin-cli $T/node199 $R $A/utxo_200.dat
 # the independent reference (scripts/libzync/assume_ref.py) must print the hash_serialized_3 and live hash the verifier printed
 echo "== assume_ref.py == the verifier's live_hash and hash_serialized_3"
 REF=$(python3 -I scripts/libzync/assume_ref.py $A/utxo_200.dat $A/headers_0_200.bin); echo "$REF"
