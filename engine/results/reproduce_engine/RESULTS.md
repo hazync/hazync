@@ -224,3 +224,21 @@ regtest-test (a test image, not built).
 All eight images rebuilt on hazync-coord from a fresh clone at 4cdb9905 (engine-ids.sh now takes its recipe from the
 commit; the handover assembly's patch lists rewritten; the ELF gate's list extended), 4 cores: the output equals
 reproduce/engine-ids.expected line for line (core a9a65f56..., handover-verifier c7686741...). No id moved.
+
+## The nine wasm modules after the exact tip verdicts (29.11.2026)
+
+engine/openvm a43232e8 (a bare h:hash is never CURRENT; facts ok only under CURRENT, with holds_at / behind): each
+module's ./build.sh in the published image, HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1, on the laptop
+(a clean detached worktree of a43232e8) and on hazync-coord (a fresh clone of a43232e8): **equal, byte for byte**.
+
+| module | sha256 | bytes |
+|---|---|---|
+| swiftsync-verify-wasm (core) | a9c037cc3335b9a380e089bc85c4bb79ffbc26f8a021c480c57d548c4b3d426e | 429,034 |
+| assume | b5bf0472d056c45f24673d403cce8da5e004e91d58b8bbd5f1b2ec5db75b28c3 | 355,837 |
+| deposit | 20c7444d8f2541ef864e3bbbf4bd52723018b8d80e95ac5582d75675f22f63da | 396,795 |
+| headers | 0b7b914b7cd6c26e9db55ef98ea6374a30c04ed8e49b8f77a434d29a9409b3df | 336,753 |
+| hints | e52e7e6755cbf51d9e54b73116d9e4b7f6a6e55cec3ddc8a035fc494092f4581 | 295,776 |
+| liveness | 4b87989dbd353ad2d5c089cbc5b31724af3b26b247cdb7a2b06b6e4bcfb79e20 | 387,949 |
+| statement | bc3f07613b63e7839b763d55775eee568528017e1e48f513387bd87836a9b6af | 1,689,207 |
+| utreexo | 86cac4fb4a62a3126df3cf75d82b673916e78b3f23169e9db6675952ca7289f2 | 308,955 |
+| zeroconf | 3f641737ddfc1cc4d8af2b43dc594ab086d9ceb141d2ce84d93476d6df7d779e | 340,142 |
