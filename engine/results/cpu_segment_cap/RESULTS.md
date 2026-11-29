@@ -24,6 +24,7 @@ costs 3% time for half the memory; 4 GiB 15% for a quarter; 2 GiB is the smalles
 ~10 GiB free cannot prove this step at any cap. One input, one run each: other guests (a core chunk) may have another
 fixed part; not measured.
 
-Proposal (NOT applied; the user's call): a CPU default from the machine's available memory, e.g. the largest of
+APPLIED 29.11.2026 (agreed; engine/host/src/engine.rs cpu_seg_cap_gib), one change: below the 2 GiB line it uses 2 GiB
+with a warning instead of refusing, because the cap is chosen before the input's size is known. The proposal was: a CPU default from the machine's available memory, e.g. the largest of
 8 / 4 / 2 GiB whose predicted peak (2.8 x cap + 1.7 GiB) fits in ~75% of MemAvailable, and a clear refusal below
 the 2 GiB line; HZ_SEG_MEM_GB still overrides.

@@ -266,12 +266,12 @@ pub fn gpu_share() -> usize {
 /// "nonzero root sum"). On a smaller GPU: memory / share - 7, at least 4 (GTX 1080 Ti, 11 GiB, Windows, 28.11.2026:
 /// OpenVM's default cap ran block 976,379's chunk provers out of memory; 4 GiB proved it with ~6.5-7.2 GiB in use, so a
 /// segment needs roughly its cap plus 3 GiB, and WDDM keeps part of the card; 16-32 GiB cards: not yet measured).
-/// CPU (no GPU): OpenVM's default.
+/// CPU (no GPU): [`cpu_seg_cap_gib`] from the machine's available memory.
 pub fn seg_cap_gib(share: usize) -> Option<usize> {
     if let Some(gb) = std::env::var("HZ_SEG_MEM_GB").ok().and_then(|v| v.parse::<usize>().ok()) {
         return Some(gb);
     }
-    let m = gpu_mem_gib()?;
+    let Some(m) = gpu_mem_gib() else { return cpu_seg_cap_gib(share) };
     // nvidia-smi gives an A6000 as 49,140 MiB (47.99 GiB): round, so 3 provers get the measured 12, not 11
     let per = (m / share as f64).round() as usize;
     if m >= BIG_CARD_GIB {
@@ -279,6 +279,86 @@ pub fn seg_cap_gib(share: usize) -> Option<usize> {
     } else {
         Some(per.saturating_sub(7).max(4))
     }
+}
+
+/// A CPU prove's peak memory at segment cap `cap` GiB, predicted from engine/results/cpu_segment_cap (the 50-block
+/// utreexo step on 4 cores, 29.11.2026: 8 GiB -> 24.0, 4 -> 12.8, 2 -> 7.6 GiB; about 2.8 x cap + 1.7 GiB from 8 down to
+/// 2; below 2 a floor of ~6 GiB stays while the time grows steeply: 1 GiB 6.3 GiB in 4.6x the time).
+pub fn cpu_peak_gib(cap: usize) -> f64 {
+    2.8 * cap as f64 + 1.7
+}
+
+/// The CPU segment cap (no GPU), GiB: the largest of 8 / 4 / 2 whose predicted peak fits in 75% of this prover's share
+/// of the AVAILABLE memory (MemAvailable on Linux, GlobalMemoryStatusEx on Windows), so OpenVM's default (one segment
+/// for a whole 50-block step: 45.1 GiB) no longer exhausts a desktop. Below that 2 GiB, with a warning: nothing smaller
+/// saves memory worth its time, and a small input may still fit (the cap is chosen before the input's size is known).
+/// Unknown memory (another OS): OpenVM's default, said on stderr.
+pub fn cpu_seg_cap_gib(share: usize) -> Option<usize> {
+    let Some(avail) = avail_mem_gib() else {
+        eprintln!("CPU segment cap: available memory unknown on this system: OpenVM's default (set HZ_SEG_MEM_GB to cap it)");
+        return None;
+    };
+    match cpu_cap_for(avail, share) {
+        (c, true) => {
+            eprintln!("CPU segment cap {c} GiB: {avail:.1} GiB available / {share} prover(s), predicted peak {:.1} GiB \
+                       (engine/results/cpu_segment_cap)", cpu_peak_gib(c));
+            Some(c)
+        }
+        (_, false) => {
+            eprintln!("WARNING: CPU segment cap 2 GiB, but only {avail:.1} GiB available / {share} prover(s): a large input \
+                       (a 50-block utreexo step peaked at 7.6 GiB at this cap) may run out of memory; free memory or \
+                       prove on a bigger machine (engine/results/cpu_segment_cap)");
+            Some(2)
+        }
+    }
+}
+
+/// The CPU cap for `avail` GiB available and `share` provers: (cap, whether its predicted peak fits the 75% budget).
+pub fn cpu_cap_for(avail: f64, share: usize) -> (usize, bool) {
+    let budget = 0.75 * avail / share.max(1) as f64;
+    [8, 4, 2].into_iter().find(|&c| cpu_peak_gib(c) <= budget).map_or((2, false), |c| (c, true))
+}
+
+#[cfg(test)]
+mod cpu_cap_tests {
+    use super::*;
+    #[test]
+    fn cpu_cap_boundaries() {
+        // 8 GiB needs 24.1 GiB of budget = 32.13 GiB available; 4: 12.9 / 0.75 = 17.2; 2: 7.3 / 0.75 = 9.73
+        assert_eq!(cpu_cap_for(62.0, 1), (8, true));
+        assert_eq!(cpu_cap_for(32.2, 1), (8, true));
+        assert_eq!(cpu_cap_for(32.0, 1), (4, true));
+        assert_eq!(cpu_cap_for(17.3, 1), (4, true));
+        assert_eq!(cpu_cap_for(17.1, 1), (2, true));
+        assert_eq!(cpu_cap_for(9.8, 1), (2, true));
+        assert_eq!(cpu_cap_for(9.6, 1), (2, false));
+        assert_eq!(cpu_cap_for(6.0, 1), (2, false));
+        // shared: two provers on 62 GiB each get 23.25 GiB of budget: 4
+        assert_eq!(cpu_cap_for(62.0, 2), (4, true));
+        assert_eq!(cpu_cap_for(62.0, 0), (8, true));
+    }
+}
+
+/// Available physical memory, GiB: what can be allocated without swapping (Linux MemAvailable; Windows ullAvailPhys).
+pub fn avail_mem_gib() -> Option<f64> {
+    #[cfg(target_os = "linux")]
+    {
+        let m = std::fs::read_to_string("/proc/meminfo").ok()?;
+        let kb: f64 = m.lines().find_map(|l| l.strip_prefix("MemAvailable:"))?.trim().trim_end_matches("kB").trim().parse().ok()?;
+        return Some(kb / (1024.0 * 1024.0));
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut st: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+        st.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+        if unsafe { GlobalMemoryStatusEx(&mut st) } == 0 {
+            return None;
+        }
+        return Some(st.ullAvailPhys as f64 / (1u64 << 30) as f64);
+    }
+    #[allow(unreachable_code)]
+    None
 }
 
 /// The engine's loaded state: SDK from cached keys, plus the guest once built.

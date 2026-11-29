@@ -50,4 +50,4 @@ libc = "0.2"
 
 # Windows (FEASIBILITY Q12): stdout redirection through the process's standard handles (capture.rs, serve.rs)
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_SystemInformation"] }
