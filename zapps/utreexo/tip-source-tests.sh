@@ -109,9 +109,9 @@ done
 # each refusal is checked for ITS reason (the corrupt forest's own error; the height rule), not just exit 4
 for c in corrupt above; do
   "$Z" utreexo-tip-prove "$B" "$W/f_$PREV.journal" "$LAST" "$(st "$LASTS")" "$W/q_$c" --stream "$W/q_$c.bin" --base-id "$UID_" --source forest --cache "$W/rc_$c.cache" \
-    --cache-required --cache-out "$W/q_$c.out" > "$W/q_$c.log" 2>&1
+    --cache-required --cache-out "$W/q_$c.out" > "$W/q_$c.log" 2>&1; rc=$?
   case $c in corrupt) why='UTREEXO_TIP_CACHE_REFUSED unusable \(forest source';; above) why="UTREEXO_TIP_CACHE_REFUSED at $LAST .*not at or below";; esac
-  t "--cache-required with the $c forest: exit 4, refused for that reason, nothing replayed" "4 1 0" "$? $(grep -c -E "$why" "$W/q_$c.log") $(grep -c UTREEXO_TIP_REPLAY "$W/q_$c.log")"
+  t "--cache-required with the $c forest: exit 4, refused for that reason, nothing replayed" "4 1 0" "$rc $(grep -c -E "$why" "$W/q_$c.log") $(grep -c UTREEXO_TIP_REPLAY "$W/q_$c.log")"
 done
 "$Z" utreexo-tip-prove "$B" "$W/f_$PREV.journal" "$LAST" "$(st "$LASTS")" "$W/q_ok" --stream "$W/q_ok.bin" --base-id "$UID_" --source forest --cache "$W/rc_copy.cache" \
   --cache-required --cache-out "$W/q_ok.out" > "$W/q_ok.log" 2>&1
