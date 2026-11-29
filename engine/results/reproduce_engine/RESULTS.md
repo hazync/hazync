@@ -246,3 +246,21 @@ module's ./build.sh in the published image, HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_W
 Then statement alone at 7e4f6a93 (review round 5 R5-2 #3: its max age from the tip `expect` states): 8fbda136d1bb06b9b7f8cc619a628a39ba48e4909ac31c07455f3cb79448441b,
 1,689,575 bytes, on the laptop and on hazync-coord (a fresh clone), equal. Its wasm/test-statement.mjs on that module:
 23/23 (three new age cases), test_statement.sh 46/46.
+
+## The nine wasm modules after the caller-named image cap (29.11.2026)
+
+engine/openvm 0d7f0291 (a caller-named image caps the verdict at DEMO unless --own-image / ownImage): each module's
+./build.sh in the published image, clean + published required, on the laptop (a clean detached worktree) and on
+hazync-coord (a fresh clone): **equal, byte for byte**.
+
+| module | sha256 | bytes |
+|---|---|---|
+| swiftsync-verify-wasm (core) | 7be3f697b07bb5d8a5da091aa96a9abc99625c31f9a563b92049ee106bdf9354 | 430,588 |
+| assume | 52c7c873a0fe63849a438ab7849c8efcdf325e38b66ba98444bafb624245ce32 | 357,419 |
+| deposit | 3e5000e0636351b9e40d72a59255e112b56d058192e1ea4092e03d8392cbbcf7 | 398,744 |
+| headers | 75685d6171babd6fd8bba3f1b3d2f16b3bf816daf560cd9929e6ce4284eda4cd | 337,765 |
+| hints | 557a94caedd7f105363ddb33d49dbfd356120732144a5d2cb62deac652af1f3e | 297,020 |
+| liveness | dbc7b0270dad30448fb6d3401a57154360ce516dfe2fdb5732d53574e9e378c4 | 389,339 |
+| statement | dfd6238832d5900c7b8ed8e9845158b19fb60da056626ffd99c9681108b64760 | 1,691,696 |
+| utreexo | f0e2c55e0675d3210e6072ee8e9b6be2d7b1459c4640f5739c53468f1c4eb7fb | 310,068 |
+| zeroconf | fe246916044a04b310a2f2c19f85d6dbb23d725034066729a39c288bc16921f0 | 341,572 |

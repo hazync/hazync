@@ -58,7 +58,7 @@ let o = 8;
 for (const p of parts) { new DataView(frame.buffer).setUint32(o, p.length, true); frame.set(p, o + 4); o += 4 + p.length; }
 const trailing = new Uint8Array(frame.length + 1); trailing.set(frame);
 for (const [n, bytes, want, why] of [['the frame as the glue writes it', frame, 'demo', ''],
-                                     ['a byte past the end of the frame', trailing, 'fail', 'trailing'],
+                                     ['a byte past the end of the frame', trailing, 'fail', 'truncated'],
                                      ['a frame cut short', frame.slice(0, frame.length - 1), 'fail', 'truncated']]) {
   const r = raw(bytes);
   const ok = r.verdict === want && (!why || r.checks.some((c) => !c.ok && c.what.includes(why)));

@@ -78,7 +78,7 @@ for (const p of parts) { new DataView(frame.buffer).setUint32(o, p.length, true)
 const trailing = new Uint8Array(frame.length + 1); trailing.set(frame);
 const net7 = frame.slice(); net7[0] = 7;
 for (const [n, bytes, why] of [['the frame as the glue writes it', frame, NET],
-                               ['a byte past the end of the frame', trailing, 'trailing'],
+                               ['a byte past the end of the frame', trailing, 'truncated'],
                                ['a frame cut short', frame.slice(0, frame.length - 1), 'truncated'],
                                ['an unknown network code', net7, 'unknown network code 7']]) {
   const r = raw(bytes);

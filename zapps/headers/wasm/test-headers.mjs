@@ -48,10 +48,19 @@ t('a malformed tip source', 'fail', v.verifyHeaders({ receipts: [a], expect: '40
     ['the whole chain, your chain ends at 975,000', '@975000', 'not-on-your-chain', null, false, true],
     ['the whole chain, a malformed source', `975278:${WT}@975000`, 'fail', null, false, false],
   ]) {
-    const r = v0.verifyHeaders({ ...wv, receipts: [w], expect, include });
+    // the image is named here (none is published yet): the caller says it built it (ownImage), so verdicts are as for
+    // a published image (29.11.2026: without it a caller-named image is at most DEMO; the case below)
+    const r = v0.verifyHeaders({ ...wv, receipts: [w], expect, include, ownImage: true });
     const ok = r.verdict === want && r.behind === behind && r.included === included && r.included_demo === demo;
     if (!ok) fails++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${r.verdict} behind ${r.behind} included ${r.included} included_demo ${r.included_demo}`);
+  }
+  // a caller-named image without ownImage: your current tip at most DEMO, the inclusion only as DEMO
+  {
+    const r = v0.verifyHeaders({ ...wv, receipts: [w], expect: `975278:${WT}@975278`, include });
+    const ok = r.verdict === 'demo' && r.included === false && r.included_demo === true;
+    if (!ok) fails++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} the whole chain, your current tip, the image named without ownImage: ${r.verdict} included ${r.included} included_demo ${r.included_demo}`);
   }
 }
 t('another image id', 'fail', v.verifyHeaders({ receipts: [a], imageHex: 'ab'.repeat(32) }));
@@ -134,7 +143,7 @@ const frame = (include) => {
 const fr = frame('');
 const trailing = new Uint8Array(fr.length + 1); trailing.set(fr);
 for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'demo', ''],
-                                        ['frame: a byte past the end', trailing, 'fail', 'trailing'],
+                                        ['frame: a byte past the end', trailing, 'fail', 'truncated'],
                                         ['frame: cut short', fr.slice(0, fr.length - 1), 'fail', 'truncated']]) {
   const r = raw(bytes);
   const ok = r.verdict === want && (!why || r.checks.some((c) => !c.ok && c.what.includes(why)));

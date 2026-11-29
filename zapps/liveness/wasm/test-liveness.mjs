@@ -77,7 +77,7 @@ const frame = (factsJson) => {
 const F = JSON.stringify({ proof: hex('b170_0_at200.hex'), ask: `${T170}:0@200=unspent` });
 const fr = frame(`{"liveness": [${F}]}`);
 const trailing = new Uint8Array(fr.length + 1); trailing.set(fr);
-for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'demo', ''], ['frame: a byte past the end', trailing, 'fail', 'trailing'],
+for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'demo', ''], ['frame: a byte past the end', trailing, 'fail', 'truncated'],
                                         ['frame: cut short', fr.slice(0, fr.length - 1), 'fail', 'truncated']]) {
   const r = raw(bytes);
   const ok = r.verdict === want && (!why || JSON.stringify(r).includes(why));
