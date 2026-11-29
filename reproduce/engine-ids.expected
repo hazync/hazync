@@ -6,7 +6,10 @@
 # engine/RELEASE_TOOLING.md). A guest change moves ids: the commit that makes it updates these lines from engine-ids.sh's
 # output (IMAGES = the names below), measured on two machines before it is recorded.
 # Recorded 29.11.2026 (CUTOVER C8.5, after review round 4's fixes): container builds of commit 2e859503 on the
-# laptop and on hazync-coord, the same lines; equal to engine/results/reproduce_engine's round 4 ids.
+# laptop and on hazync-coord, the same lines; equal to engine/results/reproduce_engine's round 4 ids. 2e859503 is the
+# c85-heavy branch before its rebase, not an ancestor of engine/openvm: its guest inputs (engine/platform, engine/guest,
+# engine/zapps, engine/handover, prover/methods, prover/zyncapps/methods, reproduce/ but this file) are identical to
+# those of 78f2c33e (`git diff --stat 2e859503 78f2c33e` on those paths: this file only; review round 5, 29.11.2026).
 core a9a65f560f92e81e00cb7e140f54fd0c33379c4bf34d7ac6fb38030f10a8a8ae exe fcb20326e1391522ff09430c7902710189fd1d52c98d541cd16f3d258adef62b vm 00e00077450a5a5657b99e459ec4ec4fa56ca81d6becbb26bec94a0b9f97c64c vmexe 69e27a03633a25e44ffab7060cfaa4c6e8cdb1b110ae1872ca0734455959b9d1
 core-signet 3f1055bc17318c7a7c95bd98763b9d18ca44f731f3076bb6d1153acd0ab6044f exe be5ebc007f25543e15cab750603c445235365938faec1217895b1952eec36266 vm 00e00077450a5a5657b99e459ec4ec4fa56ca81d6becbb26bec94a0b9f97c64c vmexe f2e814ef687680d0931a7c5eb0d57287d3cd0becff60656b1ba1ead1fe8c0d00
 zeroconf 7962637573d918de641b297a2f03e690c48267583da133d7fb379e28589e9d11 exe 496fab3418a25900b84a903e5f823123deec274e0c38274ca214786f6d5cae0a vm 00e00077450a5a5657b99e459ec4ec4fa56ca81d6becbb26bec94a0b9f97c64c vmexe 82c60d9a7ee2f82614881e2d6ac11afe103f4f09b022298e69356c8b4e746888
