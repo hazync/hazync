@@ -470,13 +470,35 @@ for b in $BINS $SIGNED_BINS; do
     grep -q " $b\$" "$M" || die "$b is NOT in the signed manifest"
 done
 ok "manifest covers all $(echo $BINS $SIGNED_BINS | wc -w) binaries"
-# ...and signs the bytes that were staged and checked here, not merely their names.
+# ...and signs the bytes that were staged and checked here, not merely their names. A --verify-only resume compares
+# too when the staged files are still in $DIST (review round 5: an asset replaced on the release before signing would
+# otherwise pass a resumed run); without them it says so loudly, and the comparison is the operator's to make.
 if [ "$VERIFY_ONLY" = 0 ]; then
     for b in $BINS; do
         [ "$(awk -v n="$b" '$2==n {print $1}' "$M")" = "$(sha256sum "$DIST/$b" | cut -c1-64)" ] \
             || die "the manifest's sha256 for $b is not the staged file's"
     done
     ok "manifest hashes equal the staged files'"
+else
+    staged=0; absent=""
+    for b in $BINS; do
+        if [ -f "$DIST/$b" ]; then
+            [ "$(awk -v n="$b" '$2==n {print $1}' "$M")" = "$(sha256sum "$DIST/$b" | cut -c1-64)" ] \
+                || die "the manifest's sha256 for $b is not the staged file's ($DIST/$b): the release's $b was replaced after staging"
+            staged=$((staged + 1))
+        else
+            absent="$absent $b"
+        fi
+    done
+    [ "$staged" = 0 ] || ok "manifest hashes equal the $staged staged file(s) in $DIST"
+    if [ -n "$absent" ]; then
+        echo >&2
+        echo "  !!   NOT COMPARED: no staged copy in $DIST of:$absent" >&2
+        echo "  !!   The signed manifest's hashes for these were NOT checked against what this release staged. The" >&2
+        echo "  !!   signature only says what the release carried when it was signed. Compare them by hand (DIST=<the" >&2
+        echo "  !!   staging dir>) before announcing the release." >&2
+        echo >&2
+    fi
 fi
 # The final release: EXACTLY scripts/release-assets.txt, every line, nothing more.
 FINAL=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | sort)

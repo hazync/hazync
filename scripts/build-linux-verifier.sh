@@ -13,7 +13,8 @@
 # cargo, Ubuntu 24.04; an ubuntu-latest runner for aarch64) and so needs GLIBC_2.39, while the hosts are built in
 # ubuntu:22.04 and need 2.34. On Ubuntu 22.04 the v0.26.1 and v0.27.0 verifier does not start at all. Here the
 # build runs in the SAME pinned ubuntu:22.04 image as prover/build-release.sh, with the toolchain the wasm build
-# pins (1.99.0), and the result is refused unless scripts/check-glibc-floor.sh passes it.
+# pins (1.99.0), and the result is refused unless scripts/check-glibc-floor.sh passes it. Its apt packages come from
+# reproduce/hzengine.Dockerfile's dated snapshot and rustup from its pinned rustup-init (review round 5).
 #
 # Needs docker only (no Rust on the machine). The toolchain and the crate cache live in docker volumes
 # (hazync-verifier-rustup, hazync-verifier-cargo), so a re-run downloads nothing. Env: IMAGE, HAZYNC_VERIFIER_TOOLCHAIN.
@@ -34,17 +35,43 @@ CRATE="${CRATE%/}"
 IMAGE="${IMAGE:-ubuntu:22.04@sha256:0e0a0fc6d18feda9db1590da249ac93e8d5abfea8f4c3c0c849ce512b5ef8982}"
 TOOLCHAIN="${HAZYNC_VERIFIER_TOOLCHAIN:-1.99.0}"
 command -v docker >/dev/null || { echo "$0: docker is required" >&2; exit 1; }
+# The C toolchain and rustup pinned as the release hzengine's image pins them (review round 5), read from
+# reproduce/hzengine.Dockerfile so there is one copy: apt from its dated snapshot (gcc, libc6-dev and the aarch64
+# cross gcc compile the cc-crate C code, libsecp among it, so the live archive's gcc-of-the-day moved the bytes), and
+# rustup-init by version and SHA-256 (was `curl https://sh.rustup.rs | sh`, unpinned, in a job holding a token).
+DF="$REPO/reproduce/hzengine.Dockerfile"
+pin() { sed -n "s/^ARG $1=\(.*\)$/\1/p" "$DF"; }
+APT_SNAPSHOT=$(pin APT_SNAPSHOT); RUSTUP_VERSION=$(pin RUSTUP_VERSION); RUSTUP_SHA256=$(pin RUSTUP_SHA256)
+[[ "$APT_SNAPSHOT" =~ ^[0-9]{8}T[0-9]{6}Z$ && "$RUSTUP_VERSION" =~ ^[0-9.]+$ && "$RUSTUP_SHA256" =~ ^[0-9a-f]{64}$ ]] \
+    || { echo "$0: could not read the apt snapshot / rustup pins from $DF" >&2; exit 1; }
 # Its own target directory: a target built on the host (another glibc) must never be linked in here.
 TGT="$CRATE/target/glibc234"
 docker run --rm -v "$REPO:/src" -w /src \
     -v hazync-verifier-rustup:/root/.rustup -v hazync-verifier-cargo:/root/.cargo-cache \
     -e "TOOLCHAIN=$TOOLCHAIN" -e "TRIPLE=$TRIPLE" -e "CROSS=$CROSS" -e "TGT=$TGT" -e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)" \
     -e "CRATE=$CRATE" -e "BINNAME=$BINNAME" \
+    -e "APT_SNAPSHOT=$APT_SNAPSHOT" -e "RUSTUP_VERSION=$RUSTUP_VERSION" -e "RUSTUP_SHA256=$RUSTUP_SHA256" \
     -e DEBIAN_FRONTEND=noninteractive "$IMAGE" bash -euc '
+    printf "Acquire::Retries \"5\";\n" > /etc/apt/apt.conf.d/80-retries
+    # ca-certificates from the image'"'"'s own archive, only to reach the snapshot over https (as hzengine.Dockerfile)
     apt-get update -qq >/dev/null
-    apt-get install -y -qq --no-install-recommends ca-certificates curl gcc libc6-dev $CROSS >/dev/null
+    apt-get install -y -qq --no-install-recommends ca-certificates >/dev/null
+    for s in jammy jammy-updates jammy-security; do echo "deb https://snapshot.ubuntu.com/ubuntu/$APT_SNAPSHOT/ $s main universe"; done > /etc/apt/sources.list
+    rm -f /etc/apt/sources.list.d/*
+    apt-get update -qq >/dev/null
+    apt-get install -y -qq --no-install-recommends curl gcc libc6-dev $CROSS >/dev/null
+    echo "apt snapshot $APT_SNAPSHOT: $(dpkg-query -W -f "\${Package} \${Version}, " gcc-11 libc6-dev $CROSS 2>/dev/null)"
     export CARGO_HOME=/root/.cargo-cache PATH=/root/.cargo-cache/bin:$PATH
-    command -v rustup >/dev/null || curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain none --no-modify-path
+    # rustup: the pinned rustup-init, which installs ITSELF as bin/rustup; one in the cache volume is used only when it
+    # is those bytes (an older volume holds the unpinned script'"'"'s), else installed again
+    if [ "$(sha256sum /root/.cargo-cache/bin/rustup 2>/dev/null | cut -c1-64)" != "$RUSTUP_SHA256" ]; then
+        curl --retry 5 --retry-all-errors -sSfo /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/x86_64-unknown-linux-gnu/rustup-init"
+        echo "$RUSTUP_SHA256  /tmp/rustup-init" | sha256sum -c - >/dev/null
+        chmod +x /tmp/rustup-init
+        /tmp/rustup-init -y -q --profile minimal --default-toolchain none --no-modify-path
+        rm /tmp/rustup-init
+    fi
+    echo "rustup $(rustup --version 2>/dev/null | head -1)"
     rustup toolchain install "$TOOLCHAIN" --profile minimal
     rustup target add --toolchain "$TOOLCHAIN" "$TRIPLE"
     export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc

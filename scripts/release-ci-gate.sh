@@ -18,7 +18,7 @@ REPO="${2:-hazync/hazync}"
 # matches nothing is refused as missing, never skipped. name[n] is a matrix job of n shards: GitHub names its runs
 # "name (0)" .. "name (n-1)", and every one of them is required (review round 5: a bare "libzync-rig" matched no run
 # once the rig became a matrix, and every release would have been refused).
-REQUIRED="reproducible-image-id soundness-suite libzync-hosts libzync-chain libzync-rig[2] libzync-vectors[8] libzync-signet libzync-blocks libzync-tests accumulator-tests dependency-audit"
+REQUIRED="reproducible-image-id soundness-suite libzync-hosts hzengine-reproducible libzync-chain libzync-rig[2] libzync-vectors[8] libzync-signet libzync-blocks libzync-tests accumulator-tests dependency-audit"
 
 if [ -n "${CI_GATE_JSON:-}" ]; then
     json=$(cat "$CI_GATE_JSON" 2>/dev/null) || json=""
