@@ -27,3 +27,11 @@ R4-4 I-4 noted for any new guest (no change).
 engine/reviews/round1/r1_3_run_chunks.py with the core image a9a65f56 (laptop container, guest.vmexe 69e27a03), hazync-coord,
 cores 12-15: 91,880, 185,956, 481,824, 976,379 (Taproot) and 364,292: 27 of 27 journals byte-identical to the previous
 image's and to RISC Zero's (r4_run_chunks.out).
+
+## Suites (laptop, at the merge with engine/openvm d819c8ff, 4da96288; no image input changed by that merge)
+
+All exit 0: engine/verify-core, swiftsync-verify (10 tests), swiftsync-verify-ffi (cargo, 5; test.c all cases), msm-test
+(2), batch-test (4, run on 2753ddeb), engine/guest/difftest --scale 20 (3,811 cases, 0 mismatches, the 3 controls
+caught), prover/methods/guest/test-txparse.sh (TXPARSE OK), zapps/{assume, common, corecheck, deposit, headers, hints,
+liveness, statement, utreexo, zeroconf}/test.sh (each ..._TESTS OK), and the new assembly_checks_test.sh,
+check_xver_provenance_test.sh, sighash_cache_guard_test.sh, elfgate and len tests.
