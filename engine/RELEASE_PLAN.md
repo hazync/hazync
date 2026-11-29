@@ -74,14 +74,14 @@ reader to reproduce the ids.
     is PENDING like the id check (no engine verifier embeds either yet).
   - The key tarball's agg.vk / baseline.json re-checked by `hzengine key` (same vk.bin).
   - `scripts/gpu_code_archs.py --require 61,70,75,80,86,89,90,120` at the end of hzengine-release.sh's CUDA build and
-    in engine-windows.yml (test on a real CUDA build first); engine-windows refuses a non-default `cuda_arch`.
+    in engine-windows.yml (test on a real CUDA build first); engine-windows refuses a non-default `cuda_arch`. (The Windows check ran on GitHub 29.11.2026: passed.)
     **Done 29.11.2026 (a7dd3613)**: hzengine-release.sh requires HZENGINE_BUILD's cuda_arch in every module (tested on
     a real release CUDA build: passes with its own list, refuses it for a missing sm_90); engine-windows checks its exe
     the same way and WARNS on a non-default list (a dispatch may build fewer: not a release artefact).
   - The Windows hzengine with a pinned lock and `--locked` (Rust 1.91.1 vs Linux 1.97.1); the zAPP and verifier CLIs
     built from the snapshot apt source and the hash-pinned rustup-init; their hashes recorded and rebuilt on a
     second machine. **Done (release-harden)** but the hashes and the second machine: the Windows lock is the Linux
-    pinned lock (measured on Linux with 1.91.1 and 1.97.1; the Windows run itself untested).
+    pinned lock (measured on Linux with 1.91.1 and 1.97.1). **Windows run 46267029347 (16cb9f2d, 29.11.2026): success**: the lock check passed (97f895f8), the CUDA and CPU exe built `--locked`, gpu_code_archs on the exe: all 11 modules hold sm_61..sm_120 incl. sm_90, no system-scope atomic in 90 images; the CPU exe runs (the new memory call compiled).
   - release-sign: per-job permissions (the build job `contents: read`, the upload in a small job of its own);
     release.sh `--verify-only` compares with the staged files or says it did not. **Done (release-harden)**.
   - engine/handover/assemble.sh asserts no name in unused-patches.txt is in the pinned lock. **Done (eaabd796)**.

@@ -7,7 +7,7 @@
 | OpenVM | v2.1.0 (2026-11-04), git tag | engine/host/Cargo.toml, engine/verify-core, engine/platform |
 | stark-backend | v2.1.0, git tag (checkout a6b4761 "release: v2.1.0 (#401)") | same |
 | proof system | SWIRL (stark-backend v2; WHIR as the PCS), BabyBear base field, BabyBear^4 challenges, Poseidon2 | stark-backend crates/stark-sdk/src/config/mod.rs |
-| audit | stark-backend v2.0.0 / OpenVM v2.0.0: zkSecurity report (openvm audits/v2/v2.0.0-zksecurity-report.pdf); v2.1.0's diff since: the open question of ROADMAP 1.7 (the user's, at gate 4) | - |
+| audit | stark-backend v2.0.0 / OpenVM v2.0.0: zkSecurity report (openvm audits/v2/v2.0.0-zksecurity-report.pdf), within its scope (below); v2.1.0's changes since v2.0.0: not audited by anyone we know of (ROADMAP 1.7) | - |
 
 ## The claim, and whether this build is inside it
 
@@ -39,3 +39,21 @@ What this is not: a review of the calculator or of SWIRL's analysis (that is Ope
 The number is what the backend's own soundness code computes for these keys. Each figure is per circuit and per proof: the
 soundness of the whole recursive composition (a chain proof over every segment, leaf, internal and deferral proof) is a
 union over those proofs and so a few bits lower; it is not computed here (review R1-6).
+
+## What is audited, and what is not (29.11.2026)
+
+Stated plainly, so nobody reads more into it:
+
+- **OpenVM v2.0.0's audit** (zkSecurity) covers what its file lists name. Review round 4 (engine/reviews/round4
+  /r4_2_memory_buses.md, F1) read those lists: phase 1 was the diff from v1.5.0 with continuations excluded, phase 2
+  continuations and deferral, phase 4 the rc.1 diff. The VM's program AIR (`crates/vm/src/system/program/*`),
+  `arch/execution.rs`, the memory Merkle AIR and the offline memory checker are NOT in them; their basis is the v1.x
+  Cantina audits, the v1.7.0 MemoryMerkleAir fix, and round 4's own re-derivation from the constraints for Hazync's
+  configuration (no exploitable bug found).
+- **v2.0.0 to v2.1.0** (the version Hazync runs) changed some of those paths (the ProgramAir cached-trace height,
+  #3158; the UNIMP trap; a std main's exit status; continuation circuits): not audited by anyone we know of. OpenVM is
+  being asked whether an audit of v2.1.0 is planned or published.
+- **Hazync's own code** (the guest edits, the compatibility layer, the C heap, node format 2, the readers, the release
+  path) has had five review rounds by independent AI agents (engine/reviews), every finding assessed and fixed or
+  noted. That is review, not an audit.
+
