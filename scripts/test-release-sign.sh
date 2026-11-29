@@ -5,7 +5,7 @@
 # release assets with a throwaway GPG key and a stub `gh`:
 #   - a correct set signs, and the manifest names the tag, the tag's commit and its image;
 #   - (the engine release, 28.11.2026) a key tarball that is not its record (image.json's id, vk.bin's pin), a core
-#     verifier without the core image, a Windows zip without exactly one hzengine.exe, an installer that is not one, and
+#     verifier without the core image or without the core key pin (review round 5), a Windows zip without exactly one hzengine.exe, an installer that is not one, and
 #     a tag with no reproduce/engine-release.tsv are refused. The records here are synthetic (the real ones come with
 #     the Stage 4 freeze);
 #   - key tarballs made by the real packer (scripts/pack-keys.sh, what package-release.sh and engine-ids.sh use) are
@@ -94,14 +94,16 @@ for n in names:
         with tarfile.open(os.path.join(d, n), "w:gz") as t:
             for fn, data in members:
                 ti = tarfile.TarInfo(fn); ti.size = len(data); t.addfile(ti, io.BytesIO(data))
-idh = records["core"][0]
+idh, pinh = records["core"]
 raw, hx = bytes.fromhex(idh), idh.encode()
 for n in names:
     if n.startswith("hazync-keys-"):
         continue
     body = os.urandom(64)
-    if n in ("hazync-verify-x86_64-linux-gnu", "hazync-verify-aarch64", "hazync-verify.wasm"): body += hx + os.urandom(16)
+    # a core verifier carries the core id (as hex text) and the core key pin (raw bytes; review round 5)
+    if n in ("hazync-verify-x86_64-linux-gnu", "hazync-verify-aarch64", "hazync-verify.wasm"): body += hx + os.urandom(16) + bytes.fromhex(pinh)
     if mode == "bad-verifier" and n == "hazync-verify.wasm": body = os.urandom(200)
+    if mode == "bad-verifier-pin" and n == "hazync-verify-aarch64": body = os.urandom(64) + hx + os.urandom(16)
     if n == "hazync-setup-x86_64-windows.exe": body = b"MZ" + os.urandom(64) + b"Inno Setup Setup Data (6.4.0)" + os.urandom(64)
     if mode == "not-installer" and n == "hazync-setup-x86_64-windows.exe": body = b"MZ" + os.urandom(200)
     p = os.path.join(d, n)
@@ -141,6 +143,8 @@ workspace badkeys bad-keys; write
 check "$([ $? != 0 ] && grep -q "hazync-keys-headers.tar.gz's vk.bin is not the headers record's pinned key" "$WS/write.log" && echo 1)" "a key tarball whose vk.bin is not its record's pinned key is refused"
 workspace badver bad-verifier; write
 check "$([ $? != 0 ] && grep -q "hazync-verify.wasm does not carry the core image" "$WS/write.log" && echo 1)" "a core verifier without the core image is refused"
+workspace badpin bad-verifier-pin; write
+check "$([ $? != 0 ] && grep -q "hazync-verify-aarch64 does not carry the core key pin" "$WS/write.log" && echo 1)" "a core verifier with the core image but not its key pin is refused"
 workspace badzip bad-zip; write
 check "$([ $? != 0 ] && grep -q "does not hold exactly one hzengine.exe" "$WS/write.log" && echo 1)" "a Windows zip without hzengine.exe is refused"
 workspace norec no-records; write

@@ -66,17 +66,21 @@ reader to reproduce the ids.
   preflight):
   - hzengine's CPU and CUDA hashes recorded in the tree, and a CI job that rebuilds and compares (CPU per PR, CUDA on
     dispatch); package-release checks HZENGINE_BUILD's lock, patch and Dockerfile hashes against the commit; the nvcc
-    wrapper refuses a compile it cannot seed (`--output-file`, `-o=`).
+    wrapper refuses a compile it cannot seed (`--output-file`, `-o=`). **Done (branch release-harden, 29.11.2026)**:
+    reproduce/hzengine.expected, CI job hzengine-reproducible (CPU, on libzync-hosts' build; CUDA in package-release
+    only, no CI CUDA job), package-release's recipe and record checks, the refusing wrapper (CUDA build passes with it).
   - The key pin (vk.bin SHA-256) in engine-ids.expected's line format, reproducible-image-id with EXPORT_KEYS=1, and
-    release-sign checks the pin in each verifier, as it does the id.
+    release-sign checks the pin in each verifier, as it does the id. **Done (release-harden)**; the verifier pin check
+    is PENDING like the id check (no engine verifier embeds either yet).
   - The key tarball's agg.vk / baseline.json re-checked by `hzengine key` (same vk.bin).
   - `scripts/gpu_code_archs.py --require 61,70,75,80,86,89,90,120` at the end of hzengine-release.sh's CUDA build and
     in engine-windows.yml (test on a real CUDA build first); engine-windows refuses a non-default `cuda_arch`.
   - The Windows hzengine with a pinned lock and `--locked` (Rust 1.91.1 vs Linux 1.97.1); the zAPP and verifier CLIs
     built from the snapshot apt source and the hash-pinned rustup-init; their hashes recorded and rebuilt on a
-    second machine.
+    second machine. **Done (release-harden)** but the hashes and the second machine: the Windows lock is the Linux
+    pinned lock (measured on Linux with 1.91.1 and 1.97.1; the Windows run itself untested).
   - release-sign: per-job permissions (the build job `contents: read`, the upload in a small job of its own);
-    release.sh `--verify-only` compares with the staged files or says it did not.
+    release.sh `--verify-only` compares with the staged files or says it did not. **Done (release-harden)**.
   - engine/handover/assemble.sh asserts no name in unused-patches.txt is in the pinned lock.
   - Optional: engine-ids.sh compares CHILD_DAG_COMMIT with a fresh keygen; the release script refuses the
     `r41-forge` feature.

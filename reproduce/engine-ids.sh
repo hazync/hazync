@@ -1,7 +1,7 @@
 #!/bin/bash
 # engine-ids.sh [--out DIR] [--rev REV]: the ENGINE (OpenVM) image ids of this checkout's COMMIT, built in reproduce/engine.Dockerfile
 # (engine/ROADMAP.md 4.1, engine/results/reproduce_engine). Prints, for each image, the exe commitment, the vm commitment
-# and the image id SHA-256(exe || vm), and writes them with each image.json, baseline.json and guest.vmexe hash to DIR
+# and the image id SHA-256(exe || vm), and writes them with each image.json, baseline.json, guest.vmexe hash and key pin to DIR
 # (default reproduce/out-engine). IMAGES (space-separated, default "core zeroconf"): core (the production core guest,
 # mainnet, default features), core-signet (the same with the signet feature), zeroconf, hints, utreexo, utreexo-tip,
 # headers, handover-verifier.
@@ -24,6 +24,9 @@
 # So it is assembled under /root/engine/zg/ here, as the reference was. To fix before the freeze (4.1/4.2): a remap
 # that does not depend on the layout, which moves every zAPP id once.
 # Needs docker and the network (crates, OpenVM, Core, libsecp).
+# Each line also carries the image's KEY PIN ("... vmexe <SHA-256 of guest.vmexe> pin <SHA-256 of vk.bin>"): vk.bin is
+# what `hzengine key` makes from the image's agg.vk + baseline.json (the bytes `pack --key` writes, what every reader
+# pins); a metering image's line says "pin -" (it has no reader key). Review round 5: the pin is reproduced with the id.
 # KEEP_VMEXE=1 also writes each guest.vmexe to DIR/<image>/.
 # EXPORT_KEYS=1 exports each image's key files for the release (engine/RELEASE_TOOLING.md): DIR/<image>/ then holds the
 # seven (sdk.pk agg.vk openvm.toml guest.vmexe baseline.json image.json, and vk.bin from `hzengine key`: the bytes
@@ -94,12 +97,18 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
         [ -z "${KEEP_VMEXE:-}" ] || cp $k/guest.vmexe /out/$n/guest.vmexe
         # KEEP_KEYS=1: the whole key directory (a test's HAZYNC_ENGINE_KEYS)
         [ -z "${KEEP_KEYS:-}" ] || cp -r $k /out/$n/keys
-        printf '%s %s exe %s vm %s vmexe %s\n' "$n" "$id" "$exe" "$vm" "$(cat /out/$n/guest.vmexe.sha256)" | tee -a /out/ENGINE_IDS
-        if [ -n "${EXPORT_KEYS:-}" ]; then
+        # the key pin (SHA-256 of vk.bin, the key file `hzengine key` writes and every reader pins), for every reader
+        # image; a metering image (BENCH_NOVERIFY) has none: `hzengine key` refuses it, and its line says "pin -"
+        pin=-
+        if [ ! -e $k/BENCH_NOVERIFY ]; then
             $E key --dir $k --out $k/vk.bin > /hz/$n.key.log 2>&1 || { cat /hz/$n.key.log; exit 1; }
             pin=$(sha256sum $k/vk.bin | cut -d' ' -f1)
             grep -q "^image $id\$" /hz/$n.key.log && grep -q "^key_pin $pin " /hz/$n.key.log \
                 || { echo "$n: hzengine key printed another image or pin:"; cat /hz/$n.key.log; exit 1; }
+        fi
+        printf '%s %s exe %s vm %s vmexe %s pin %s\n' "$n" "$id" "$exe" "$vm" "$(cat /out/$n/guest.vmexe.sha256)" "$pin" | tee -a /out/ENGINE_IDS
+        if [ -n "${EXPORT_KEYS:-}" ]; then
+            [ "$pin" != - ] || { echo "$n: a metering image has no reader key: never exported" >&2; exit 1; }
             cp $k/sdk.pk $k/agg.vk $k/openvm.toml $k/guest.vmexe $k/vk.bin /out/$n/
             $K/scripts/pack-keys.sh /out/$n /out/hazync-keys-$n.tar.gz
             echo "$n ${net:-mainnet} $id $pin" >> /out/ENGINE_KEYS

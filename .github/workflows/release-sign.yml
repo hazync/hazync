@@ -25,8 +25,12 @@ on:
         description: "Release tag to sign (e.g. v0.5.2)"
         required: true
 
+# Read-only by default (review round 5): only the three small jobs that write to the release hold `contents: write`
+# (attach-aarch64-verifier, attach-installer, sign), and none of them runs tree code or a build. The jobs that build
+# (build-aarch64-verifier: cargo, build.rs files, proc macros, a container; build-installer) hold `contents: read`, so
+# a compromised dependency there cannot replace a release asset before `sign` reads it.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-aarch64-verifier:
@@ -46,9 +50,16 @@ jobs:
     # still validates the tag it is given.
     if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
+    # builds and runs tree code: read only. It decides whether the release needs this build (output `attach`) and hands
+    # the binary to attach-aarch64-verifier as an artifact; that job, with write, only uploads it.
+    permissions:
+      contents: read
+    outputs:
+      attach: ${{ steps.decide.outputs.attach }}
     steps:
       # The tag is shape-checked HERE, before the checkout below uses it (review 11-12, release #7): this job builds and
-      # runs tree code under `contents: write`, and the dispatch input reached its checkout unvalidated. Through the
+      # runs tree code (under `contents: write` until review round 5), and the dispatch input reached its checkout
+      # unvalidated. Through the
       # environment, never spliced into shell text (see the sign job's step).
       - name: Resolve and validate tag
         id: tag
@@ -136,7 +147,8 @@ jobs:
         env:
           CLI_WRAP: qemu-aarch64 -L /usr/aarch64-linux-gnu
         run: ./scripts/check-release-verifiers.sh --cli ./hazync-verify-aarch64
-      - name: Attach to the release
+      - name: Keep the release's own, or attach this build (decided here, uploaded by attach-aarch64-verifier)
+        id: decide
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}
@@ -155,9 +167,46 @@ jobs:
             ./scripts/check-release-verifiers.sh --cli ./kept/hazync-verify-aarch64 \
               || { echo "::error::the release's own hazync-verify-aarch64 fails the verifier test: refusing to keep it"; exit 1; }
             echo "the release already carries hazync-verify-aarch64: kept, and it passed the same test"
+            echo "attach=false" >> "$GITHUB_OUTPUT"
           else
-            gh release upload "$TAG" -R "$REPO" hazync-verify-aarch64
+            echo "attach=true" >> "$GITHUB_OUTPUT"
           fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.decide.outputs.attach == 'true'
+        with:
+          name: hazync-verify-aarch64
+          path: hazync-verify-aarch64
+          if-no-files-found: error
+          retention-days: 3
+
+  attach-aarch64-verifier:
+    # The only job that writes the aarch64 verifier to the release: no checkout, no tree code, no build; it uploads the
+    # binary build-aarch64-verifier built and tested, and only when that job found none on the release. No --clobber:
+    # an asset of that name appearing in between makes the upload fail (closed), never replaces anything.
+    needs: build-aarch64-verifier
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.build-aarch64-verifier.outputs.attach == 'true'
+        with:
+          name: hazync-verify-aarch64
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RAW_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          REPO: ${{ github.repository }}
+          ATTACH: ${{ needs.build-aarch64-verifier.outputs.attach }}
+        run: |
+          [[ "$RAW_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || { echo "::error::not a release tag: '$RAW_TAG'"; exit 1; }
+          case $ATTACH in
+            false) echo "the release already carries hazync-verify-aarch64 (tested by build-aarch64-verifier): kept" ;;
+            true)  [ -s hazync-verify-aarch64 ] || { echo "::error::no hazync-verify-aarch64 artifact"; exit 1; }
+                   gh release upload "$RAW_TAG" -R "$REPO" hazync-verify-aarch64
+                   echo "attached hazync-verify-aarch64 ($(sha256sum hazync-verify-aarch64 | cut -c1-64))" ;;
+            *)     echo "::error::build-aarch64-verifier decided nothing ('$ATTACH')"; exit 1 ;;
+          esac
 
   build-installer:
     # The Windows installer (hazync-setup-x86_64-windows.exe), built from THE TAG's app around the release's own prover
@@ -166,6 +215,8 @@ jobs:
     # release's Windows host, so it can only be built after publishing, and sign must wait for it (the race above).
     # The tag is validated inside (env, then a vMAJOR.MINOR.PATCH match) before anything uses it.
     if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
+    permissions:
+      contents: read
     uses: ./.github/workflows/windows-installer.yml
     with:
       tag: ${{ github.event.release.tag_name || inputs.tag }}
@@ -174,6 +225,9 @@ jobs:
   attach-installer:
     needs: build-installer
     runs-on: ubuntu-latest
+    # writes the installer to the release: no checkout, no tree code
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -217,8 +271,11 @@ jobs:
     #
     # The step that writes the manifest now also asserts the count, so a future reordering fails loudly
     # rather than shipping an unsigned artifact again.
-    needs: [build-aarch64-verifier, attach-installer]
+    needs: [attach-aarch64-verifier, attach-installer]
     runs-on: ubuntu-latest
+    # uploads the manifest and its signature; runs no tree code (a sparse checkout of data files)
+    permissions:
+      contents: write
     steps:
       - name: Resolve and validate tag
         id: tag
@@ -358,7 +415,8 @@ jobs:
           # THE ENGINE RELEASE (28.11.2026, engine/RELEASE_TOOLING.md): the images are the TAG's reproduce/engine-release.tsv
           # records ("<name> <network> <image id> <key pin>", written at the Stage 4 freeze). Each record's key tarball
           # must BE that record: the image id from its image.json (SHA-256(exe || vm)) and its vk.bin's SHA-256 = the pin.
-          # The core verifiers must carry the core image id (64-hex text or the raw 32 bytes) at least once. hzengine
+          # The core verifiers must carry the core image id and the core key pin (each as 64-hex text or the raw 32 bytes)
+          # at least once. hzengine
           # carries no image (the keys do), so the provers are checked by name and, for Windows, that the zip holds
           # exactly one hzengine.exe. What each zAPP verifier embeds is fixed at the freeze: checked then (PENDING).
           REC=../tagtree/reproduce/engine-release.tsv
@@ -412,10 +470,17 @@ jobs:
               print(f"{tn}: image {got[:8]} (record {img[:8]}), key pin {vpin[:8]} (record {pin[:8]})")
               bad += [] if got == img else [f"{tn} is image {got[:8]}, the {name} record is {img[:8]}"]
               bad += [] if vpin == pin else [f"{tn}'s vk.bin is not the {name} record's pinned key"]
+          # ...and the core KEY PIN (review round 5): the id names the image, but the pin is what authenticates the key a
+          # verifier checks proofs with. PENDING like the id check (engine/RELEASE_TOOLING.md): until the engine
+          # verifiers embed the core record's id and pin, this refuses, as it should.
+          pinh = recs["core"][1]
+          praw, phx = bytes.fromhex(pinh), pinh.encode()
           for name in ("hazync-verify-x86_64-linux-gnu", "hazync-verify-aarch64", "hazync-verify.wasm"):
               b = open(name, "rb").read()
               n = b.count(hx) + b.count(raw)
               print(f"{name}: core image {idh[:8]} {n}x"); bad += [] if n >= 1 else [f"{name} does not carry the core image"]
+              n = b.count(phx) + b.count(praw)
+              print(f"{name}: core key pin {pinh[:8]} {n}x"); bad += [] if n >= 1 else [f"{name} does not carry the core key pin"]
           with zipfile.ZipFile("hazync-engine-x86_64-windows-cuda.zip") as z:
               n = sum(1 for x in z.namelist() if x.replace("\\", "/").split("/")[-1].lower() == "hzengine.exe")
           print(f"hazync-engine-x86_64-windows-cuda.zip: {n} hzengine.exe"); bad += [] if n == 1 else ["the Windows zip does not hold exactly one hzengine.exe"]

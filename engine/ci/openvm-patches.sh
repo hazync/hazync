@@ -2,7 +2,9 @@
 # openvm-patches.sh <dir>: build the engine host against OpenVM (openvm + stark-backend) with engine/ci/*.patch applied.
 # For each repo: copy the fetched checkout (the rev engine/host/Cargo.lock pins) under <dir>, apply its patches, and
 # write [patch] entries in engine/host/.cargo/config.toml for its workspace crates (openvm-cuda-common declares `links`,
-# so a mix of patched and git copies would not resolve). Used by .github/workflows/engine-windows.yml.
+# so a mix of patched and git copies would not resolve), only for the crates the host's lock uses, and check that the
+# resulting lock is the pinned reproduce/engine-locks/hzengine-release.Cargo.lock (the Linux release build's), so the
+# build can run --locked. Used by .github/workflows/engine-windows.yml.
 #   stark-backend-*.patch: vpmm_shim.cu's C++20 designated initializers as member assignments.
 #   stark-backend-pascal.patch (28.11.2026, Xesktop GTX 1080 Ti): the fused bitrev + tree kernel (gkr.cu) needs 64 KB of
 #     shared memory per block, which Pascal lacks (cudaErrorInvalidValue in LogupZerocheck): use it only when the device
@@ -23,6 +25,8 @@ H=$(cd "$(dirname "$0")/../host" && pwd); CI=$(cd "$(dirname "$0")" && pwd)
 (cd "$H" && cargo fetch)
 CH=${CARGO_HOME:-$HOME/.cargo}
 mkdir -p "$DST" "$H/.cargo"; : > "$H/.cargo/config.toml"
+# the host's lock as committed (the used-crate sets come from it, whatever cargo does to Cargo.lock below)
+cp "$H/Cargo.lock" "$H/Cargo.lock.orig"
 # repo <checkout-name> <git url> <lock pattern> <patch prefix> <crate dirs...>
 repo() {
   local name=$1 url=$2 pat=$3 prefix=$4; shift 4
@@ -40,15 +44,38 @@ repo() {
   fi
   for p in "$CI"/"$prefix"-*.patch; do (cd "$out" && patch -p1 --forward < "$p"); echo "$name: applied $(basename "$p")"; done
   d=$out; command -v cygpath >/dev/null && d=$(cygpath -m "$out")
+  # [patch] entries only for the crates the host's lock takes from this repo, as reproduce/hzengine-release.sh does
+  # (review round 5): cargo writes UNUSED patches to the lock in an order that changes from run to run, so with them
+  # the lock could not be pinned
+  used=$(awk -v u="git+$url" '/^name = /{n=$3} /^source = /{if (index($3, "\"" u "?") == 1) print n}' "$H/Cargo.lock.orig" | tr -d '"' | LC_ALL=C sort -u)
+  [ -n "$used" ] || { echo "the host's lock takes no crate from $url" >&2; exit 1; }
   echo "[patch.\"$url\"]" >> "$H/.cargo/config.toml"
   find "$@" -name Cargo.toml -not -path "*/target/*" -not -path "*/tests/*" -not -path "*/programs/*" \
-       -not -path "*/examples/*" -not -path "*/benches/*" -not -path "*/benchmarks/*" 2>/dev/null | sort | while read -r f; do
+       -not -path "*/examples/*" -not -path "*/benches/*" -not -path "*/benchmarks/*" 2>/dev/null | LC_ALL=C sort | while read -r f; do
     n=$(sed -n '/^\[package\]/,/^\[/{s/^name = "\(.*\)"/\1/p}' "$f" | head -1)
-    [ -n "$n" ] && echo "$n = { path = \"$d/${f#"$out"/}\" }" | sed 's#/Cargo.toml"#"#' >> "$H/.cargo/config.toml"
+    if [ -n "$n" ] && grep -qx -- "$n" <<< "$used"; then
+      echo "$n = { path = \"$d/${f#"$out"/}\" }" | sed 's#/Cargo.toml"#"#' >> "$H/.cargo/config.toml"
+    fi
   done
+  # every crate the lock takes from the repo must have been found in the tree
+  for n in $used; do grep -q "^$n = " "$H/.cargo/config.toml" || { echo "$n: in the host's lock, not in the $name tree" >&2; exit 1; }; done
 }
 repo stark-backend "https://github.com/openvm-org/stark-backend.git" 'stark-backend.git?tag=v2.1.0' stark-backend \
   "$DST/stark-backend/crates"
 repo openvm "https://github.com/openvm-org/openvm.git" 'openvm.git?tag=v2.1.0' openvm \
   "$DST/openvm/crates" "$DST/openvm/extensions" "$DST/openvm/guest-libs"
 echo "patch entries: $(grep -c ' = { path' "$H/.cargo/config.toml")"
+rm -f "$H/Cargo.lock.orig"
+# THE LOCK (review round 5): the host's lock with these crates as path patches must be the pinned one the Linux release
+# build uses (reproduce/engine-locks/hzengine-release.Cargo.lock; a lock records no path, so the Windows paths do not
+# reach it). Refused when it differs; the build then runs cargo --locked. Line endings aside (a Windows checkout may
+# write the pinned file with CRLF; cargo writes LF).
+PIN="$CI/../../reproduce/engine-locks/hzengine-release.Cargo.lock"
+[ -f "$PIN" ] || { echo "no $PIN" >&2; exit 1; }
+(cd "$H" && cargo metadata --format-version 1 > /dev/null) || { echo "cargo metadata failed (the patched lock)" >&2; exit 1; }
+if ! cmp -s <(tr -d '\r' < "$PIN") <(tr -d '\r' < "$H/Cargo.lock"); then
+  diff <(tr -d '\r' < "$PIN") <(tr -d '\r' < "$H/Cargo.lock") | head -20 >&2
+  echo "engine/host/Cargo.lock with the patched crates is not reproduce/engine-locks/hzengine-release.Cargo.lock (re-pin with reproduce/hzengine-release.sh --pin-lock)" >&2
+  exit 1
+fi
+echo "lock: the pinned reproduce/engine-locks/hzengine-release.Cargo.lock ($(tr -d '\r' < "$PIN" | sha256sum | cut -c1-16))"

@@ -282,7 +282,7 @@ jobs:
           # ⭐ POSITIVE check: it must RUN and print a version, not merely exist on disk.
           "$PROTOC_EXE" --version
 
-      - name: OpenVM stark-backend with the engine's MSVC patches (engine/ci/openvm-patches.sh)
+      - name: OpenVM stark-backend with the engine's MSVC patches, and the pinned lock (engine/ci/openvm-patches.sh)
         shell: bash
         run: bash engine/ci/openvm-patches.sh "$RUNNER_TEMP/openvm-src"
 
@@ -304,9 +304,13 @@ jobs:
           TMP=$(cygpath -w "$RUNNER_TEMP/nvtmp"); TEMP=$TMP; export TMP TEMP
           echo "CUDA_ARCH=$CUDA_ARCH CUDA_LIB_DIR=$CUDA_LIB_DIR NVCC_CCBIN=${NVCC_CCBIN:-} supported=${CUDA_HOST_SUPPORTED:-} NVCC_APPEND_FLAGS=$NVCC_APPEND_FLAGS"
           cd engine/host || exit 1
-          # not --locked: the stark-backend [patch] moves those crates' lock entries to the patched path.
+          # --locked (review round 5): openvm-patches.sh patched only the crates the lock uses and checked that the
+          # resulting lock IS reproduce/engine-locks/hzengine-release.Cargo.lock, the Linux release build's pinned lock
+          # (resolved by Rust 1.97.1 there, 1.91.1 here: the same lock, measured on Linux with both). The toolchain
+          # still differs from the Linux release's 1.97.1, so this binary is pinned in its crates, not its compiler's
+          # version beyond 1.91.1 itself.
           # The whole log is kept: the error of a failed cargo build sits ABOVE the trailing warnings.
-          cargo +1.91.1 build --release --features cuda > ../../build.log 2>&1
+          cargo +1.91.1 build --release --locked --features cuda > ../../build.log 2>&1
           rc=$?
           echo "cargo rc=$rc"
           grep -n "error" ../../build.log | grep -v "thiserror" | head -60
@@ -335,7 +339,7 @@ jobs:
         run: |
           set +e
           cd engine/host || exit 1
-          CARGO_TARGET_DIR=target-cpu cargo +1.91.1 build --release > ../../build-cpu.log 2>&1
+          CARGO_TARGET_DIR=target-cpu cargo +1.91.1 build --release --locked > ../../build-cpu.log 2>&1
           rc=$?
           echo "cargo rc=$rc"
           grep -n "error" ../../build-cpu.log | grep -v "thiserror" | head -60

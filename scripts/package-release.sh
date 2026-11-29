@@ -27,7 +27,9 @@
 #                                         owner 0, mode 0644, mtime 0, gzip -n)
 #   hazync-engine-x86_64-linux-gnu[-cuda] hzengine CPU and CUDA 12.9, built by reproduce/hzengine-release.sh (the
 #                                         pinned container) into $OUT/.hzengine, or taken from HZENGINE_DIR=<a previous
-#                                         such --out dir>; either way it must name THIS commit and match its SHA256SUMS
+#                                         such --out dir>; either way it must name THIS commit and match its SHA256SUMS,
+#                                         its HZENGINE_BUILD's image / arch / patch / lock lines the commit's files, and
+#                                         its bytes reproduce/hzengine.expected
 # Anything this machine cannot make is SKIPPED with a line on stderr naming what is missing; scripts/release.sh's
 # exact-set check then refuses the release, so a skip can never ship a short set.
 set -euo pipefail
@@ -183,6 +185,10 @@ else
         want_vmexe=$(awk '{for (i = 3; i < NF; i++) if ($i == "vmexe") print $(i + 1)}' <<< "$exp")
         [ -n "$want_vmexe" ] && [ "$(sha256sum "$d/guest.vmexe" | cut -c1-64)" = "$want_vmexe" ] \
             || { echo "::error::$d/guest.vmexe is not the program reproduce/engine-ids.expected records for $name" >&2; exit 1; }
+        # and the record's key pin the one CI reproduces with the id (engine-ids.expected's "pin" field; review round 5)
+        want_pin=$(awk '{for (i = 3; i < NF; i++) if ($i == "pin") print $(i + 1)}' <<< "$exp")
+        [ -n "$want_pin" ] && [ "$want_pin" = "$pin" ] \
+            || { echo "::error::the $name record's key pin ${pin:0:8} is not reproduce/engine-ids.expected's (${want_pin:0:8})" >&2; exit 1; }
         # reproducible: the same files give the same bytes on any machine (scripts/pack-keys.sh)
         ./scripts/pack-keys.sh "$d" "$OUT/hazync-keys-$name.tar.gz" || { echo "::error::could not pack $d" >&2; exit 1; }
     done < "$REC"
@@ -203,6 +209,25 @@ else
     [ "$(sed -n 's/^commit //p' "$HZD/HZENGINE_BUILD" 2>/dev/null)" = "$head" ] \
         || { echo "::error::$HZD/HZENGINE_BUILD does not name this commit (${head:0:12}): not this release's hzengine build" >&2; exit 1; }
     (cd "$HZD" && sha256sum -c --quiet SHA256SUMS) || { echo "::error::$HZD does not match its SHA256SUMS" >&2; exit 1; }
+    # ...and built by THIS commit's recipe (review round 5): HZENGINE_BUILD and SHA256SUMS sit in the same directory as
+    # the binaries, so a binary from any recipe would pass the two checks above with sidecars written to match. Its
+    # image, patch, lock and arch lines must be what the commit's files give (git show HEAD:..., not the working tree).
+    hzb_want=$(mktemp); hzb_got=$(mktemp)
+    {   echo "image reproduce/hzengine.Dockerfile + hzengine-nvcc.sh $( { git show HEAD:reproduce/hzengine.Dockerfile; git show HEAD:reproduce/hzengine-nvcc.sh; } | sha256sum | cut -c1-64)"
+        echo "cuda_arch $(git show HEAD:reproduce/hzengine-release.sh | sed -n 's/^CUDA_ARCH_PIN=//p') nvcc_threads $(git show HEAD:reproduce/hzengine-release.sh | sed -n 's/^NVCC_THREADS_PIN=//p')"
+        git ls-tree --name-only HEAD engine/ci/ | grep '\.patch$' | LC_ALL=C sort | while read -r f; do
+            echo "patch $(basename "$f") $(git show "HEAD:$f" | sha256sum | cut -c1-64)"; done
+        echo "lock $(git show HEAD:reproduce/engine-locks/hzengine-release.Cargo.lock | sha256sum | cut -c1-64)"; } > "$hzb_want"
+    grep -E '^(image|cuda_arch|patch|lock) ' "$HZD/HZENGINE_BUILD" > "$hzb_got" || true
+    diff "$hzb_want" "$hzb_got" >&2 || { rm -f "$hzb_want" "$hzb_got"; echo "::error::$HZD/HZENGINE_BUILD's image / arch / patch / lock lines are not this commit's (above: < the commit, > the build)" >&2; exit 1; }
+    rm -f "$hzb_want" "$hzb_got"
+    # ...and the bytes this tree records (reproduce/hzengine.expected): the same binaries on any machine
+    for asset in hazync-engine-x86_64-linux-gnu hazync-engine-x86_64-linux-gnu-cuda; do
+        want=$(awk -v a="$asset" '$1 == a {print $2}' reproduce/hzengine.expected 2>/dev/null)
+        [[ "$want" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::reproduce/hzengine.expected has no hash for $asset" >&2; exit 1; }
+        [ "$(sha256sum "$HZD/$asset" 2>/dev/null | cut -c1-64)" = "$want" ] \
+            || { echo "::error::$HZD/$asset is not reproduce/hzengine.expected's ${want:0:16} (not reproducible, or the record is stale)" >&2; exit 1; }
+    done
     for asset in hazync-engine-x86_64-linux-gnu hazync-engine-x86_64-linux-gnu-cuda; do
         src="$HZD/$asset"
         [ -x "$src" ] || { echo "::error::$src is not an executable" >&2; exit 1; }

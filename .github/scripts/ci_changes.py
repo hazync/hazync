@@ -70,7 +70,7 @@ SOUNDNESS_PREFIXES = (
 COORD_RUNTIME = ("coordinator/server.py", "coordinator/hazync", "coordinator/mod_block.txt")
 
 # The jobs `changes` gates, and the ones gated through them: their blocks in adversarial.yml seed references().
-HEAVY_JOBS = ("reproducible-image-id", "libzync-hosts", "libzync-chain", "libzync-blocks", "libzync-vectors",
+HEAVY_JOBS = ("reproducible-image-id", "libzync-hosts", "hzengine-reproducible", "libzync-chain", "libzync-blocks", "libzync-vectors",
               "libzync-rig", "libzync-signet", "soundness-suite")
 WORKFLOW = ".github/workflows/adversarial.yml"
 
@@ -428,6 +428,7 @@ MUST_REFERENCE = [
     "coordinator/deploy/libzync/libzync-prep-run.sh",
     "scripts/libzync/coinlog_ref.py", "prover/chainparams_check.sh", "reproduce/engine-ids.expected",
     "engine/scripts/negatives_engine.py", "engine/scripts/rig_reclassify.py", "reproduce/hzengine-release.sh",
+    "reproduce/hzengine.expected",
 ]
 
 

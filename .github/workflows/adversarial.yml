@@ -1105,6 +1105,10 @@ jobs:
         run: ./scripts/test-release-ci-gate.sh
       - name: CI gate POSITIVE CONTROL (reduced to one green job — must FAIL)
         run: ./scripts/test-release-ci-gate.sh --control
+      - name: The release hzengine's nvcc seeds every compile and refuses what it cannot seed (review round 5)
+        run: ./scripts/test-hzengine-nvcc.sh
+      - name: nvcc wrapper POSITIVE CONTROL (refusals cut out — must FAIL)
+        run: ./scripts/test-hzengine-nvcc.sh --control
       - name: release.sh will not publish a CUDA host that has not proved real blocks on real GPUs (v0.26.1, v0.27.0)
         # Both published a Linux CUDA host that segfaulted on its first GPU step; every check on the GPU-less release
         # box read bytes. Step 4b requires the real-GPU gate's markers for exactly the staged files.
@@ -1669,7 +1673,9 @@ jobs:
   reproducible-image-id:
     # The ENGINE (OpenVM) images, rebuilt from scratch in the pinned container (reproduce/engine.Dockerfile,
     # reproduce/engine-ids.sh; engine/results/reproduce_engine), must be exactly the ids this tree records in
-    # reproduce/engine-ids.expected (one line per image: id, exe, vm and guest.vmexe hash, as engine-ids.sh prints them).
+    # reproduce/engine-ids.expected (one line per image: id, exe, vm, guest.vmexe hash and key pin, as engine-ids.sh prints
+    # them). EXPORT_KEYS=1 (review round 5): the release's key export runs too, and each image's exported vk.bin (the
+    # record it writes, ENGINE_KEYS) must be the pin its line carries.
     # A guest change moves an id: the same commit updates the record (from engine-ids.sh's output). The record names
     # the images to build; nothing here hard-codes an id. (CUTOVER C8.5, 28.11.2026: was the RISC Zero libzync
     # container and reproduce/LIBZYNC_IDS.)
@@ -1688,8 +1694,9 @@ jobs:
           IMAGES=$(awk '!/^#/ && NF {print $1}' reproduce/engine-ids.expected | tr '\n' ' ')
           [ -n "$IMAGES" ] || { echo "::error::reproduce/engine-ids.expected names no image"; exit 1; }
           echo "images: $IMAGES"
-          IMAGES="$IMAGES" reproduce/engine-ids.sh --out "$RUNNER_TEMP/ids"
+          IMAGES="$IMAGES" EXPORT_KEYS=1 reproduce/engine-ids.sh --out "$RUNNER_TEMP/ids"
           cp "$RUNNER_TEMP/ids/ENGINE_IDS" "$RUNNER_TEMP/ENGINE_IDS"
+          cp "$RUNNER_TEMP/ids/ENGINE_KEYS" "$RUNNER_TEMP/ENGINE_KEYS"
       - name: Assert the built ids == the recorded ids (reproduce/engine-ids.expected)
         run: |
           grep -v '^commit ' "$RUNNER_TEMP/ENGINE_IDS" | sort > built.txt
@@ -1699,6 +1706,29 @@ jobs:
             echo "::error::engine image ids differ from reproduce/engine-ids.expected: reproducibility broken, or a guest change without its record"
             exit 1
           fi
+          # every recorded line carries a key pin, and the key export (ENGINE_KEYS: "<name> <network> <id> <pin>") wrote
+          # exactly those pins: the vk.bin `hzengine key` made is the one the line records
+          python3 - recorded.txt "$RUNNER_TEMP/ENGINE_KEYS" <<'PY'
+          import re, sys
+          rec, keys, bad = {}, {}, []
+          for l in open(sys.argv[1]):
+              p = l.split()
+              if len(p) != 10 or p[2::2] != ["exe", "vm", "vmexe", "pin"] or not all(re.fullmatch(r"[0-9a-f]{64}", x) for x in p[1::2]):
+                  bad.append(f"a malformed line in reproduce/engine-ids.expected: {l.strip()!r}"); continue
+              rec[p[0]] = (p[1], p[9])
+          for l in open(sys.argv[2]):
+              p = l.split()
+              if len(p) != 4:
+                  bad.append(f"a malformed ENGINE_KEYS record: {l.strip()!r}"); continue
+              keys[p[0]] = (p[2], p[3])
+          if set(rec) != set(keys):
+              bad.append(f"the key export covers {sorted(keys)}, the record {sorted(rec)}")
+          bad += [f"{n}: exported image {keys[n][0][:8]} pin {keys[n][1][:8]}, recorded {rec[n][0][:8]} pin {rec[n][1][:8]}"
+                  for n in sorted(set(rec) & set(keys)) if keys[n] != rec[n]]
+          if bad:
+              print("::error::key pins: " + "; ".join(bad)); sys.exit(1)
+          print(f"KEY_PINS_OK {len(rec)} images")
+          PY
           echo "REPRODUCIBLE_ENGINE_IDS_OK $(wc -l < built.txt) images"
 
   # ── the soundness pass on the ENGINE (CUTOVER C8.5, 28.11.2026) ─────────────────────────────────────────────────────
@@ -1752,6 +1782,8 @@ jobs:
           rec=$(grep '^core ' reproduce/engine-ids.expected) || { echo "::error::no core record in reproduce/engine-ids.expected"; exit 1; }
           got=$(grep '^core ' "$RUNNER_TEMP/img/ENGINE_IDS")
           [ "$got" = "$rec" ] || { echo "::error::the core image built here is not the recorded one: '$got' vs '$rec'"; exit 1; }
+          # the whole line: the id, exe, vm, guest.vmexe and the KEY PIN (the release hzengine's `hzengine key` makes the
+          # recorded vk.bin; review round 5)
           vm=$(awk '{print $6}' <<< "$rec")
           for n in core core-meter core-regtest-meter core-signet-meter; do
             k="$RUNNER_TEMP/img/$n/keys"
@@ -1775,6 +1807,30 @@ jobs:
           name: libzync-hosts
           path: hosts/
           retention-days: 3
+
+  hzengine-reproducible:
+    # The release CPU hzengine that libzync-hosts rebuilt from scratch (reproduce/hzengine-release.sh, VARIANTS=cpu, the
+    # pinned container) must be byte for byte the one this tree records (reproduce/hzengine.expected, measured on the
+    # build box; review round 5): a change that breaks the build's determinism, or moves the binary without its record,
+    # fails here. Reads the binary libzync-hosts built (no second build). The CUDA build is not rebuilt in CI (its record
+    # is checked by scripts/package-release.sh, which builds or takes it for a release).
+    needs: libzync-hosts
+    if: ${{ !cancelled() && needs.libzync-hosts.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: libzync-hosts, path: hosts }
+      - name: The rebuilt CPU hzengine == reproduce/hzengine.expected's
+        run: |
+          want=$(awk '$1 == "hazync-engine-x86_64-linux-gnu" {print $2}' reproduce/hzengine.expected)
+          [[ "$want" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::reproduce/hzengine.expected has no CPU hzengine hash"; exit 1; }
+          [ -s hosts/hzengine ] || { echo "::error::libzync-hosts left no hosts/hzengine"; exit 1; }
+          got=$(sha256sum hosts/hzengine | cut -c1-64)
+          echo "built ${got} ($(stat -c%s hosts/hzengine) B), recorded ${want}"
+          [ "$got" = "$want" ] || { echo "::error::the release CPU hzengine built here is not reproduce/hzengine.expected's: the build is not reproducible, or engine/host (or an input of its build) changed without its record"; exit 1; }
+          echo "HZENGINE_REPRODUCIBLE_OK $got"
 
   libzync-chain:
     # mainnet from genesis in the engine's dev mode vs the reference implementations; leaf bundles; a join tree and its
@@ -1917,7 +1973,7 @@ jobs:
     # On a pull request that `changes` cleared (it SUCCEEDED and said soundness=false) the pass is not needed: then every
     # job above must be "skipped" -- not one of them ran, failed or was cancelled -- and the steps after the gate are
     # skipped. In every other case (any other event, `changes` failed or said true) every job must have succeeded.
-    needs: [changes, libzync-hosts, libzync-chain, libzync-blocks, libzync-vectors, libzync-rig, libzync-signet]
+    needs: [changes, libzync-hosts, hzengine-reproducible, libzync-chain, libzync-blocks, libzync-vectors, libzync-rig, libzync-signet]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 75
@@ -1930,7 +1986,7 @@ jobs:
           python3 - <<'PY'
           import json, os, sys
           needs = json.loads(os.environ["NEEDS"])
-          want = ["libzync-hosts", "libzync-chain", "libzync-blocks", "libzync-vectors", "libzync-rig", "libzync-signet"]
+          want = ["libzync-hosts", "hzengine-reproducible", "libzync-chain", "libzync-blocks", "libzync-vectors", "libzync-rig", "libzync-signet"]
           ch = needs.get("changes", {})
           print(f"changes: {ch.get('result', 'absent')} {ch.get('outputs', {})}")
           for j in want:
