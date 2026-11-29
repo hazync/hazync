@@ -81,13 +81,18 @@ done
 # genesis)
 want=$(field UTREEXO_TIP_WITNESS "$W/f_$LAST.log" frames_sha256)
 cp "$W/forest.bin" "$W/forest_$LAST.bin"
+# the kept forests are rc_<case>.cache: NOT r_<case>.bin, which is that run's --stream output (tip() writes
+# $W/<name>.bin); sharing the path let the stream overwrite the forest, and the --cache-required checks below then
+# read a stream file (magic 0) and passed for the wrong reason (hazync-coord, 29.11.2026)
 for c in copy corrupt other below above; do
-  cp "$W/forest_$PREV.bin" "$W/r_$c.bin"
-  [ $c = below ] && cp "$W/forest_$OLD.bin" "$W/r_$c.bin"
-  [ $c = above ] && cp "$W/forest_$LAST.bin" "$W/r_$c.bin"
-  [ $c = corrupt ] && printf '\x01' | dd of="$W/r_$c.bin" bs=1 seek=$(( $(stat -c %s "$W/r_$c.bin") / 2 )) conv=notrunc status=none
-  [ $c = other ] && cp "$W/native.bin" "$W/r_$c.bin"
-  t "restart ($c): the step $PREV -> $LAST again (stream, execute)" "0 0" "$(tip "$W/f_$PREV.journal" "$LAST" "$(st "$LASTS")" "r_$c" --source forest --cache "$W/r_$c.bin" --cache-out "$W/r_$c.out")"
+  cp "$W/forest_$PREV.bin" "$W/rc_$c.cache"
+  [ $c = below ] && cp "$W/forest_$OLD.bin" "$W/rc_$c.cache"
+  [ $c = above ] && cp "$W/forest_$LAST.bin" "$W/rc_$c.cache"
+  [ $c = corrupt ] && printf '\x01' | dd of="$W/rc_$c.cache" bs=1 seek=$(( $(stat -c %s "$W/rc_$c.cache") / 2 )) conv=notrunc status=none
+  [ $c = other ] && cp "$W/native.bin" "$W/rc_$c.cache"
+  ck=$(sha256sum < "$W/rc_$c.cache")
+  t "restart ($c): the step $PREV -> $LAST again (stream, execute)" "0 0" "$(tip "$W/f_$PREV.journal" "$LAST" "$(st "$LASTS")" "r_$c" --source forest --cache "$W/rc_$c.cache" --cache-out "$W/r_$c.out")"
+  t "  the kept forest file is unchanged by the run" "$ck" "$(sha256sum < "$W/rc_$c.cache")"
   t "  the same witness bytes" "$want" "$(field UTREEXO_TIP_WITNESS "$W/r_$c.log" frames_sha256)"
   case $c in
     copy) t "  a cache hit" 1 "$(grep -c "UTREEXO_TIP_CACHE hit at $PREV" "$W/r_$c.log")";;
@@ -101,12 +106,14 @@ done
 
 # --cache-required (the follower's flag, review round 2 #2): the corrupt copy and the forest above P are EXIT 4, before
 # anything is replayed or written (the same files without the flag replay from genesis, above)
+# each refusal is checked for ITS reason (the corrupt forest's own error; the height rule), not just exit 4
 for c in corrupt above; do
-  "$Z" utreexo-tip-prove "$B" "$W/f_$PREV.journal" "$LAST" "$(st "$LASTS")" "$W/q_$c" --stream "$W/q_$c.bin" --base-id "$UID_" --source forest --cache "$W/r_$c.bin" \
+  "$Z" utreexo-tip-prove "$B" "$W/f_$PREV.journal" "$LAST" "$(st "$LASTS")" "$W/q_$c" --stream "$W/q_$c.bin" --base-id "$UID_" --source forest --cache "$W/rc_$c.cache" \
     --cache-required --cache-out "$W/q_$c.out" > "$W/q_$c.log" 2>&1
-  t "--cache-required with the $c forest: exit 4, refused, nothing replayed" "4 1 0" "$? $(grep -c UTREEXO_TIP_CACHE_REFUSED "$W/q_$c.log") $(grep -c UTREEXO_TIP_REPLAY "$W/q_$c.log")"
+  case $c in corrupt) why='UTREEXO_TIP_CACHE_REFUSED unusable \(forest source';; above) why="UTREEXO_TIP_CACHE_REFUSED at $LAST .*not at or below";; esac
+  t "--cache-required with the $c forest: exit 4, refused for that reason, nothing replayed" "4 1 0" "$? $(grep -c -E "$why" "$W/q_$c.log") $(grep -c UTREEXO_TIP_REPLAY "$W/q_$c.log")"
 done
-"$Z" utreexo-tip-prove "$B" "$W/f_$PREV.journal" "$LAST" "$(st "$LASTS")" "$W/q_ok" --stream "$W/q_ok.bin" --base-id "$UID_" --source forest --cache "$W/r_copy.bin" \
+"$Z" utreexo-tip-prove "$B" "$W/f_$PREV.journal" "$LAST" "$(st "$LASTS")" "$W/q_ok" --stream "$W/q_ok.bin" --base-id "$UID_" --source forest --cache "$W/rc_copy.cache" \
   --cache-required --cache-out "$W/q_ok.out" > "$W/q_ok.log" 2>&1
 t "  control: --cache-required with the good forest of $PREV runs" "0 1" "$? $(grep -c "UTREEXO_TIP_CACHE hit at $PREV" "$W/q_ok.log")"
 
