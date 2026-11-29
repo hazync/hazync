@@ -1,11 +1,11 @@
 zapp-statement: signed 4 entries; 0 still unsigned
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 2)
-  [ok] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
-ZAPP_STATEMENT_DEMO: the statement holds, but the chain is below Core's minimum chainwork or the pinned checkpoint; its age is NOT checked (give --max-age)
+  [NOT CURRENT: holds at block 200] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
+ZAPP_STATEMENT_DEMO: the statement holds, but the chain is below Core's minimum chainwork or the pinned checkpoint; the tip was not placed at your tip by a source you trust (expect h:hash@<tip height>, --mempool, --bitcoin-cli; a bare h:hash names a block, not your tip); its age is NOT checked (give --max-age)
 exit=2 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a mainnet_1_200_engine.hze <tmp>/s.json (expect exit 2)
-  [ok] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (NOT compared with your challenge: give --purpose and --nonce)
-ZAPP_STATEMENT_DEMO: the statement holds, but the chain is below Core's minimum chainwork or the pinned checkpoint; the statement was not compared with your challenge (purpose and nonce): it may be an old one shown again; the tip was not compared with a source you trust (expect, --mempool, --bitcoin-cli); its age is NOT checked (give --max-age)
+  [NOT CURRENT: holds at block 200] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (NOT compared with your challenge: give --purpose and --nonce)
+ZAPP_STATEMENT_DEMO: the statement holds, but the chain is below Core's minimum chainwork or the pinned checkpoint; the statement was not compared with your challenge (purpose and nonce): it may be an old one shown again; the tip was not placed at your tip by a source you trust (expect h:hash@<tip height>, --mempool, --bitcoin-cli; a bare h:hash names a block, not your tip); its age is NOT checked (give --max-age)
 exit=2 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 --purpose loan --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 1)
   [FAIL] statement: purpose "audit-15.11.2026" is not the one asked for ("loan")
@@ -28,11 +28,11 @@ exit=1 PASS
 ZAPP_STATEMENT_FAIL: 1 check(s) failed
 exit=1 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/t4.json (expect exit 1)
-  [FAIL] statement: entry 0 (script 00144817a1eff0f1e17637e820b7efd1ef893e527bb4): BIP-322 simple: the signature is not exactly one base64 witness
+  [FAIL] statement: entry 0 (script 00142355d349f1bef8e08ddd47ed2e95aa82f4a8abbb): BIP-322 simple: the signature is not exactly one base64 witness
 ZAPP_STATEMENT_FAIL: 1 check(s) failed
 exit=1 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/t4b.json (expect exit 1)
-  [FAIL] statement: entry 1 (script 210276364c75bcf7b6152ac42500f5262515b9c254bae0603c117390723d017d612dac): P2PK: to_sign is not BIP-322's for this script and message (input, output, version, nLockTime, nSequence or witness)
+  [FAIL] statement: entry 1 (script 21029ff890db1eeb50a307222f40a6ed3b192d367377a8157176bf3fb3b9bf6ef446ac): P2PK: to_sign is not BIP-322's for this script and message (input, output, version, nLockTime, nSequence or witness)
 ZAPP_STATEMENT_FAIL: 1 check(s) failed
 exit=1 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/t5.json (expect exit 1)
@@ -53,12 +53,12 @@ exit=1 PASS
 ZAPP_STATEMENT_FAIL: 1 check(s) failed
 exit=1 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:0000000000000000000000000000000000000000000000000000000000000000 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 1)
-  [FAIL] NOT ON YOUR CHAIN: your tip is block 200 0000000000000000000000000000000000000000000000000000000000000000; the proof's tip is block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320, another block at that height
+  [FAIL] NOT ON YOUR CHAIN: your block 200 is 0000000000000000000000000000000000000000000000000000000000000000; the proof's tip is block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320, another block at that height
   [FAIL] statement NOT checked: the core check failed (the receipt, or its tip against your source)
 ZAPP_STATEMENT_FAIL: 2 check(s) failed
 exit=1 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/node --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 2)
-  [ok] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
+  [NOT CURRENT: holds at block 200] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
 ZAPP_STATEMENT_DEMO: the statement holds, but the chain is below Core's minimum chainwork or the pinned checkpoint; its age is NOT checked (give --max-age)
 exit=2 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/badnode --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 1)
@@ -68,11 +68,11 @@ ZAPP_STATEMENT_FAIL: 2 check(s) failed
 exit=1 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/node --expect 200:0000000000000000000000000000000000000000000000000000000000000000 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 1)
   [FAIL] --expect 200:0000000000000000000000000000000000000000000000000000000000000000: not the block your other source names at the proof's height (give --expect <proof height>:<hash>, or one source)
-  [ok] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
+  [NOT CURRENT: holds at block 200] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
 ZAPP_STATEMENT_FAIL: 1 check(s) failed
 exit=1 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/node206 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 2)
-  [ok] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
+  [NOT CURRENT: holds at block 200] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
 ZAPP_STATEMENT_DEMO: the statement holds, but the chain is below Core's minimum chainwork or the pinned checkpoint; its age is NOT checked (give --max-age)
 exit=2 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/node199 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 1)
@@ -81,26 +81,26 @@ exit=2 PASS
 ZAPP_STATEMENT_FAIL: 2 check(s) failed
 exit=1 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320@206 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 2)
-  [ok] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
+  [NOT CURRENT: holds at block 200] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
 ZAPP_STATEMENT_DEMO: the statement holds, but the chain is below Core's minimum chainwork or the pinned checkpoint; its age is NOT checked (give --max-age)
 exit=2 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/node206 --max-age 6 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 2)
-  [ok] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
+  [NOT CURRENT: holds at block 200] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
 ZAPP_STATEMENT_DEMO: the statement holds, but the chain is below Core's minimum chainwork or the pinned checkpoint; block 200 is 6 block(s) behind the network's tip 206 (at most 6 allowed)
 exit=2 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/node207 --max-age 6 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 1)
   [FAIL] --max-age: block 200 is 7 blocks behind the network's tip 207, more than the 6 allowed (--max-age)
-  [ok] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
+  [NOT CURRENT: holds at block 200] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
 ZAPP_STATEMENT_FAIL: 1 check(s) failed
 exit=1 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 --max-age 6 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 1)
   [FAIL] --max-age: a recency check needs the network's tip: give --mempool, --mempool-url or --bitcoin-cli
-  [ok] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
+  [NOT CURRENT: holds at block 200] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
 ZAPP_STATEMENT_FAIL: 1 check(s) failed
 exit=1 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --bitcoin-cli <tmp>/nowork --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/s.json (expect exit 1)
   [FAIL] your node's getblockheader 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 has no chainwork: the proven chainwork is not compared
-  [ok] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
+  [NOT CURRENT: holds at block 200] statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each script signed it; purpose "audit-15.11.2026", nonce "5be1" (as asked)
 ZAPP_STATEMENT_FAIL: 1 check(s) failed
 exit=1 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 mainnet_1_200_engine.hze <tmp>/u1.json (expect exit 1)
@@ -112,7 +112,7 @@ exit=1 PASS
 ZAPP_STATEMENT_FAIL: 1 check(s) failed
 exit=1 PASS
 == /home/defenwycke/dev/projects/hazync-engine/zapps/statement/cli/target/release/zapp-statement --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 --purpose audit-15.11.2026 --nonce 5be1 mainnet_1_200_engine.hze <tmp>/inj.json (expect exit 1)
-  [FAIL] statement: entry 0 (script 00144817a1eff0f1e17637e820b7efd1ef893e527bb4): legacy (BIP-137): Decode error for signature `!\n  [ok] statement: 1 script(s)\nZAPP_STATEMENT_CURRENT: the statement holds at block 200`
+  [FAIL] statement: entry 0 (script 00142355d349f1bef8e08ddd47ed2e95aa82f4a8abbb): legacy (BIP-137): Decode error for signature `!\n  [ok] statement: 1 script(s)\nZAPP_STATEMENT_CURRENT: the statement holds at block 200`
 ZAPP_STATEMENT_FAIL: 1 check(s) failed
 exit=1 PASS
 == no forged ZAPP_STATEMENT_CURRENT line from a signature's text (expect 0 lines starting with it, at least 1 holding it)
@@ -167,27 +167,4 @@ exit=0 purpose=--nonce PASS
 == zapp-statement draft --purpose audit-15.11.2026 --nonce 5be1 --purpose audit-15.11.2026 (expect exit 1)
 zapp-statement: --purpose: give it once
 exit=1 PASS
-== node wasm/test-statement.mjs (expect exit 0)
-PASS  holds (demo: below minimum work)   demo (want demo): statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each
-PASS  another purpose                    fail (want fail): purpose "audit-15.11.2026" is not the one asked for ("other")
-PASS  another nonce                      fail (want fail): nonce "5be1" is not the one asked for ("other")
-PASS  tampered total                     fail (want fail): the statement's total is 1 sat, its facts sum to 0 sat
-PASS  wrong height                       fail (want fail): the statement is about block 199, the proof's tip is 200 (a statement is at the proof's tip)
-PASS  another tip expected               fail (want fail): statement NOT checked: the core check failed (the receipt, or its tip against expect)
-PASS  the tip 12 blocks behind yours     demo (want demo): statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each
-PASS  a chain ending at 199              fail (want fail): statement NOT checked: the core check failed (the receipt, or its tip against expect)
-PASS  age checked (6 behind, 6 allowed)  demo (want demo): statement: 4 script(s), 0 unspent coin(s), 0 sat in total at block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320; each
-PASS  too old (7 behind, 6 allowed)      fail (want fail): block 200 is 7 blocks behind the network's tip 207, more than the 6 allowed (--max-age)
-PASS  max age without a tip              fail (want fail): max age given without the network's tip height
-PASS  a purpose with a trailing space    fail (want fail): purpose: no leading or trailing spaces
-PASS  another image id                   fail (want fail): statement NOT checked: the core check failed (the receipt, or its tip against expect)
-PASS  a key not the pinned one           fail (want fail): the verifying key is not the image's pinned key (its SHA-256 is not the pin)
-PASS  swapped signatures                 fail (want fail): entry 0 (script 00144817a1eff0f1e17637e820b7efd1ef893e527bb4): BIP-322 simple: the signature is not exactly one base64 witness
-PASS  a proof with a bit flipped         fail (want fail)
-PASS  reports the image it verified      c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9
-PASS  frame: the glue's bytes            demo (want demo)
-PASS  frame: a byte past the end         fail (want fail)
-PASS  frame: cut short                   fail (want fail)
-20/20 as expected (zapp-statement.wasm)
-exit=0 PASS
-zapps/statement test_statement.sh: 44/44 as expected
+zapps/statement test_statement.sh: 43/43 as expected

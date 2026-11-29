@@ -73,9 +73,8 @@ X300=$("$HERE/fake-bitcoin-cli" getblockhash 975300)
   | grep -qE '^SWIFTSYNC_VERIFY_(OK|CURRENT): header chain from genesis to 975300 '
 t "the published pair verifies to the tip 975300 (a reader's own call)" 0 $?
 # a bare h:hash names a block of the reader's chain, not its tip height (29.11.2026): never CURRENT, TIP UNCHECKED
-"$V" --image "$HDR_IMAGE" --vk "$W/www/key.bin" --vk-sha256 "$HDR_VK_PIN" --expect 975300:$X300 "$W/www/base_0_975278.hze" "$W/www/run_975279_975300.hze" \
-  | grep -qE '^SWIFTSYNC_VERIFY_TIP_UNCHECKED: header chain from genesis to 975300 '
-t "a bare --expect 975300:hash is TIP UNCHECKED (a reader's own call)" 0 $?
+bare=$("$V" --image "$HDR_IMAGE" --vk "$W/www/key.bin" --vk-sha256 "$HDR_VK_PIN" --expect 975300:$X300 "$W/www/base_0_975278.hze" "$W/www/run_975279_975300.hze"); rc=$?
+t "a bare --expect 975300:hash is TIP UNCHECKED, exit 4 (a reader's own call)" "4 1" "$rc $(grep -cE '^SWIFTSYNC_VERIFY_TIP_UNCHECKED: header chain from genesis to 975300 ' <<< "$bare")"
 [ "$MODE" = --fixtures ] || save run_975279_975300.hze "$(python3 -I "$REPO/engine/zapps/headers/hdrtool.py" stream-after "$DATA/proof.hze" <(awk '$1 > 975278 && $1 <= 975300' "$FAKE_HEADERS") "$W/s300.bin" >/dev/null && insha "$W/s300.bin")"
 
 FAKE_TIP=975300 "$F" > "$W/2.log" 2>&1; t "same tip: exit 0" 0 $?
