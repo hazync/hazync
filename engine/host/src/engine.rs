@@ -281,11 +281,12 @@ pub fn seg_cap_gib(share: usize) -> Option<usize> {
     }
 }
 
-/// A CPU prove's peak memory at segment cap `cap` GiB, predicted from engine/results/cpu_segment_cap (the 50-block
-/// utreexo step on 4 cores, 29.11.2026: 8 GiB -> 24.0, 4 -> 12.8, 2 -> 7.6 GiB; about 2.8 x cap + 1.7 GiB from 8 down to
-/// 2; below 2 a floor of ~6 GiB stays while the time grows steeply: 1 GiB 6.3 GiB in 4.6x the time).
+/// A CPU prove's peak memory at segment cap `cap` GiB, predicted from engine/results/cpu_segment_cap (29.11.2026, 4
+/// cores): a 50-block utreexo step 8 GiB -> 24.0, 4 -> 12.8, 2 -> 7.6 GiB (below 2 a floor of ~6 GiB stays while the time
+/// grows steeply); a heavy core chunk (block 962,000's chunk 0, cost 3.5G) 8 -> 26.4, 4 -> 13.4 GiB. 3.3 x cap + 1.7 GiB
+/// lies above every measured point (28.1 / 14.9 / 8.3 GiB).
 pub fn cpu_peak_gib(cap: usize) -> f64 {
-    2.8 * cap as f64 + 1.7
+    3.3 * cap as f64 + 1.7
 }
 
 /// The CPU segment cap (no GPU), GiB: the largest of 8 / 4 / 2 whose predicted peak fits in 75% of this prover's share
@@ -324,14 +325,14 @@ mod cpu_cap_tests {
     use super::*;
     #[test]
     fn cpu_cap_boundaries() {
-        // 8 GiB needs 24.1 GiB of budget = 32.13 GiB available; 4: 12.9 / 0.75 = 17.2; 2: 7.3 / 0.75 = 9.73
+        // 8 GiB needs 28.1 GiB of budget = 37.47 GiB available; 4: 14.9 / 0.75 = 19.87; 2: 8.3 / 0.75 = 11.07
         assert_eq!(cpu_cap_for(62.0, 1), (8, true));
-        assert_eq!(cpu_cap_for(32.2, 1), (8, true));
-        assert_eq!(cpu_cap_for(32.0, 1), (4, true));
-        assert_eq!(cpu_cap_for(17.3, 1), (4, true));
-        assert_eq!(cpu_cap_for(17.1, 1), (2, true));
-        assert_eq!(cpu_cap_for(9.8, 1), (2, true));
-        assert_eq!(cpu_cap_for(9.6, 1), (2, false));
+        assert_eq!(cpu_cap_for(37.6, 1), (8, true));
+        assert_eq!(cpu_cap_for(37.3, 1), (4, true));
+        assert_eq!(cpu_cap_for(20.0, 1), (4, true));
+        assert_eq!(cpu_cap_for(19.7, 1), (2, true));
+        assert_eq!(cpu_cap_for(11.2, 1), (2, true));
+        assert_eq!(cpu_cap_for(10.9, 1), (2, false));
         assert_eq!(cpu_cap_for(6.0, 1), (2, false));
         // shared: two provers on 62 GiB each get 23.25 GiB of budget: 4
         assert_eq!(cpu_cap_for(62.0, 2), (4, true));
