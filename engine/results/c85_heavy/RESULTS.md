@@ -40,6 +40,9 @@ below). event = push (vectors: every 4th case; shard 0 of 8 here).
 | libzync-signet | 1 | pass, signet: ALL PASSED (1..100, coin log, forest) | 325 s |
 | soundness-suite | 6 | gate (RUNCI_NEEDS: all success), Core base, chainparams, retarget: pass. BIP68 both FAILED: the scripts parsed rc from the host's whole stdout, which on the engine has an `engine: ... serving keys` line first; fixed (read the LOCKS line only) and re-run alone on the same hosts: LOCK-MATRIX TEST PASS (6/6), REAL-TX TEST PASS | 486 + 243 s (the failing runs) |
 | libzync-vectors (shard 0) | 1 | pass: libsecp 709 agree (24 by a guest abort), honest 709, forged / -odd / -rn / -mixed 45 each, 0 differ | 898 s |
-| libzync-rig | 2 | FAILED at once: rig.py's bitcoind could not bind its fixed RPC port 18990 (another run's bitcoind on the box holds it; not a CI condition). Re-run alone in its own network namespace: @RIG@ | |
+| libzync-rig | 2 | FAILED at once: rig.py's bitcoind could not bind its fixed RPC port 18990 (another run's bitcoind on the box holds it; not a CI condition). Re-run alone in its own network namespace (`unshare -n`), every case unsharded: rig.py "RIG 97 cases, 87 agree, 10 to look at" (guest refusals whose text is in the engine's logs), rig_reclassify.py "97 of 97 cases ran: AGREE 97", rig: ALL PASSED (rig.sh at 0648cfc9+, the same driver as the shards) | 06:15-08:47, ~2.5 h, ~90-150 s a case; hence 2 shards in CI |
 | engine-tests | 6 | pass (engine/journal, sha2-test, batch-test, msm-test, engine/host 356 s with the cached-VM change, test-txparse.sh) | ~9 min |
 
+
+Not measured: the scheduled / manual full vectors run (every case; shard 0 of the push sample, every 4th case, took 898 s);
+a GitHub runner's times (4 cores, no other load: the box's numbers above were taken at load 8 to 12).
