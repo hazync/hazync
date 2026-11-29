@@ -163,7 +163,8 @@ else
         # the container route: every record's image built from this commit, its key files exported
         KR="$OUT/.engine-keys"
         names=$(awk '$1 !~ /^#/ && NF {print $1}' "$REC" | tr '\n' ' ')
-        IMAGES="$names" EXPORT_KEYS=1 ./reproduce/engine-ids.sh --out "$KR" >/dev/null \
+        # a fresh cargo volume: a kept one's extracted sources are reused without re-hashing (review round 5)
+        HAZYNC_ENGINE_FRESH=1 IMAGES="$names" EXPORT_KEYS=1 ./reproduce/engine-ids.sh --out "$KR" >/dev/null \
             || { echo "::error::reproduce/engine-ids.sh did not build the images' keys ($names)" >&2; exit 1; }
     fi
     while read -r name _net id pin; do
@@ -174,6 +175,14 @@ else
         got=$(python3 -c "import json,hashlib,sys;i=json.load(open(sys.argv[1]));print(hashlib.sha256(bytes.fromhex(i['exe']+i['vm'])).hexdigest())" "$d/image.json")
         [ "$got" = "$id" ] || { echo "::error::$d/image.json gives image ${got:0:8}, the $name record is ${id:0:8}" >&2; exit 1; }
         [ "$(sha256sum "$d/vk.bin" | cut -c1-64)" = "$pin" ] || { echo "::error::$d/vk.bin is not the $name record's pinned key" >&2; exit 1; }
+        # and the record must be the ids CI reproduces (reproduce/engine-ids.expected): the same image id, and the
+        # shipped guest.vmexe the program that id was built from (review round 5)
+        exp=$(awk -v n="$name" '$1 == n' reproduce/engine-ids.expected)
+        [ -n "$exp" ] || { echo "::error::$name is not in reproduce/engine-ids.expected" >&2; exit 1; }
+        [ "$(awk '{print $2}' <<< "$exp")" = "$id" ] || { echo "::error::the $name record's image ${id:0:8} is not reproduce/engine-ids.expected's" >&2; exit 1; }
+        want_vmexe=$(awk '{for (i = 3; i < NF; i++) if ($i == "vmexe") print $(i + 1)}' <<< "$exp")
+        [ -n "$want_vmexe" ] && [ "$(sha256sum "$d/guest.vmexe" | cut -c1-64)" = "$want_vmexe" ] \
+            || { echo "::error::$d/guest.vmexe is not the program reproduce/engine-ids.expected records for $name" >&2; exit 1; }
         # reproducible: the same files give the same bytes on any machine (scripts/pack-keys.sh)
         ./scripts/pack-keys.sh "$d" "$OUT/hazync-keys-$name.tar.gz" || { echo "::error::could not pack $d" >&2; exit 1; }
     done < "$REC"
@@ -186,7 +195,7 @@ if [ -z "$HZD" ] && ! command -v docker >/dev/null; then
 else
     if [ -z "$HZD" ]; then
         HZD="$OUT/.hzengine"
-        ./reproduce/hzengine-release.sh --out "$HZD" >/dev/null \
+        HAZYNC_HZENGINE_FRESH=1 ./reproduce/hzengine-release.sh --out "$HZD" >/dev/null \
             || { echo "::error::reproduce/hzengine-release.sh did not build hzengine" >&2; exit 1; }
     fi
     # taken or built, it must be the container route's output for THIS commit, unaltered

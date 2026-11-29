@@ -502,7 +502,7 @@ if [ "$H" -gt "$P" ]; then
   # .pending cache) the state this proof proves, and moved into place (zyncapp did this before CUTOVER C8). A statement
   # that differs leaves the cache pending (removed at the next step) and installs nothing
   journal_of "$OUT" "$D/work/step.journal" || die "the new proof's journal"
-  exp=$(grep -h -o "expect leaves=[0-9]* roots=[^ ]* block=[0-9a-f]*" "$D/work/prove.log" | head -1 | sed 's/^expect //')
+  exp=$(grep -h -o -m1 "expect leaves=[0-9]* roots=[^ ]* block=[0-9a-f]*" "$D/work/prove.log" | sed 's/^expect //')
   [ "${exp##*block=}" = "$HX" ] || die "zyncapp's replay ended on block ${exp##*block=}, not the node's $H $HX"
   want="height=$H $exp from=$P"
   got=$($STMT tip "$D/work/step.journal" | python3 -c 'import sys

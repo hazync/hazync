@@ -75,6 +75,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ steps.tag.outputs.tag }}
+          # no token left in .git/config for build code to read (the repo is mounted into the build; uploads use gh
+          # with GH_TOKEN in the step's env; review round 5)
+          persist-credentials: false
       - name: Install the aarch64 cross toolchain (and qemu, to RUN what it builds)
         run: |
           sudo apt-get update -qq
@@ -244,6 +247,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ steps.tag.outputs.tag }}
+          # no token left in .git/config for build code to read (the repo is mounted into the build; uploads use gh
+          # with GH_TOKEN in the step's env; review round 5)
+          persist-credentials: false
           sparse-checkout: |
             scripts/release-assets.txt
             reproduce/LIBZYNC_IDS

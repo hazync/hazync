@@ -119,13 +119,18 @@ COMMIT=$(git -C "$REPO" rev-parse --verify "$REV^{commit}")
 IN=$(mktemp -d); trap 'rm -rf "$IN"' EXIT
 git -C "$REPO" archive --format=tar "$COMMIT" > "$IN/src.tar"
 if [ -n "${HZENGINE_BIN:-}" ]; then install -m 0755 "$HZENGINE_BIN" "$IN/hzengine"; fi
-TAG=hazync-engine-repro:$(sha256sum "$REPO/reproduce/engine.Dockerfile" | cut -c1-16)
-docker image inspect "$TAG" > /dev/null 2>&1 || docker build -t "$TAG" -f "$REPO/reproduce/engine.Dockerfile" "$REPO/reproduce" >&2
+# the recipe (this script's container half and the Dockerfile) from the COMMIT too, as hzengine-release.sh does: an
+# uncommitted edit to either must not reach an id that ENGINE_IDS says is the commit's (review round 5)
+mkdir -p "$IN/recipe"
+git -C "$REPO" show "$COMMIT:reproduce/engine-ids.sh" > "$IN/engine-ids.sh"
+git -C "$REPO" show "$COMMIT:reproduce/engine.Dockerfile" > "$IN/recipe/engine.Dockerfile"
+TAG=hazync-engine-repro:$(sha256sum "$IN/recipe/engine.Dockerfile" | cut -c1-16)
+docker image inspect "$TAG" > /dev/null 2>&1 || docker build -t "$TAG" -f "$IN/recipe/engine.Dockerfile" "$IN/recipe" >&2
 VOL=hazync-engine-cargo
 [ "${HAZYNC_ENGINE_FRESH:-0}" = 1 ] && { docker volume rm -f "$VOL" > /dev/null; }
 rm -rf "$OUT" && mkdir -p "$OUT"
 docker run --rm -e HAZYNC_ENGINE_IN_CONTAINER=1 -e KEEP_VMEXE="${KEEP_VMEXE:-}" -e EXPORT_KEYS="${EXPORT_KEYS:-}" -e KEEP_KEYS="${KEEP_KEYS:-}" -e COMMIT="$COMMIT" -e IMAGES="${IMAGES:-core zeroconf}" -e OUT_UID="$(id -u)" -e OUT_GID="$(id -g)" \
     ${DOCKER_CPUS:+--cpus "$DOCKER_CPUS"} -v "$REPO":/src:ro -v "$IN":/in:ro -v "$OUT":/out -v "$VOL":/root/.cargo/registry \
-    "$TAG" bash /src/reproduce/engine-ids.sh
+    "$TAG" bash /in/engine-ids.sh
 cat "$OUT/ENGINE_IDS"
 [ -z "${EXPORT_KEYS:-}" ] || cat "$OUT/ENGINE_KEYS"

@@ -28,6 +28,8 @@ pub const FORBIDDEN: &[&str] = &[
     "asiprintf", "_asiprintf_r", "vasiprintf", "_vasiprintf_r",
     "open_memstream", "_open_memstream_r", "open_wmemstream", "_open_wmemstream_r",
     "getline", "getdelim", "__getdelim", "realpath", "tempnam", "_tempnam_r",
+    // newlib functions that take the CALLER's block into newlib's heap (review round 5; none in a 25.11 guest)
+    "reallocf", "_reallocf_r", "cfree", "_cfree_r", "malloc_usable_size", "_malloc_usable_size_r",
 ];
 
 fn u16_at(b: &[u8], o: usize) -> Option<u16> {

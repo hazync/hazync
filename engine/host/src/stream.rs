@@ -118,12 +118,15 @@ pub fn prove_with_known(e: &Engine, dir: &Path, input: &Path, children: &[PathBu
     write_proof(out, proof, &journal)
 }
 
-#[cfg(feature = "cuda")]
-type CostVb = openvm_sdk_config::SdkVmGpuBuilder;
+// CPU builds only (review round 5): on the CUDA build the instance holds the app proving key and the committed program
+// trace on the card for the life of a `serve` process, which then proves on the same card with segment caps tuned to a
+// few GiB of headroom. The CUDA build meters through the SDK's own call, as before C8.5.
 #[cfg(not(feature = "cuda"))]
 type CostVb = openvm_sdk_config::SdkVmCpuBuilder;
+#[cfg(not(feature = "cuda"))]
 type CostInst = openvm_sdk::openvm_circuit::arch::VmInstance<openvm_sdk::DefaultStarkEngine, CostVb>;
 
+#[cfg(not(feature = "cuda"))]
 thread_local! {
     /// The VM instance a cost-metered execution runs on, made once per process for its guest (keyed by the SHA-256 of
     /// guest.vmexe) and reused. `Sdk::execute_metered_cost` builds a new one on every call (`app_prover`: the proving
@@ -135,6 +138,7 @@ thread_local! {
 }
 
 /// `Sdk::execute_metered_cost` on this process's cached instance: (public values, (cost, instructions)).
+#[cfg(not(feature = "cuda"))]
 fn metered_cost(e: &Engine, dir: &Path, exe: std::sync::Arc<openvm_sdk::openvm_circuit::arch::instructions::exe::VmExe<openvm_sdk::F>>, s: StdIn)
     -> Result<(Vec<u8>, (u64, u64))> {
     use openvm_sdk::openvm_circuit::system::memory::merkle::public_values::extract_public_values;
@@ -222,7 +226,10 @@ pub fn execute_with(e: &Engine, dir: &Path, input: &Path, children: &[PathBuf], 
             100.0 * (ipad - iun) as f64 / ipad.max(1) as f64
         );
     }
+    #[cfg(not(feature = "cuda"))]
     let (r, out) = crate::capture::stdout_of(|| metered_cost(e, dir, exe.clone(), s));
+    #[cfg(feature = "cuda")]
+    let (r, out) = crate::capture::stdout_of(|| e.sdk.execute_metered_cost(exe.clone(), s));
     if let Some(p) = log {
         std::fs::write(p, out.lines().filter(|l| !l.starts_with("HZJ:")).collect::<Vec<_>>().join("\n") + "\n")?;
     }

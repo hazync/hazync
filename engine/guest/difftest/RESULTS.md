@@ -83,3 +83,13 @@ real	12m36.027s
 user	113m9.670s
 sys	0m40.892s
 ```
+
+## Re-run, 29.11.2026 (review round 5, R5-1 #1)
+
+The run above was at f6db3200, before review round 4's `assert_reduced` edits to batch_ecdsa_ovm.rs. Re-run on the
+laptop at engine/openvm b3ba4d0f (engine/guest last changed at bbe5d0eb; batch_ecdsa_ovm.rs as merged in 53c03bf8), the same
+command, seed and scale: **RESULT: PASS**. 104,804 cases, 0 mismatches, 84,413 decided by the direct path, 0 hook
+fallbacks, 0 corpus-intent errors; the shipped file in 385.9 s (90,302 hz_fe_sqrt calls, as before). Controls: 1 (ecdsa
+accept_r without r + n) 901 mismatches, only ecdsa.valid.xR_ge_n_r_plus_n; 2 (bip340 without the even-y test) 1,800,
+only bip340.invalid.R_odd_y; 3 (bip341 without the parity test) 5,400, only bip341.invalid.wrong_parity: each caught,
+only in its category, the same counts as at f6db3200.
