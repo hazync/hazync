@@ -20,6 +20,13 @@ sed -e "s|@ENGINE@|$ENGINE|g" -e "s|@OVM@|$OUT/openvm|g" "$HERE/verifier-guest/C
 # does not take (engine/handover/unused-patches.txt; the image is unchanged, engine/results/c85_heavy).
 UNUSED=$(cat "$HERE/unused-patches.txt")
 skip() { [ "${HZ_UNPINNED_LOCK:-0}" != 1 ] && /usr/bin/grep -qxF -- "$1" <<< "$UNUSED"; }
+# the list must stay the complement of the pinned lock's graph: a listed crate that the graph now takes would be built
+# UNPATCHED from git (review round 5): refuse, naming it
+if [ "${HZ_UNPINNED_LOCK:-0}" != 1 ]; then
+  PINLOCK=$ENGINE/../reproduce/engine-locks/handover-verifier.Cargo.lock
+  used=$(sed -n 's/^name = "\(.*\)"$/\1/p' "$PINLOCK" | sort -u | /usr/bin/grep -xF -f <(printf '%s\n' "$UNUSED") || true)
+  [ -z "$used" ] || { echo "assemble.sh: unused-patches.txt lists crates the pinned lock uses: $(echo $used)" >&2; exit 1; }
+fi
 { echo; echo '[patch."https://github.com/openvm-org/openvm.git"]'
   find "$OUT/openvm/crates" "$OUT/openvm/extensions" "$OUT/openvm/guest-libs" -name Cargo.toml -not -path "*/target/*" \
        -not -path "*/tests/*" -not -path "*/programs/*" -not -path "*/examples/*" -not -path "*/benches/*" -not -path "*/benchmarks/*" | sort |
