@@ -1,0 +1,6 @@
+metering image new: build: 53.8 s; image exe 69ceec0e8d226954af51b72dc482ac1a676a3c447888e56f2f6c4f5d1d811831 vm 00e00077450a5a5657b99e459ec4ec4fa56ca81d6becbb26bec94a0b9f97c64c
+ACCEPTED [new] control: the fixture (regtest, tip 110, chunk 111)
+refused  [new] the same relabelled mainnet (111 < SegwitHeight 481,824):  not a context the chunk models
+metering image old: build: 54.3 s; image exe c15e0e02cc762410db91d66c1e244c33013ac744b9a72f4e53a03603b8de7363 vm 00e00077450a5a5657b99e459ec4ec4fa56ca81d6becbb26bec94a0b9f97c64c
+ACCEPTED [old] control: the fixture
+ACCEPTED [old] the same relabelled mainnet

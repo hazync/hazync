@@ -103,6 +103,33 @@ mod r1_3 {
         if OLD { assert!(same, "OLD: the transcript is blind to R.y") } else { assert!(!same, "NEW: R.y is in the transcript") }
     }
 
+    /// Review R4-6 F3: a hinted call AFTER finish() must not be accepted unchecked. finish() closes the batch; a hint
+    /// record left in HINTS would send a later call down the hinted path into a DEFERRED nothing checks (return 1, no
+    /// verification). With HINTS cleared in finish() the call takes the direct check: an invalid signature returns 2.
+    #[test]
+    fn r4_6_f3_no_hint_outlives_finish() {
+        let mut rng = rand::thread_rng();
+        let (_, q) = even_y_point();
+        let (u1, u2) = (Scalar::random(&mut rng), Scalar::random(&mut rng));
+        let (_, rpt) = even_y_point();            // a curve point that is NOT u1·G + u2·Q
+        let (rx, ry) = xy(&rpt);                  // r = x(R): accept_r passes, so the hint is "usable"
+        assert!(ProjectivePoint::GENERATOR * u1 + q * u2 != rpt && ProjectivePoint::GENERATOR * u1 + q * u2 != -rpt);
+        // control: in an open batch the same hinted item is deferred, and finish() refuses the batch
+        install(false, hint(1, &rx, &ry));
+        assert_eq!(defer(0, &u1, &u2, &q, &rx), 1);
+        let ok = finish();
+        eprintln!("[{}] R4-6 F3 control: the invalid item deferred in an open batch, finish -> {ok}", tag());
+        assert!(!ok);
+        // the case: two hint records installed, the batch finished with none used, then a call
+        let mut h = hint(1, &rx, &ry); h.extend(hint(1, &rx, &ry));
+        install(false, h);
+        assert!(finish());
+        let rc = defer(0, &u1, &u2, &q, &rx);
+        eprintln!("[{}] R4-6 F3: an invalid ECDSA item AFTER finish(), with hint records left: defer -> {rc} (1 = deferred into nothing, 2 = invalid)", tag());
+        // the files before the R1-3 fixes (--features old) predate this fix too: there the item is deferred into nothing
+        if OLD { assert_eq!(rc, 1, "OLD: deferred into a DEFERRED nothing checks") } else { assert_eq!(rc, 2, "a call after finish() must take the direct check") }
+    }
+
     /// (c) the MSM: the window it picks (c = 16 stored a digit of +32768 as i16 -32768), and its sums vs a naive sum.
     #[test]
     fn c_msm_window_and_sums() {

@@ -13,6 +13,7 @@
 //! A proof `P` is two files: P.proof.json (VersionedVmStarkProof) and P.journal (its journal bytes).
 mod block;
 mod capture;
+mod elfgate;
 mod engine;
 mod stream;
 mod segpar;

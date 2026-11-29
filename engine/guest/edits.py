@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """edits.py <assembled guest main.rs> <assembled libzync/src/coinlog.rs>: the ONLY source edits the engine makes to Hazync's guest (README.md).
-Each asserts its anchor occurs exactly once, so a product change that moves one fails here, by name."""
+Each checks its anchor occurs exactly once, so a product change that moves one fails here, by name (explicit checks,
+never `assert`: review R4-4 L-2)."""
 import sys
+if sys.flags.optimize: sys.exit("edits.py: refuses to run under python -O / PYTHONOPTIMIZE (its checks must run; review R4-4 L-2)")
 p = sys.argv[1]; s = open(p).read()
 def rep(old, new):
     global s
-    assert s.count(old) == 1, ("anchor not unique / missing", old[:70], s.count(old))
+    if s.count(old) != 1: sys.exit(f"edits.py: anchor not unique / missing ({s.count(old)}x): {old[:70]!r}")
     s = s.replace(old, new)
 # 1) Cross-version handover. The product's src/xver checks an OLDER RISC Zero's receipt; an engine chain has no RISC Zero
 #    predecessor. With the engine feature `ovm-xver` (an image that pins an engine predecessor of ANOTHER OpenVM
@@ -24,12 +26,13 @@ rep('#[cfg(feature = "batch-ecdsa")]\nmod batch_ecdsa;', '#[cfg(feature = "batch
 #    calls the module outside its feature gate, so an inert one stands in.
 rep('mod liftx_hint;', 'mod liftx_hint;\n#[cfg(not(feature = "liftx-hint"))]\nmod liftx_hint {   // ENGINE: inert (libsecp sqrt hook instead)\n    pub fn install(_: alloc::vec::Vec<([u8; 32], [u8; 32])>) {}\n    pub fn stats() -> (u32, u32) { (0, 0) }\n}')
 # 4) The journal's hash becomes the proof's public values, once, at the end of main.
-assert s.count("\nfn main() {") == 1, ("edit 4: `fn main() {` not unique / missing", s.count("\nfn main() {"))
+n_main = s.count("\nfn main() {")
+if n_main != 1: sys.exit(f"edits.py: edit 4: `fn main() {{` not unique / missing ({n_main}x)")
 i = s.index("\nfn main() {"); j = s.index("\n}\n", i)
 # j must END main: the first column-0 `}` after it (review R1-2 #1). A column-0 `}` inside main would put finalize()
 # mid-body, so what follows j must be a new item, a blank line or the end of the file, never indented code.
 after = s[j + 3:].lstrip("\n")
-assert after == "" or not after[0].isspace(), ("edit 4: main's closing brace is not the end of main", after[:70])
+if not (after == "" or not after[0].isspace()): sys.exit(f"edits.py: edit 4: main's closing brace is not the end of main: {after[:70]!r}")
 s = s[:j] + "\n    risc0_zkvm::guest::env::finalize();" + s[j:]
 # 5) SHA-256 in OpenVM's native layout: Core and libsecp call zkvm_sha256_impl directly (core-0201 / secp-0202, laid
 #    out by base.sh) and so does the coin log (edit 7). The engine defines no sys_sha_compress (RISC Zero's syscall,

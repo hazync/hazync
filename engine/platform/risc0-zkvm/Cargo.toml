@@ -14,6 +14,11 @@ bytemuck = { version = "1", features = ["derive"] }
 openvm = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0", features = ["std"] }
 openvm-sha2 = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0" }
 openvm-verify-stark-guest = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0" }
+# the deferral input commitment fold (src/lib.rs deferral_input_commit, review R4-1 #1): OpenVM 2.1's Poseidon2 (stark-backend
+# v2.1.0 pins plonky3 =0.4.3; default_babybear_poseidon2_16 is its poseidon2_perm)
+p3-baby-bear = { version = "=0.4.3", default-features = false }
+p3-field = { version = "=0.4.3", default-features = false }
+p3-symmetric = { version = "=0.4.3", default-features = false }
 
 [features]
 # METERING ONLY (results/*: cost and profile runs of an aggregate without child proofs): env::verify accepts without a

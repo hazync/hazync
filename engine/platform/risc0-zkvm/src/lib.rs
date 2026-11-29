@@ -3,14 +3,18 @@
 //! serde word format (src/serde, vendored from risc0-zkvm 3.1.0, Apache-2.0), which defines the input stream.
 //!
 //! Input (stdin chunks, in order; written by hzengine):
-//!   0  control: flags u32 (bit 0 emit, bit 1 dry) | n u32 | n x 32-byte deferral input commitments, one per
-//!      `env::verify` call, in call order
+//!   0  control: flags u32 (bit 0 emit, bit 1 dry) | n u32 | n x 32-byte child transcript commitments, one per
+//!      `env::verify` call, in call order (each the verify-stark circuit's `ts_commit` of that child: 8 canonical
+//!      BabyBear elements, little-endian)
 //!   1  the input stream, byte for byte what RISC Zero's ExecutorEnv would give this guest
 //! Output: `env::commit*` append to the journal exactly as RISC Zero's would; `env::finalize` reveals sha256(journal)
 //! as the 32 public-value bytes (and prints the journal when `emit` = 1, for the host's execute pass).
 //!
-//! `env::verify(image, journal)`: RISC Zero composition becomes an OpenVM deferred STARK verification. The proof
-//! named by the next input commitment must exist and verify, its (exe, vm) commitments must hash to `image`
+//! `env::verify(image, journal)`: RISC Zero composition becomes an OpenVM deferred STARK verification. The guest
+//! computes the deferral input commitment itself, `poseidon2_hash_slice(ts_commit || CHILD_DAG_COMMIT)` (src/child_dag.rs,
+//! review R4-1 #1): the host names the child by its transcript, never by the folded value, so the child must have been
+//! verified under the real child key's constraint DAG. That proof must exist and verify, its (exe, vm) commitments must
+//! hash to `image`
 //! (image id = sha256(app_exe_commit || app_vm_commit)), and its public values must be sha256(journal). That is the
 //! statement `env::verify` makes on RISC Zero: a valid proof of that image with that journal exists.
 //!
@@ -24,6 +28,36 @@
 extern crate alloc;
 
 pub mod serde;
+mod child_dag;
+mod len;
+pub use child_dag::CHILD_DAG_COMMIT;
+
+/// The verify-stark deferral input commitment of a child whose transcript commitment is `ts` (8 BabyBear elements as
+/// 32 little-endian bytes): OpenVM's fold, poseidon2_hash_slice(ts || CHILD_DAG_COMMIT) (a sponge of rate 8 over the
+/// 16-wide BabyBear Poseidon2, overwrite mode, zero initial state; InputCommitAir, get_raw_deferral_results), with the
+/// expected child DAG commitment as a constant. Panics on a non-canonical element.
+pub fn deferral_input_commit(ts: &[u8; 32]) -> [u8; 32] {
+    use p3_baby_bear::BabyBear;
+    use p3_field::PrimeField32;
+    use p3_symmetric::Permutation;
+    let perm = p3_baby_bear::default_babybear_poseidon2_16();
+    let mut st = [BabyBear::new(0); 16];
+    for (i, c) in ts.chunks_exact(4).enumerate() {
+        let w = u32::from_le_bytes([c[0], c[1], c[2], c[3]]);
+        assert!(w < BabyBear::ORDER_U32, "env::verify: transcript commitment not canonical");
+        st[i] = BabyBear::new(w);
+    }
+    perm.permute_mut(&mut st);
+    for (i, &w) in CHILD_DAG_COMMIT.iter().enumerate() {
+        st[i] = BabyBear::new(w);
+    }
+    perm.permute_mut(&mut st);
+    let mut out = [0u8; 32];
+    for i in 0..8 {
+        out[4 * i..4 * i + 4].copy_from_slice(&st[i].as_canonical_u32().to_le_bytes());
+    }
+    out
+}
 
 pub(crate) const fn align_up(addr: usize, align: usize) -> usize {
     (addr + align - 1) & !(align - 1)
@@ -101,9 +135,11 @@ pub mod guest {
 
         fn take(n: usize) -> &'static [u8] {
             let s = st();
-            assert!(s.pos + n <= s.input.len(), "env::read: input exhausted");
-            let r = &s.input[s.pos..s.pos + n];
-            s.pos += n;
+            // checked (review R4-4 L-1): the release profile has no overflow checks, and rv32's usize wraps
+            let end = s.pos.checked_add(n).expect("env::read: input length overflows");
+            assert!(end <= s.input.len(), "env::read: input exhausted");
+            let r = &s.input[s.pos..end];
+            s.pos = end;
             r
         }
 
@@ -138,7 +174,7 @@ pub mod guest {
         /// `read_slice` would write (engine-only, used by engine/guest/edits.py where a mode reads a large word array
         /// once). Copies only if the position is not aligned for T.
         pub fn read_slice_ref<T: bytemuck::Pod>(n: usize) -> &'static [T] {
-            let b = take(n * core::mem::size_of::<T>());
+            let b = take(crate::len::byte_len::<T>(n));
             match bytemuck::try_cast_slice(b) {
                 Ok(t) => t,
                 Err(_) => {
@@ -160,7 +196,7 @@ pub mod guest {
                 return Ok(());
             }
             assert!(s.next_commit < s.commits.len(), "env::verify: no proof supplied for this call");
-            let commit = s.commits[s.next_commit];
+            let commit = crate::deferral_input_commit(&s.commits[s.next_commit]);
             s.next_commit += 1;
             let out = openvm_verify_stark_guest::verify_stark_unchecked::<0>(&commit);
             let mut id_pre = [0u8; 64];
@@ -200,6 +236,8 @@ pub mod guest {
 
         /// RISC Zero's exit with a non-zero code (the collect run's COLLECT_EXIT) means "no proof"; so does a panic.
         /// The code goes to the host as a `HZEXIT:<code>` line (hzengine execute reports it), then the guest stops.
+        /// ⚠ EVERY code panics here, 0 included: RISC Zero's `exit(0)` halts successfully with the journal so far, this
+        /// one gives no proof (review R4-4 I-3). No caller uses 0; a new one must call `finalize` and return instead.
         pub fn exit(code: u8) -> ! {
             openvm::io::println(alloc::format!("HZEXIT:{code}"));
             panic!("guest exit({code})")

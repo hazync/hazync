@@ -23,9 +23,10 @@ if [ -n "${HZ_TEST_LINEAGE:-}" ]; then
     cp "$HZ_TEST_LINEAGE" "$G/src/lineage/test.rs.lineage"
     python3 - "$G/src/lineage/test.rs" "$G/src/lineage/test.rs.lineage" <<'PY'
 import sys
+if sys.flags.optimize: sys.exit("assemble.sh: refuses to run under python -O / PYTHONOPTIMIZE (its checks must run; review R4-4 L-2)")
 p, new = sys.argv[1], open(sys.argv[2]).read().strip()
 s = open(p).read(); a = "pub const LINEAGE: &[crate::handover_pin::Handover] = &[];"
-assert s.count(a) == 1, "lineage/test.rs: the empty LINEAGE line moved"
+if s.count(a) != 1: sys.exit("assemble.sh: lineage/test.rs: the empty LINEAGE line moved")
 open(p, "w").write(s.replace(a, new))
 PY
     rm "$G/src/lineage/test.rs.lineage"
@@ -76,9 +77,10 @@ if [ -n "${HZ_OVM_XVER_KEYS:-}" ]; then
         "$HV/make_verify.sh" "$V2" "$OUT/verify-v2.0.2" > /dev/null
         python3 - "$G/Cargo.toml" "$OUT/verify-v2.0.2" <<'PY'
 import sys
+if sys.flags.optimize: sys.exit("assemble.sh: refuses to run under python -O / PYTHONOPTIMIZE (its checks must run; review R4-4 L-2)")
 p, v = sys.argv[1], sys.argv[2]; s = open(p).read()
 a = 'ovm-xver = ["dep:hazync-engine-verify"]\n'
-assert s.count(a) == 1
+if s.count(a) != 1: sys.exit("assemble.sh: the ovm-xver feature line moved")
 s = s.replace(a, a + 'ovm-xver-v2_0_2 = ["ovm-xver", "dep:hazync-engine-verify-v2-0-2"]\n')
 a = "[dependencies]\n"
 s = s.replace(a, a + f'hazync-engine-verify-v2-0-2 = {{ path = "{v}", optional = true }}\n', 1)

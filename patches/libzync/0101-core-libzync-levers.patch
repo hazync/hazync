@@ -453,9 +453,9 @@ diff -ruN a/src/script/interpreter.cpp b/src/script/interpreter.cpp
 +template <class T>
 +uint256 HzLegacySighashAll(const CScript& scriptCode, const T& txTo, unsigned int nIn, int nHashType)
 +{
-+#ifdef HAZYNC_C_HEAP_RECYCLE
++    /* CTransaction only, recycling C heap or not (review R4-5 F2: a CMutableTransaction can change in place) */
 +    static_assert(std::is_same_v<T, CTransaction>, "hz_lsh_key is one key: one instantiation may use the cache");
-+#endif
++    /* (the address-keyed cache must never serve an object whose vin / vout can be edited at the same address) */
 +    static HzLegacyCache c;
 +    const size_t n = txTo.vin.size();
 +    if (c.vin_data != (const void*)txTo.vin.data() || c.vout_data != (const void*)txTo.vout.data() ||
@@ -534,10 +534,10 @@ diff -ruN a/src/script/interpreter.cpp b/src/script/interpreter.cpp
      }
  
 +#ifdef HAZYNC_LEGACY_SIGHASH
-+#ifdef HAZYNC_C_HEAP_RECYCLE
-+    /* hz_lsh_key is ONE key, so only CTransaction's instantiation uses the cache; any other T takes Core's path. */
++    /* Unconditional (review R4-5 F2; was under HAZYNC_C_HEAP_RECYCLE only): the cache is keyed by addresses, and a */
++    /* CMutableTransaction can change in place; hz_lsh_key is ONE key. Only CTransaction uses it; any other T takes Core's path. */
 +    if constexpr (std::is_same_v<T, CTransaction>)
-+#endif
++    /* (a CMutableTransaction is never cached) */
 +    if (!(nHashType & SIGHASH_ANYONECANPAY) && (nHashType & 0x1f) != SIGHASH_SINGLE &&
 +        (nHashType & 0x1f) != SIGHASH_NONE) {
 +        return HzLegacySighashAll(scriptCode, txTo, nIn, nHashType);

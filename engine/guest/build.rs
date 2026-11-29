@@ -60,6 +60,10 @@ fn main() {
     for d in ["HAZYNC_SHA_FASTPATH", "HAZYNC_SHA_D64_ACCEL", "HAZYNC_SHA_STREAM", "HAZYNC_HASHWRITER_BUF",
               "HAZYNC_LAZY_TXID", "HAZYNC_H160_MEMO", "HAZYNC_LEGACY_SIGHASH", "HAZYNC_D64_STREAM",
               "HAZYNC_RAW_TXID", "HAZYNC_PUBKEY_MEMO", "HAZYNC_LEAF_ONEBUF", "HAZYNC_TXDATA_LAZY", "HAZYNC_AGG_LITE", "HAZYNC_TX_ONCE"] { b.define(d, "1"); }
+    // ⚠ `noscripts` is NOT a feature of the engine manifest (Cargo.toml.in): only an inherited environment variable can
+    // set CARGO_FEATURE_NOSCRIPTS (cargo passes its environment to build scripts), as it can _BATCH_ECDSA, _REGTEST,
+    // _SIGNET. Not silent: chain_profile() then reports assumevalid (bit 1, hz_no_scripts) and the image id moves, so a
+    // pinned verifier refuses it (review R4-4 I-1). Build from a clean environment (reproduce/engine-ids.sh does).
     if std::env::var("CARGO_FEATURE_NOSCRIPTS").is_ok() { b.define("HAZYNC_NO_SCRIPTS", "1"); }
     println!("cargo:rerun-if-env-changed=CARGO_FEATURE_NOSCRIPTS");
     // The network, as prover/methods/guest/build.rs sets it: the C half (Core's chainparams, signet.cpp) follows the

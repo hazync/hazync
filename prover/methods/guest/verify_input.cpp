@@ -146,10 +146,10 @@ static bool coin_leaf(const CTransaction& tx, const std::vector<CTxOut>& spent, 
 // On any failure the leaf is ZEROED rather than left as whatever was in the caller's buffer — a
 // deterministic function must not return uninitialised memory, and zero is a value no real coin
 // hashes to, so it fails the accumulator delete rather than passing silently.
-// The legacy sighash cache in interpreter.cpp (patches/libzync/0101, HAZYNC_LEGACY_SIGHASH) is keyed by the
-// transaction's vin / vout addresses and this generation. EVERY entry point that runs scripts starts a new
-// generation (hz_new_script_tx), so an entry can never serve another transaction, whatever the allocator
-// (review 11-14: only the chunk path did, through hz_cache_reset).
+// The legacy sighash cache in interpreter.cpp (patches/libzync/0101, HAZYNC_LEGACY_SIGHASH) is keyed by the tx's vin /
+// vout addresses, hz_lsh_key (cleared by the C heap's free() of either buffer, src/c_heap.rs: THE mechanism against a
+// recycled address, review R4-5 F3) and this generation, which EVERY script entry point bumps (hz_new_script_tx; review
+// 11-14: only the chunk path did). The generation alone is enough only while one generation runs ONE transaction.
 extern "C" { unsigned hz_tx_generation = 0; }
 static inline void hz_new_script_tx() { ++hz_tx_generation; }
 #ifdef HAZYNC_TX_ONCE

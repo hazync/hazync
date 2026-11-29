@@ -4,7 +4,13 @@ use std::{env, fs, path::PathBuf};
 fn strip(s: &str) -> String { s.lines().filter(|l| !l.trim_start().starts_with("//!")).collect::<Vec<_>>().join("\n") }
 fn main() {
     let here = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-    let dir = if env::var("CARGO_FEATURE_OLD").is_ok() { here.join("old") } else { here.join("..") };
+    // HZ_BATCH_DIR=<dir>: that dir's batch_ecdsa_ovm.rs + msm_ovm.rs instead (a revision's files, to see a test fail
+    // on them; e.g. `git show <rev>:engine/guest/batch_ecdsa_ovm.rs`)
+    println!("cargo:rerun-if-env-changed=HZ_BATCH_DIR");
+    let dir = match env::var("HZ_BATCH_DIR") {
+        Ok(d) => { for f in ["batch_ecdsa_ovm.rs", "msm_ovm.rs"] { println!("cargo:rerun-if-changed={d}/{f}"); } PathBuf::from(d) }
+        Err(_) => if env::var("CARGO_FEATURE_OLD").is_ok() { here.join("old") } else { here.join("..") },
+    };
     let b = fs::read_to_string(dir.join("batch_ecdsa_ovm.rs")).unwrap();
     let m = fs::read_to_string(dir.join("msm_ovm.rs")).unwrap();
     let probe_m = fs::read_to_string(here.join("src/probe_msm.rs")).unwrap();

@@ -14,10 +14,11 @@ cp "$SRC/src/main.rs" "$SRC/src/mmr.rs" "$OUT/src/"
 sed "s|@ENGINE@|$ENGINE|g" "$HERE/Cargo.toml.in" > "$OUT/Cargo.toml"
 python3 - "$OUT/src/main.rs" <<'PY'
 import sys
+if sys.flags.optimize: sys.exit("headers/assemble.sh: refuses to run under python -O / PYTHONOPTIMIZE (its checks must run; review R4-4 L-2)")
 p = sys.argv[1]; s = open(p).read()
 def rep(old, new):
     global s
-    assert s.count(old) == 1, ("anchor not unique / missing", old[:60], s.count(old))
+    if s.count(old) != 1: sys.exit(f"headers/assemble.sh: anchor not unique / missing ({s.count(old)}x): {old[:60]!r}")
     s = s.replace(old, new)
 rep("#![no_main]\n", "")
 rep("risc0_zkvm::guest::entry!(main);\n", "")

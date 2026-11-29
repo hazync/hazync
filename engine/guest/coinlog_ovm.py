@@ -2,9 +2,10 @@
 """coinlog_ovm.py <coinlog.rs>: edits.py's edit 7, on its own so every guest that includes libzync's coinlog.rs (the core
 guest through edits.py, each zyncAPP guest through its assembler) gets the SAME engine edit. Anchored like edits.py."""
 import sys
+if sys.flags.optimize: sys.exit("coinlog_ovm.py: refuses to run under python -O / PYTHONOPTIMIZE (its checks must run; review R4-4 L-2)")
 def rep(old, new):
     global s
-    assert s.count(old) == 1, ("anchor not unique / missing", old[:70], s.count(old))
+    if s.count(old) != 1: sys.exit(f"coinlog_ovm.py: anchor not unique / missing ({s.count(old)}x): {old[:70]!r}")
     s = s.replace(old, new)
 # 7) libzync's coin log (libzync/src/coinlog.rs) on OpenVM's SHA-256 in its native layout. The product calls RISC Zero's
 #    sys_sha_compress with pre-swapped IVs (IV_NODE_W / IV_SPENT_W) and gets the digest back as its in-memory bytes (W).
@@ -69,6 +70,6 @@ rep('''pub fn parent_blk(l: u32, blk: &[W; 2], out: &mut W) {
     #[cfg(not(target_os = "zkvm"))]
     parent_w(l, &blk[0], &blk[1], out)
 }''')
-assert "sys_sha_compress(" not in s
+if "sys_sha_compress(" in s: sys.exit("coinlog_ovm.py: a sys_sha_compress( call remains")
 open(p, "w").write(s); print("engine edits applied:", p)
 

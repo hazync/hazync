@@ -13,9 +13,13 @@ assembly unless, for every lineage file whose last handover crosses OpenVM versi
     each file hashes to its name);
   * a record marked "test" (a rehearsal's predecessor, never released) is accepted only for lineage/test.rs, the
     test-lineage variant that is never a published image.
-It also refuses an ovm-xver assembly in which no lineage file crosses versions (keys embedded for nothing).
+It also refuses an ovm-xver assembly in which no lineage file crosses versions (keys embedded for nothing), and any
+records dir holding a NON-test record built on OpenVM below v2.1.0 (review R4-2 F3, 28.11.2026: v2.0.x transpiled
+`unimp` to a no-op, ignored a std main's error status and left ProgramAir's height unbound, so an image built on it
+must never become a released predecessor; a test record of a rehearsal may name v2.0.2).
 Exit 0 and one line per checked lineage; exit 1 with the reason."""
 import json, os, re, struct, sys
+if sys.flags.optimize: sys.exit("check_xver_provenance.py: refuses to run under python -O / PYTHONOPTIMIZE (its checks must run; review R4-4 L-2)")
 
 lin_dir, keys_dir, rec_dir = sys.argv[1:4]
 H = re.compile(r"Handover\s*\{\s*image:\s*\[([^\]]*)\],\s*first_height:\s*(\d+),\s*verifier:\s*\[([^\]]*)\]", re.S)
@@ -30,11 +34,23 @@ def die(m):
     sys.exit(1)
 
 
+MIN_OPENVM = (2, 1, 0)
+
+
+def openvm_version(v):
+    m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", str(v))
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
 records = {}
 if os.path.isdir(rec_dir):
     for f in sorted(os.listdir(rec_dir)):
         if f.endswith(".json"):
             r = json.load(open(os.path.join(rec_dir, f)))
+            ver = openvm_version(r.get("openvm"))
+            if not r.get("test") and (ver is None or ver < MIN_OPENVM):
+                die(f"record {f}: a non-test record built on OpenVM {r.get('openvm')!r}: a released predecessor must be "
+                    f"v{'.'.join(map(str, MIN_OPENVM))} or later (v2.0.x: unimp a no-op, a std main's error ignored)")
             records[r["image"].lower()] = r
 crossing = 0
 for f in sorted(os.listdir(lin_dir)):

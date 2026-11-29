@@ -149,3 +149,30 @@ built from the same core guest, so 5cb6724e moves it too; its id there is not me
 
 Still open: a third machine and a second host toolchain; the layout-independent remap (moves every zAPP id: a
 freeze-time decision); core-signet at 5cb6724e; regtest-test (a test image, not built).
+
+## Review round 4 fixes: every image id moves (28.11.2026)
+
+Commit 2753ddeb (branch r4-integration, not merged): review round 4 fixes (details withheld pending disclosure to a
+dependency) and the batch in engine/reviews/round4/fixes.md. `IMAGES="core core-signet zeroconf hints utreexo utreexo-tip
+headers handover-verifier" reproduce/engine-ids.sh`, laptop container (hzengine 384 s, keygen 39.5 s, then 75-115 s
+per image; 1,133 s in all). Keygen unchanged (sdk.pk f0155abe, agg.vk 15d415ec, openvm.toml 75b745db), so vm
+00e00077... for all. Every build passed hzengine build's new allocator gate (engine/host/src/elfgate.rs).
+
+| image | image id | exe | guest.vmexe sha256 |
+|---|---|---|---|
+| core | a9a65f560f92e81e00cb7e140f54fd0c33379c4bf34d7ac6fb38030f10a8a8ae | fcb20326e1391522... | 69e27a03633a25e4... |
+| core-signet | 3f1055bc17318c7a7c95bd98763b9d18ca44f731f3076bb6d1153acd0ab6044f | be5ebc007f25543e... | f2e814ef687680d0... |
+| zeroconf | 7962637573d918de641b297a2f03e690c48267583da133d7fb379e28589e9d11 | 496fab3418a25900... | 82c60d9a7ee2f826... |
+| hints | ba54c0ec31457d2219283deee432791b9e5a0d3f36343dd64ab5fd4c8de31cf4 | abbb8648092e6777... | 96fdcddab712f6ab... |
+| utreexo | 3d6c45381df58340a7739cdf2db884ad9bdb8b2be75471820c9e25a2562aa144 | 63fa345ff9262c3c... | 720843d2c9c02617... |
+| utreexo-tip | 652ae7f1ebb2e9f83201d714cb1a0731a53facaf7302d84ad5214591f4e73164 | 7cb999442ae2e429... | 82d4555ce484de97... |
+| headers | f80ff27ce95117c6d879f7be22d8208ad07b00b83b565be4f09f9ba82bbe7fa3 | 79d9164a9e7ba236... | ff3e4645d5be772c... |
+| handover verifier | c7686741ad21081d9042fedada825cd65df39fe0f4a6d64fb0798cf6ebef012d | 4454244a4fd3d631... | cf53f682d9d5321b... |
+
+A second run on the laptop (IMAGES="core zeroconf", KEEP_VMEXE=1, 634 s) gave the same ids, the same guest.vmexe
+sha256 and byte-identical baseline.json for both. Not yet built on a second machine.
+
+These replace, at heads from 2753ddeb on: core 755f5c5a, zeroconf 132969d8, core-signet (not measured at 5cb6724e),
+hints 84b54258, utreexo 340f6675, utreexo-tip 6ecf6f43, headers 25b32ac5, handover verifier 7992e373. The fixtures
+that name the old ids (zapps/*/tests/data/engine*, swiftsync-verify/tests/data/engine200 and its vectors) are proofs
+OF those images and test them as such: unchanged. No test needs the current image's id, so no fixture was regenerated.
