@@ -23,6 +23,9 @@ env.update(HAZYNC_PROFILE_LAYOUT="cost", HAZYNC_CHUNKS="1", HAZYNC_HINT_THREADS=
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 env["HAZYNC_COINLOG_TXCOUNTS"] = os.environ.get("HAZYNC_COINLOG_TXCOUNTS", os.path.join(REPO, "experimental/libzync-bench/cost/txcounts.txt"))
 env.pop("RISC0_DEV_MODE", None)
+# the host's guest executions (libzync-hints' collect runs, engine-export's chunks) run on the engine since CUTOVER C8:
+# on the core image K (the aggregate cases below run hzengine directly, on the metering image KB)
+env.update(HAZYNC_ENGINE=E, HAZYNC_ENGINE_KEYS=K)
 bad = 0
 
 def run(cmd, e, log):
@@ -64,7 +67,8 @@ word1 = lambda j: int.from_bytes(j[4:8], "little") if len(j) >= 8 else None   # 
 bj = open(f"{x}/chunk_00.j", "rb").read() if erc == 0 else b""
 verdict(same and word1(bj) == 1, "base chunk valid (engine; hzengine journal == the export's)", f"rc {erc}, all_valid {word1(bj)}")
 arc, ao = engine_exec(KB, f"{x}/agg.in", f"{x}/agg.j", True)
-verdict(arc == 0 and "INVALID" not in ao, "base block valid (engine aggregate)", f"rc {arc}")
+# hzengine exits 0 for a guest that ran to an exit code as well (EXECUTE_EXIT <code>): a valid block finishes
+verdict(arc == 0 and "EXECUTE_OK" in ao and "INVALID" not in ao, "base block valid (engine aggregate)", f"rc {arc}")
 # control for the aggregate cases: the honest block's collect stream is NOT refused by the engine
 crc, co = engine_exec(KB, f"{x}/agg_collect.in", f"{x}/agg_collect.j", True)
 # a finished collect run ends with exit code COLLECT_EXIT (libzync::wire, 2); the platform reports it as "guest exit(2)"

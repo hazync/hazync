@@ -24,12 +24,14 @@ strip() { sed 's/\x1b\[[0-9;]*m//g'; }
 step "1. edge blocks"
 for h in $EDGE; do
   f=$(blk "$h"); X=$O/x$h; rm -rf "$X"
-  HAZYNC_BLOCK=$f $H libzync-hints "$O/edge_$h.lzb" > "$O/edge_$h.hints.log" 2>&1
+  HAZYNC_ENGINE=$E HAZYNC_ENGINE_KEYS=$K HAZYNC_BLOCK=$f $H libzync-hints "$O/edge_$h.lzb" > "$O/edge_$h.hints.log" 2>&1; hrc=$?
   HAZYNC_ENGINE=$E HAZYNC_ENGINE_KEYS=$K HAZYNC_BLOCK=$f HAZYNC_LZ_HINTS=$O/edge_$h.lzb $H engine-export "$X" > "$O/edge_$h.export.log" 2>&1; xrc=$?
-  arc=1; if [ $xrc = 0 ] && [ -f "$X/agg.in" ]; then
+  arc=1; [ $hrc = 0 ] || xrc="hints exit $hrc"; if [ "$xrc" = 0 ] && [ -f "$X/agg.in" ]; then
     "$E" execute --dir "$KM" --input "$X/agg.in" --self-id --journal "$X/agg.j" --log "$X/agg.guest.log" > "$O/edge_$h.agg.log" 2>&1; arc=$?; fi
-  cat "$O/edge_$h.export.log" "$O/edge_$h.agg.log" "$X/agg.guest.log" 2>/dev/null | strip > "$O/edge_$h.log"
-  if [ $xrc = 0 ] && [ $arc = 0 ] && grep -aq '^EXECUTE_OK' "$O/edge_$h.agg.log" && [ -s "$X/agg.j" ] && ! grep -aq 'INVALID\|panicked' "$O/edge_$h.log"; then
+  # edge_<h>.log: what undo_ref.py reads (the guest's "undo: block" line is in the aggregate's log). The export's own
+  # log holds its collect run, which ends in COLLECT_EXIT (a panic line) by design: the aggregate is judged on its own.
+  cat "$O/edge_$h.agg.log" "$X/agg.guest.log" 2>/dev/null | strip > "$O/edge_$h.log"
+  if [ "$xrc" = 0 ] && [ $arc = 0 ] && grep -aq '^EXECUTE_OK' "$O/edge_$h.agg.log" && [ -s "$X/agg.j" ] && ! grep -aq 'INVALID\|panicked' "$O/edge_$h.log"; then
     pass "edge $h valid ($(cat "$X/chunks" 2>/dev/null) chunks; aggregate journal $(stat -c %s "$X/agg.j") B)"
   else fail "edge $h (export exit $xrc, aggregate exit $arc)"; grep -a 'INVALID\|panicked\|rror' "$O/edge_$h.log" | head -2 | sed 's/^/    /'; fi
 done
