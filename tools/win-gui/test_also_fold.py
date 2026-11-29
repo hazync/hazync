@@ -8,7 +8,7 @@ Unticked: only the prover. The choice is saved.
     python test_also_fold.py            # must PASS
     python test_also_fold.py --control  # the tick-box ignored: MUST FAIL
 """
-import os
+import os, shutil
 import sys
 import tempfile
 import time
@@ -19,7 +19,10 @@ fails = 0
 STAND_IN = r'''
 import os, sys
 job = sys.argv[1]
-open(os.path.join(os.environ["HAZYNC_HOME"], "runs"), "a").write(job + "\n")
+# One file per start, not a shared append: on Windows two children appending to one file at once can lose a line
+# (append there is seek-then-write), which once read as a folder that never ran (CI 29.11.2026, '7 runs, 0 folds').
+d = os.path.join(os.environ["HAZYNC_HOME"], "runs"); os.makedirs(d, exist_ok=True)
+open(os.path.join(d, "%d.%d.%s" % (os.getpid(), __import__("time").time_ns(), job)), "w").close()
 if job == "run":
     print("claimed block 1500 (yours for 60 min)", flush=True)
     print("✓ range 1500: the coordinator re-verified your proof and put it on the board as 'W'.", flush=True)
@@ -78,7 +81,7 @@ def main():
     runs = os.path.join(tmp, "runs")
 
     def jobs():
-        return open(runs).read().split() if os.path.exists(runs) else []
+        return [f.rsplit(".", 1)[1] for f in os.listdir(runs)] if os.path.isdir(runs) else []
 
     def spin(secs, until=lambda: False):
         end = time.time() + secs
@@ -133,7 +136,7 @@ def main():
     app._stop()
     spin(5, lambda: not app.workers and not app._respawns)
 
-    os.remove(runs)
+    shutil.rmtree(runs)
     app.also_fold.set(False)
     _started(app)
     spin(1.0)
