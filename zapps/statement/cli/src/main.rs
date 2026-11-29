@@ -47,7 +47,7 @@
 
 
 use std::process::exit;
-use swiftsync_verify::{unhex, verify, Inputs, Verdict};
+use swiftsync_verify::{unhex, verify, Inputs, TipStatus, Verdict};
 use zapp_common::Identity;
 use zapp_statement::{self as statement, check_statement, Challenge, Statement};
 
@@ -283,7 +283,14 @@ fn check(a: Vec<String>) {
     let mut stmt_line: Option<usize> = None;
     if let Some(cs) = rep.state.clone().filter(|_| rep.verdict != Verdict::Fail) {
         if let Some(m) = max_age {
-            match zapp_common::tip_height(&id, image.network).and_then(|(t, lines)| {
+            // the age from the SAME claim the verdict judged (CURRENT: the tip is block H; BEHIND n: H + n), never from a
+            // second lookup that could straddle a new block (review round 5); a lookup only when no claim placed the tip
+            let placed = match tip { TipStatus::Current => Some(cs.height), TipStatus::Behind(n) => cs.height.checked_add(n), _ => None };
+            let got = match placed {
+                Some(t) => Ok((t, vec![format!("the network's tip is block {t} (the tip claim the verdict judged)")])),
+                None => zapp_common::tip_height(&id, image.network),
+            };
+            match got.and_then(|(t, lines)| {
                 rep.checks.extend(lines.into_iter().map(|l| (true, l)));
                 statement::check_age(cs.height, t, m)
             }) {

@@ -70,6 +70,9 @@ run 2 $V --expect "$TIP@206" $C $R $T/s.json
 run 2 $V --bitcoin-cli $T/node206 --max-age 6 $C $R $T/s.json
 run 1 $V --bitcoin-cli $T/node207 --max-age 6 $C $R $T/s.json
 run 1 $V $A --max-age 6 $C $R $T/s.json
+# 8c''. the age from the tip the verdict judged (review round 5): --expect's @t alone bounds it, 6 behind holds, 7 fails
+run 2 $V --expect "$TIP@206" --max-age 6 $C $R $T/s.json
+run 1 $V --expect "$TIP@207" --max-age 6 $C $R $T/s.json
 printf '#!/bin/sh\n[ "$1" = getblockcount ] && echo 200\n[ "$1" = getblockhash ] && echo %s\n[ "$1" = getblockheader ] && echo "{}"\nexit 0\n' "${TIP#*:}" > $T/nowork; chmod +x $T/nowork
 run 1 $V --bitcoin-cli $T/nowork $C $R $T/s.json
 # 8d. a purpose with a line separator (U+2028) or a trailing space, given and signed as such: refused, never trimmed

@@ -22,7 +22,7 @@
 //! `age_checked` and `demo_because`.
 
 use zapp_statement::{check_statement, Challenge, Statement};
-use swiftsync_verify::Verdict;
+use swiftsync_verify::{TipStatus, Verdict};
 
 #[no_mangle]
 pub extern "C" fn alloc(len: usize) -> *mut u8 {
@@ -99,10 +99,15 @@ fn run(input: &[u8]) -> Result<serde_json::Value, String> {
         Some(cs) => {
             let ch = Challenge { purpose: Some(purpose.as_str()).filter(|p| !p.is_empty()),
                                  nonce: Some(nonce.as_str()).filter(|n| !n.is_empty()) };
-            let age = match (max_age, tip_height) {
-                (None, _) => Ok(None),
-                (Some(_), None) => Err("max age given without the network's tip height".to_string()),
-                (Some(m), Some(t)) => zapp_statement::check_age(cs.height, t, m).map(Some),
+            // the age from the tip the verdict judged (expect's @t: CURRENT is block H, BEHIND n is H + n); a separate
+            // tip_height must agree with it (review round 5: it bounded the age while the verdict said BEHIND 300)
+            let placed = match tip { TipStatus::Current => Some(cs.height), TipStatus::Behind(n) => cs.height.checked_add(n), _ => None };
+            let age = match (max_age, tip_height, placed) {
+                (None, _, _) => Ok(None),
+                (Some(_), Some(t), Some(p)) if t != p => Err(format!("tip height {t} disagrees with expect's tip {p}: give one tip")),
+                (Some(m), _, Some(p)) => zapp_statement::check_age(cs.height, p, m).map(Some),
+                (Some(m), Some(t), None) => zapp_statement::check_age(cs.height, t, m).map(Some),
+                (Some(_), None, None) => Err("max age given without the network's tip height".to_string()),
             };
             age.and_then(|age| check_statement(cs, rep.undo_from, &st, &ch).map(|c| (c, age))).map(|(mut c, age)| {
                 match age {
