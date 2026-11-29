@@ -34,9 +34,11 @@ records; this run tests the follower's mechanism, not the ids to be published.
 | 150 -> 170 (a step on a step) | the 150 step (tip image), core | 549.1 s | 24,621,548 KiB (23.5 GiB) | 1,962 + 52 s | proved and verified 151..170 in 550 s (DEMO); the statement is the replay's: the cache at 170 committed |
 | 150 -> 165 (after the reorg at 170) | the kept 150 step, core | 562.5 s | 13,491,412 KiB (12.9 GiB) | 1,856 + 43 s | proved and verified 151..165 in 563 s (DEMO); the statement is the replay's: the cache at 165 committed |
 
-`hzengine pack`: 0.2 s, ~14 MB each. Each step proof file: 274,443 bytes. The three peaks differ by 3.5x for steps of
-similar size; why was not investigated (one run each, on a box shared with other jobs). The first step's 43.1 GiB is
-the figure for sizing a box for this test; the laptop's 6G / 7G caps were far below it.
+`hzengine pack`: 0.2 s, ~14 MB each. Each step proof file: 274,443 bytes. Correction (29.11.2026): the three steps are
+NOT of similar size: 50, 20 and 15 blocks. A step's execution cost grows with its blocks (about 4M per early block plus
+a fixed part; tip-source runs: 238M for 50 blocks, 112-152M for 20-30), and on CPU, with no segment cap, the step runs
+as one segment whose size follows that cost: hence 43.1 / 23.5 / 12.9 GiB. Measured against the cap in
+engine/results/cpu_segment_cap (45.1 GiB at no cap, 12.8 GiB at 4 GiB, 7.6 GiB at 2 GiB for the same 50-block step).
 
 ## Checks
 
