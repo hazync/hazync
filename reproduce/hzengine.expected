@@ -20,5 +20,9 @@
 # CPU 254,086,072 B, CUDA 290,681,480 B; both GLIBC_2.34 at most. A second build on the same box, of 12ba96af (the old
 # wrapper, which passed unseedable compiles through), gave both binaries byte-identical (cmp): the refusing wrapper
 # refused nothing the real build runs. Not yet measured on a second machine (CI's hzengine-reproducible is the first).
-hazync-engine-x86_64-linux-gnu 64b44774b91a6e9553e8b86a4621aaeecb3942ff0353518ff1f4c97359577de6
-hazync-engine-x86_64-linux-gnu-cuda 336aa83e0f82470e80c360c733ff8e8f0d9251aa2cd6f659b0102732f54f98e5
+# Re-measured 29.11.2026 at 586ae364 (the CPU segment cap's refitted formula, engine/host/src/engine.rs), the same box
+# and setup, from a fresh clone: CPU 2f7f2656..., CUDA eb96f2e9... (sizes unchanged); the build's own checks passed
+# (GLIBC_2.34 at most; gpu_code_archs: every module holds 61,70,75,80,86,89,90,120, no system-scope atomics). Before
+# them, at 118cf728: CPU 64b44774..., CUDA 336aa83e....
+hazync-engine-x86_64-linux-gnu 2f7f2656b2c25467f528a744abef416106c81e58baa5a3e1382db6ee24f9c9d0
+hazync-engine-x86_64-linux-gnu-cuda eb96f2e99cf2f3848716ddeb474a6041e5a416dbb52afcf34bd4ee6ac7d284b3
