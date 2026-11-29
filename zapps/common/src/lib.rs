@@ -56,7 +56,7 @@ const CURL: [&str; 10] = ["-q", "-g", "-sf", "--max-time", "30", "--proto", "=ht
 const NODE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// The identity flags, for a zAPP's usage line.
-pub const IDENTITY_USAGE: &str = "[--expect <height>:<hash>] [--mempool | --mempool-url <base>] [--bitcoin-cli \"<command>\"]";
+pub const IDENTITY_USAGE: &str = "[--expect <height>:<hash>[@<tip height>] | --expect @<tip height>] [--mempool | --mempool-url <base>] [--bitcoin-cli \"<command>\"]";
 
 /// The chain-identity sources a CLI was given.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

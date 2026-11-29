@@ -55,7 +55,10 @@ Anything else is FAIL. Heights are canonical decimal, hashes 64 hex digits (disp
 - `--mempool` / `--mempool-url`: `/blocks/tip/height` (t), then, when t >= h, `/block-height/<h>`.
 - The headers zAPP: its proven header chain is a source of the same kind (its tip height and its block at h, from the
   MMR it proves); a caller passes its answer as `<h>:<hash>@<t>`.
-- `--expect h:hash` only says "my current tip is h:hash". **Decision:** a proof at h' < h cannot be placed in the chain
+- `--expect h:hash` only says "my current tip is h:hash", and the reader cannot check that it is: a CURRENT from the
+  bare form rests on the caller's word. Pass your node's tip (`getblockcount`, then `getblockhash` of it), or a block
+  with your tip height (`h:hash@t`), or use `--bitcoin-cli` / `--mempool`, which look the tip up (review round 5).
+  **Decision:** a proof at h' < h cannot be placed in the chain
   from that alone (a tip does not name its ancestors), so it is TIP UNCHECKED, not a guessed "BEHIND, unconfirmed", and
   the reason names the sources that can answer (`--bitcoin-cli`, `--mempool`) or the form that does
   (`--expect <h'>:<hash>@<h>`, the caller's own block at h' and tip height). A proof above h is NOT ON YOUR CHAIN.

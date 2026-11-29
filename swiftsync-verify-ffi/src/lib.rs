@@ -121,7 +121,8 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
         verify(&Inputs { receipt, image, anchor, now })
     };
     let mut rep = rep;
-    // Step 7: `expect` ("h:hash"), the network's block at the proof's height from the integrator's OWN trusted source,
+    // Step 7: `expect`, the integrator's tip claim from its OWN trusted source (engine/VERIFIER.md's grammar: "h:hash" its
+    // CURRENT tip, "h:hash@t" its block h and tip height t, "@t"),
     // checked whenever it is given, with facts or without (round 9: without facts it was silently ignored).
     let expect_s: Option<String> = if expect.is_null() { None } else {
         match CStr::from_ptr(expect).to_str() { Ok(e) => Some(e.trim().to_string()).filter(|e| !e.is_empty()), Err(_) => return fail("expect is not UTF-8") }

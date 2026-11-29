@@ -11,7 +11,8 @@
 //! `[u64 now][u32 n][engine proof file or .sspf bundle][u32 n][anchor JSON, n = 0 for genesis][u32 n][image id hex]
 //! [u32 n][JSON {"liveness": [{"proof": hex, "ask": question}]}][u32 n][expect "<height>:<hash>", n = 0 for
 //! none][u32 n][the core image's verifying key file][u32 32][the key's pin: SHA-256 of that file]`. Each question must claim its answer (=unspent / =spent...): this returns whether the claims hold. `expect` is
-//! the network's block at the proof's height from a source the PAGE trusts, never the fact server (an "expect" key
+//! the caller's tip claim in engine/VERIFIER.md's grammar (`<h>:<hash>` your CURRENT tip, `<h>:<hash>@<tip height>`,
+//! `@<tip height>`) from a source the PAGE trusts, never the fact server (an "expect" key
 //! inside the JSON is refused). Glue: zapp-liveness.js.
 
 use swiftsync_verify::{ChainState, Verdict};

@@ -8,7 +8,7 @@
 //!                 (--liveness <proof> <question>)... <receipt|bundle.sspf>
 //!       check each liveness proof against the verified core proof and against YOUR question
 //!       (`<txid>:<vout>@<h|tip>`, optionally `=unspent` / `=spent[:<h>[:<tx>:<vin>]]`, `,value=<sat>`, `,script=<hex>`, `,created=<h>`, `,coinbase=0|1`;
-//!       without a claim the answer is stated). `--expect` (the network's block at the proof's height), `--mempool`
+//!       without a claim the answer is stated). `--expect` (`<h>:<hash>` your CURRENT tip, `<h>:<hash>@<tip height>` your block h and your tip; engine/VERIFIER.md), `--mempool`
 //!       and `--bitcoin-cli` (your node; its chainwork is compared too) are the chain-identity sources every zAPP CLI
 //!       takes (zapp-common), as the core verifier's. The verdict (engine/VERIFIER.md "Verdicts"): exit 0 CURRENT, 3 BEHIND
 //!       (an "unspent" is as of the proof's tip), 4 TIP UNCHECKED (no source), 5 NOT ON YOUR CHAIN, 2 DEMO, 1 FAIL.
