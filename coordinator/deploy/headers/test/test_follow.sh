@@ -19,7 +19,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$HERE/../../../.." && pwd); F=$H
 DATA=$REPO/zapps/headers/tests/data/engine975278
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 if [ "${CONTROL:-0}" = 1 ]; then
-  sed 's/^verify_ok "\$T" "\$TX" "\$D\/base.hze" "\$D\/work\/\$RUN" || die .*/: # CONTROL: verify step removed/' "$F" > "$W/follow"
+  sed 's/^verify_as .CURRENT|BEHIND. "\$T" "\$TX" "\$D\/base.hze" "\$D\/work\/\$RUN" || die .*/: # CONTROL: verify step removed/' "$F" > "$W/follow"
   chmod +x "$W/follow"; ! cmp -s "$F" "$W/follow" || { echo "CONTROL: the verify step was not found"; exit 1; }; F=$W/follow
 fi
 if [ "$MODE" = --fixtures ]; then
