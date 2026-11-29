@@ -75,15 +75,19 @@ reader to reproduce the ids.
   - The key tarball's agg.vk / baseline.json re-checked by `hzengine key` (same vk.bin).
   - `scripts/gpu_code_archs.py --require 61,70,75,80,86,89,90,120` at the end of hzengine-release.sh's CUDA build and
     in engine-windows.yml (test on a real CUDA build first); engine-windows refuses a non-default `cuda_arch`.
+    **Done 29.11.2026 (a7dd3613)**: hzengine-release.sh requires HZENGINE_BUILD's cuda_arch in every module (tested on
+    a real release CUDA build: passes with its own list, refuses it for a missing sm_90); engine-windows checks its exe
+    the same way and WARNS on a non-default list (a dispatch may build fewer: not a release artefact).
   - The Windows hzengine with a pinned lock and `--locked` (Rust 1.91.1 vs Linux 1.97.1); the zAPP and verifier CLIs
     built from the snapshot apt source and the hash-pinned rustup-init; their hashes recorded and rebuilt on a
     second machine. **Done (release-harden)** but the hashes and the second machine: the Windows lock is the Linux
     pinned lock (measured on Linux with 1.91.1 and 1.97.1; the Windows run itself untested).
   - release-sign: per-job permissions (the build job `contents: read`, the upload in a small job of its own);
     release.sh `--verify-only` compares with the staged files or says it did not. **Done (release-harden)**.
-  - engine/handover/assemble.sh asserts no name in unused-patches.txt is in the pinned lock.
+  - engine/handover/assemble.sh asserts no name in unused-patches.txt is in the pinned lock. **Done (eaabd796)**.
   - Optional: engine-ids.sh compares CHILD_DAG_COMMIT with a fresh keygen; the release script refuses the
-    `r41-forge` feature.
+    `r41-forge` feature. The r41-forge refusal **done (a7dd3613)**; the keygen comparison open.
   - The statement WASM's max-age check from the tip claim, not the page's separate tip_height (moves its pin).
-  - **For the user:** whether a bare `--expect h:hash` (the caller's word that h is their tip) may give CURRENT, or
-    only a lookup / `h:hash@t` (at least for zeroconf); and whether facts should keep `ok: true` under BEHIND.
+    **Done (7e4f6a93, pin 8fbda136 on two machines)**, the CLI too.
+  - Decided 29.11.2026 ("as exact as possible"): a bare `--expect h:hash` never gives CURRENT; facts are `ok: true`
+    only under CURRENT, with `holds_at` / `behind` otherwise. **Done (a43232e8)**.
