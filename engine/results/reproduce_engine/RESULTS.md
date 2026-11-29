@@ -218,3 +218,9 @@ bytes.
 
 Still open: a third machine and a second host toolchain; the layout-independent remap (a freeze-time decision);
 regtest-test (a test image, not built).
+
+## After review round 5's fixes (29.11.2026)
+
+All eight images rebuilt on hazync-coord from a fresh clone at 4cdb9905 (engine-ids.sh now takes its recipe from the
+commit; the handover assembly's patch lists rewritten; the ELF gate's list extended), 4 cores: the output equals
+reproduce/engine-ids.expected line for line (core a9a65f56..., handover-verifier c7686741...). No id moved.
