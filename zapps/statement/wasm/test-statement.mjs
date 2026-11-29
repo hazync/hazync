@@ -16,18 +16,23 @@ const vk = new Uint8Array(fs.readFileSync(dir + 'mainnet_1_200_engine.vk'));
 const pin = new Uint8Array(Buffer.from(fs.readFileSync(E + 'vk.sha256', 'utf8').trim(), 'hex'));
 const base = { network: 'mainnet', imageHex: fs.readFileSync(dir + 'mainnet_1_200_engine.image_id', 'utf8').trim(), vk, pin, receipt, expect };
 const cases = [
-  ['holds (demo: below minimum work)', { statement, purpose, nonce }, 'demo', /^statement: .* script\(s\).*age is NOT checked/],
+  // a statement that holds under a verdict other than CURRENT says so first (29.11.2026: ok only under CURRENT)
+  ['holds (demo: below minimum work)', { statement, purpose, nonce }, 'demo', /^NOT CURRENT: holds at block 200 [^]*statement: .* script\(s\).*age is NOT checked/],
   ['another purpose', { statement, purpose: 'other', nonce }, 'fail', /purpose .* is not the one asked for/],
   ['another nonce', { statement, purpose, nonce: 'other' }, 'fail', /nonce .* is not the one asked for/],
   ['tampered total', { statement: { ...statement, total: statement.total + 1 }, purpose, nonce }, 'fail', /facts sum to/],
   ['wrong height', { statement: { ...statement, height: 199 }, purpose, nonce }, 'fail', /about block 199/],
   ['another tip expected', { statement, purpose, nonce, expect: '200:' + '0'.repeat(64) }, 'fail', /core check failed/],
   // the tip source's grammar (28.11.2026): under DEMO a tip in the source's chain leaves demo, a chain ending below is fail
-  ['the tip 12 blocks behind yours', { statement, purpose, nonce, expect: expect + '@212' }, 'demo', /^statement: .* script\(s\)/],
+  ['the tip 12 blocks behind yours', { statement, purpose, nonce, expect: expect + '@212' }, 'demo', /^NOT CURRENT: holds at block 200 [^]*statement: .* script\(s\)/],
   ['a chain ending at 199', { statement, purpose, nonce, expect: '@199' }, 'fail', /core check failed/],
   ['age checked (6 behind, 6 allowed)', { statement, purpose, nonce, maxAge: 6, tipHeight: 206 }, 'demo', /6 block\(s\) behind the network's tip 206/],
   ['too old (7 behind, 6 allowed)', { statement, purpose, nonce, maxAge: 6, tipHeight: 207 }, 'fail', /7 blocks behind/],
   ['max age without a tip', { statement, purpose, nonce, maxAge: 6 }, 'fail', /without the network's tip/],
+  // the age from the tip expect states (review round 5): @206 alone bounds it; a tipHeight that disagrees is refused
+  ['age from expect (@206, 6 allowed)', { statement, purpose, nonce, expect: expect + '@206', maxAge: 6 }, 'demo', /6 block\(s\) behind the network's tip 206/],
+  ['too old by expect (@207, 6 allowed)', { statement, purpose, nonce, expect: expect + '@207', maxAge: 6 }, 'fail', /7 blocks behind/],
+  ['tipHeight disagrees with expect', { statement, purpose, nonce, expect: expect + '@300', maxAge: 6, tipHeight: 205 }, 'fail', /disagrees with expect's tip 300/],
   ['a purpose with a trailing space', { statement: { ...statement, purpose: statement.purpose + ' ' }, purpose: purpose + ' ', nonce }, 'fail', /leading or trailing/],
   ['another image id', { statement, purpose, nonce, imageHex: 'ab'.repeat(32) }, 'fail', /core check failed/],
   ['a key not the pinned one', { statement, purpose, nonce, vk: new Uint8Array(fs.readFileSync(dir + 'mainnet_1_200_engine_key_flipped.vk')) }, 'fail', /pinned key/],
@@ -36,7 +41,8 @@ const cases = [
 let bad = 0;
 for (const [name, args, want, why] of cases) {
   const r = v.verifyStatement({ ...base, ...args });
-  const ok = r.verdict === want && why.test(r.statement?.what ?? '');
+  // a statement's ok is true only under CURRENT: none of these is CURRENT (the 1..200 chain is below minimum work)
+  const ok = r.verdict === want && why.test(r.statement?.what ?? '') && r.statement?.ok !== true;
   bad += !ok;
   console.log(`${ok ? 'PASS' : 'WRONG'}  ${name.padEnd(34)} ${r.verdict} (want ${want}): ${r.statement?.what ?? r.checks?.[0]?.what}`);
 }

@@ -242,3 +242,7 @@ module's ./build.sh in the published image, HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_W
 | statement | bc3f07613b63e7839b763d55775eee568528017e1e48f513387bd87836a9b6af | 1,689,207 |
 | utreexo | 86cac4fb4a62a3126df3cf75d82b673916e78b3f23169e9db6675952ca7289f2 | 308,955 |
 | zeroconf | 3f641737ddfc1cc4d8af2b43dc594ab086d9ceb141d2ce84d93476d6df7d779e | 340,142 |
+
+Then statement alone at 7e4f6a93 (review round 5 R5-2 #3: its max age from the tip `expect` states): 8fbda136d1bb06b9b7f8cc619a628a39ba48e4909ac31c07455f3cb79448441b,
+1,689,575 bytes, on the laptop and on hazync-coord (a fresh clone), equal. Its wasm/test-statement.mjs on that module:
+23/23 (three new age cases), test_statement.sh 46/46.
