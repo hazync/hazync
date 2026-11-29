@@ -22,7 +22,7 @@ fn txt(n: &str) -> String {
 fn engine_header_chain_0_4031() {
     let (file, vk, id) = (rd("proof.hze"), rd("vk.bin"), txt("image_id"));
     let key = EngineKey { bytes: &vk, pin: hex32(&txt("vk.sha256")).unwrap() };
-    let r = verify_headers(&[&file], &id, &key, 1_800_000_000, Some(TIP4031.as_str()), None);
+    let r = verify_headers(&[&file], &id, &key, 1_800_000_000, Some(&format!("{}@4031", *TIP4031)), None);
     for (ok, s) in &r.checks {
         eprintln!("  [{}] {}", if *ok { "ok" } else { "FAIL" }, &s[..s.len().min(160)]);
     }
@@ -30,6 +30,8 @@ fn engine_header_chain_0_4031() {
     assert_eq!(r.verdict, Verdict::Demo, "4,032 headers are below Core's minimum work");
     assert_eq!(r.tip, swiftsync_verify::TipStatus::Current);
     assert_eq!(r.state.as_ref().unwrap().height, 4031);
+    // a bare h:hash names a block of the caller's chain, not its tip height (29.11.2026): the tip unplaced
+    assert_eq!(verify_headers(&[&file], &id, &key, 1_800_000_000, Some(TIP4031.as_str()), None).tip, swiftsync_verify::TipStatus::Unchecked);
     let refused = |r: &HeadersReport, why: &str| assert_eq!(r.verdict, Verdict::Fail, "{why}");
     // another expected tip
     refused(&verify_headers(&[&file], &id, &key, 1_800_000_000, Some(&format!("4031:{}", TIP.replace('f', "e"))), None), "another tip");

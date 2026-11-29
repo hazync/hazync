@@ -2,8 +2,8 @@
 //! accumulator in Floresta's `AssumeUtreexoValue` form.
 //!
 //!   zapp-utreexo verify <final run proof.hze> --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--base-image <hex>]
-//!                       [--network mainnet|signet] [--expect <H>:<hash>] [--mempool | --mempool-url <base>]
-//!                       [--bitcoin-cli "<cmd>"] [--expect-tip <T>:<hash>] [--json] [--floresta] [--allow-demo]
+//!                       [--network mainnet|signet] [--expect <H>:<hash>[@<tip height>]] [--mempool | --mempool-url <base>]
+//!                       [--bitcoin-cli "<cmd>"] [--expect-tip <T>:<hash>@<tip height>] [--json] [--floresta] [--allow-demo]
 //!   zapp-utreexo id
 //!
 //! The proof is an ENGINE (OpenVM) proof file; `--vk` is the key file of the utreexo image that proved it (of the tip
@@ -13,16 +13,17 @@
 //! `--network`: the network the proof must be for (default mainnet, as every zAPP CLI); a proof of another network is
 //! FAIL, and the identity sources are asked about this network. `--expect`: block H from YOUR node's header chain
 //! (`bitcoin-cli getblockhash H`, or Floresta's own headers; until 16.11.2026 `--expect-at`); `--expect-tip`: your tip
-//! source for the core tip T, in swiftsync_verify::TipClaim's grammar (`T:hash` your current tip, `T:hash@<tip
-//! height>` your block T and your tip's height, `@<tip height>` a chain ending below T). With T = H and no
-//! `--expect-tip`, `--expect` is the tip claim too. The chain-identity flags every zAPP CLI takes (zapps/common:
+//! source for the core tip T, in swiftsync_verify::TipClaim's grammar (`T:hash@<tip height>` your block T and your
+//! tip's height, `@<tip height>` a chain ending below T, a bare `T:hash` your block T with no tip height: at most TIP
+//! UNCHECKED, 29.11.2026). With T = H and no `--expect-tip`, `--expect` is the tip claim too (`H:hash@<tip height>` for
+//! CURRENT or BEHIND; a bare `H:hash` places block H, and the tip is TIP UNCHECKED). The chain-identity flags every zAPP CLI takes (zapps/common:
 //! `--mempool`, `--mempool-url`, `--bitcoin-cli`) are asked for block H and for the core tip T (its height there and
 //! the source's tip height; a given `--expect-tip` must name the block they name, and the node's chainwork at T is
 //! compared with the proven one).
 //! The verdict (engine/VERIFIER.md "Verdicts", 28.11.2026) and exit code: 0 `ZAPP_UTREEXO_CURRENT` (the core tip is
 //! your source's current tip and block H is your block H), 3 `ZAPP_UTREEXO_BEHIND` (the core proof is n blocks behind
 //! your tip: the roots for block H stand while block H stays in your chain), 4 `ZAPP_UTREEXO_TIP_UNCHECKED` (block H
-//! or the core tip not compared with your own), 5 `ZAPP_UTREEXO_NOT_ON_YOUR_CHAIN` (block H or the core tip is not in
+//! or the core tip not placed in your chain, or no tip height stated), 5 `ZAPP_UTREEXO_NOT_ON_YOUR_CHAIN` (block H or the core tip is not in
 //! your chain), 2 `ZAPP_UTREEXO_DEMO` (below minimum work or the checkpoint, or the utreexo image is the unpinned
 //! built-in one), 1 `ZAPP_UTREEXO_FAIL` or a usage error.
 //!
@@ -184,7 +185,10 @@ fn main() {
                                                        "roots": z.roots_hex(), "empty_root_encoding": "\"empty\" (32 zero bytes in the journal)",
                                                        "n_live": z.n_live, "runs": z.runs, "core_height": z.core_height, "image": image.to_lowercase(),
                                                        "image_source": rep.image_source,
-                                                       "image_label": (rep.image_source == Some(IMAGE_BUILTIN_UNPINNED)).then_some(UTREEXO_IMAGE_LABEL)});
+                                                       "image_label": (rep.image_source == Some(IMAGE_BUILTIN_UNPINNED)).then_some(UTREEXO_IMAGE_LABEL),
+                                                       // the roots as a fact (engine/VERIFIER.md "Facts under a verdict"): ok ONLY under CURRENT
+                                                       "statement": swiftsync_verify::FactStanding::of(true, rep.verdict, z.height).json(&format!("{}the utreexo roots at block {} {}",
+                                                           swiftsync_verify::FactStanding::note(rep.verdict, z.height), z.height, z.block_hash_hex()))});
                     if let Some(t) = &tz {
                         // tip mode: the live-leaf count is not tracked (n_live null); the chain of steps is named instead
                         j["mode"] = "tip".into();
@@ -216,7 +220,7 @@ fn main() {
             match rep.verdict {
                 Verdict::Current => say(&format!("ZAPP_UTREEXO_{tok}: {line}{caller}")),
                 Verdict::Behind(n) => say(&format!("ZAPP_UTREEXO_{tok}: {line}{caller} -- the core proof is {n} block(s) behind your tip: the roots for block {} stand while block {} stays in your chain", z.height, z.height)),
-                Verdict::TipUnchecked => say(&format!("ZAPP_UTREEXO_{tok}: {line}{caller} -- but block H or the core tip was not compared with your own header chain (--expect, --expect-tip, --mempool or --bitcoin-cli)")),
+                Verdict::TipUnchecked => say(&format!("ZAPP_UTREEXO_{tok}: {line}{caller} -- but block H or the core tip was not placed at your tip (--expect H:hash@<your tip height>, --expect-tip T:hash@<your tip height>, --mempool or --bitcoin-cli; a bare h:hash names a block, not your tip height)")),
                 Verdict::NotOnYourChain => say(&format!("ZAPP_UTREEXO_{tok}: {line} -- but block H or the core tip is NOT in your chain (a fork, privately mined blocks, or a source still syncing): do not start from these roots")),
                 _ => say(&format!("ZAPP_UTREEXO_{tok}: {line} -- but {}", if rep.image_source != Some(IMAGE_BUILTIN_UNPINNED) { "the chain is not shown to be the network's (below minimum work or the checkpoint)" } else { "the utreexo image is the built-in one, not yet a pinned reproducible build (or the chain is not shown to be the network's)" })),
             }

@@ -3,12 +3,15 @@
 //
 //   import { loadUtreexo } from './zapp-utreexo.js';
 //   const u = await loadUtreexo(fetch('./zapp_utreexo_wasm.wasm'));
-//   const r = u.verify({ receipt, network: 'mainnet', expectAt: '<H>:<hash>', expectTip: '<T>:<hash>' });
-//   (expectAt: block H from YOUR header chain; expectTip: your tip source for the core tip T, '<T>:<hash>' your current
-//    tip, '<T>:<hash>@<tip height>' your block T and your tip, '@<tip height>' a chain ending below T; with T = H and no
-//    expectTip, expectAt is the tip claim)
+//   const r = u.verify({ receipt, network: 'mainnet', expectAt: '<H>:<hash>', expectTip: '<T>:<hash>@<tip height>' });
+//   (expectAt: block H from YOUR header chain; expectTip: your tip source for the core tip T, '<T>:<hash>@<tip height>'
+//    your block T and your tip's height, '@<tip height>' a chain ending below T, a bare '<T>:<hash>' your block T with no
+//    tip height: at most 'tip-unchecked'; with T = H and no expectTip, expectAt is the tip claim: bare, block H placed
+//    and the tip 'tip-unchecked'; '<H>:<hash>@<tip height>' for 'current' or 'behind')
 //   r.verdict ('current' | 'behind' (r.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
 //   engine/VERIFIER.md "Verdicts", no 'ok' since 28.11.2026), r.network, r.height, r.block_hash, r.leaves, r.roots, r.image_pinned
+//   r.statement: { ok, what, holds_at, behind }: ok ONLY when the roots are proven and r.verdict is 'current'; under
+//   any other verdict proven roots are ok: false, holds_at: H, behind: n | null (engine/VERIFIER.md "Facts under a verdict")
 //   (network: the one the proof must be for, 'mainnet' (the default) or 'signet'; a proof of another network is 'fail')
 //   a TIP receipt (UTREEXO_ZAPP.md §10) is recognised by its journal: r.mode === 'tip', r.steps, r.from, r.base_height;
 //   baseImageHex names a base image other than the built-in one (tip receipts only)

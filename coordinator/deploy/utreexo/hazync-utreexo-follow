@@ -26,7 +26,7 @@
 #   hazync-utreexo-follow --set-base <proof.hze> <H> <hash> install a base (a final run of the base image; verified first)
 #
 # Nothing is published unless `zapp-utreexo verify`, under the pinned key and with the node's own hashes at H and at the
-# core tip, says CURRENT or BEHIND (the core tip in the node's chain, below its tip: the follower's normal case; OK
+# core tip and the node's tip height, says CURRENT or BEHIND (the core tip in the node's chain, below its tip: the follower's normal case; OK
 # before 28.11.2026), or DEMO when ALLOW_DEMO=1: below Core's minimum work every proof is DEMO.
 #
 # Reorgs: the published block H must stay on the node's chain. When it does not, the follower falls back to the newest
@@ -189,8 +189,8 @@ point () {
 }
 
 # checker <proof.hze> <H> <hash> [json]: verify under the pinned key with the node's hash at H and at the proof's OWN
-# core tip T (read from the proof itself and then checked against the node: review L1). Prints "OK|DEMO T TX" (or the
-# JSON when asked).
+# core tip T (read from the proof itself and then checked against the node: review L1), with the node's tip height
+# (`--expect-tip T:hash@<getblockcount>`). Prints "OK|DEMO T TX" (or the JSON when asked).
 # json_exit <code>: an exit after which `--json --allow-demo` printed its JSON: DEMO 2, BEHIND 3, TIP UNCHECKED 4
 # (CURRENT is 0; engine/VERIFIER.md "Verdicts"; before 28.11.2026 only DEMO 2)
 json_exit () { [ "$1" = 2 ] || [ "$1" = 3 ] || [ "$1" = 4 ]; }
@@ -210,8 +210,12 @@ checker () {
   [[ "$t" =~ ^[0-9]+$ ]] || return 1
   tx=$(node_hash "$t") || return 1
   [[ "$tx" =~ ^[0-9a-f]{64}$ ]] || return 1
-  local args=(verify "$r" --network "$NETWORK" --expect "$h:$x" "${base[@]}")
-  if [ "$t" -gt "$h" ]; then args+=(--expect-tip "$t:$tx"); fi
+  # the core tip with the node's tip height (T:hash@<getblockcount>): a bare T:hash names a block but not the node's tip
+  # height, so it is TIP UNCHECKED since 29.11.2026; with it the verdict is CURRENT (T is the node's tip) or BEHIND
+  local nt; nt=$(cli getblockcount 2>/dev/null) || return 1
+  [[ "$nt" =~ ^[0-9]+$ ]] || return 1
+  [ "$nt" -ge "$t" ] || return 1
+  local args=(verify "$r" --network "$NETWORK" --expect "$h:$x" "${base[@]}" --expect-tip "$t:$tx@$nt")
   [ "${4:-}" = json ] && { "$VERIFY" "${args[@]}" --json --allow-demo 2>/dev/null || json_exit $?; return; }
   out=$("$VERIFY" "${args[@]}" 2>&1) || true
   # ZAPP_UTREEXO_OK: a reader before 28.11.2026; CURRENT or BEHIND since (engine/VERIFIER.md "Verdicts")

@@ -18,8 +18,9 @@
 //! Input frame (little-endian): `[u8 network: 0 mainnet, 1 signet][u64 now]` then nine chunks `[u32 n][bytes]`: the
 //! engine proof file (HZE1), the anchor ChainState JSON (n = 0: genesis), the zeroconf image id hex, the core image id
 //! hex (an engine build: node format 2), the txid as explorers print it, the wtxid of the caller's bytes (n = 0: not
-//! checked), the tip from the page's own source in swiftsync_verify::TipClaim's grammar ("<h>:<hash>" the current tip,
-//! "<h>:<hash>@<tip height>", "@<tip height>"; n = 0: none, then "tip-unchecked"), the zeroconf
+//! checked), the tip from the page's own source in swiftsync_verify::TipClaim's grammar ("<h>:<hash>@<tip height>",
+//! "@<tip height>", or a bare "<h>:<hash>": a block, not the tip height, so at most "tip-unchecked"; n = 0: none, then
+//! "tip-unchecked"), the zeroconf
 //! image's verifying key file, and its 32-byte pin (SHA-256 of that file, a constant the page is published with).
 //! The checks are zapp_zeroconf::verify_zeroconf_asked's, the CLI zapp-zeroconf's: one implementation. No engine image is
 //! published yet, so both ids and the key are required. Glue: zapp-zeroconf.js. The JSON's `verdict` is "current",

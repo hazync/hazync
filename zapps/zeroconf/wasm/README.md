@@ -7,8 +7,9 @@ device; nothing is uploaded. A module of its own (docs/libzync/ZYNCAPPS.md §9),
 (`loadZeroconf`, `verifyZeroconf`; `zeroconfImageId` returns "" until an engine zeroconf image is published).
 
 The same inputs as the CLI `zapp-zeroconf` apart from its node and explorer lookups: the proof, the txid, the wtxid of
-the bytes you hold (optional), your tip from your own header chain (`expectTip`: `<height>:<hash>` your current tip,
-`<height>:<hash>@<tip height>`, or `@<tip height>`; without it the verdict is `tip-unchecked`), an
+the bytes you hold (optional), your tip from your own header chain (`expectTip`: `<height>:<hash>@<tip height>` your
+block at the proof's height and your tip's height, or `@<tip height>`; a bare `<height>:<hash>` names a block, not your
+tip height, and without a tip source the verdict is `tip-unchecked`), an
 anchor state (optional, then at most DEMO), mainnet or signet, the zeroconf image id, the core image id, the zeroconf
 image's key file and its pin. Consensus-valid for the next block: not final, not relay policy (../README.md).
 

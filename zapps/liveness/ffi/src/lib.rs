@@ -68,9 +68,9 @@ pub unsafe extern "C" fn zapp_liveness_verify(receipt: *const u8, receipt_len: u
     let o = zapp_liveness::verify_liveness(slice(receipt, receipt_len), image, anchor, now, &facts, expect, true);
     let v = o.report.verdict;
     match v {
-        Verdict::Current => write_msg(msg, msg_len, "CURRENT: every liveness claim holds on the proven chain, its tip the current tip expect names"),
+        Verdict::Current => write_msg(msg, msg_len, "CURRENT: every liveness claim holds on the proven chain, its tip the tip expect names (h:hash@h)"),
         Verdict::Behind(n) => write_msg(msg, msg_len, &format!("BEHIND {n}: every liveness claim holds on the proven chain, whose tip is in expect's chain {n} block(s) below its tip: an \"unspent\" is as of the proof's tip, a spend in the {n} block(s) since is not covered")),
-        Verdict::TipUnchecked => write_msg(msg, msg_len, "TIP UNCHECKED: the liveness claims hold on the proven chain, but its tip was compared with no source (pass expect)"),
+        Verdict::TipUnchecked => write_msg(msg, msg_len, &format!("TIP UNCHECKED: the liveness claims hold on the proven chain, but {} (pass expect \"h:hash@<your tip height>\")", swiftsync_verify::TIP_UNPLACED)),
         Verdict::NotOnYourChain => write_msg(msg, msg_len, &format!("the liveness claims hold on valid blocks whose tip is not in expect's chain: {}",
             o.report.checks.last().map(|c| c.1.as_str()).unwrap_or("NOT ON YOUR CHAIN"))),
         Verdict::Demo => write_msg(msg, msg_len, "the liveness claims hold, but the chain is not shown to be the network's (below minimum work or the checkpoint, or from an anchor)"),

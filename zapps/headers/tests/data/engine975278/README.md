@@ -7,5 +7,5 @@ verify` OK, journal 2,124 bytes sha256 20bb754b... (the same as the 26.11 runs),
 bytes). `vk.bin` is that image's key (pin in vk.sha256), `image_id` its id.
 
 Checked: `zapp-headers --image $(cat image_id) --vk vk.bin --vk-sha256 "$(cat vk.sha256)" --expect 975278:00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3`
-gave SWIFTSYNC_VERIFY_OK (since 28.11.2026 SWIFTSYNC_VERIFY_CURRENT: --expect names the current tip; chainwork 0x15731592c05251d96d07f062f >= Core's minimum; MMR root bb22154a..., RISC Zero's
+gave SWIFTSYNC_VERIFY_OK (since 28.11.2026 SWIFTSYNC_VERIFY_CURRENT; since 29.11.2026 that needs the tip height, `--expect 975278:<hash>@975278`, and the bare form above is TIP UNCHECKED; chainwork 0x15731592c05251d96d07f062f >= Core's minimum; MMR root bb22154a..., RISC Zero's
 receipt's root); another tip hash FAIL (since 28.11.2026 NOT ON YOUR CHAIN, exit 5). The tip hash is hazync-coord's node's `getblockhash 975278`.

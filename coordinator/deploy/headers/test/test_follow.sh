@@ -9,7 +9,8 @@
 #                                                                        input has no proof
 # SAVE_RUNS=<dir>: keep the real runs' proofs and their inputs' SHA-256 (how data/ was made). Checks: base install (a
 # wrong hash and a file that is not HZE1 refused), publish (the pair, the key file and runs.json naming the image and
-# the pin), unchanged tip, a moved tip replaces the run, a reorg below the base, a run that does not verify, a key dir of
+# the pin), a bare --expect is TIP UNCHECKED, unchanged tip, a moved tip replaces the run, a tip that moves during a
+# run is not published, a reorg below the base, a run that does not verify, a key dir of
 # another image and a key file that is not the pinned one: each refused with the published folder untouched. CONTROL=1
 # runs a copy of the follower with its verify step removed: the "does not verify" checks must then FAIL.
 set -uo pipefail
@@ -68,9 +69,13 @@ t "published runs" '["base_0_975278.hze", "run_975279_975300.hze"]' "$(python3 -
 t "runs.json names the image and the key's pin" "$HDR_IMAGE $HDR_VK_PIN key.bin HZE1" "$(python3 -c "import json;d=json.load(open('$W/www/runs.json'));print(d['image'],d['key_sha256'],d['key'],d['format'])")"
 t "the published key file is the pinned key" "$HDR_VK_PIN" "$(insha "$W/www/key.bin")"
 X300=$("$HERE/fake-bitcoin-cli" getblockhash 975300)
-"$V" --image "$HDR_IMAGE" --vk "$W/www/key.bin" --vk-sha256 "$HDR_VK_PIN" --expect 975300:$X300 "$W/www/base_0_975278.hze" "$W/www/run_975279_975300.hze" \
+"$V" --image "$HDR_IMAGE" --vk "$W/www/key.bin" --vk-sha256 "$HDR_VK_PIN" --expect 975300:$X300@975300 "$W/www/base_0_975278.hze" "$W/www/run_975279_975300.hze" \
   | grep -qE '^SWIFTSYNC_VERIFY_(OK|CURRENT): header chain from genesis to 975300 '
 t "the published pair verifies to the tip 975300 (a reader's own call)" 0 $?
+# a bare h:hash names a block of the reader's chain, not its tip height (29.11.2026): never CURRENT, TIP UNCHECKED
+"$V" --image "$HDR_IMAGE" --vk "$W/www/key.bin" --vk-sha256 "$HDR_VK_PIN" --expect 975300:$X300 "$W/www/base_0_975278.hze" "$W/www/run_975279_975300.hze" \
+  | grep -qE '^SWIFTSYNC_VERIFY_TIP_UNCHECKED: header chain from genesis to 975300 '
+t "a bare --expect 975300:hash is TIP UNCHECKED (a reader's own call)" 0 $?
 [ "$MODE" = --fixtures ] || save run_975279_975300.hze "$(python3 -I "$REPO/engine/zapps/headers/hdrtool.py" stream-after "$DATA/proof.hze" <(awk '$1 > 975278 && $1 <= 975300' "$FAKE_HEADERS") "$W/s300.bin" >/dev/null && insha "$W/s300.bin")"
 
 FAKE_TIP=975300 "$F" > "$W/2.log" 2>&1; t "same tip: exit 0" 0 $?
@@ -82,6 +87,14 @@ echo "     (run 975279..975315: $(( $(date +%s) - S0 )) s; $(grep -o 'proved and
 t "the old run is gone, the new one is in" "base_0_975278.hze key.bin run_975279_975315.hze runs.json" "$(ls "$W/www" | tr '\n' ' ' | sed 's/ $//')"
 t "runs.json tip" 975315 "$(python3 -c "import json;print(json.load(open('$W/www/runs.json'))['tip'])")"
 [ "$MODE" = --fixtures ] || save run_975279_975315.hze "$(python3 -I "$REPO/engine/zapps/headers/hdrtool.py" stream-after "$DATA/proof.hze" <(awk '$1 > 975278' "$FAKE_HEADERS") "$W/s315.bin" >/dev/null && insha "$W/s315.bin")"
+
+# the node's tip moves while the run is proved: the run is BEHIND, so it is not published (exit 0, the next run proves
+# to the new tip; 29.11.2026: the claim carries the node's tip height, read again when the run is verified)
+before=$(sha256sum "$W/www/runs.json")
+FAKE_TIP=975300 FAKE_TIP_MOVES=$W/moves:975315 "$F" > "$W/5.log" 2>&1
+t "a tip that moved during the run: exit 0" 0 $?
+t "  and says so" 1 "$(grep -c 'moved from 975300 to 975315 while the run was proved: not published' "$W/5.log")"
+t "  and leaves the published folder alone" "$before" "$(sha256sum "$W/www/runs.json")"
 
 before=$(sha256sum "$W/www/runs.json")
 FAKE_TIP=975315 FAKE_HASH_AT=$B:00000000000000000000000000000000000000000000000000000000000000ee "$F" > "$W/4.log" 2>&1

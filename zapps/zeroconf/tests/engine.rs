@@ -50,13 +50,15 @@ fn engine_zeroconf_t_at_110() {
     let run = |f: &[u8], id: &str, k: &EngineKey, img: &Image, a: Option<&ChainState>, txid: &str, tip: Option<&str>| {
         verify_zeroconf(f, id, k, img, a, NOW, txid, tip)
     };
-    let r = run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, Some(TIP110.as_str()));
+    let r = run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, Some(&format!("{}@110", *TIP110)));
     for (ok, s) in &r.checks {
         eprintln!("  [{}] {}", if *ok { "ok" } else { "FAIL" }, &s[..s.len().min(160)]);
     }
     assert!(r.checks.iter().all(|(ok, _)| *ok));
     assert_eq!(r.verdict, Verdict::Demo, "proved from a given anchor (109), not genesis: at best DEMO");
     assert_eq!(r.tip, TipStatus::Current);
+    // a bare h:hash names a block of the caller's chain, not its tip height (29.11.2026): the tip unplaced
+    assert_eq!(run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, Some(TIP110.as_str())).tip, TipStatus::Unchecked);
     let z = r.statement.as_ref().unwrap();
     assert_eq!((z.tip_height, z.fee, z.weight, z.sigops), (110, 10_000, 1_031, 1), "T's fee, weight and sigops (Core's)");
     assert_eq!(z.wtxid_hex(), t["wtxid"].as_str().unwrap());
@@ -181,7 +183,8 @@ fn every_verdict_on_the_statement() {
     let g = ZeroconfStatement { anchor_id: hex32(core().genesis_anchor_hex).unwrap(), ..z };
     let empty = || ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip: TipStatus::Unchecked };
     let other = format!("110:{}", TIP.replace('d', "e"));
-    for (tip, want) in [(None, Verdict::TipUnchecked), (Some(TIP110.clone()), Verdict::Current),
+    for (tip, want) in [(None, Verdict::TipUnchecked), (Some(TIP110.clone()), Verdict::TipUnchecked),
+                        (Some(format!("{}@110", *TIP110)), Verdict::Current), (Some(format!("109:{TIP}")), Verdict::TipUnchecked),
                         (Some(format!("{}@113", *TIP110)), Verdict::Behind(3)), (Some(other), Verdict::NotOnYourChain),
                         (Some("@100".into()), Verdict::NotOnYourChain), (Some(format!("111:{TIP}")), Verdict::TipUnchecked),
                         (Some("110:xyz".into()), Verdict::Fail)] {

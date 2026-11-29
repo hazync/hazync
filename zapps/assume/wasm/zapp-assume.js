@@ -27,8 +27,9 @@ export async function loadAssume(source) {
   return {
     /** assumevalid = 'tip' or a block hash (display order); headers = raw 80-byte headers ending at the proven tip (from
      *  genesis for a snapshot); snapshot = a Core dumptxoutset file (Uint8Array); tracked = the BIP30-tracked list text;
-     *  expect: your tip from a source you trust ('<height>:<hash>' your current tip, CURRENT needs it; '<height>:<hash>@<tip
-     *  height>' your block at the proof's height and your tip; '@<tip height>'). `image`: 'product', 'coinlog' or the
+     *  expect: your tip from a source you trust ('<height>:<hash>@<tip height>' your block at the
+     *  proof's height and your tip's height, CURRENT needs it; '@<tip height>'; a bare '<height>:<hash>' names a block,
+     *  not your tip height: at most 'tip-unchecked'). `image`: 'product', 'coinlog' or the
      *  built-in profile; `now` defaults to this device's clock. */
     verifyAssume({ network, image, now, receipt, imageHex, vk, pin, expect, assumevalid, headers, snapshot, tracked }) {
       const enc = new TextEncoder();

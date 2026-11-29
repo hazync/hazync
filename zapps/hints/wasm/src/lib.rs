@@ -2,6 +2,9 @@
 //! (docs/libzync/ZYNCAPPS.md §9), NOT part of the core verifier's hazync-verify.wasm. Same raw ABI as the core's
 //! (no wasm-bindgen): `alloc(len) -> ptr`, `verify_hints(ptr, len) -> p` with p pointing to [u32 LE length][UTF-8 JSON],
 //! `hints_image_id() -> p`. Glue: zapp-hints.js.
+//! The JSON's `statement` {ok, what, holds_at, behind}: "ok" is true ONLY when the file is proven AND the verdict is
+//! "current"; under any other verdict a proven file is "ok": false, "holds_at": block H, "behind": n (null when unknown)
+//! (engine/VERIFIER.md "Facts under a verdict").
 
 use swiftsync_verify::Verdict;
 
@@ -90,6 +93,13 @@ pub extern "C" fn verify_hints(ptr: *const u8, len: usize) -> *const u8 {
                                                     &zapp_hints::HintsAsk { network: &network, format }, now, opt(&exp), opt(&tip));
     let z = rep.statement.as_ref().filter(|_| rep.verdict != Verdict::Fail);
     let d = |b: &[u8; 32]| -> String { b.iter().rev().map(|x| format!("{x:02x}")).collect() };
+    // the file's statement as a fact (engine/VERIFIER.md "Facts under a verdict", 29.11.2026): "ok" ONLY under CURRENT;
+    // under any other verdict it held at block H ("holds_at") and "behind" says how far the core tip is behind (or null)
+    let statement = match z {
+        Some(z) => swiftsync_verify::FactStanding::of(true, rep.verdict, z.height).json(&format!("{}the hints file for block {} {}",
+            swiftsync_verify::FactStanding::note(rep.verdict, z.height), z.height, d(&z.block_hash))),
+        None => swiftsync_verify::FactStanding::of(false, rep.verdict, 0).json("the receipt did not verify"),
+    };
     ret(serde_json::json!({
         "verdict": rep.verdict.json(),
         "behind": rep.verdict.behind(),
@@ -103,6 +113,7 @@ pub extern "C" fn verify_hints(ptr: *const u8, len: usize) -> *const u8 {
         "unspent": z.map(|z| z.n_unspent),
         "value": z.map(|z| z.unspent_value),
         "identity_checked": rep.identity_checked,
+        "statement": statement,
     }).to_string())
 }
 

@@ -110,8 +110,9 @@ impl HeadersReport {
 
 /// Verify a chain of header-chain receipts (the first from genesis, each next one starting where the one before ended)
 /// against the headers image id `image_hex`. `now` is the verifier's clock (unix seconds) for time-too-new;
-/// `expect`: the tip from a source the verifier trusts, in swiftsync_verify::TipClaim's grammar ("<h>:<hash>" the current
-/// tip, "<h>:<hash>@<tip height>", "@<tip height>"; hashes as explorers print them).
+/// `expect`: the tip from a source the verifier trusts, in swiftsync_verify::TipClaim's grammar ("<h>:<hash>@<tip height>",
+/// "@<tip height>", or a bare "<h>:<hash>": a block of the source's chain, not its tip height, at most TIP UNCHECKED;
+/// hashes as explorers print them).
 ///
 /// `include`: also check that a block (and optionally a transaction in it) is on the proven chain, against the last
 /// run's MMR peaks; a failed inclusion is a failed check (verdict `Fail`).
@@ -848,7 +849,8 @@ mod tests {
         let f = eng_file();
         let zero = "0".repeat(64);
         let other = format!("4031:{}", TIP.replace('f', "e"));
-        for (e, want) in [(None, Verdict::TipUnchecked), (Some(format!("4031:{TIP}")), Verdict::Current),
+        for (e, want) in [(None, Verdict::TipUnchecked), (Some(format!("4031:{TIP}")), Verdict::TipUnchecked),
+                          (Some(format!("4031:{TIP}@4031")), Verdict::Current), (Some(format!("4030:{TIP}")), Verdict::TipUnchecked),
                           (Some(format!("4031:{TIP}@4040")), Verdict::Behind(9)), (Some(other), Verdict::NotOnYourChain),
                           (Some("@4000".into()), Verdict::NotOnYourChain), (Some(format!("4032:{TIP}")), Verdict::TipUnchecked),
                           (Some("4031".into()), Verdict::Fail)] {

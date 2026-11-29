@@ -33,8 +33,11 @@ genesis, below Core's minimum chainwork and the pinned checkpoint).
 | `SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN` | 5 | valid blocks, but the tip is not in your source's chain (a fork, privately mined blocks, a source still syncing) |
 
 These replace `SWIFTSYNC_VERIFY_OK` (28.11.2026; engine/VERIFIER.md "Verdicts" has the table every reader shares and
-the tip-source grammar). `--expect <h>:<hash>` is your CURRENT tip; `--expect <h>:<hash>@<tip height>` a lower block of
-your chain and your tip's height; `--bitcoin-cli` and `--mempool` ask for both themselves.
+the tip-source grammar). `--expect <h>:<hash>@<tip height>` is your block at the proof's height and your tip's height
+(CURRENT when they are equal, BEHIND n when your tip is n blocks on); a bare `--expect <h>:<hash>` names a block of your
+chain but NOT your tip height, so it gives TIP UNCHECKED at best, never CURRENT (29.11.2026); `--bitcoin-cli` and
+`--mempool` ask for both themselves. A fact's line is `[ok]` only under CURRENT; under any other verdict a fact that
+holds is `[NOT CURRENT: holds at block H]` (engine/VERIFIER.md "Facts under a verdict").
 
 **The image and its key.** No engine image is published yet: the records go in at the Stage 4 freeze. Until then every
 call gives `--image <hex>` (the image id, SHA-256(exe || vm)) and `--vk <key file> --vk-sha256 <the key file's pin>` (its verifying key). OpenVM's

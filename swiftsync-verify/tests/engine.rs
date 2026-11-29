@@ -301,14 +301,15 @@ fn tip_verdicts_on_the_real_proof() {
     assert_eq!(run(&file, zero, &vk, pin()).verdict, Verdict::TipUnchecked);
     let cases: Vec<(Option<String>, Verdict, Verdict)> = vec![
         (None, Verdict::TipUnchecked, Verdict::Demo),
-        (Some(format!("200:{H200}")), Verdict::Current, Verdict::Demo),
+        // a bare h:hash names a block of your chain, not your tip height (29.11.2026): never CURRENT
+        (Some(format!("200:{H200}")), Verdict::TipUnchecked, Verdict::Demo),
         (Some(format!("200:{H200}@200")), Verdict::Current, Verdict::Demo),
         (Some(format!("200:{H200}@212")), Verdict::Behind(12), Verdict::Demo),
         (Some(format!("201:{other}")), Verdict::TipUnchecked, Verdict::Demo),
         (Some(format!("200:{other}")), Verdict::NotOnYourChain, Verdict::Fail),
         (Some(format!("200:{other}@212")), Verdict::NotOnYourChain, Verdict::Fail),
         (Some("@199".into()), Verdict::NotOnYourChain, Verdict::Fail),
-        (Some(format!("199:{H200}")), Verdict::NotOnYourChain, Verdict::Fail),
+        (Some(format!("199:{H200}")), Verdict::TipUnchecked, Verdict::Demo),
         (Some("200:nothex".into()), Verdict::Fail, Verdict::Fail),
     ];
     for (c, want_zero, want_main) in cases {

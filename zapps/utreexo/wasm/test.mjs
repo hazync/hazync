@@ -24,7 +24,17 @@ const t = (name, r, want) => { if (r.verdict === want) pass++; else { fail++; co
 t('base: block 100 and the core tip named', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `200:${H200}` }), 'demo');
 t('base: another block 100', u.verify({ ...B, expectAt: `100:${H150}`, expectTip: `200:${H200}` }), 'fail');
 t('base: another core tip', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `200:${H150}` }), 'fail');
-t('base: T = 200 given as block 100\'s hash', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `100:${H100}` }), 'fail');
+// a bare h:hash names a block of your chain, not your tip (29.11.2026): block 100 as the tip source cannot place the
+// core tip 200 (demo, its tip line TIP UNCHECKED); the roots under demo are ok: false, holds_at 100
+{
+  const r = u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `100:${H100}` });
+  t('base: T = 200 given as block 100\'s hash (bare: cannot place T)', r, 'demo');
+  if (r.checks.some((c) => c.ok && /the core tip: TIP UNCHECKED/.test(c.what))) pass++; else { fail++; console.log('FAIL bare-below line', JSON.stringify(r.checks).slice(0, 400)); }
+  const s = r.statement;
+  if (s && s.ok === false && s.holds_at === 100 && s.behind === null && /^NOT CURRENT: holds at block 100/.test(s.what)) pass++;
+  else { fail++; console.log('FAIL statement under demo', JSON.stringify(s)); }
+}
+t('base: the core tip named bare (demo)', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `200:${H200}@200` }), 'demo');
 // the tip source's grammar (28.11.2026): under DEMO (low work) a core tip in your chain leaves demo, one ending below
 // it and a malformed one are fail
 {

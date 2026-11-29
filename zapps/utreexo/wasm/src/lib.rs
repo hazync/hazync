@@ -9,7 +9,8 @@
 //! ```
 //! Input frame (little-endian): `[u64 now][u32 n][engine proof file][u32 n][image id hex]`
 //! `[u32 n]["H:hash", block H from the page's own source, n = 0 for none][u32 n][the page's tip source for the core tip
-//! T, in swiftsync_verify::TipClaim's grammar ("T:hash", "T:hash@<tip height>", "@<tip height>"), n = 0 for none]`
+//! T, in swiftsync_verify::TipClaim's grammar ("T:hash@<tip height>", "@<tip height>", or a bare "T:hash": a block of the
+//! page's chain, not its tip height, so at most "tip-unchecked"), n = 0 for none]`
 //! `[u32 n][network: "mainnet" or "signet", n = 0 for mainnet][u32 n][core image id hex][u32 n][the image's verifying
 //! key file][u32 32][the key's pin: SHA-256 of that file, a constant the page is published with]`. The network is the
 //! caller's: a proof of another network is FAIL. Engine proofs only since the cutover (27.11.2026): no engine image is
@@ -22,6 +23,9 @@
 //! "demo" or "fail" (engine/VERIFIER.md "Verdicts", 28.11.2026; zapp_utreexo::place_and_judge says how block H and the
 //! tip source give it); its `network` is the one checked; `image_source` is "builtin-unpinned" (with `image_label`: the
 //! verdict is at most `demo`), "builtin-pinned", or "caller" (an image id the page named: this checker does not know its code).
+//! The JSON's `statement` {ok, what, holds_at, behind}: "ok" is true ONLY when the roots are proven AND the verdict is
+//! "current"; under any other verdict proven roots are "ok": false, "holds_at": block H, "behind": n (null when
+//! unknown) (engine/VERIFIER.md "Facts under a verdict").
 //! The JSON's `roots` write an Empty root as the string "empty" (rustreexo's Display); the journal holds 32 zero bytes
 //! for it. Either way a consumer must build `BitcoinNodeHash::Empty`, never the hash 00…00.
 use swiftsync_verify::Verdict;
@@ -111,6 +115,13 @@ pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
     let ok = rep.verdict != Verdict::Fail;
     let z = rep.statement.as_ref().filter(|_| ok);
     let tz = tz.as_ref().filter(|_| ok);
+    // the roots' statement as a fact (engine/VERIFIER.md "Facts under a verdict", 29.11.2026): "ok" ONLY under CURRENT;
+    // under any other verdict it held at block H ("holds_at") and "behind" says how far the core tip is behind (or null)
+    let statement = match z {
+        Some(z) => swiftsync_verify::FactStanding::of(true, rep.verdict, z.height).json(&format!("{}the utreexo roots at block {} {}",
+            swiftsync_verify::FactStanding::note(rep.verdict, z.height), z.height, z.block_hash_hex())),
+        None => swiftsync_verify::FactStanding::of(false, rep.verdict, 0).json("the receipt did not verify"),
+    };
     let mut j = serde_json::json!({
         "verdict": rep.verdict.json(),
         "behind": rep.verdict.behind(),
@@ -126,6 +137,7 @@ pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
         "runs": z.map(|z| z.runs),
         "core_height": z.map(|z| z.core_height),
         "identity_checked": ok && rep.identity_checked,
+        "statement": statement,
     });
     if is_tip {
         j["mode"] = "tip".into();

@@ -45,7 +45,8 @@ int main(int argc, char** argv) {
     const char* T = "000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320";
     char e[160];
     struct { const char* name; const char* fmt; int rc; } tips[] = {
-        {"expect: the current tip", "200:%s", SWIFTSYNC_VERIFY_DEMO},
+        {"expect: block 200 of your chain (bare: no tip height)", "200:%s", SWIFTSYNC_VERIFY_DEMO},
+        {"expect: block 200 and your tip at 200", "200:%s@200", SWIFTSYNC_VERIFY_DEMO},
         {"expect: in the chain, 12 behind", "200:%s@212", SWIFTSYNC_VERIFY_DEMO},
         {"expect: another block at 200", "200:%.63s1", SWIFTSYNC_VERIFY_FAIL},
         {"expect: a chain that ends at 199", "@199%.0s", SWIFTSYNC_VERIFY_FAIL},
@@ -55,7 +56,7 @@ int main(int argc, char** argv) {
         snprintf(e, sizeof e, tips[i].fmt, T);
         msg[0] = 0; want(tips[i].name, swiftsync_verify_engine_facts(proof, pn, SWIFTSYNC_IMG_PRODUCT, now, id, NULL, vk, vn, pin, NULL, e, &out, msg, sizeof msg), tips[i].rc, msg);
     }
-    msg[0] = 0; want("+ coin fact, expect: the current tip", swiftsync_verify_engine_facts(proof, pn, SWIFTSYNC_IMG_PRODUCT, now, id, NULL, vk, vn, pin, facts, "200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320", &out, msg, sizeof msg), SWIFTSYNC_VERIFY_DEMO, msg);
+    msg[0] = 0; want("+ coin fact, expect: block 200 of your chain", swiftsync_verify_engine_facts(proof, pn, SWIFTSYNC_IMG_PRODUCT, now, id, NULL, vk, vn, pin, facts, "200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320", &out, msg, sizeof msg), SWIFTSYNC_VERIFY_DEMO, msg);
     uint8_t pin2[32]; memcpy(pin2, pin, 32); pin2[0] ^= 1;
     msg[0] = 0; want("another pin", swiftsync_verify_engine_facts(proof, pn, SWIFTSYNC_IMG_PRODUCT, now, id, NULL, vk, vn, pin2, NULL, NULL, &out, msg, sizeof msg), SWIFTSYNC_VERIFY_FAIL, msg);
     proof[pn - 40] ^= 1;

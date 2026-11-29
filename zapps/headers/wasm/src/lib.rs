@@ -61,12 +61,13 @@ impl<'a> Frame<'a> {
 /// answer's documented keys only (zapp_headers::parse_include_json, review 11-18).
 ///
 /// Output beside verdict, checks, height, hash, chainwork, max_time, mmr_root, identity_checked:
-///   `included`: null when nothing was asked; true ONLY when the verdict is "ok" and the block (and transaction) is on
-///   the chain. "ok" needs Core's minimum work AND `expect` matched (identity_checked); a DEMO chain (below the work, or
-///   its tip not compared with a source the caller trusts) never gives true.
+///   `included`: null when nothing was asked; true ONLY when the verdict is "current" or "behind" and the block (and
+///   transaction) is on the chain: Core's minimum work AND the tip placed in the source's chain (identity_checked; a
+///   bare `expect` h:hash does not place it, 29.11.2026); a DEMO, "tip-unchecked" or "not-on-your-chain" chain never
+///   gives true (a block on a BEHIND chain stays included: it is only deeper in the source's chain).
 ///   `included_demo`: null when nothing was asked; true when the verdict is "demo" and the inclusion checks passed.
 ///   `inclusion`: `{height, hash, txid}` of what was shown (txid null for a block alone), non-null only when no check
-///   failed (verdict "ok" or "demo": read it with the verdict, as `included` / `included_demo` do).
+///   failed (read it with the verdict, as `included` / `included_demo` do).
 #[no_mangle]
 pub extern "C" fn verify_headers(ptr: *const u8, len: usize) -> *const u8 {
     let input = unsafe { std::slice::from_raw_parts(ptr, len) };

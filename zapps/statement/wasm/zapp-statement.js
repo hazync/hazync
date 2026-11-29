@@ -7,8 +7,11 @@
 //                                 maxAge: 6, tipHeight });   // tipHeight: the network's tip, fetched by the page
 //   s.verdict  // 'current' | 'behind' (s.behind blocks: the balances are as of block H) | 'tip-unchecked' |
 //              // 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
-//   s.statement = {ok, what, total, scripts};  s.demo_because = [...]
-// expect: '<height>:<hash>' your current tip, '<height>:<hash>@<tip height>' your block at H and your tip, '@<tip height>'.
+//   s.statement = {ok, what, holds_at, behind, total, scripts};  s.demo_because = [...]
+//   (ok ONLY when it holds and s.verdict is 'current'; under any other verdict a statement that holds is ok: false,
+//   holds_at: H, behind: n | null; engine/VERIFIER.md "Facts under a verdict")
+// expect: '<height>:<hash>@<tip height>' your block at H and your tip's height, '@<tip height>'; a bare
+// '<height>:<hash>' names a block of your chain, not your tip height: at most 'tip-unchecked'.
 // expect, purpose, nonce, maxAge and tipHeight are YOURS (the block you trust, the challenge you gave the holder, your
 // recency policy, the tip you fetched), never the sender's. s.age_checked is false until maxAge and tipHeight are given.
 

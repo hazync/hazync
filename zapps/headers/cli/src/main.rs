@@ -38,7 +38,7 @@ fn main() {
     run(std::env::args().skip(1).collect());
 }
 
-/// `zapp-headers --image <hex> --vk <key file> --vk-sha256 <hex> [--expect <height>:<hash>] [--now <unix seconds>]
+/// `zapp-headers --image <hex> --vk <key file> --vk-sha256 <hex> [--expect <height>:<hash>[@<tip height>]] [--now <unix seconds>]
 /// [--include <height>:<hash> --path <file> [--tx <txid>:<tx.json>]] <proof.hze>...`: a
 /// proof of the mainnet header chain from genesis (the header-chain zyncAPP), as one engine proof file or a chain of
 /// runs, the first from genesis and each next one starting where the one before ended. `--image` / `--vk`: the headers
@@ -131,14 +131,14 @@ fn run(a: Vec<String>) -> ! {
                 Verdict::Current => println!("SWIFTSYNC_VERIFY_CURRENT: {what}; its tip is your source's current tip"),
                 Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_BEHIND: {what}; your source's chain is {n} block(s) further on: a stale proof, it shows nothing after block {}{}",
                     s.height, if rep.included.is_some() { format!(" (the inclusion holds, {n} block(s) deeper in your chain)") } else { String::new() }),
-                Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: {what}; chain identity NOT checked: whether its tip is on your chain is not known (give --expect <height>:<hash>, --mempool or --bitcoin-cli: a source you trust)"),
+                Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: {what}; chain identity NOT checked: whether its tip is on your chain is not known (give --expect <height>:<hash>@<your tip height>, --mempool or --bitcoin-cli: a source you trust; a bare <height>:<hash> names a block, not your tip height)"),
                 Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: {what}; but its tip is NOT in your source's chain (a fork, privately mined headers, or a source still syncing){}",
                     if rep.included.is_some() { ": the inclusion is on THIS chain, not yours" } else { "" }),
                 _ => {
                     let note = match rep.tip {
                         swiftsync_verify::TipStatus::Current => "; its tip is your source's current tip",
                         swiftsync_verify::TipStatus::Behind(_) => "; its tip is in your source's chain",
-                        _ => "; chain identity NOT checked (give --expect <height>:<hash>, --mempool or --bitcoin-cli: a source you trust)",
+                        _ => "; chain identity NOT checked (give --expect <height>:<hash>@<your tip height>, --mempool or --bitcoin-cli: a source you trust; a bare <height>:<hash> names a block, not your tip height)",
                     };
                     println!("SWIFTSYNC_VERIFY_DEMO: a valid header chain below Core's minimum chain work: {what}{note}")
                 }

@@ -42,16 +42,20 @@ hid 1 "--bitcoin-cli, a node whose chain ends at 4,000" COUNT=4000 -- "${K[@]}" 
 hid 1 "--bitcoin-cli, a node with no tip height" COUNT=soon -- "${K[@]}" --bitcoin-cli "$T/node" $D/proof.hze
 # the whole chain 0..975,278 (tests/data/engine975278, proved 27.11.2026): above Core's minimum work, so every verdict
 # (engine/VERIFIER.md "Verdicts"): CURRENT with the tip from a source, BEHIND, TIP UNCHECKED, NOT ON YOUR CHAIN; a
-# malformed source FAIL. A follower reads "SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to <h> <hash> ".
+# malformed source FAIL. A follower reads "SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to <h> <hash> " (its
+# --expect <h>:<hash>@<the node's tip height>).
 D=tests/data/engine975278; K=(--image "$(cat "$D/image_id")" --vk "$D/vk.bin" --vk-sha256 "$(pin "$D/vk.bin")")
 TIP=00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3
-hid 0 "the whole chain, its tip your current tip: CURRENT" X=1 -- "${K[@]}" --expect 975278:$TIP $D/proof.hze
+hid 0 "the whole chain, its tip your current tip: CURRENT" X=1 -- "${K[@]}" --expect 975278:$TIP@975278 $D/proof.hze
 grep -q "SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to 975278 $TIP " "$T/id.out" \
   && grep -q "MMR root bb22154abf3cf886ebcb512fc0901401fb9ae8362b9f40e6c7b09711a8ceb29a" "$T/id.out" \
   || { cat "$T/id.out"; echo "::error::the whole chain with its tip: not CURRENT with RISC Zero's MMR root"; exit 1; }
 hid 3 "the whole chain, 12 blocks behind your tip: BEHIND" X=1 -- "${K[@]}" --expect 975278:$TIP@975290 $D/proof.hze
 grep -q "SWIFTSYNC_VERIFY_BEHIND: header chain from genesis to 975278 $TIP .*12 block(s) further on" "$T/id.out" || { cat "$T/id.out"; echo "::error::BEHIND's line"; exit 1; }
 hid 4 "the whole chain, no source: TIP UNCHECKED" X=1 -- "${K[@]}" $D/proof.hze
+# a bare h:hash names a block of your chain, not your tip height (29.11.2026): never CURRENT
+hid 4 "the whole chain, its tip named bare (no tip height): TIP UNCHECKED" X=1 -- "${K[@]}" --expect 975278:$TIP $D/proof.hze
+grep -q "TIP UNCHECKED: block 975278 $TIP, the proof's tip, is on your chain" "$T/id.out" || { cat "$T/id.out"; echo "::error::the bare form's TIP UNCHECKED line"; exit 1; }
 grep -q "SWIFTSYNC_VERIFY_TIP_UNCHECKED: header chain from genesis to 975278 $TIP " "$T/id.out" || { cat "$T/id.out"; echo "::error::TIP UNCHECKED's line"; exit 1; }
 hid 4 "the whole chain, your tip above it (--expect alone cannot place it): TIP UNCHECKED" X=1 -- "${K[@]}" --expect 975279:$TIP $D/proof.hze
 hid 5 "the whole chain, another tip hash: NOT ON YOUR CHAIN" X=1 -- "${K[@]}" --expect 975278:${TIP%3}4 $D/proof.hze

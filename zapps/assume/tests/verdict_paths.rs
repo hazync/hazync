@@ -347,8 +347,11 @@ fn every_verdict_on_a_valid_chain() {
     let mut bad_snap = SNAP_200.to_vec();
     bad_snap[51] ^= 1;
     for (e, want) in [
-        (Some(format!("200:{H200}")), Verdict::Current),
+        // a bare h:hash names a block of the caller's chain, not its tip height (29.11.2026): never CURRENT
+        (Some(format!("200:{H200}")), Verdict::TipUnchecked),
+        (Some(format!("200:{H200}@200")), Verdict::Current),
         (Some(format!("200:{H200}@207")), Verdict::Behind(7)),
+        (Some(format!("199:{H200}")), Verdict::TipUnchecked),
         (None, Verdict::TipUnchecked),
         (Some(format!("200:{other}")), Verdict::NotOnYourChain),
         (Some("@1".to_string()), Verdict::NotOnYourChain),

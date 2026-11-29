@@ -236,7 +236,8 @@ class FakeTransport:
 # LAX accepts everything: a verifier that checks nothing.
 VERIFIER = r'''#!/bin/bash
 r="${@: -1}"; h=""; an=0; im=""; pin=""; vk=""
-while [ $# -gt 1 ]; do case "$1" in --expect) h="${2%%:*}";; --anchor) an=1;; --image) im="$2";; --vk-sha256) pin="$2";; --vk) vk="$2";; esac; shift; done
+# --expect must state the tip height (h:hash@h, 29.11.2026): a bare h:hash is TIP UNCHECKED, never CURRENT, so it is refused
+while [ $# -gt 1 ]; do case "$1" in --expect) h="${2%%:*}"; [ "${2##*@}" = "$h" ] || h=bare;; --anchor) an=1;; --image) im="$2";; --vk-sha256) pin="$2";; --vk) vk="$2";; esac; shift; done
 good=0; [ "$(tr -d 'x' < "$r")" = "GOOD-PROOF-$h-" ] && grep -q " $im $pin\$" "$RECORDS" && [ "$(sha256sum "$vk" | cut -c1-64)" = "$pin" ] && good=1
 if [ "$LAX" = 1 ] || [ $good = 1 ]; then
   if [ $an = 1 ]; then echo "  [ok] --expect: block $h is ..."; echo "SWIFTSYNC_VERIFY_DEMO: consistent with the chain FROM THE GIVEN ANCHOR ONLY"; exit 2; fi

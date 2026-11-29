@@ -12,12 +12,13 @@
 //! `[u32 n][expect][u32 n][purpose][u32 n][nonce][u32 n][max age, blocks][u32 n][network tip height]`.
 //! expect, purpose, nonce, the max age and the tip height come from the PAGE (the block it trusts, the challenge it gave
 //! the holder, its recency policy and the tip it fetched), never from the statement's sender; each may be empty. expect
-//! is in swiftsync_verify::TipClaim's grammar ("<height>:<hash>" the current tip, "<height>:<hash>@<tip height>", "@<tip
-//! height>"); without it the verdict is at best "tip-unchecked", without the challenge at most "demo"; without a max age
+//! is in swiftsync_verify::TipClaim's grammar ("<height>:<hash>@<tip height>" the block at H and the tip's height, "@<tip
+//! height>", or a bare "<height>:<hash>": a block of the page's chain, not its tip, so at most "tip-unchecked"); without it the verdict is at best "tip-unchecked", without the challenge at most "demo"; without a max age
 //! (and a tip) `age_checked` is false and `statement.what` says so. Purpose and nonce are passed as given (not trimmed):
 //! a statement with surrounding spaces is refused, as by the CLI. The JSON has `verdict` ("current", "behind" with
 //! `behind` n: the balances as of block H, n blocks ago, "tip-unchecked", "not-on-your-chain", "demo", "fail";
-//! engine/VERIFIER.md "Verdicts"), `checks`, `statement` {ok (under "current" and "behind" only), what, total, scripts},
+//! engine/VERIFIER.md "Verdicts"), `checks`, `statement` {ok (true ONLY when it holds AND the verdict is "current"), what, holds_at (H when it holds, else null),
+//! behind (n under "behind", 0 under "current", else null), total, scripts} (engine/VERIFIER.md "Facts under a verdict"),
 //! `age_checked` and `demo_because`.
 
 use zapp_statement::{check_statement, Challenge, Statement};
@@ -118,11 +119,9 @@ fn run(input: &[u8]) -> Result<serde_json::Value, String> {
     rep.verdict = v;
     why.extend(w);
     let h = rep.state.as_ref().map_or(0, |c| c.height);
-    // the statement is "ok" only on a chain placed in the source's: CURRENT, or BEHIND (its balances as of block H)
-    let stale = match rep.verdict {
-        Verdict::Behind(n) => format!("as of block {h}, {n} block(s) below your source's tip (the coins may have moved since): "),
-        _ => String::new(),
-    };
+    // the statement is "ok" ONLY when it holds and the verdict is CURRENT (29.11.2026): under any other verdict it is
+    // "ok": false with "holds_at" (block H) and "behind" (n, or null), so a page gating on "ok" never takes it
+    let stale = swiftsync_verify::FactStanding::note(rep.verdict, h);
     Ok(serde_json::json!({
         "verdict": rep.verdict.json(),
         "behind": rep.verdict.behind(),
@@ -130,8 +129,13 @@ fn run(input: &[u8]) -> Result<serde_json::Value, String> {
         "network": image.network,
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
         "statement": match &statement {
-            Ok(c) => serde_json::json!({"ok": matches!(rep.verdict, Verdict::Current | Verdict::Behind(_)), "what": format!("{stale}{}", c.line), "total": c.total, "scripts": c.scripts}),
-            Err(e) => serde_json::json!({"ok": false, "what": e}),
+            Ok(c) => {
+                let mut j = swiftsync_verify::FactStanding::of(true, rep.verdict, h).json(&format!("{stale}{}", c.line));
+                j["total"] = c.total.into();
+                j["scripts"] = serde_json::json!(c.scripts);
+                j
+            }
+            Err(e) => swiftsync_verify::FactStanding::of(false, rep.verdict, h).json(e),
         },
         "age_checked": age_checked,
         "demo_because": why,
@@ -143,7 +147,7 @@ pub extern "C" fn verify_statement(ptr: *mut u8, len: usize) -> *const u8 {
     let input = unsafe { Vec::from_raw_parts(ptr, len, len) };
     ret(match run(&input) {
         Ok(v) => v.to_string(),
-        Err(e) => serde_json::json!({"verdict": "fail", "checks": [{"ok": false, "what": e}], "statement": {"ok": false, "what": e}}).to_string(),
+        Err(e) => serde_json::json!({"verdict": "fail", "checks": [{"ok": false, "what": e}], "statement": {"ok": false, "what": e, "holds_at": null, "behind": null}}).to_string(),
     })
 }
 

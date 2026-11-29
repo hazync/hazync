@@ -306,8 +306,8 @@ of 102..112.
 
 | proof | identity given | must be |
 |---|---|---|
-| A, tip 112 | `--expect 112:<A's 112>` | CURRENT for X spent at 111 or 112 |
-| A, tip 112 | `--expect 113:<B's 113>` | TIP UNCHECKED (exit 4; a tip above the proof's cannot place it: was FAIL before 28.11.2026) |
+| A, tip 112 | `--expect 112:<A's 112>@112` | CURRENT for X spent at 111 or 112 (a bare `112:<A's 112>`: TIP UNCHECKED since 29.11.2026, it states no tip height) |
+| A, tip 112 | `--expect 113:<B's 113>` | TIP UNCHECKED (exit 4; a block at another height cannot place it: was FAIL before 28.11.2026) |
 | A, tip 112 | `--expect 112:<B's 112>` | NOT ON YOUR CHAIN (exit 5) |
 | A, tip 112 | `--bitcoin-cli` of the regtest node after the reorg to B | NOT ON YOUR CHAIN (exit 5) |
 | B, tip 113 | `--bitcoin-cli` after the reorg | X unspent: CURRENT; "X spent" refused |
@@ -359,7 +359,7 @@ Reorg:
 
 | bundle | identity given | must be |
 |---|---|---|
-| D in A's 111, proof tip 112 | `--expect 112:<A's 112>` | accepted |
+| D in A's 111, proof tip 112 | `--expect 112:<A's 112>@112` | accepted (a bare `112:<A's 112>`: TIP UNCHECKED, not accepted, since 29.11.2026) |
 | the same | `--expect 113:<B's 113>`, or `--bitcoin-cli` after the reorg | FAIL, never accepted |
 | the same | `--allow-demo` with B's identity | FAIL (a wrong identity is not DEMO) |
 | a bundle for D against B's proof | any | cannot be built (D is not in B); `zapp-deposit build` refuses |

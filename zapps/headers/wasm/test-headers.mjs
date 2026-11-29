@@ -21,7 +21,7 @@ const a = new Uint8Array(readFileSync(`${E}/proof.hze`));
 const H = '00000000f037ad09d0b05ee66b8c1da83030abaf909d2b1bf519c3c7d2cd3fdf';   // block 4,031
 let fails = 0;
 const t = (name, want, r) => { const ok = r.verdict === want; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${r.verdict}`); };
-const r = v.verifyHeaders({ receipts: [a], expect: `4031:${H}` });
+const r = v.verifyHeaders({ receipts: [a], expect: `4031:${H}@4031` });
 t('genesis..4,031, tip expected (DEMO: below minimum work)', 'demo', r);
 if (r.height !== 4031 || r.hash !== H || !r.identity_checked) { fails++; console.log('FAIL height / hash / identity_checked', r.height, r.hash, r.identity_checked); }
 t('the same run twice', 'fail', v.verifyHeaders({ receipts: [a, a] }));
@@ -39,7 +39,9 @@ t('a malformed tip source', 'fail', v.verifyHeaders({ receipts: [a], expect: '40
   const H200 = '000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320';
   const include = { height: 200, hash: H200, path: readFileSync(`${W}/mmr_path_200_tip975278.txt`, 'utf8').split('\n').filter((l) => l.trim()) };
   for (const [name, expect, want, behind, included, demo] of [
-    ['the whole chain, your current tip', `975278:${WT}`, 'current', null, true, false],
+    ['the whole chain, your current tip', `975278:${WT}@975278`, 'current', null, true, false],
+    // a bare h:hash names a block of your chain, not your tip height (29.11.2026): never 'current'
+    ['the whole chain, its tip named bare', `975278:${WT}`, 'tip-unchecked', null, false, true],
     ['the whole chain, 12 behind your tip', `975278:${WT}@975290`, 'behind', 12, true, false],
     ['the whole chain, no source', '', 'tip-unchecked', null, false, true],
     ['the whole chain, another block at its height', `975278:${WT.slice(0, -1)}4`, 'not-on-your-chain', null, false, true],

@@ -87,9 +87,10 @@ fn disp(b: &[u8; 32]) -> String {
 /// network, genesis anchor, minimum work; an engine build, node format 2); `anchor`: a trusted state the core chain
 /// was proved from instead of genesis (the verdict is then at best DEMO); `now`: the caller's clock; `txid`: the
 /// transaction the caller asks about, as explorers print it; `expect_tip`: the tip source from the caller's own header
-/// chain, in swiftsync_verify::TipClaim's grammar ("<h>:<hash>" the current tip, "<h>:<hash>@<tip>", "@<tip>"). With
+/// chain, in swiftsync_verify::TipClaim's grammar ("<h>:<hash>@<tip>", "@<tip>", or a bare "<h>:<hash>": a
+/// block of the caller's chain, not its tip height, at most TIP UNCHECKED). With
 /// genesis as the anchor and the core chain at Core's minimum work and the image's checkpoint, the verdict is the tip's:
-/// CURRENT, BEHIND n, TIP UNCHECKED (no source) or NOT ON YOUR CHAIN; otherwise DEMO. A FAIL report carries no statement.
+/// CURRENT, BEHIND n, TIP UNCHECKED (no source, or a bare claim) or NOT ON YOUR CHAIN; otherwise DEMO. A FAIL report carries no statement.
 #[allow(clippy::too_many_arguments)]
 pub fn verify_zeroconf(file: &[u8], image_hex: &str, key: &EngineKey, core: &Image, anchor: Option<&ChainState>, now: u64,
                        txid: &str, expect_tip: Option<&str>) -> ZeroconfReport {

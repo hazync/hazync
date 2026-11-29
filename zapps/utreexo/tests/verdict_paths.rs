@@ -57,15 +57,17 @@ fn at(z: &UtreexoStatement) -> (u32, String) {
     (z.height, disp(&z.block_hash))
 }
 
-/// The verdict for `z` checked as `net`, with block H named as the statement has it and the given tip.
+/// The verdict for `z` checked as `net`, with block H named as the statement has it and the given tip, stated as the
+/// caller's tip (`h:hash@h`: a bare `h:hash` states no tip height, 29.11.2026).
 fn v(net: &str, z: UtreexoStatement, tip: Option<(u32, String)>) -> Verdict {
-    vs(net, z, tip.map(|(h, x)| format!("{h}:{x}")))
+    vs(net, z, tip.map(|(h, x)| format!("{h}:{x}@{h}")))
 }
 
-/// As [`v`], the tip source in TipClaim's grammar.
+/// As [`v`], the tip source in TipClaim's grammar. Block H is named with the caller's tip at H (`H:hash@H`): with T = H
+/// and no tip source it is the tip claim too.
 fn vs(net: &str, z: UtreexoStatement, tip: Option<String>) -> Verdict {
     let a = at(&z);
-    let r = judge_verified_statement(z, &ID, img(net), NOW, Some(&format!("{}:{}", a.0, a.1)), tip.as_deref());
+    let r = judge_verified_statement(z, &ID, img(net), NOW, Some(&format!("{}:{}@{}", a.0, a.1, a.0)), tip.as_deref());
     r.verdict
 }
 
@@ -78,9 +80,14 @@ fn j(z: &UtreexoStatement, at: Option<String>, tip: Option<String>) -> Verdict {
 fn current_is_reachable_on_both_networks() {
     for net in NETWORKS {
         let a = at(&good(net));
-        let r = judge_verified_statement(good(net), &ID, img(net), NOW, Some(&format!("{}:{}", a.0, a.1)), None);
+        let r = judge_verified_statement(good(net), &ID, img(net), NOW, Some(&format!("{}:{}@{}", a.0, a.1, a.0)), None);
         assert_eq!(r.verdict, Verdict::Current, "{net}: {:?}", r.checks);
         assert!(r.identity_checked && r.image_source == Some(IMAGE_CALLER) && r.network == net);
+        // a bare H:hash places block H but states no tip height (29.11.2026): TIP UNCHECKED, block H still placed
+        let r = judge_verified_statement(good(net), &ID, img(net), NOW, Some(&format!("{}:{}", a.0, a.1)), None);
+        assert_eq!(r.verdict, Verdict::TipUnchecked, "{net}: {:?}", r.checks);
+        assert!(r.identity_checked, "{net}: block H is placed by the bare form");
+        assert!(r.checks.iter().any(|c| c.0 && c.1.contains("TIP UNCHECKED") && c.1.contains("@<your tip height>")), "{net}: {:?}", r.checks);
         assert!(r.checks.iter().any(|c| c.1.contains("the one you named")), "{:?}", r.checks);
     }
 }
@@ -159,12 +166,15 @@ fn block_h_and_the_core_tip() {
     let a = at(&z);
     let h = |x: &str| Some(format!("{}:{x}", a.0));
     let wrong = disp(&[0x12; 32]);
-    // nothing named: TIP UNCHECKED. T = H: block H named is the tip claim (--expect alone is your current tip): another
-    // block there is NOT ON YOUR CHAIN, a block above the proof's cannot place it (TIP UNCHECKED)
+    // nothing named: TIP UNCHECKED. T = H: block H named is the tip claim: bare (no tip height) TIP UNCHECKED, with the
+    // tip height H CURRENT (29.11.2026); another block there is NOT ON YOUR CHAIN, a block at another height is not
+    // block H (malformed: FAIL, as a placement at another height is when T > H)
     assert_eq!(j(&z, None, None), Verdict::TipUnchecked);
-    assert_eq!(j(&z, h(&a.1), None), Verdict::Current);
+    assert_eq!(j(&z, h(&a.1), None), Verdict::TipUnchecked, "a bare H:hash: never CURRENT");
+    assert_eq!(j(&z, Some(format!("{}:{}@{}", a.0, a.1, a.0)), None), Verdict::Current);
+    assert_eq!(j(&z, Some(format!("{}:{}", a.0 - 1, a.1)), None), Verdict::Fail, "a bare block below: not block H (malformed)");
     assert_eq!(j(&z, h(&wrong), None), Verdict::NotOnYourChain);
-    assert_eq!(j(&z, Some(format!("{}:{}", a.0 + 1, a.1)), None), Verdict::TipUnchecked);
+    assert_eq!(j(&z, Some(format!("{}:{}", a.0 + 1, a.1)), None), Verdict::Fail, "a bare block above: not block H (malformed)");
     assert_eq!(j(&z, Some(format!("{}:{}@{}", a.0, a.1, a.0 + 4)), None), Verdict::Behind(4), "the claim's lookup form");
     // T = H: a given tip is compared too
     assert_eq!(v("mainnet", z.clone(), Some(a.clone())), Verdict::Current);
@@ -179,12 +189,13 @@ fn block_h_and_the_core_tip() {
     assert_eq!(vs("mainnet", t.clone(), Some(format!("{tt}:{th}@{}", tt + 7))), Verdict::Behind(7));
     assert_eq!(v("mainnet", t.clone(), Some((tt, disp(&[0x23; 32])))), Verdict::NotOnYourChain);
     assert_eq!(vs("mainnet", t.clone(), Some(format!("@{}", tt - 1))), Verdict::NotOnYourChain, "a chain ending below T");
-    assert_eq!(v("mainnet", t.clone(), Some((t.height, disp(&t.block_hash)))), Verdict::NotOnYourChain, "block H named as the tip: a tip below T");
+    assert_eq!(vs("mainnet", t.clone(), Some(format!("{}:{}", t.height, disp(&t.block_hash)))), Verdict::TipUnchecked, "block H named bare as the tip source: a block below T cannot place it");
+    assert_eq!(vs("mainnet", t.clone(), Some(format!("{tt}:{th}"))), Verdict::TipUnchecked, "T named bare: on your chain, your tip height not known");
     assert_eq!(vs("mainnet", t.clone(), Some("xyz".into())), Verdict::Fail, "a malformed tip source");
     // block H: another block there is NOT ON YOUR CHAIN, another height FAIL (malformed), not named TIP UNCHECKED
     assert_eq!(j(&t, h(&wrong), Some(format!("{tt}:{th}"))), Verdict::NotOnYourChain);
     assert_eq!(j(&t, Some(format!("{}:{}", a.0 + 1, a.1)), Some(format!("{tt}:{th}"))), Verdict::Fail);
-    assert_eq!(j(&t, None, Some(format!("{tt}:{th}"))), Verdict::TipUnchecked, "the tip placed, block H not");
+    assert_eq!(j(&t, None, Some(format!("{tt}:{th}@{tt}"))), Verdict::TipUnchecked, "the tip placed, block H not");
     assert_eq!(j(&z, None, h(&a.1)), Verdict::TipUnchecked, "T = H with --expect-tip only: block H not named");
     // under DEMO (below the minimum work) a placed tip leaves DEMO, one not on your chain is FAIL
     let mut d = t.clone();

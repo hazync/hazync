@@ -7,9 +7,9 @@ merkle branch) are on that chain, on the device; nothing is uploaded. A module o
 no wasm-bindgen, as the core's; glue: `zapp-headers.js` (`loadHeaders`, `verifyHeaders`; `headersImageId` returns "" until an engine headers image is published).
 
 The verdict (engine/VERIFIER.md "Verdicts", 28.11.2026; there is no "ok" any more): `current` (Core's minimum work, and
-the tip is your source's current tip: `expect` `<height>:<hash>`, or `<height>:<hash>@<tip height>` naming your tip's
-height), `behind` (`behind` blocks below your tip: an inclusion holds, that many blocks deeper), `tip-unchecked` (no
-`expect`), `not-on-your-chain`, `demo` (below the minimum work), `fail`. `included` is true only under `current` and
+the tip is your source's current tip: `expect` `<height>:<hash>@<tip height>` with your tip's height equal to it),
+`behind` (`behind` blocks below your tip: an inclusion holds, that many blocks deeper), `tip-unchecked` (no `expect`,
+or a bare `<height>:<hash>`, which names a block but not your tip height, 29.11.2026), `not-on-your-chain`, `demo` (below the minimum work), `fail`. `included` is true only under `current` and
 `behind`; `included_demo` under the others but `fail`.
 
 ```sh

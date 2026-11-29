@@ -125,9 +125,9 @@ pub unsafe extern "C" fn swiftsync_verify_assume(receipt: *const u8, receipt_len
         *aout = a;
     }
     let what = match v {
-        Verdict::Current => "CURRENT: proven from genesis, the tip the current tip expect names; the assumevalid block / snapshot is proven".to_string(),
+        Verdict::Current => "CURRENT: proven from genesis, the tip the tip expect names (h:hash@h); the assumevalid block / snapshot is proven".to_string(),
         Verdict::Behind(n) => format!("BEHIND {n}: proven from genesis, the tip in expect's chain {n} block(s) below its tip; the assumevalid block / snapshot is proven, for the chain to out->height"),
-        Verdict::TipUnchecked => "TIP UNCHECKED: the assumevalid block / snapshot is proven on this chain, but its tip was compared with no source (pass expect)".to_string(),
+        Verdict::TipUnchecked => format!("TIP UNCHECKED: the assumevalid block / snapshot is proven on this chain, but {} (pass expect \"h:hash@<your tip height>\")", swiftsync_verify::TIP_UNPLACED),
         Verdict::NotOnYourChain => format!("the assumevalid block / snapshot matches valid blocks whose tip is not in expect's chain: {}", rep.checks.last().map(|c| c.1.as_str()).unwrap_or("NOT ON YOUR CHAIN")),
         _ => "the assumevalid block / snapshot matches the proof, but the chain is below minimum work or the checkpoint: not shown to be the network's".to_string(),
     };

@@ -4,9 +4,12 @@
 //   import { loadVerifier } from './swiftsync-verify.js';
 //   const v = await loadVerifier(fetch('./swiftsync_verify_wasm.wasm'));
 //   const r = v.verify({ network: 'mainnet', image: 'product', receipt, imageHex, vk, pin });   // Uint8Arrays; optional anchorJson
-//   const f = v.verifyFacts({ ...same, facts: { tries: [trieFact] }, expect: '<height>:<hash>' });
-//   (expect: your tip from a source YOU trust, never from the fact server: '<height>:<hash>' your current tip,
-//    '<height>:<hash>@<tip height>' your block at the proof's height and your tip, '@<tip height>' a chain ending below it)
+//   const f = v.verifyFacts({ ...same, facts: { tries: [trieFact] }, expect: '<height>:<hash>@<tip height>' });
+//   (expect: your tip from a source YOU trust, never from the fact server: '<height>:<hash>@<tip height>' your block at
+//    the proof's height and your tip's height, '@<tip height>' a chain ending below it; a bare '<height>:<hash>' names a
+//    block of your chain but not your tip height, so it gives at most 'tip-unchecked', never 'current')
+//   f.facts    // [{ ok, what, holds_at, behind }]: ok is true ONLY when the fact holds AND f.verdict is 'current'; a
+//              // fact that holds under another verdict is ok: false, holds_at: the proof's height, behind: n | null
 //   r.verdict  // 'current' | 'behind' (r.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail'
 //   (engine/VERIFIER.md "Verdicts": without expect a valid chain is 'tip-unchecked'; there is no 'ok' since 28.11.2026)
 //   (the header-chain zyncAPP's verifyHeaders is its own module since 15.11.2026: ../zapps/headers/wasm/zapp-headers.js)
@@ -58,8 +61,8 @@ export async function loadVerifier(source) {
       // an expected tip is a check, never dropped: with one, verify through the facts path with no facts (round 9)
       return args.expect ? call(verify_facts, { ...args, facts: {} }) : call(verify_frame, { ...args, facts: undefined });
     },
-    /** As verify, plus facts ({coins, journeys, tries}) checked against the verified state; `expect` ('<height>:<hash>',
-     *  '<height>:<hash>@<tip height>' or '@<tip height>') is the tip from a source you trust, passed beside the facts,
+    /** As verify, plus facts ({coins, journeys, tries}) checked against the verified state; `expect` ('<height>:<hash>@<tip height>',
+     *  '@<tip height>', or a bare '<height>:<hash>': a block of your chain, at most 'tip-unchecked') is the tip from a source you trust, passed beside the facts,
      *  never inside them. */
     verifyFacts(args) { return call(verify_facts, { ...args, facts: args.facts ?? {} }); },
     /** The published engine image id for 'mainnet' or 'signet': empty until one is (Stage 4). */

@@ -11,8 +11,10 @@ cd swiftsync-verify-ffi && cc -O2 -Iinclude test.c target/release/libswiftsync_v
 The return code is the verdict (engine/VERIFIER.md "Verdicts", 28.11.2026; the CLI's exit codes):
 `SWIFTSYNC_VERIFY_CURRENT` 0, `_FAIL` 1, `_DEMO` 2, `_BEHIND` 3, `_TIP_UNCHECKED` 4, `_NOT_ON_YOUR_CHAIN` 5 (there is no
 `_OK` any more). A valid chain is CURRENT, BEHIND or NOT ON YOUR CHAIN by what `expect`, your tip source, says
-(`<height>:<hash>` your current tip, `<height>:<hash>@<tip height>` your block at the proof's height and your tip,
-`@<tip height>` a chain that ends below it), and TIP UNCHECKED without one.
+(`<height>:<hash>@<tip height>` your block at the proof's height and your tip's height, `@<tip height>` a chain that
+ends below it), and TIP UNCHECKED without one. A bare `<height>:<hash>` names a block of your chain, not your tip
+height (29.11.2026): the proof's tip there is TIP UNCHECKED, never CURRENT (another block there: NOT ON YOUR CHAIN).
+Facts are current only under CURRENT (0); under any other code they held at `out->height` only.
 
 `test.c` runs 18 cases through the C ABI: the vectors' engine proof of mainnet 1..200 under its image id and pinned
 key (`DEMO`), the same proof as signet, against another image id, with no image id, with a key whose SHA-256 is not the

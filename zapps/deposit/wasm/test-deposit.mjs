@@ -50,7 +50,9 @@ const r = t('core 0..200 alone, allow_demo: the statement, still not accepted', 
 if (r.statement?.confirmations !== 31 || r.statement?.validated_through !== 200 || r.statement?.output?.amount !== 1000000000) { fails++; console.log('FAIL statement', r.statement); }
 const s = t('bound to the header chain 0..4,031, tip expected, allow_demo', SHOWN, v.verifyDeposit({ bundle: tip, ask: { txid: T, vout: 0, min_depth: 6, expect: TIP, allow_demo: true } })).statement;
 if (s?.confirmations !== 3862 || s?.validated_confirmations !== 31 || !s?.block_fully_validated || s?.tip_height !== 4031) { fails++; console.log('FAIL statement', s); }
-if (!v.verifyDeposit({ bundle: tip, ask: { txid: T, expect: TIP } }).identity_checked) { fails++; console.log('FAIL identity_checked'); }
+if (!v.verifyDeposit({ bundle: tip, ask: { txid: T, expect: TIP + '@4031' } }).identity_checked) { fails++; console.log('FAIL identity_checked'); }
+// a bare h:hash names a block of your chain, not your tip height (29.11.2026): the tip is not placed
+if (v.verifyDeposit({ bundle: tip, ask: { txid: T, expect: TIP } }).identity_checked) { fails++; console.log('FAIL identity_checked on a bare h:hash'); }
 t('the same without expect: not accepted, statement withheld', DEMO, v.verifyDeposit({ bundle: tip, ask: { txid: T, vout: 0, min_depth: 6 } }));
 t('the same, require_identity: false', DEMO, v.verifyDeposit({ bundle: tip, ask: { txid: T, require_identity: false } }));
 t('require_identity not a boolean', FAIL, v.verifyDeposit({ bundle: tip, ask: { txid: T, require_identity: 'no' } }));

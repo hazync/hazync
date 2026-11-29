@@ -84,10 +84,11 @@ Proven by a CURRENT verdict: the chain from genesis to the tip is valid (SOUNDNE
 current tip, and in it the coin with exactly these fields was in the stated state after block H. The verdicts and exit
 codes are the core verifier's (engine/VERIFIER.md "Verdicts", 28.11.2026): 0 CURRENT; 3 BEHIND n (the tip is in your
 source's chain, n blocks below its tip: an `unspent` answer is as of the proof's tip, and a spend in the n blocks since
-is NOT covered; a `spent` answer stays true); 4 TIP UNCHECKED (no source); 5 NOT ON YOUR CHAIN (the tip is not in your
+is NOT covered; a `spent` answer stays true); 4 TIP UNCHECKED (no source, or a bare `--expect h:hash`: a block, not your tip height); 5 NOT ON YOUR CHAIN (the tip is not in your
 source's chain: do not rely on the answers); 2 DEMO; 1 FAIL. The C ABI returns the same codes (`ZAPP_LIVENESS_*`),
 the WASM module the same names ("current", "behind" with `behind`, "tip-unchecked", "not-on-your-chain", "demo",
-"fail"), and a fact is `ok` there only under "current" or "behind".
+"fail"), and a fact is `ok` there only under "current" (29.11.2026): under any other verdict a fact that holds is
+`ok: false` with `holds_at` (the proof's height) and `behind` (engine/VERIFIER.md "Facts under a verdict").
 
 Not proven, or left to the caller:
 
@@ -114,7 +115,7 @@ zapp-liveness prove <history.bin> <tip> <at|tip> <txid>:<vout> (--blocks <dir> |
 zapp-liveness serve <history.bin> <addr:port> --blocks <dir>                GET /live/<at|tip>/<txid>/<vout>, GET /tip
 # paths in node format 2, the engine chain's
 # verifier: YOUR question, then the proof (the core proof is verified by the core verifier's library)
-zapp-liveness --image <core id> --vk core.vk --vk-sha256 <the key file's pin> [--expect <h>:<hash> | --mempool | --bitcoin-cli "<cmd>"] --liveness p.hex '<txid>:<vout>@<h|tip>[=unspent|=spent[:<h>[:<tx>:<vin>]]][,value=<sat>][,script=<hex>][,created=<h>][,coinbase=0|1]' <proof.hze>
+zapp-liveness --image <core id> --vk core.vk --vk-sha256 <the key file's pin> [--expect <h>:<hash>@<your tip height> | --mempool | --bitcoin-cli "<cmd>"] --liveness p.hex '<txid>:<vout>@<h|tip>[=unspent|=spent[:<h>[:<tx>:<vin>]]][,value=<sat>][,script=<hex>][,created=<h>][,coinbase=0|1]' <proof.hze>
 ```
 
 In the C ABI (`zapp_liveness_verify`, `zapps/liveness/ffi/include/zapp_liveness.h`) and WASM (`verifyLiveness` in

@@ -391,7 +391,7 @@ release's verifier reads engine proofs only.)
 The verifier has three answers. `SWIFTSYNC_VERIFY_OK` (exit 0): a proof from genesis with Bitcoin's minimum chain
 work. **`SWIFTSYNC_VERIFY_DEMO` (exit 2): every check passed, but the chain proved so far is below the minimum work
 — every early board proof answers this, and it is not a failure.** `SWIFTSYNC_VERIFY_FAIL` (exit 1): refused. Add
-`--mempool` or `--expect <height>:<hash>` to compare the proven tip with the real chain; (the engine verifier, from the
+`--mempool` or `--expect <height>:<hash>@<your tip height>` to compare the proven tip with the real chain; (the engine verifier, from the
 next release, replaces OK with CURRENT 0, BEHIND 3, TIP UNCHECKED 4 and NOT ON YOUR CHAIN 5 by what that source says:
 engine/VERIFIER.md "Verdicts");
 [`swiftsync-verify/README.md`](swiftsync-verify/README.md) has every option. The same verifier runs in a browser

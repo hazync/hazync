@@ -13,11 +13,11 @@ extern "C" {
 
 /* The verdicts (engine/VERIFIER.md "Verdicts", 28.11.2026; the CLI's exit codes, as swiftsync_verify.h's). There is no
  * ZAPP_ASSUME_OK any more: a valid chain says what `expect`, your tip source, said about its tip. */
-#define ZAPP_ASSUME_CURRENT           0  /* proven, and the tip is the current tip expect names */
+#define ZAPP_ASSUME_CURRENT           0  /* proven, and the tip is the tip expect names ("h:hash@h") */
 #define ZAPP_ASSUME_FAIL              1
 #define ZAPP_ASSUME_DEMO              2  /* the checks hold, but below the minimum work or the checkpoint */
 #define ZAPP_ASSUME_BEHIND            3  /* the tip is in expect's chain below its tip: the checks are about the chain to out->height */
-#define ZAPP_ASSUME_TIP_UNCHECKED     4  /* no expect placed the tip */
+#define ZAPP_ASSUME_TIP_UNCHECKED     4  /* no expect placed the tip (none, or a bare "h:hash": a block, not your tip height) */
 #define ZAPP_ASSUME_NOT_ON_YOUR_CHAIN 5  /* valid blocks, the tip not in expect's chain: do not take the block or snapshot */
 #define ZAPP_ASSUME_NET_MAINNET 0
 #define ZAPP_ASSUME_NET_SIGNET 1
@@ -37,8 +37,9 @@ typedef struct {
  *                      SHA-256, which you hold as the image's published pin (or your own build's); a key whose SHA-256 is
  *                      not vk_pin is FAIL. Engine (OpenVM) proofs only; no engine image is published yet, so all four
  *                      are required (as swiftsync_verify_engine_facts).
- *   expect:            as swiftsync_verify_facts (your tip: "<h>:<hash>", "<h>:<hash>@<tip height>" or "@<tip height>");
- *                      CURRENT needs it to name the proof's tip as your current tip (and enough work); NULL: TIP_UNCHECKED.
+ *   expect:            as swiftsync_verify_facts (your tip: "<h>:<hash>@<tip height>" or "@<tip height>"; a bare
+ *                      "<h>:<hash>" names a block, not your tip height: at most TIP_UNCHECKED); CURRENT needs
+ *                      "<proof height>:<hash>@<proof height>" (and enough work); NULL: TIP_UNCHECKED.
  *   assumevalid_block: NULL for no assumevalid check; 32 bytes, internal order: the block to name as -assumevalid,
  *                      or 32 zero bytes for the proven tip. Any block but the tip needs `headers` from it to the tip.
  *   headers:           raw 80-byte headers, oldest first, the last one the proven tip (NULL for none). The snapshot

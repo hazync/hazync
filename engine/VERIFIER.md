@@ -20,11 +20,11 @@ deposit, headers, hints, liveness, statement, utreexo, zeroconf). One type imple
 
 | verdict | exit / C code | line token | WASM `verdict` | meaning |
 |---|---|---|---|---|
-| CURRENT | 0 | `_CURRENT` | `current` | valid from genesis, past the checkpoint and the minimum work, and its tip IS the source's current tip |
+| CURRENT | 0 | `_CURRENT` | `current` | valid from genesis, past the checkpoint and the minimum work, and its tip IS the source's current tip (a source that states its tip height: `h:hash@h`, a node, an explorer; never a bare `h:hash`) |
 | FAIL | 1 | `_FAIL` | `fail` | a check failed, bad input, a source that failed, or two sources that disagree (unchanged) |
 | DEMO | 2 | `_DEMO` | `demo` | a valid chain from a supplied anchor, or below the minimum work or the checkpoint (unchanged) |
 | BEHIND n | 3 | `_BEHIND` | `behind` (+ `behind`: n) | valid and past the checkpoint, and its tip is in the source's chain, n blocks below the source's tip: a stale proof, which still proves the chain to its own tip |
-| TIP UNCHECKED | 4 | `_TIP_UNCHECKED` | `tip-unchecked` | valid and past the checkpoint, but no source placed its tip (none given, or `--expect` above the proof's tip); the line says how to check it. What "OK" was without a source |
+| TIP UNCHECKED | 4 | `_TIP_UNCHECKED` | `tip-unchecked` | valid and past the checkpoint, but no source placed its tip at the source's tip (none given, or a bare `h:hash`, which names a block but not the source's tip height); the line says how to check it. What "OK" was without a source |
 | NOT ON YOUR CHAIN | 5 | `_NOT_ON_YOUR_CHAIN` | `not-on-your-chain` | valid blocks, but the proof's tip is not in the source's chain (a fork, privately mined blocks, or a source still syncing below it): a failure for anything that depends on the tip |
 
 Only CURRENT exits 0. A script that took exit 0 as "valid" now gets 4 for a valid chain checked against no source:
@@ -38,12 +38,19 @@ statement, the balances are as of block h, n blocks ago; deposit, the deposit's 
 deeper than the proof shows; headers, hints, utreexo, assume: the statement is about the proof's chain to its tip, which
 is in yours.
 
-**The tip source grammar** (every reader's `expect` / `expect_tip` string, the C ABI's `expect`, the WASM frames'):
+**The tip source grammar** (every reader's `expect` / `expect_tip` string, the C ABI's `expect`, the WASM frames';
+the bare form's meaning decided 29.11.2026: be exact):
 
-- `<h>:<hash>`: the source's CURRENT tip is block h (what `--expect` says). The proof's tip there: CURRENT; another
-  block at h, or h below the proof's tip: NOT ON YOUR CHAIN; h above the proof's tip: TIP UNCHECKED.
 - `<h>:<hash>@<t>`: the source's block at h is `hash`, and its tip is block t >= h (what a node or explorer lookup
-  gives). The proof's tip there: CURRENT (t = h) or BEHIND t - h; another block there: NOT ON YOUR CHAIN.
+  gives, or `--expect` with your tip height). The proof's tip there: CURRENT (t = h) or BEHIND t - h; another block
+  there: NOT ON YOUR CHAIN; h another height than the proof's tip: FAIL (a lookup must be about the proof's height).
+  The ONLY form that states the source's tip height, so the only one that gives CURRENT or BEHIND.
+- `<h>:<hash>` (bare): block h of the source's chain is `hash`. It names a block, NOT the source's tip height, so it
+  never gives CURRENT. The proof's tip there: TIP UNCHECKED, its line "block h is on your chain; how far your tip is
+  past it is not known: pass h:hash@<your tip height>, or --bitcoin-cli / --mempool"; another block at h: NOT ON YOUR
+  CHAIN; h another height than the proof's tip (above or below): TIP UNCHECKED (a block at another height cannot say
+  whether the proof's tip is in the chain). Before 29.11.2026 it read "my current tip is h" and gave CURRENT, which
+  the reader could not check (review round 5), and a bare h below the proof's tip was NOT ON YOUR CHAIN.
 - `@<t>`: the source's chain ends at block t, below the proof's tip: NOT ON YOUR CHAIN.
 
 Anything else is FAIL. Heights are canonical decimal, hashes 64 hex digits (display order, as `getblockhash` prints).
@@ -55,21 +62,52 @@ Anything else is FAIL. Heights are canonical decimal, hashes 64 hex digits (disp
 - `--mempool` / `--mempool-url`: `/blocks/tip/height` (t), then, when t >= h, `/block-height/<h>`.
 - The headers zAPP: its proven header chain is a source of the same kind (its tip height and its block at h, from the
   MMR it proves); a caller passes its answer as `<h>:<hash>@<t>`.
-- `--expect h:hash` only says "my current tip is h:hash", and the reader cannot check that it is: a CURRENT from the
-  bare form rests on the caller's word. Pass your node's tip (`getblockcount`, then `getblockhash` of it), or a block
-  with your tip height (`h:hash@t`), or use `--bitcoin-cli` / `--mempool`, which look the tip up (review round 5).
-  **Decision:** a proof at h' < h cannot be placed in the chain
-  from that alone (a tip does not name its ancestors), so it is TIP UNCHECKED, not a guessed "BEHIND, unconfirmed", and
-  the reason names the sources that can answer (`--bitcoin-cli`, `--mempool`) or the form that does
-  (`--expect <h'>:<hash>@<h>`, the caller's own block at h' and tip height). A proof above h is NOT ON YOUR CHAIN.
-  Beside a lookup source, `--expect` must name the lookups' block at the proof's height (else FAIL: the sources disagree).
+- `--expect h:hash@t`: your block at the proof's height h and your tip height t (`getblockhash h`, `getblockcount`), the
+  caller's own lookup. A bare `--expect h:hash` names a block only (29.11.2026): TIP UNCHECKED at best. A bare block
+  at another height cannot place the proof's tip (a block does not name its ancestors or descendants): TIP UNCHECKED,
+  not a guessed BEHIND or NOT ON YOUR CHAIN, and the reason names the sources that can answer (`--bitcoin-cli`,
+  `--mempool`) or the form that does (`--expect <h>:<hash>@<your tip height>`). Beside a lookup source, `--expect` must
+  name the lookups' block at the proof's height (else FAIL: the sources disagree).
+- The hints and utreexo zAPPs' `--expect` is block H's PLACEMENT (`zapp_hints::place_and_judge`,
+  `zapp_utreexo::place_and_judge`). When the core tip T = H and no `--expect-tip` is given it is the tip claim too:
+  `--expect H:hash@t` places block H and gives CURRENT (t = H) or BEHIND t - H; a bare `--expect H:hash` places block
+  H (identity_checked) but states no tip height, so the tip is TIP UNCHECKED; a bare block at another height is not
+  block H (FAIL, as a placement at another height is when T > H).
+- The followers pass the node's tip height: `hazync-utreexo-follow` gives `--expect-tip T:<getblockhash T>@<getblockcount>`
+  (it publishes on CURRENT or BEHIND), `hazync-headers-follow` `--expect T:<hash>@<getblockcount>` read again when the
+  run is verified (it publishes only on CURRENT: a tip that moved during the run is BEHIND, not published, and the next
+  run proves to it; its `--set-base` takes CURRENT or BEHIND). The release gate (`scripts/release_gpu_gate.py`) gives
+  its fixtures `h:hash@h`.
 
 Several lookup sources must agree on the block at h (and either all reach h or none); BEHIND counts from the highest tip
-any of them gives. Scripts that read the old tokens accept both (check-spine, the headers and utreexo followers,
+any of them gives.
+
+**Facts under a verdict** (decided 29.11.2026). A fact (a coin, a liveness answer, a balance statement, a hints file, a
+utreexo statement) can hold on the proven chain and still be stale or unplaced: under BEHIND n an unspent coin may have
+been spent in the n blocks since; under TIP UNCHECKED, NOT ON YOUR CHAIN and DEMO the chain is not shown to be the
+caller's current one. So every per-fact and per-statement `ok` is true ONLY when the fact holds AND the verdict is
+CURRENT (`swiftsync_verify::FactStanding`, one implementation). A fact that does not hold stays `ok: false` (and makes
+the verdict FAIL, as before). A fact that holds under any other verdict is `ok: false` with
+`holds_at` (the proof's height H: it held on the proven chain at H) and `behind` (n under BEHIND n, 0 under CURRENT,
+null when unknown), and its `what` starts "NOT CURRENT: holds at block H ...", so nothing is lost and a page gating on
+`ok` never takes a stale fact. Where it applies:
+
+| surface | the fact object |
+|---|---|
+| core WASM `verify_facts`, liveness WASM `verify_liveness` | each of `facts[]`: `{ok, what, holds_at, behind}` |
+| statement WASM | `statement`: `{ok, what, holds_at, behind, total, scripts}` |
+| hints WASM, utreexo WASM, `zapp-utreexo --json` | `statement`: `{ok, what, holds_at, behind}` (H the statement's block; `behind` counts from the core tip) |
+| CLIs (`swiftsync-verify --coin/--journey/--trie`, `zapp-liveness --liveness`, `zapp-statement`) | the fact's line is `[ok]` only under CURRENT, `[NOT CURRENT: holds at block H]` (`, n behind`) under any other verdict, `[FAIL]` when it does not hold |
+| C ABIs (`swiftsync_verify_facts`, `zapp_liveness_verify`, `swiftsync_verify_hints`, `swiftsync_verify_assume`) | no per-fact output: the return code is the gate; the facts are current only under CURRENT (0) |
+
+Left as they were (not `ok` fields; each says what BEHIND means for it): deposit's `accepted` (true under CURRENT and
+BEHIND: the deposit's block is only deeper in the caller's chain), headers' `included` (a block on a BEHIND chain stays
+included), zeroconf's `tip_checked` and every reader's `identity_checked` (whether the tip was placed, not a fact). Scripts that read the old tokens accept both (check-spine, the headers and utreexo followers,
 check-deployed-verifier); the release gate (`scripts/release_gpu_gate.py`) wants CURRENT for its `--expect` fixtures.
 Tests: `swiftsync-verify/src/lib.rs` `tip_tests`, `tests/engine.rs` `tip_verdicts_on_the_real_proof` (every verdict on the
 real 1..200 proof under a zero-work image, DEMO / FAIL under the real record), `zapps/common` and `zapps/corecheck`
-(`every_verdict_on_a_zero_work_image`), and each zAPP's own.
+(`every_verdict_on_a_zero_work_image`), and each zAPP's own; the facts' standing: `swiftsync-verify/src/lib.rs`
+`facts_are_ok_only_under_current`, the liveness and statement verdict tests, hints `every_verdict`.
 
 ## What changes and what does not
 

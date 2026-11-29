@@ -11,7 +11,8 @@ merchant learns it before T confirms.
 - About the tip your source gives (`--expect`, `--bitcoin-cli`, `--mempool`; engine/VERIFIER.md "Verdicts"). CURRENT:
   the proven tip is your current tip, so T is valid for your next block. BEHIND n: the proven tip is in your chain, n
   blocks below your tip; T was valid for the block after it, and a spend in the n blocks since is NOT covered (T may
-  already conflict with a confirmed transaction): ask for a proof at your current tip. TIP UNCHECKED: no source given.
+  already conflict with a confirmed transaction): ask for a proof at your current tip. TIP UNCHECKED: no source given, or a bare `--expect h:hash`
+  (it names a block of your chain, not your tip height: give `h:hash@<your tip height>`).
   NOT ON YOUR CHAIN: the proven tip is not in your chain, so the coins' state there says nothing about yours.
 - The weight bound (review R4-3 L-1, 28.11.2026): a block needs its 80-byte header, a transaction count and a
   coinbase besides T, so T may weigh at most 4,000,000 WU less the least of those, by the next block's height (its

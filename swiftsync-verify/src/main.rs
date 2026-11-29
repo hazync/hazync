@@ -27,10 +27,12 @@
 //!
 //! Chain identity and freshness (is the proven tip THE network's current tip?). The proof shows a valid chain from
 //! genesis; where its tip stands is a question for a source the verifier trusts:
-//! - `--expect <height>:<hash>`: your CURRENT tip (display order, as `getblockhash` prints it). The proof's tip at
-//!   that height and hash is CURRENT; another block there, or a tip below the proof's, is NOT ON YOUR CHAIN; a tip above
-//!   the proof's cannot place it alone (TIP UNCHECKED). `--expect <height>:<hash>@<tip height>` names a lower block of
-//!   your chain: the proof's tip there is BEHIND.
+//! - `--expect <height>:<hash>@<tip height>`: your block at the proof's height (display order, as `getblockhash`
+//!   prints it) and your tip's height: the proof's tip there is CURRENT (tip height = height) or BEHIND n (n blocks
+//!   past it); another block there is NOT ON YOUR CHAIN. `--expect <height>:<hash>` (bare) names a block of your chain,
+//!   NOT your tip height (29.11.2026): the proof's tip there is TIP UNCHECKED (on your chain, how far your tip is past it
+//!   not known), another block there NOT ON YOUR CHAIN, a block at another height TIP UNCHECKED (it cannot place it).
+//!   It never gives CURRENT.
 //! - `--mempool`: ask mempool.space (/api/blocks/tip/height, then /api/block-height/<height>; signet: /signet/api);
 //!   `--mempool-url <base>` for another esplora-compatible API;
 //! - `--bitcoin-cli` (step 7 above), your own node.
@@ -41,6 +43,9 @@
 //! trie, live-coin hash; profile bits 4-6), and the summary follows the proven profile, so neither is needed.
 //! `--trie <fact.json>` (repeat): a counting-trie fact at the tip (coin unspent / spent by / absent, a script's balance,
 //! its complete history), as `zync-path trie` writes it; checked against the verified state's trie root.
+//! A fact's line is `[ok]` only when it holds AND the verdict is CURRENT; one that holds under any other verdict is
+//! `[NOT CURRENT: holds at block H]` (`, n behind` under BEHIND), one that does not hold `[FAIL]` (engine/VERIFIER.md
+//! "Facts under a verdict").
 //!
 //! A proof whose chainwork is below Core's `nMinimumChainWork` for the network is at best DEMO (exit 2): a valid chain
 //! from genesis, but a low-work fork costs little to mine, so it is no evidence of the network's chain.
@@ -89,6 +94,8 @@ fn main() {
     let mut coin_facts: Vec<String> = Vec::new();
     let mut journeys: Vec<String> = Vec::new();
     let mut n_facts = 0usize;
+    // the facts' lines among rep.checks (their marker follows the verdict)
+    let mut fact_lines = 0..0;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--network" => network = args.next().unwrap_or_else(|| usage()),
@@ -197,7 +204,7 @@ fn main() {
 
     // Step 7 and chain identity: where the proven tip stands in a chain the user trusts. Each lookup source (your node,
     // an explorer) gives its tip height and, when its chain reaches the proof's height, its block there; --expect alone
-    // says "my current tip is h:hash" (or h:hash@t, a lower block of a chain whose tip is t). The verdict says what
+    // says "my block h is hash" (bare: no tip height, so at most TIP UNCHECKED) or h:hash@t (that block, and a tip at t). The verdict says what
     // they found (engine/VERIFIER.md "Verdicts"): CURRENT, BEHIND n, TIP UNCHECKED or NOT ON YOUR CHAIN.
     let mut claim: Option<String> = None;
     if let Some(cs) = &rep.state {
@@ -246,8 +253,14 @@ fn main() {
             }
             // --expect beside a lookup pins the block at its height: it must be the proof's height and the lookups' block
             if let (Some(e), Some(c)) = (&expect, claim.clone()) {
-                let agrees = match (swiftsync_verify::parse_expect(e), swiftsync_verify::TipClaim::parse(&c)) {
-                    (Some((h, x)), Some(swiftsync_verify::TipClaim::InChain { height, hash, .. })) => h == height && x == hash,
+                use swiftsync_verify::TipClaim;
+                // --expect names a block in either form (h:hash, or h:hash@t: beside a lookup, the lookup gives the tip)
+                let named = match TipClaim::parse(e) {
+                    Some(TipClaim::Tip { height, hash }) | Some(TipClaim::InChain { height, hash, .. }) => Some((height, hash)),
+                    _ => None,
+                };
+                let agrees = match (named, TipClaim::parse(&c)) {
+                    (Some((h, x)), Some(TipClaim::InChain { height, hash, .. })) => h == height && x == hash,
                     _ => false,
                 };
                 rep.checks.push((agrees, format!("--expect {e}: {}", if agrees { "the block your other source names" } else { "not the block your other source names at the proof's height (give --expect <proof height>:<hash>, or one source)" })));
@@ -271,6 +284,7 @@ fn main() {
             journeys.clear();
             trie_facts.clear();
         }
+        let fact_from = rep.checks.len();
         for p in &trie_facts {
             let f: Result<swiftsync_verify::TrieFact, String> = std::fs::read(p).map_err(|e| e.to_string())
                 .and_then(|b| serde_json::from_slice(&b).map_err(|e| e.to_string()));
@@ -295,12 +309,17 @@ fn main() {
                 Err(e) => rep.checks.push((false, format!("--journey {}: {e}", esc(p)))),
             }
         }
+        fact_lines = fact_from..rep.checks.len();
     }
     // the other checks' FAIL first, then the tip line and the verdict (a failed source or fact is FAIL whatever the tip)
     let status = swiftsync_verify::judge_report_tip(&mut rep, claim.as_deref());
 
-    for (ok, what) in &rep.checks {
-        println!("  [{}] {what}", if *ok { "ok" } else { "FAIL" });
+    // a fact's line is [ok] only under CURRENT: one that holds under another verdict says where it held (29.11.2026)
+    let fact_h = rep.state.as_ref().map_or(0, |c| c.height);
+    for (i, (ok, what)) in rep.checks.iter().enumerate() {
+        let mark = if fact_lines.contains(&i) { swiftsync_verify::FactStanding::of(*ok, rep.verdict, fact_h).mark() }
+            else if *ok { "ok".to_string() } else { "FAIL".to_string() };
+        println!("  [{mark}] {what}");
     }
     // Only a journal that passed: under FAIL its fields are the prover's word (review round 3).
     if let Some(cs) = rep.state.as_ref().filter(|_| rep.verdict != Verdict::Fail) {
@@ -333,8 +352,10 @@ fn main() {
     let av = rep.state.as_ref().map_or(false, |c| c.profile & swiftsync_verify::PROFILE_ASSUMEVALID != 0);
     let avs = if av { " (ASSUMEVALID: scripts and signatures NOT checked)" } else { "" };
     let facts = if n_facts > 0 { format!(", and the {n_facts} fact(s) given hold on it") } else { String::new() };
+    // under any verdict but CURRENT the facts' lines are NOT CURRENT, not [ok]: they held at block H only
+    let facts_nc = if n_facts > 0 { format!(" (the {n_facts} fact(s) hold at block {h} only: their lines are NOT CURRENT, not ok)") } else { String::new() };
     let what = "the chain and its coin log";
-    let unchecked = format!("compare block {h} = {tiph} with a source you trust (--bitcoin-cli, --mempool, or --expect <height>:<hash> for your current tip)");
+    let unchecked = format!("compare block {h} = {tiph} with a source you trust (--bitcoin-cli, --mempool, or --expect {h}:<your block {h}>@<your tip height>)");
     // under DEMO the tip is still reported: what the source said, or how to ask one
     let tipnote = match status {
         swiftsync_verify::TipStatus::Current => "; its tip is your source's current tip".to_string(),
@@ -344,8 +365,8 @@ fn main() {
     match rep.verdict {
         Verdict::Current => println!("SWIFTSYNC_VERIFY_CURRENT: the chain above and its coin log are proven at height {h}{avs}{facts}; block {h} is your source's current tip"),
         Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_BEHIND: {n} block(s): the chain above and its coin log are proven at height {h}{avs}{facts}; your source's chain is {n} block(s) further on: a stale proof, it shows nothing after block {h}{}",
-            if n_facts > 0 { format!(" (a fact about the tip, an unspent coin or a balance, is as of block {h}: it may have changed since)") } else { String::new() }),
-        Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height {h}{avs}{facts}; whether block {h} is your chain's current tip, or on it at all, is NOT checked: {unchecked}"),
+            if n_facts > 0 { format!(" (a fact about the tip, an unspent coin or a balance, is as of block {h}: it may have changed since; the facts' lines are NOT CURRENT, not ok)") } else { String::new() }),
+        Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height {h}{avs}{facts}; whether block {h} is your chain's current tip is NOT checked: {unchecked}{facts_nc}"),
         Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: valid blocks to height {h}, but its tip {tiph} is NOT in your source's chain (a fork, privately mined blocks, or a source still syncing): nothing that depends on the tip holds"),
         Verdict::Demo if rep.low_work && anchor_given => println!("SWIFTSYNC_VERIFY_DEMO: {what}: FROM THE GIVEN ANCHOR ONLY, and below Core's minimum chainwork or the pinned checkpoint{tipnote}"),
         Verdict::Demo if rep.low_work => println!("SWIFTSYNC_VERIFY_DEMO: {what}: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for {}: not shown to be the network's chain{tipnote}", image.network),

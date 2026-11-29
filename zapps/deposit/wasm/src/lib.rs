@@ -101,7 +101,7 @@ fn parse_ask(v: &serde_json::Value) -> Result<(zapp_deposit::DepositAsk, String)
 /// writes it][u32 n][ask JSON]`. The ask is the CALLER's, never the bundle's: `{"txid" (as explorers print it), "vout"?,
 /// "amount"? (sat), "script"? (hex), "op_return"? (hex payload), "min_depth"?, "min_validated_depth"? (default 1: the
 /// deposit's own block fully validated), "allow_pow_only_block"? (needs "min_validated_depth": 0), "expect"? (the tip from a source the page trusts, in
-/// swiftsync_verify::TipClaim's grammar: "height:hash" the current tip, "height:hash@tip height", "@tip height"),
+/// swiftsync_verify::TipClaim's grammar: "height:hash@tip height", "@tip height", or a bare "height:hash", a block of the page's chain but not its tip height, at most "tip-unchecked"),
 /// "max_tip_age"? (s), "require_identity"? (default true: without "expect" the deposit is not accepted), "allow_demo"?
 /// (default false),
 /// "network"?}`. Any other key is refused (a FAIL verdict naming it), as the CLI refuses an unknown flag; so is a key

@@ -107,8 +107,9 @@ one it prints the tip hash to compare).
    tip hash identifies the whole history), and a valid fork has its own. Compare it with a source you trust: your own
    most-work header chain (`--bitcoin-cli`: `getblockcount`, then `getblockhash <J.height>`), a block explorer
    (`--mempool`: mempool.space's `/api/blocks/tip/height`, then `/api/block-height/<J.height>`, signet `/signet/api`;
-   `--mempool-url` for another esplora API), or your current tip as you already have it (`--expect <height>:<hash>`,
-   or `<height>:<hash>@<tip height>` for a lower block of your chain). Where the tip stands is the verdict (28.11.2026,
+   `--mempool-url` for another esplora API), or your block at the proof's height with your tip height as you already have them
+   (`--expect <height>:<hash>@<tip height>`; a bare `<height>:<hash>` names a block, not your tip height, and gives TIP
+   UNCHECKED at best, 29.11.2026). Where the tip stands is the verdict (28.11.2026,
    engine/VERIFIER.md "Verdicts"): CURRENT (your source's tip), BEHIND n (in your source's chain, n blocks below its
    tip), NOT ON YOUR CHAIN (another block at that height, or your chain ends below it); with no comparison, TIP
    UNCHECKED, and the line prints the hash to compare. A source that fails or two that disagree is FAIL.

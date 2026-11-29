@@ -46,13 +46,14 @@ fn good(net: &str) -> TipStatement {
     }
 }
 
+/// The tip given as the caller's tip (`h:hash@h`): a bare `h:hash` states no tip height (29.11.2026).
 fn v(net: &str, z: TipStatement, tip: Option<(u32, String)>) -> Verdict {
-    vs(net, z, tip.map(|(h, x)| format!("{h}:{x}")))
+    vs(net, z, tip.map(|(h, x)| format!("{h}:{x}@{h}")))
 }
 
-/// As [`v`], the tip source in TipClaim's grammar.
+/// As [`v`], the tip source in TipClaim's grammar; block H named with the caller's tip at H (`H:hash@H`).
 fn vs(net: &str, z: TipStatement, tip: Option<String>) -> Verdict {
-    let a = format!("{}:{}", z.height, disp(&z.block_hash));
+    let a = format!("{}:{}@{}", z.height, disp(&z.block_hash), z.height);
     judge_tip_statement(z, &TIP, &BASE, img(net), NOW, Some(&a), tip.as_deref()).report.verdict
 }
 
@@ -60,6 +61,12 @@ fn vs(net: &str, z: TipStatement, tip: Option<String>) -> Verdict {
 fn current_is_reachable_on_both_networks() {
     for net in ["mainnet", "signet"] {
         assert_eq!(v(net, good(net), None), Verdict::Current, "{net}");
+        // T = H, block H named bare: placed, but no tip height stated (29.11.2026)
+        let z = good(net);
+        let a = format!("{}:{}", z.height, disp(&z.block_hash));
+        let r = judge_tip_statement(z, &TIP, &BASE, img(net), NOW, Some(&a), None);
+        assert_eq!(r.report.verdict, Verdict::TipUnchecked, "{net}: a bare H:hash");
+        assert!(r.report.identity_checked, "{net}: block H placed by the bare form");
     }
 }
 
@@ -113,6 +120,8 @@ fn tip_verdicts() {
     let th = disp(&[0x11; 32]);
     assert_eq!(v("mainnet", z.clone(), None), Verdict::TipUnchecked, "no tip named");
     assert_eq!(v("mainnet", z.clone(), Some((t, th.clone()))), Verdict::Current);
+    assert_eq!(vs("mainnet", z.clone(), Some(format!("{t}:{th}"))), Verdict::TipUnchecked, "the tip named bare: on your chain, your tip height not known");
+    assert_eq!(vs("mainnet", z.clone(), Some(format!("{t}:{}", disp(&[0x12; 32])))), Verdict::NotOnYourChain, "bare, another block at T");
     assert_eq!(vs("mainnet", z.clone(), Some(format!("{t}:{th}@{}", t + 9))), Verdict::Behind(9));
     assert_eq!(v("mainnet", z.clone(), Some((t, disp(&[0x12; 32])))), Verdict::NotOnYourChain);
     assert_eq!(vs("mainnet", z.clone(), Some(format!("@{}", t - 1))), Verdict::NotOnYourChain);

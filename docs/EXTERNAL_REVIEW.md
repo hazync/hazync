@@ -46,7 +46,8 @@ swiftsync-verify/target/release/swiftsync-verify --network mainnet --image $(cat
 No engine image is published yet, so the command names the image id and its key file; the verifier pins the key by
 its SHA-256 and prints it. It should answer **DEMO** (exit 2): valid from genesis, below Core's minimum chainwork and
 the checkpoint. `--mempool` makes one request to mempool.space to compare the tip hash with block 200; or pass
-`--expect 200:<hash>` from your own node.
+`--expect 200:<hash>@<your tip height>` from your own node (`getblockhash 200`, `getblockcount`; a bare `200:<hash>`
+names the block but not your tip height, so the tip stays TIP UNCHECKED).
 
 ## The list, in the order worth spending on
 
