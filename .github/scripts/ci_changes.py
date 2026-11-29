@@ -6,7 +6,7 @@
 
 Two answers, each "true" or "false":
 
-  image      the reproducible libzync container and its ids could change (reproducible-image-id, and the hosts).
+  image      the reproducible engine images and their ids could change (reproducible-image-id, and the hosts).
   soundness  the libzync soundness pass could change (libzync-hosts and every job that needs it). image implies it.
 
 FAIL-SAFE BY CONSTRUCTION: a path is "light" (runs neither) only when a rule below names it as light; a path no
@@ -32,7 +32,8 @@ The heavy set is worked out from the code, not listed by hand where it can be de
     bare names beside a script, python modules imported from beside it), and so on. Each is a soundness input
     (coordinator/deploy/libzync/libzync-prep-run.sh, run by prep/rewind_test.sh and prep/crash_test.sh, is one; the
     rest of coordinator/deploy/libzync/, runbooks and units nothing here runs, is light);
-  * the coordinator files libzync-chain runs (server.py, the `hazync` CLI, web/), named explicitly as well.
+  * the coordinator files libzync-chain ran until CUTOVER C8.5 (server.py, the `hazync` CLI, web/), still named
+    explicitly (a soundness change: it costs a run, never a skipped test).
 The reference scan over-approximates (a name that resolves to an existing file anywhere it could is counted); that
 costs a run, never a skipped test. Comments, docstrings and messages (echo/printf/fail/print/raise …) are not
 scanned: they name files without running them.
@@ -62,7 +63,7 @@ IMAGE_BASENAMES = {"Cargo.toml", "build.rs",     # anywhere: a package boundary 
 
 # Soundness only (the hosts and the jobs that run them; not the image ids).
 SOUNDNESS_PREFIXES = (
-    "scripts/libzync/",               # ci/ drivers (build-hosts.sh runs inside the container), the *_ref.py oracles
+    "scripts/libzync/",               # ci/ drivers (the engine soundness pass, CUTOVER C8.5), the *_ref.py oracles
     "experimental/libzync-bench/",    # lib.sh's $B: leaf/join/prep/coord/handover/core_rules/cost harnesses
     "coordinator/web/",
 )
@@ -422,10 +423,11 @@ SELFTEST = [  # (path, expected class) against this checkout
 ]
 # Files the reference scan must find (a scanner that goes blind would otherwise pass every path above by its prefix).
 MUST_REFERENCE = [
-    "scripts/libzync/ci/chain.sh", "scripts/libzync/ci/lib.sh", "scripts/libzync/ci/build-hosts.sh",
+    "scripts/libzync/ci/chain.sh", "scripts/libzync/ci/lib.sh", "reproduce/engine-ids.sh",
     "experimental/libzync-bench/prep/rewind_test.sh", "experimental/libzync-bench/prep/crash_test.sh",
-    "coordinator/deploy/libzync/libzync-prep-run.sh", "coordinator/server.py", "coordinator/hazync",
-    "scripts/libzync/coinlog_ref.py", "prover/chainparams_check.sh", "reproduce/libzync-ids.sh",
+    "coordinator/deploy/libzync/libzync-prep-run.sh",
+    "scripts/libzync/coinlog_ref.py", "prover/chainparams_check.sh", "reproduce/engine-ids.expected",
+    "engine/scripts/negatives_engine.py", "engine/scripts/rig_reclassify.py", "reproduce/hzengine-release.sh",
 ]
 
 

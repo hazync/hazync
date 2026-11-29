@@ -1,0 +1,8 @@
+# The engine (OpenVM) image ids this tree builds: one line per image, exactly as reproduce/engine-ids.sh prints it
+# ("<image> <image id> exe <exe commitment> vm <vm commitment> vmexe <SHA-256 of guest.vmexe>"). CI's
+# reproducible-image-id job builds every image named here in the pinned container (reproduce/engine.Dockerfile) and
+# requires the same lines; its libzync-hosts job requires the core line of the core image it tests.
+# NOT a publication: the published records are reproduce/engine-release.tsv (written at the Stage 4 freeze,
+# engine/RELEASE_TOOLING.md). A guest change moves ids: the commit that makes it updates these lines from engine-ids.sh's
+# output (IMAGES = the names below), measured on two machines before it is recorded.
+# Recorded 29.11.2026 (CUTOVER C8.5): laptop (WSL2) and hazync-coord, both in the container, at commit @COMMIT@.

@@ -13,15 +13,21 @@ cp -r "$SBK" "$OUT/stark-backend"
 (cd "$OUT/stark-backend" && patch -p1 -s < "$HERE/stark-sdk-nologging.patch")
 cp "$HERE/verifier-guest/src/main.rs" "$OUT/guest/src/"
 sed -e "s|@ENGINE@|$ENGINE|g" -e "s|@OVM@|$OUT/openvm|g" "$HERE/verifier-guest/Cargo.toml.in" > "$OUT/guest/Cargo.toml"
-# every openvm-org/openvm crate from the ONE patched copy (the runtime and the verifier must not be two copies)
+# every openvm-org/openvm crate from the ONE patched copy (the runtime and the verifier must not be two copies), except
+# the crates the graph never uses: cargo writes an unused patch to the lock as [[patch.unused]], in an order that changes
+# from run to run, so a --locked build refused the pinned lock now and then ("cannot update the lock file", 28.11 and
+# 29.11.2026; the same order effect reproduce/hzengine-release.sh avoids). UNUSED: the crates the pinned lock's graph
+# does not take (engine/handover/unused-patches.txt; the image is unchanged, engine/results/c85_heavy).
+UNUSED=$(cat "$HERE/unused-patches.txt")
+skip() { [ "${HZ_UNPINNED_LOCK:-0}" != 1 ] && /usr/bin/grep -qxF -- "$1" <<< "$UNUSED"; }
 { echo; echo '[patch."https://github.com/openvm-org/openvm.git"]'
   find "$OUT/openvm/crates" "$OUT/openvm/extensions" "$OUT/openvm/guest-libs" -name Cargo.toml -not -path "*/target/*" \
        -not -path "*/tests/*" -not -path "*/programs/*" -not -path "*/examples/*" -not -path "*/benches/*" -not -path "*/benchmarks/*" | sort |
-  while read -r f; do n=$(sed -n '/^\[package\]/,/^\[/{s/^name = "\(.*\)"/\1/p}' "$f" | head -1); [ -n "$n" ] && echo "$n = { path = \"$(dirname "$f")\" }"; done
+  while read -r f; do n=$(sed -n '/^\[package\]/,/^\[/{s/^name = "\(.*\)"/\1/p}' "$f" | head -1); [ -n "$n" ] && ! skip "$n" && echo "$n = { path = \"$(dirname "$f")\" }"; done
   # and every stark-backend crate from its one patched copy (stark-sdk's logging stack optional: no clock in a guest)
   echo; echo '[patch."https://github.com/openvm-org/stark-backend.git"]'
   find "$OUT/stark-backend/crates" -name Cargo.toml -not -path "*/target/*" -not -path "*/tests/*" -not -path "*/benches/*" | sort |
-  while read -r f; do n=$(sed -n '/^\[package\]/,/^\[/{s/^name = "\(.*\)"/\1/p}' "$f" | head -1); [ -n "$n" ] && echo "$n = { path = \"$(dirname "$f")\" }"; done
+  while read -r f; do n=$(sed -n '/^\[package\]/,/^\[/{s/^name = "\(.*\)"/\1/p}' "$f" | head -1); [ -n "$n" ] && ! skip "$n" && echo "$n = { path = \"$(dirname "$f")\" }"; done
 } >> "$OUT/guest/Cargo.toml"
 # The pinned lock (reproduce/engine-locks, engine/ROADMAP.md 4.1): without it every build re-resolves crates.io and an
 # id can move with a crate release. HZ_UNPINNED_LOCK=1 leaves it out (a manifest change that needs a new lock: make it,

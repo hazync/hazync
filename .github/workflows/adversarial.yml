@@ -1,8 +1,9 @@
 name: adversarial
 
 # The repo's checks on every push: libzync and its verifiers, the shared accumulators, the coordinator and tooling
-# gates, the dependency audit, the reproducible libzync images, and the libzync soundness pass on hosts that embed
-# the PUBLISHED guests. `soundness-suite` is the gate over that pass. The original CORE design's jobs (the CORE-mode
+# gates, the dependency audit, the reproducible engine images (their recorded ids), and the libzync soundness pass on
+# the engine (OpenVM: the product host, the release CPU hzengine, the core image and its metering builds; CUTOVER
+# C8.5, 28.11.2026). `soundness-suite` is the gate over that pass. The original CORE design's jobs (the CORE-mode
 # host suite, the boundary blocks, the CORE verifiers) were retired with it; see history/README.md.
 
 # `push:` was unqualified, so every branch with an open PR ran the whole suite TWICE — once for the
@@ -21,8 +22,8 @@ on:
   schedule:
     - cron: '0 3 * * *'
 
-# Read-only token (review 11-12, release #6): the jobs read the repo and public releases (rzup, via the docker builds'
-# gh_token secret) and pass artifacts between jobs, which uses the runtime token, not this one. Nothing here writes.
+# Read-only token (review 11-12, release #6): the jobs read the repo and public downloads and pass artifacts between
+# jobs, which uses the runtime token, not this one. Nothing here writes.
 permissions:
   contents: read
 
@@ -46,12 +47,12 @@ concurrency:
 
 jobs:
   # ── which heavy jobs a pull request needs (2026-11-18) ───────────────────────────────────────────────────────────
-  # The libzync soundness pass (libzync-hosts and everything that needs it) and reproducible-image-id are ~3 hours of
-  # wall clock on the critical path (hosts 40 min, then libzync-chain 144). A pull request that changes nothing they
+  # The libzync soundness pass (libzync-hosts and everything that needs it) and reproducible-image-id are hours of
+  # wall clock on the critical path (the hosts, then the longest of chain / rig / vectors). A pull request that changes nothing they
   # build or run (docs, the Windows app, tools/live, coordinator tests and deploy files, zAPP CLIs and WASM, …) skips
   # them; push to main, the nightly schedule and workflow_dispatch always run everything.
   #   .github/scripts/ci_changes.py decides, from the files the PR's merge commit changes against the base tip:
-  #   image=true      the container or its ids could change      -> reproducible-image-id AND the soundness pass
+  #   image=true      the engine images or their ids could change -> reproducible-image-id AND the soundness pass
   #   soundness=true  only what the soundness pass runs changed  -> the soundness pass (libzync-hosts and its needs)
   # FAIL-SAFE: a path the filter does not name as light runs everything, and so does every failure here (no merge
   # commit, a failed diff, no filter on the base branch, a filter that crashed or printed nothing): every exit below
@@ -1666,143 +1667,156 @@ jobs:
           exit $rc
 
   reproducible-image-id:
-    # libzync replaced the CORE guest in the build (ROADMAP R1a, user 11-07): the CORE image 37987b85 cannot be
-    # rebuilt from this tree and stays usable as its published release binary (v0.22.1). This job now rebuilds the
-    # libzync product images at fixed paths and requires the published ids (reproduce/LIBZYNC_IDS, H7).
+    # The ENGINE (OpenVM) images, rebuilt from scratch in the pinned container (reproduce/engine.Dockerfile,
+    # reproduce/engine-ids.sh; engine/results/reproduce_engine), must be exactly the ids this tree records in
+    # reproduce/engine-ids.expected (one line per image: id, exe, vm and guest.vmexe hash, as engine-ids.sh prints them).
+    # A guest change moves an id: the same commit updates the record (from engine-ids.sh's output). The record names
+    # the images to build; nothing here hard-codes an id. (CUTOVER C8.5, 28.11.2026: was the RISC Zero libzync
+    # container and reproduce/LIBZYNC_IDS.)
     # Skipped on a pull request that changes no image input (`changes`); runs when `changes` did not succeed. Never
-    # cached: it is the from-scratch rebuild the published ids are checked against.
+    # cached: it is the from-scratch rebuild the recorded ids are checked against.
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.image != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build the libzync reproducible container (guest at fixed paths)
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: docker build --secret id=gh_token,env=GITHUB_TOKEN -t hazync-libzync-repro -f reproduce/libzync.Dockerfile .
-      - name: Export the published header-chain zyncAPP ELF (the GPU run proves with it; its sha256 is pinned)
+      - name: Free disk space (the runner's unused SDKs)
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - name: Build every recorded engine image in the reproducible container
         run: |
-          mkdir -p elf && docker run --rm -v "$PWD/elf:/out" hazync-libzync-repro cp /root/libzync-elf/zyncapp-headers.bin /out/
-          sudo chown -R "$(id -u):$(id -g)" elf && sha256sum elf/zyncapp-headers.bin
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: zyncapp-headers-elf
-          path: elf/zyncapp-headers.bin
-      - name: Assert the built ids == the published ids (reproduce/LIBZYNC_IDS)
+          IMAGES=$(awk '!/^#/ && NF {print $1}' reproduce/engine-ids.expected | tr '\n' ' ')
+          [ -n "$IMAGES" ] || { echo "::error::reproduce/engine-ids.expected names no image"; exit 1; }
+          echo "images: $IMAGES"
+          # The handover verifier builds in a container of its own: built after the headers guest in the same container
+          # it failed twice ("cannot update the lock file ... --locked", 28.11.2026 on hazync-coord, 29.11.2026 on the
+          # laptop) and built alone both times (engine/results/reproduce_engine; cause not found).
+          : > "$RUNNER_TEMP/ENGINE_IDS"; set --
+          for n in $IMAGES; do [ "$n" = handover-verifier ] || set -- "$@" "$n"; done
+          [ $# = 0 ] || { IMAGES="$*" reproduce/engine-ids.sh --out "$RUNNER_TEMP/ids"; cat "$RUNNER_TEMP/ids/ENGINE_IDS" >> "$RUNNER_TEMP/ENGINE_IDS"; }
+          case " $IMAGES " in *" handover-verifier "*)
+            IMAGES=handover-verifier reproduce/engine-ids.sh --out "$RUNNER_TEMP/ids-hv"; cat "$RUNNER_TEMP/ids-hv/ENGINE_IDS" >> "$RUNNER_TEMP/ENGINE_IDS" ;;
+          esac
+      - name: Assert the built ids == the recorded ids (reproduce/engine-ids.expected)
         run: |
-          docker run --rm hazync-libzync-repro | grep -E '^(libzync-product|zyncapp-[a-z-]+) ' > built.txt
-          grep -E '^(libzync-product|zyncapp-[a-z-]+) ' reproduce/LIBZYNC_IDS > pinned.txt
-          echo "built:"; cat built.txt; echo "published:"; cat pinned.txt
-          if [ ! -s built.txt ] || ! diff pinned.txt built.txt; then
-            echo "::error::libzync image ids drifted from reproduce/LIBZYNC_IDS: reproducibility broken"
+          grep -v '^commit ' "$RUNNER_TEMP/ENGINE_IDS" | sort > built.txt
+          grep -v '^#' reproduce/engine-ids.expected | awk NF | sort > recorded.txt
+          echo "built:"; cat built.txt; echo "recorded:"; cat recorded.txt
+          if [ ! -s built.txt ] || ! diff recorded.txt built.txt; then
+            echo "::error::engine image ids differ from reproduce/engine-ids.expected: reproducibility broken, or a guest change without its record"
             exit 1
           fi
-          echo "reproducible libzync ids match the published ones"
+          echo "REPRODUCIBLE_ENGINE_IDS_OK $(wc -l < built.txt) images"
 
-  # ── libzync soundness (2026-11-08) ────────────────────────────────────────────────────────────────────────────
-  # The libzync test pass in CI, on hosts built in the reproducible container: the mainnet and signet hosts embed the
-  # PUBLISHED guest ELFs (reproduce/LIBZYNC_IDS), so these jobs test what is published. The exception is libzync-chain:
-  # it runs on the mainnet TEST VARIANTS host_m0 / host_mN (build-hosts.sh; separate artifact), so its handover rehearsal
-  # has an image pinning another at a test height (v0.26.0's published lineage is empty; a later one may pin a predecessor). `soundness-suite`
-  # (the required check) gates on all of them. Drivers: scripts/libzync/ci/ (each step greps a positive marker: a step that crashed
-  # or printed nothing fails).
+  # ── the soundness pass on the ENGINE (CUTOVER C8.5, 28.11.2026) ─────────────────────────────────────────────────────
+  # The libzync test pass in CI, on the engine: the product host (the engine's driver, prover/build-release.sh cpu), the
+  # release CPU hzengine (reproduce/hzengine-release.sh) and the engine images built in the reproducible container
+  # (engine-ids.sh): the core image (the recorded id) and three METERING images (the core guest with bench-noverify, for
+  # mainnet, regtest and signet). The chain, the rig and signet run in the host's engine DEV MODE (HAZYNC_ENGINE_DEV=1:
+  # every guest executed and its claims checked, nothing proved; only a metering image is accepted); Core's vectors and
+  # the edge blocks' chunks on the core image itself. Real proofs (GPU) are not CI's: engine/gpu-gate and the release
+  # GPU gate (engine/RELEASE_TOOLING.md). `soundness-suite` (the required check) gates on all of them. Drivers:
+  # scripts/libzync/ci/ (each step greps a positive marker: a step that crashed or printed nothing fails).
   libzync-hosts:
     # Skipped on a pull request that changes nothing the soundness pass builds or runs (`changes`), and with it every
     # job that needs it (each runs exactly when this one succeeded); runs when `changes` did not succeed.
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.soundness != 'false') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build the libzync reproducible container
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: docker build --secret id=gh_token,env=GITHUB_TOKEN -t hazync-libzync-repro -f reproduce/libzync.Dockerfile .
-      - name: Build the test hosts in it (published mainnet / signet ELFs; regtest O and N; mainnet test variants O and N), the host unit tests, Core's vectors
+      - name: Free disk space (the runner's unused SDKs)
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - name: hzengine, the release CPU build (reproduce/hzengine-release.sh)
         run: |
-          mkdir -p hosts
-          docker run --rm -v "$PWD/hosts:/out" hazync-libzync-repro bash /hazync-zkvm/scripts/libzync/ci/build-hosts.sh /out
-          sudo chown -R "$(id -u):$(id -g)" hosts
-          cat hosts/ids.txt
-          for n in host_m host_sig host_reg host_regN host_m0 host_mN core_vectors.json core_vectors_base.json; do
+          VARIANTS=cpu reproduce/hzengine-release.sh --out "$RUNNER_TEMP/hz"
+          mkdir -p hosts && install -m 0755 "$RUNNER_TEMP/hz/hazync-engine-x86_64-linux-gnu" hosts/hzengine
+      - name: The product host, the release build and its smoke test (prover/build-release.sh cpu)
+        run: |
+          OUT="$RUNNER_TEMP/dist" prover/build-release.sh cpu
+          install -m 0755 "$RUNNER_TEMP/dist/hazync-host-x86_64-linux-gnu" hosts/host_m
+      - name: The regtest and signet hosts (the same source, HAZYNC_NETWORK) and the host unit tests
+        run: |
+          cd prover
+          for v in $(compgen -e | grep '^HAZYNC_'); do unset "$v"; done
+          for net in regtest signet; do
+            HAZYNC_LIBZYNC=1 HAZYNC_NETWORK=$net CARGO_TARGET_DIR="$RUNNER_TEMP/t-$net" cargo build --release --locked -p host
+          done
+          install -m 0755 "$RUNNER_TEMP/t-regtest/release/host" ../hosts/host_reg
+          install -m 0755 "$RUNNER_TEMP/t-signet/release/host" ../hosts/host_sig
+          HAZYNC_LIBZYNC=1 CARGO_TARGET_DIR="$RUNNER_TEMP/t-test" cargo test --release --locked -p host 2>&1 | tee "$RUNNER_TEMP/host_unit.log"
+          grep -aq '^test result: ok\.' "$RUNNER_TEMP/host_unit.log" && ! grep -aq '^test result: FAILED' "$RUNNER_TEMP/host_unit.log" \
+            || { echo "::error::host unit tests failed"; exit 1; }
+          echo "HOST_UNIT_OK $(grep -a '^test result' "$RUNNER_TEMP/host_unit.log" | awk '{p+=$4; f+=$6} END{print p" passed, "f" failed"}')" | tee ../hosts/ids.txt
+      - name: The core image and the metering images, keys included (engine-ids.sh with the release hzengine)
+        run: |
+          KEEP_KEYS=1 HZENGINE_BIN=hosts/hzengine IMAGES="core core-meter core-regtest-meter core-signet-meter" \
+            reproduce/engine-ids.sh --out "$RUNNER_TEMP/img"
+          rec=$(grep '^core ' reproduce/engine-ids.expected) || { echo "::error::no core record in reproduce/engine-ids.expected"; exit 1; }
+          got=$(grep '^core ' "$RUNNER_TEMP/img/ENGINE_IDS")
+          [ "$got" = "$rec" ] || { echo "::error::the core image built here is not the recorded one: '$got' vs '$rec'"; exit 1; }
+          vm=$(awk '{print $6}' <<< "$rec")
+          for n in core core-meter core-regtest-meter core-signet-meter; do
+            k="$RUNNER_TEMP/img/$n/keys"
+            [ -s "$k/guest.vmexe" ] && [ -s "$k/sdk.pk" ] || { echo "::error::$n: no key directory"; exit 1; }
+            [ "$(grep "^$n " "$RUNNER_TEMP/img/ENGINE_IDS" | awk '{print $6}')" = "$vm" ] || { echo "::error::$n: another vm commitment (keys)"; exit 1; }
+            case $n in core) [ ! -e "$k/BENCH_NOVERIFY" ] ;; *) [ -e "$k/BENCH_NOVERIFY" ] ;; esac || { echo "::error::$n: the metering mark is wrong"; exit 1; }
+            mkdir -p hosts/keys && cp -r "$k" "hosts/keys/$n"
+          done
+          grep -v '^commit ' "$RUNNER_TEMP/img/ENGINE_IDS" | tee -a hosts/ids.txt
+      - name: Core's own test vectors as guest cases, from the Core tree the guest is built from
+        run: |
+          bash scripts/libzync-base.sh "$RUNNER_TEMP/lzbase"
+          python3 scripts/libzync/core_vectors.py "$RUNNER_TEMP/lzbase/bitcoin-core" hosts/core_vectors.json
+          python3 scripts/libzync/core_vectors.py "$RUNNER_TEMP/lzbase/bitcoin-core" hosts/core_vectors_base.json --no-variants
+          for n in host_m host_sig host_reg hzengine core_vectors.json core_vectors_base.json; do
             [ -s "hosts/$n" ] || { echo "::error::hosts/$n was not built"; exit 1; }
           done
-          grep -q '^HOST_UNIT_OK .*, 0 failed$' hosts/ids.txt || { echo "::error::host unit tests (libzync mode) failed"; tail -40 hosts/host_unit.log; exit 1; }
-          # The strict decoding of untrusted receipts (verify-any, the worker wire): each test BY NAME, so a renamed or
-          # filtered-out test fails here instead of passing by absence. A new strict test is added to this list.
-          for t in \
-            lz_coord::strict_decode_tests::the_real_receipt_decodes_control \
-            lz_coord::strict_decode_tests::a_trailing_byte_is_refused \
-            lz_coord::strict_decode_tests::an_unreduced_control_inclusion_word_is_refused_not_an_abort \
-            lz_coord::strict_decode_tests::an_unreduced_control_id_word_is_refused \
-            lz_coord::strict_decode_tests::an_unreduced_seal_word_is_refused \
-            lz_coord::strict_decode_tests::a_journal_of_partial_words_is_refused_not_an_abort \
-            lz_coord::strict_decode_tests::a_composite_receipt_is_refused_before_decoding \
-            lz_coord::strict_decode_tests::the_risc0_3_0_5_receipt_still_decodes_for_the_handover \
-            lz_coord::strict_decode_tests::a_job_pair_with_bytes_after_it_is_refused \
-            seg::worker_wire_strict_tests::a_worker_succinct_receipt_is_decoded_strictly; do
-            grep -aqxF "test $t ... ok" hosts/host_unit.log || { echo "::error::host test $t did not run and pass"; grep -a strict hosts/host_unit.log; exit 1; }
-          done
+          du -sh hosts hosts/keys/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: libzync-hosts
-          path: |
-            hosts/host_m
-            hosts/host_sig
-            hosts/host_reg
-            hosts/host_regN
-            hosts/core_vectors.json
-            hosts/core_vectors_base.json
-            hosts/ids.txt
-          retention-days: 3
-      # The mainnet TEST VARIANTS (lineage/test.rs instead of the published lineage; ids in no pin table, the host prints
-      # TEST_VARIANT), a separate artifact so no job takes one for the published host by accident. Only libzync-chain
-      # uses them: the published image pins its predecessor below its handover height and never proves from genesis.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: libzync-hosts-test-variant
-          path: |
-            hosts/host_m0
-            hosts/host_mN
-            hosts/ids.txt
+          path: hosts/
           retention-days: 3
 
   libzync-chain:
-    # mainnet 1..200 from genesis vs the reference implementations; leaf bundles; a 200-leaf join tree and its
-    # negatives; prep re-stamped under another image; the coordinator in libzync mode with the stock worker; the
-    # board handover rehearsal and its control. On the mainnet TEST VARIANTS host_m0 (empty test lineage) and host_mN
-    # (host_m0 pinned at 11): a published image may pin a predecessor and then never proves below it (v0.26.0's pins none).
+    # mainnet from genesis in the engine's dev mode vs the reference implementations; leaf bundles; a join tree and its
+    # negatives; prep re-stamped under another image and its crash rule (scripts/libzync/ci/chain.sh). The coordinator
+    # test and the RISC Zero board handover rehearsal moved out with C8.5 (engine/C8_PLAN.md).
     needs: libzync-hosts
     if: ${{ !cancelled() && needs.libzync-hosts.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: libzync-hosts-test-variant, path: hosts }
-      - name: Chain from genesis and everything built on it, board handover rehearsal
-        run: chmod +x hosts/host_*; HAZYNC_HINT_THREADS=4 P=4 bash scripts/libzync/ci/chain.sh hosts/host_m0 hosts/host_mN out
+        with: { name: libzync-hosts, path: hosts }
+      - name: Chain from genesis (engine dev mode) and everything built on it
+        env:
+          CHAIN_N: "@CHAIN_N@"
+          CHAIN_JOIN_N: "@JOIN_N@"
+        run: chmod +x hosts/host_* hosts/hzengine; N=$CHAIN_N JOIN_N=$CHAIN_JOIN_N HAZYNC_HINT_THREADS=4 P=2 bash scripts/libzync/ci/chain.sh hosts/host_m hosts/hzengine hosts/keys/core-meter out
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: libzync-chain-logs, path: "out/**/*.log", retention-days: 7 }
 
   libzync-blocks:
-    # edge blocks; negatives on 962,000
+    # edge blocks on the engine; negatives on 962,000 against RISC Zero's recorded verdicts; the undo commitment; reorgs
     needs: libzync-hosts
     if: ${{ !cancelled() && needs.libzync-hosts.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: libzync-hosts, path: hosts }
       - name: Edge blocks, negative tests
-        run: chmod +x hosts/host_*; HAZYNC_HINT_THREADS=4 bash scripts/libzync/ci/blocks.sh hosts/host_m out
+        run: chmod +x hosts/host_* hosts/hzengine; HAZYNC_HINT_THREADS=4 bash scripts/libzync/ci/blocks.sh hosts/host_m hosts/hzengine hosts/keys/core hosts/keys/core-meter out
       # Reorg handling (docs/libzync/REORG.md §12): the undo records, prep's stop and wait (P1/P2), and prep's rewind (P3):
       # after a rewind and the re-prep of a synthetic branch, states and stores equal a fresh prep of that branch, through
-      # crashes, refusals, a second reorg and the automatic path end to end. Mainnet 1..200 test data, minutes, CPU.
+      # crashes, refusals, a second reorg and the automatic path end to end. Mainnet 1..200 test data, minutes, CPU (prep
+      # runs no guest).
       - name: Reorg undo records and the prep side of the stop (P1/P2)
         run: H=$PWD/hosts/host_m O=$PWD/out/reorg bash experimental/libzync-bench/prep/reorg_test.sh
       - name: Reorg prep POSITIVE CONTROL (a block that extends the state passes, so the stop is the prev alone)
@@ -1818,12 +1832,14 @@ jobs:
         with: { name: libzync-blocks-logs, path: "out/**/*.log", retention-days: 7 }
 
   libzync-vectors:
-    # Core 28's script / tx vectors in 8 shards (each case once): libsecp and honest hints agree with Core on every
-    # case; under four forged-hint variants nothing Core rejects passes. A shard must report exactly its case count.
+    # Core 28's script / tx vectors on the engine core image, in 8 shards (each case once): libsecp and honest hints
+    # agree with Core on every case; under four forged-hint variants nothing Core rejects passes. A shard must report
+    # exactly its case count. A push or pull request runs a SAMPLE (every @SAMPLE@th case); the nightly schedule and a
+    # manual run take every case.
     needs: libzync-hosts
     if: ${{ !cancelled() && needs.libzync-hosts.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 340
     strategy:
       fail-fast: false
       matrix:
@@ -1833,18 +1849,24 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: libzync-hosts, path: hosts }
       - name: Core's vectors, one shard of 8
-        env: { SHARD: "${{ matrix.shard }}" }
-        run: chmod +x hosts/host_*; bash scripts/libzync/ci/vectors.sh hosts/host_m hosts/core_vectors.json hosts/core_vectors_base.json out "$SHARD" 8
+        env:
+          SHARD: "${{ matrix.shard }}"
+          EVENT: ${{ github.event_name }}
+        run: |
+          # every case on the nightly schedule and a manual run; a sample (every @SAMPLE@th case) on a push or pull request
+          case $EVENT in schedule|workflow_dispatch) SAMPLE=1 ;; *) SAMPLE=@SAMPLE@ ;; esac
+          chmod +x hosts/host_* hosts/hzengine
+          SAMPLE=$SAMPLE bash scripts/libzync/ci/vectors.sh hosts/host_m hosts/hzengine hosts/keys/core hosts/core_vectors.json hosts/core_vectors_base.json out "$SHARD" 8
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "libzync-vectors-logs-${{ matrix.shard }}", path: "out/**/*.log", retention-days: 7 }
 
   libzync-rig:
-    # the guest against a real Bitcoin Core 28.0 on regtest, rule by rule; then handover O -> N
+    # the regtest core guest (engine dev mode) against a real Bitcoin Core 28.0 on regtest, rule by rule
     needs: libzync-hosts
     if: ${{ !cancelled() && needs.libzync-hosts.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1858,14 +1880,14 @@ jobs:
           tar xzf bitcoin-28.0-x86_64-linux-gnu.tar.gz
           git clone -q --depth 1 -b v28.0 https://github.com/bitcoin/bitcoin.git core-src
           test "$(git -C core-src rev-parse HEAD)" = 110183746150428e6385880c79f8c5733b1361ba
-      - name: Rig vs Core, handover
-        run: chmod +x hosts/host_*; bash scripts/libzync/ci/rig.sh hosts/host_reg hosts/host_regN bitcoin-28.0/bin/bitcoind core-src out
+      - name: Rig vs Core (engine dev mode)
+        run: chmod +x hosts/host_* hosts/hzengine; bash scripts/libzync/ci/rig.sh hosts/host_reg hosts/hzengine hosts/keys/core-regtest-meter bitcoin-28.0/bin/bitcoind core-src out
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: libzync-rig-logs, path: "out/**/*.log", retention-days: 7 }
 
   libzync-signet:
-    # signet 1..100 from genesis on the published signet image vs the reference implementations
+    # signet from genesis on the signet core guest (engine dev mode) vs the reference implementations
     needs: libzync-hosts
     if: ${{ !cancelled() && needs.libzync-hosts.result == 'success' }}
     runs-on: ubuntu-latest
@@ -1874,8 +1896,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: libzync-hosts, path: hosts }
-      - name: Signet from genesis
-        run: chmod +x hosts/host_*; HAZYNC_HINT_THREADS=4 bash scripts/libzync/ci/signet.sh hosts/host_sig out
+      - name: Signet from genesis (engine dev mode)
+        run: chmod +x hosts/host_* hosts/hzengine; HAZYNC_HINT_THREADS=4 bash scripts/libzync/ci/signet.sh hosts/host_sig hosts/hzengine hosts/keys/core-signet-meter out
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: libzync-signet-logs, path: "out/**/*.log", retention-days: 7 }
@@ -1885,7 +1907,8 @@ jobs:
     # job that failed would otherwise leave this one SKIPPED, and GitHub counts a skipped required check as passing,
     # hence `if: always()` and a positive test of each result. Then the checks that need Core's source tree and not a
     # guest: Core's compiled consensus constants against the canonical mainnet values, Core's retarget code against
-    # the on-chain nBits at every mainnet retarget, and BIP68 relative locks (guest mode 8) on the published host.
+    # the on-chain nBits at every mainnet retarget; and BIP68 relative locks (guest mode 8) on the engine core image
+    # (the recorded id, executed by the release hzengine through the product host's test-locks).
     #
     # On a pull request that `changes` cleared (it SUCCEEDED and said soundness=false) the pass is not needed: then every
     # job above must be "skipped" -- not one of them ran, failed or was cancelled -- and the steps after the gate are
@@ -1893,7 +1916,7 @@ jobs:
     needs: [changes, libzync-hosts, libzync-chain, libzync-blocks, libzync-vectors, libzync-rig, libzync-signet]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - name: Every libzync soundness job succeeded (or, on a cleared pull request, every one was skipped)
         id: gate
@@ -1939,9 +1962,9 @@ jobs:
       - name: Retarget differential (Core's pow.cpp vs the on-chain nBits at every mainnet retarget)
         if: steps.gate.outputs.run == 'true'
         run: cd prover && HAZYNC_BASE="$HOME/lzbase" ./retarget_diff_test.sh
-      - name: BIP68 relative-lock matrix (real mainnet MTP, height and time based), published mainnet host
+      - name: BIP68 relative-lock matrix (real mainnet MTP, height and time based), engine core image
         if: steps.gate.outputs.run == 'true'
-        run: chmod +x hosts/host_m && cd prover && HAZYNC_HOST=../hosts/host_m ./test_bip68_locks.sh
+        run: chmod +x hosts/host_m hosts/hzengine && cd prover && HAZYNC_ENGINE=$PWD/../hosts/hzengine HAZYNC_ENGINE_KEYS=$PWD/../hosts/keys/core HAZYNC_HOST=../hosts/host_m ./test_bip68_locks.sh
       - name: BIP68 time lock on a real mainnet transaction (and the pre-CSV non-enforcement control)
         if: steps.gate.outputs.run == 'true'
-        run: cd prover && HAZYNC_HOST=../hosts/host_m ./test_bip68_real.sh
+        run: cd prover && HAZYNC_ENGINE=$PWD/../hosts/hzengine HAZYNC_ENGINE_KEYS=$PWD/../hosts/keys/core HAZYNC_HOST=../hosts/host_m ./test_bip68_real.sh

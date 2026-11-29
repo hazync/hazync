@@ -5,7 +5,8 @@ d = yaml.safe_load(open(f"{TREE}/.github/workflows/adversarial.yml"))
 res = []
 for j in jobs:
     v = d["jobs"][j]
-    subprocess.run("git clean -fdxq -e target -e node_modules", shell=True, cwd=TREE)
+    # hosts/ stands in for the libzync-hosts artifact (upload / download steps are actions, not run here)
+    subprocess.run("git clean -fdxq -e target -e node_modules -e hosts", shell=True, cwd=TREE)
     rt = f"{S}/rt_{j}"; os.makedirs(rt, exist_ok=True)
     out, summ, envf = f"{rt}/output", f"{rt}/summary", f"{rt}/env"
     for f in (out, summ, envf): open(f, "w").close()
@@ -22,7 +23,8 @@ for j in jobs:
                    GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main", CARGO_BUILD_JOBS="4")
         for k, val in (s.get("env") or {}).items():
             val = str(val)
-            val = val.replace("${{ github.event_name }}", "push")
+            val = val.replace("${{ github.event_name }}", os.environ.get("RUNCI_EVENT", "push"))
+            val = val.replace("${{ matrix.shard }}", os.environ.get("RUNCI_SHARD", "0"))
             env[k] = val
         # GITHUB_ENV lines from earlier steps
         for line in open(envf):

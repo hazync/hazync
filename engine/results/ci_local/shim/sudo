@@ -1,4 +1,6 @@
 #!/bin/bash
 # local CI shim: no root, no package installs (tools are preinstalled locally)
 case "$1" in apt-get|apt) echo "[shim] skipped: sudo $*" >&2; exit 0;; esac
+# the heavy jobs' "free disk space" step deletes the runner's SDKs: never on a local machine
+case "$1" in rm) echo "[shim] skipped: sudo $*" >&2; exit 0;; esac
 exec "$@"

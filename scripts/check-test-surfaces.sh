@@ -95,10 +95,9 @@ while read -r manifest; do
   if covered=$(tests_run_via_path_include "$d"); then ok "$d has tests and CI runs them (#[path]-included by $covered)"
   elif grep -rqs -- "--manifest-path $d/Cargo.toml" "$WF"; then ok "$d has tests and CI runs them"
   elif grep -rqsxE -- "\s*wasm_crate_test $d\s*" "$WF"; then ok "$d has tests and CI runs them (wasm_crate_test, its engine-graph lock)"
-  # prover/host's tests need a libzync guest, so they run inside the reproducible container, from
-  # scripts/libzync/ci/build-hosts.sh (named by the libzync-hosts job), as `cargo test -p host`.
-  elif [ "$d" = prover/host ] && grep -qs 'cargo test .*-p host' scripts/libzync/ci/build-hosts.sh \
-       && grep -rqs 'scripts/libzync/ci/build-hosts.sh' "$WF"; then ok "$d has tests and CI runs them (build-hosts.sh, libzync mode)"
+  # prover/host's tests run from prover/ (its rust-toolchain.toml), as `cargo test ... -p host`, in the libzync-hosts
+  # job (since CUTOVER C8.5 the host has no guest: no container needed).
+  elif [ "$d" = prover/host ] && grep -rqsE 'cargo test .*-p host( |$)' "$WF"; then ok "$d has tests and CI runs them (libzync-hosts, cargo test -p host)"
   else bad "$d contains #[test] but no workflow runs it — a rotting test surface"; fi
 done < <(git ls-files '*/Cargo.toml' | grep -v '/fuzz/Cargo.toml$')
 
