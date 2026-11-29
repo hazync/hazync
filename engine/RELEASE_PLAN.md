@@ -57,8 +57,29 @@ reader to reproduce the ids.
 
 ## For the freeze (open)
 
-- **Caller-named images** (review round 3, R3-4 M1): every reader gives OK on an image id the caller names (the
+- **Caller-named images** (review round 3, R3-4 M1): every reader gives CURRENT on an image id the caller names (the
   "image you rebuilt" path) and now says so ("one you named, not a published one: trust it only if you built it").
   Once the freeze publishes records, decide whether a caller-named id should cap the verdict at DEMO unless an
   explicit flag says the caller built it (engine/reviews/round3/ASSESSMENT.md).
 - **The Windows app's key pin** (CANONICAL_ENGINE_VK_PIN, tools/win-gui) and image id are set with the published records.
+- **From review round 5** (29.11.2026; each assessed, none reachable before a release, since release.sh refuses at
+  preflight):
+  - hzengine's CPU and CUDA hashes recorded in the tree, and a CI job that rebuilds and compares (CPU per PR, CUDA on
+    dispatch); package-release checks HZENGINE_BUILD's lock, patch and Dockerfile hashes against the commit; the nvcc
+    wrapper refuses a compile it cannot seed (`--output-file`, `-o=`).
+  - The key pin (vk.bin SHA-256) in engine-ids.expected's line format, reproducible-image-id with EXPORT_KEYS=1, and
+    release-sign checks the pin in each verifier, as it does the id.
+  - The key tarball's agg.vk / baseline.json re-checked by `hzengine key` (same vk.bin).
+  - `scripts/gpu_code_archs.py --require 61,70,75,80,86,89,90,120` at the end of hzengine-release.sh's CUDA build and
+    in engine-windows.yml (test on a real CUDA build first); engine-windows refuses a non-default `cuda_arch`.
+  - The Windows hzengine with a pinned lock and `--locked` (Rust 1.91.1 vs Linux 1.97.1); the zAPP and verifier CLIs
+    built from the snapshot apt source and the hash-pinned rustup-init; their hashes recorded and rebuilt on a
+    second machine.
+  - release-sign: per-job permissions (the build job `contents: read`, the upload in a small job of its own);
+    release.sh `--verify-only` compares with the staged files or says it did not.
+  - engine/handover/assemble.sh asserts no name in unused-patches.txt is in the pinned lock.
+  - Optional: engine-ids.sh compares CHILD_DAG_COMMIT with a fresh keygen; the release script refuses the
+    `r41-forge` feature.
+  - The statement WASM's max-age check from the tip claim, not the page's separate tip_height (moves its pin).
+  - **For the user:** whether a bare `--expect h:hash` (the caller's word that h is their tip) may give CURRENT, or
+    only a lookup / `h:hash@t` (at least for zeroconf); and whether facts should keep `ok: true` under BEHIND.
