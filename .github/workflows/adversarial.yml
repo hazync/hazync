@@ -1855,11 +1855,17 @@ jobs:
         with: { name: "libzync-vectors-logs-${{ matrix.shard }}", path: "out/**/*.log", retention-days: 7 }
 
   libzync-rig:
-    # the regtest core guest (engine dev mode) against a real Bitcoin Core 28.0 on regtest, rule by rule
+    # the regtest core guest (engine dev mode) against a real Bitcoin Core 28.0 on regtest, rule by rule; in 2 shards
+    # (each builds the 232-block base chain, then every other case: one process per case, its keys loaded each time,
+    # ~150 s a case on hazync-coord's 4 cores, engine/results/c85_heavy), every case run once
     needs: libzync-hosts
     if: ${{ !cancelled() && needs.libzync-hosts.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1873,11 +1879,13 @@ jobs:
           tar xzf bitcoin-28.0-x86_64-linux-gnu.tar.gz
           git clone -q --depth 1 -b v28.0 https://github.com/bitcoin/bitcoin.git core-src
           test "$(git -C core-src rev-parse HEAD)" = 110183746150428e6385880c79f8c5733b1361ba
-      - name: Rig vs Core (engine dev mode)
-        run: chmod +x hosts/host_* hosts/hzengine; bash scripts/libzync/ci/rig.sh hosts/host_reg hosts/hzengine hosts/keys/core-regtest-meter bitcoin-28.0/bin/bitcoind core-src out
+      - name: Rig vs Core (engine dev mode), one shard of 2
+        env:
+          SHARD: "${{ matrix.shard }}"
+        run: chmod +x hosts/host_* hosts/hzengine; RIG_SHARD="$SHARD/2" bash scripts/libzync/ci/rig.sh hosts/host_reg hosts/hzengine hosts/keys/core-regtest-meter bitcoin-28.0/bin/bitcoind core-src out
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: libzync-rig-logs, path: "out/**/*.log", retention-days: 7 }
+        with: { name: "libzync-rig-logs-${{ matrix.shard }}", path: "out/**/*.log", retention-days: 7 }
 
   libzync-signet:
     # signet from genesis on the signet core guest (engine dev mode) vs the reference implementations
