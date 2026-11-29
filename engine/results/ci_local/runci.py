@@ -25,6 +25,8 @@ for j in jobs:
             val = str(val)
             val = val.replace("${{ github.event_name }}", os.environ.get("RUNCI_EVENT", "push"))
             val = val.replace("${{ matrix.shard }}", os.environ.get("RUNCI_SHARD", "0"))
+            # soundness-suite's gate reads the needed jobs' results: RUNCI_NEEDS (JSON, as toJSON(needs)) stands in
+            val = val.replace("${{ toJSON(needs) }}", os.environ.get("RUNCI_NEEDS", "{}"))
             env[k] = val
         # GITHUB_ENV lines from earlier steps
         for line in open(envf):
