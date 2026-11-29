@@ -1688,15 +1688,8 @@ jobs:
           IMAGES=$(awk '!/^#/ && NF {print $1}' reproduce/engine-ids.expected | tr '\n' ' ')
           [ -n "$IMAGES" ] || { echo "::error::reproduce/engine-ids.expected names no image"; exit 1; }
           echo "images: $IMAGES"
-          # The handover verifier builds in a container of its own: built after the headers guest in the same container
-          # it failed twice ("cannot update the lock file ... --locked", 28.11.2026 on hazync-coord, 29.11.2026 on the
-          # laptop) and built alone both times (engine/results/reproduce_engine; cause not found).
-          : > "$RUNNER_TEMP/ENGINE_IDS"; set --
-          for n in $IMAGES; do [ "$n" = handover-verifier ] || set -- "$@" "$n"; done
-          [ $# = 0 ] || { IMAGES="$*" reproduce/engine-ids.sh --out "$RUNNER_TEMP/ids"; cat "$RUNNER_TEMP/ids/ENGINE_IDS" >> "$RUNNER_TEMP/ENGINE_IDS"; }
-          case " $IMAGES " in *" handover-verifier "*)
-            IMAGES=handover-verifier reproduce/engine-ids.sh --out "$RUNNER_TEMP/ids-hv"; cat "$RUNNER_TEMP/ids-hv/ENGINE_IDS" >> "$RUNNER_TEMP/ENGINE_IDS" ;;
-          esac
+          IMAGES="$IMAGES" reproduce/engine-ids.sh --out "$RUNNER_TEMP/ids"
+          cp "$RUNNER_TEMP/ids/ENGINE_IDS" "$RUNNER_TEMP/ENGINE_IDS"
       - name: Assert the built ids == the recorded ids (reproduce/engine-ids.expected)
         run: |
           grep -v '^commit ' "$RUNNER_TEMP/ENGINE_IDS" | sort > built.txt
@@ -1794,8 +1787,8 @@ jobs:
         with: { name: libzync-hosts, path: hosts }
       - name: Chain from genesis (engine dev mode) and everything built on it
         env:
-          CHAIN_N: "@CHAIN_N@"
-          CHAIN_JOIN_N: "@JOIN_N@"
+          CHAIN_N: "200"
+          CHAIN_JOIN_N: "16"
         run: chmod +x hosts/host_* hosts/hzengine; N=$CHAIN_N JOIN_N=$CHAIN_JOIN_N HAZYNC_HINT_THREADS=4 P=2 bash scripts/libzync/ci/chain.sh hosts/host_m hosts/hzengine hosts/keys/core-meter out
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1834,7 +1827,7 @@ jobs:
   libzync-vectors:
     # Core 28's script / tx vectors on the engine core image, in 8 shards (each case once): libsecp and honest hints
     # agree with Core on every case; under four forged-hint variants nothing Core rejects passes. A shard must report
-    # exactly its case count. A push or pull request runs a SAMPLE (every @SAMPLE@th case); the nightly schedule and a
+    # exactly its case count. A push or pull request runs a SAMPLE (every 4th case); the nightly schedule and a
     # manual run take every case.
     needs: libzync-hosts
     if: ${{ !cancelled() && needs.libzync-hosts.result == 'success' }}
@@ -1853,8 +1846,8 @@ jobs:
           SHARD: "${{ matrix.shard }}"
           EVENT: ${{ github.event_name }}
         run: |
-          # every case on the nightly schedule and a manual run; a sample (every @SAMPLE@th case) on a push or pull request
-          case $EVENT in schedule|workflow_dispatch) SAMPLE=1 ;; *) SAMPLE=@SAMPLE@ ;; esac
+          # every case on the nightly schedule and a manual run; a sample (every 4th case) on a push or pull request
+          case $EVENT in schedule|workflow_dispatch) SAMPLE=1 ;; *) SAMPLE=4 ;; esac
           chmod +x hosts/host_* hosts/hzengine
           SAMPLE=$SAMPLE bash scripts/libzync/ci/vectors.sh hosts/host_m hosts/hzengine hosts/keys/core hosts/core_vectors.json hosts/core_vectors_base.json out "$SHARD" 8
       - if: always()

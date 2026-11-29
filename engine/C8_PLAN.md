@@ -223,3 +223,46 @@ serde stays credited in engine/journal), prover/README.md.
   fake host, no real seg-serve); prover/host/src/lz.rs's coin-log message still suggests HAZYNC_RESUME=1, which the
   host refuses; docs (OPERATIONS.md, BUILD_AND_RELEASE.md, RUNBOOK.md, SWITCH.md, REORG.md, COORDINATOR.md, the
   benchmark-infographic skill): DOCS_SWEEP.md.
+
+## C8.5: the heavy CI jobs on the engine (29.11.2026, branch c85-heavy)
+
+adversarial.yml's eight heavy jobs keep their names (release-ci-gate.sh, ci_changes.py and branch protection name them)
+and now run the engine. Measurements: engine/results/c85_heavy.
+
+| job | runs now | was (RISC Zero) |
+|---|---|---|
+| reproducible-image-id | reproduce/engine-ids.sh in the pinned container for every image named in the new record reproduce/engine-ids.expected; the built lines must equal the recorded ones (no id in the workflow) | libzync.Dockerfile, reproduce/LIBZYNC_IDS |
+| libzync-hosts | the release CPU hzengine (reproduce/hzengine-release.sh), the product host (prover/build-release.sh cpu, with its smoke test), regtest and signet hosts, the host unit tests, and engine-ids.sh (KEEP_KEYS, HZENGINE_BIN = that hzengine) for the core image (must be the record's core line) and three metering images (core-meter, core-regtest-meter, core-signet-meter: the core guest + bench-noverify); Core's vectors as guest cases | build-hosts.sh in the RISC Zero container |
+| libzync-chain | chain.sh: mainnet 1..200 in the host's engine dev mode (HAZYNC_ENGINE_DEV=1, core-meter) vs coinlog_ref.py / block_forest_ref.py / undo_ref.py / the genesis anchor; leaf bundles (prep 1..200, leaves 198..200 from their bundles joined onto linear 197 == linear 200); a 16-leaf join tree and its four negatives (join/test_join.sh, ported to engine proofs); restamp and crash tests | the same on RISC0_DEV_MODE, plus coord_test.sh and the board handover rehearsal |
+| libzync-blocks | blocks.sh: the ten edge blocks (hints, engine-export on the core image, the aggregate executed on core-meter), block 962,000's negatives against RISC Zero's recorded verdicts (engine/scripts/negatives_engine.py), the undo commitment and its control; the reorg tests (prep only, unchanged) | agg-exec-fake, negatives.py |
+| libzync-vectors | vectors.sh: `host core-vectors` on the engine core image (818d978b), libsecp + honest + four forged-hint variants, 8 shards; every 4th case on a push or pull request, every case on the nightly schedule and a manual run | RISC Zero's executor |
+| libzync-rig | rig.sh: rig.py against Core 28.0 in engine dev mode (core-regtest-meter), verdicts read by engine/scripts/rig_reclassify.py; every case must run and AGREE | the rig + handover/run.sh (RISC Zero O -> N) |
+| libzync-signet | signet.sh: signet 1..100 in engine dev mode (core-signet-meter) vs the references | RISC0_DEV_MODE on the published signet ELF |
+| soundness-suite | the same gate; the BIP68 matrices through the engine core image (HAZYNC_ENGINE + _KEYS) | the published host's RISC Zero executor |
+
+What made this fit a runner: hzengine's cost-metered execution (every `execute`) rebuilt the prover's VM instance on
+each call (the SDK's app_prover: the proving key to the device, the program trace committed), ~25 s on 4 cores
+whatever the guest did; engine/host/src/stream.rs now builds it once per process and reuses it (0.2 s an execute
+after the first). Journals, cost and instruction counts identical to the SDK path on every execution compared
+(c85_heavy). A process still loads its keys once (~80 s on hazync-coord's 4 cores).
+
+Retired, each with its engine evidence elsewhere (not lost):
+- scripts/libzync/ci/build-hosts.sh (the RISC Zero container's host build): the libzync-hosts steps above.
+- scripts/libzync/ci/negatives.py (agg-exec-fake): engine/scripts/negatives_engine.py, the same edits, against RISC
+  Zero's recorded verdicts (engine/results/negatives_962000).
+- From CI, kept as records in experimental/libzync-bench: coord/coord_test.sh (verify-any's refusal of RISC Zero
+  FakeReceipts; the engine board's refusals are engine/results/board_dryrun, real proofs), handover/board_rehearsal.sh
+  and handover/run.sh (RISC Zero receipt handovers; the engine's handover is in-guest, engine/results/handover_step1..3),
+  leaf/leaf_test.sh (its checks are chain.sh step 2 on engine proofs). Real proofs of any of these are a GPU gate's
+  (engine/gpu-gate, the release GPU gate), not CI's.
+
+Found on the way: reproduce/engine-ids.sh's handover-verifier build failed now and then ("cannot update the lock file
+... --locked": 28.11.2026 on hazync-coord, twice on 29.11.2026 on the laptop, once alone). Cause: its guest's [patch]
+tables named every OpenVM and stark-backend crate, and cargo records each unused one as [[patch.unused]] in an order that
+changes from run to run (the effect hzengine-release.sh already avoids). engine/handover/assemble.sh now leaves out the
+50 crates the pinned lock's graph never uses (engine/handover/unused-patches.txt); the pinned lock lost its
+[[patch.unused]] entries and nothing else; the image is unchanged (7992e373, two container builds after headers).
+
+For the other branches: a guest change (r4-integration) moves ids: that merge must update reproduce/engine-ids.expected
+from engine-ids.sh's output, or reproducible-image-id and libzync-hosts fail by design. No heavy step greps a reader
+verdict (the `verdicts` merge, d819c8ff): the verdict-reading steps are libzync-tests' release gate (light).
