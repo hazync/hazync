@@ -261,7 +261,8 @@ Found on the way: reproduce/engine-ids.sh's handover-verifier build failed now a
 tables named every OpenVM and stark-backend crate, and cargo records each unused one as [[patch.unused]] in an order that
 changes from run to run (the effect hzengine-release.sh already avoids). engine/handover/assemble.sh now leaves out the
 50 crates the pinned lock's graph never uses (engine/handover/unused-patches.txt); the pinned lock lost its
-[[patch.unused]] entries and nothing else; the image is unchanged (7992e373, two container builds after headers).
+[[patch.unused]] entries and nothing else; the image is unchanged (7992e373 before review round 4's fixes, two container
+builds after headers on the laptop; c7686741 after them).
 
 For the other branches: a guest change (r4-integration) moves ids: that merge must update reproduce/engine-ids.expected
 from engine-ids.sh's output, or reproducible-image-id and libzync-hosts fail by design. No heavy step greps a reader

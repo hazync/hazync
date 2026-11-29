@@ -23,7 +23,7 @@ instance. Same host, same keys (core 755f5c5a), same inputs.
 | core-vectors, the same, forged hints (variant 0): 18 executes | 902 s | 107 s |
 | verdicts | 61 agree (2 by a guest abort), 0 differ, both paths | the same lines |
 | the 27 executions' journals; their cost, instruction count and journal sha256 lines | | 0 differ; identical |
-| mainnet 1..10, dev mode (core-meter), libzync-prove-range | @CH0@ | @CH1@ |
+| mainnet 1..10, dev mode (core-meter), libzync-prove-range | 1,219 s (~120 s a block) | 119 s; all 20 files (10 journals, 10 states) byte-identical to E0's |
 
 ## Local CI of the heavy jobs (ci.sh: runci.py over a fresh detached tree)
 
