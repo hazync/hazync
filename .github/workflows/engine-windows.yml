@@ -318,10 +318,17 @@ jobs:
 
       - name: The binary runs, and what it imports
         shell: bash
+        env:
+          ARCHS: ${{ inputs.cuda_arch || '61,70,75,80,86,89,90,120' }}
         run: |
           set -euo pipefail
           exe=engine/host/target/release/hzengine.exe
           ls -la "$exe"
+          # code for every requested architecture in every module, and no system-scope atomic (the Windows driver
+          # refuses a whole module over one, hazync#727): read from the binary (review round 5). A dispatch with fewer
+          # architectures than the release's is said loudly: its artefact is not the release's.
+          python scripts/gpu_code_archs.py "$exe" --require "$ARCHS"
+          [ "$ARCHS" = "61,70,75,80,86,89,90,120" ] || echo "::warning::built for $ARCHS, not the release's 61,70,75,80,86,89,90,120: not a release artefact"
           # not run here: a CUDA exe imports nvcuda.dll (the GPU driver), which this GPU-less runner lacks (exit 127,
           # run 45655298948); it runs on a real card. The import table is the check.
           dumpbin_path=$(cygpath -u "$(dirname "$(which cl.exe)")")/dumpbin.exe

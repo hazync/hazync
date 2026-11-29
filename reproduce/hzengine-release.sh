@@ -151,4 +151,19 @@ docker run --rm -e HAZYNC_HZENGINE_IN_CONTAINER=1 -e COMMIT="$COMMIT" -e DOCKERF
 [ "$PIN_LOCK" = 0 ] || { echo "wrote $OUT/hzengine-release.Cargo.lock"; exit 0; }
 # the hosts' glibc floor, checked here (the checker is the checkout's)
 for f in "$OUT"/hazync-engine-x86_64-linux-gnu*; do "$REPO/scripts/check-glibc-floor.sh" "$f"; done
+# no test-only forge build ships (feature r41-forge, review R4-1's negative control: it skips the host's constant
+# check): its env var name is compiled in only with the feature (review round 5)
+for f in "$OUT"/hazync-engine-x86_64-linux-gnu*; do
+    if LC_ALL=C /usr/bin/grep -q -a HZ_R41_FORGE "$f"; then echo "$f was built with the test-only r41-forge feature: refused" >&2; exit 1; fi
+done
+# the CUDA build holds code for EVERY pinned architecture in every module, and no system-scope atomic (the Windows
+# driver refuses a whole module over one, hazync#727): read from the binary itself (review round 5)
+if [ -e "$OUT/hazync-engine-x86_64-linux-gnu-cuda" ]; then
+    arch=$(awk '$1 == "cuda_arch" {print $2}' "$OUT/HZENGINE_BUILD")
+    [ -n "$arch" ] || { echo "HZENGINE_BUILD names no cuda_arch" >&2; exit 1; }
+    python3 "$REPO/scripts/gpu_code_archs.py" "$OUT/hazync-engine-x86_64-linux-gnu-cuda" --require "$arch" > "$OUT/.gpu_code_archs.log" 2>&1 \
+        || { tail -5 "$OUT/.gpu_code_archs.log" >&2; echo "the CUDA build lacks an architecture or has a system-scope atomic" >&2; exit 1; }
+    rm -f "$OUT/.gpu_code_archs.log"
+    echo "gpu_code_archs: every module holds $arch; no system-scope atomics"
+fi
 cat "$OUT/HZENGINE_BUILD" "$OUT/SHA256SUMS"
