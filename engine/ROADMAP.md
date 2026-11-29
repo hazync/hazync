@@ -60,7 +60,12 @@ negative controls.
 verifier checking), with the old system untouched. **User 29.11.2026: the release does not wait for prep (3.3).** The
 re-prove starts from genesis and climbs; prep, far ahead, only has to stay ahead of it. So the release's Gate 3 is the
 board claiming, proving and folding from genesis at low heights, the zAPPs served and the web verifier; live tip
-blocks (3.1) need prep at the tip and come when the proven chain nears it.
+blocks (3.1) need prep at the tip and come when the proven chain nears it. **User 29.11.2026: tip following is proved
+BEFORE the release, two ways:** (A) real tip following on SIGNET end to end (a new signet block detected, hinted,
+proved on the engine, verified and chained onto signet's chain proved from genesis, live; signet's prep is small);
+(B) MAINNET tip timing: each new mainnet block proved as it arrives (standalone inputs, as the era benchmark), inside
+the 10-minute gate. (C) real mainnet tip following needs mainnet prep at the tip: after the release, or sooner with a
+bigger prep box (the user's call, quoted first).
 
 ## Stage 4: freeze
 
