@@ -31,7 +31,8 @@ const cases = [
   ['another txid', { ...base, txid: swap(T.txid) }, ['the proven transaction is', NET], true],
   ['another wtxid (review R2-6 #3)', { ...base, wtxid: swap(T.wtxid) }, ["the proven transaction's wtxid", NET], true],
   ['another tip', { ...base, expectTip: TIP.replace(/d53$/, 'd54') }, ['NOT ON YOUR CHAIN', NET], true],
-  ['a tip below the proof\'s', { ...base, expectTip: TIP.replace(/^110/, '109') }, ['NOT ON YOUR CHAIN', NET], true],
+  // a bare block below the proof's tip names no tip height: it cannot place the proof's tip (TIP UNCHECKED, 29.11.2026)
+  ['a bare block below the proof\'s tip (TIP UNCHECKED: no failing tip line)', { ...base, expectTip: TIP.replace(/^110/, '109') }, [NET], true],
   ['a chain that ends below the proof\'s tip', { ...base, expectTip: '@105' }, ['NOT ON YOUR CHAIN', NET], true],
   ['the tip in your chain, 5 behind (no failing tip line)', { ...base, expectTip: TIP + '@115' }, [NET], true],
   ['a tip above the proof\'s (TIP UNCHECKED: no failing tip line)', { ...base, expectTip: TIP.replace(/^110/, '111') }, [NET], true],
