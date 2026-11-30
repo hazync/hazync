@@ -73,10 +73,15 @@ Anything else is FAIL. Heights are canonical decimal, hashes 64 hex digits (disp
   `--expect H:hash@t` places block H and gives CURRENT (t = H) or BEHIND t - H; a bare `--expect H:hash` places block
   H (identity_checked) but states no tip height, so the tip is TIP UNCHECKED; a bare block at another height is not
   block H (FAIL, as a placement at another height is when T > H).
-- The followers pass the node's tip height: `hazync-utreexo-follow` gives `--expect-tip T:<getblockhash T>@<getblockcount>`
-  (it publishes on CURRENT or BEHIND), `hazync-headers-follow` `--expect T:<hash>@<getblockcount>` read again when the
-  run is verified (it publishes only on CURRENT: a tip that moved during the run is BEHIND, not published, and the next
-  run proves to it; its `--set-base` takes CURRENT or BEHIND). The release gate (`scripts/release_gpu_gate.py`) gives
+- The followers pass the node's tip height, read when the proof is verified (after proving, never before):
+  `hazync-utreexo-follow` gives `--expect-tip T:<getblockhash T>@<getblockcount>`, `hazync-headers-follow`
+  `--expect T:<getblockhash T>@<getblockcount>` and refuses a run whose block T the node no longer has (a reorg during
+  the run: nothing published). Both act on CURRENT or BEHIND, decided from the exit code (0 or 3) AND the verdict line
+  of that code, and on nothing else (the utreexo follower on DEMO, exit 2, only with ALLOW_DEMO=1, below the minimum
+  work). BEHIND is acted on because a follower publishes a proof for a reader to judge, not a verdict: a BEHIND proof
+  is an exact proof of the node's chain to T, newer than the one it replaces, and the utreexo proof trails the tip by
+  design (MARGIN, and the core proof's height); a header run takes longer than a block, so CURRENT alone would
+  publish nothing while blocks keep coming. A reader judges the published proof's freshness with its own tip source. The release gate (`scripts/release_gpu_gate.py`) gives
   its fixtures `h:hash@h`.
 
 Several lookup sources must agree on the block at h (and either all reach h or none); BEHIND counts from the highest tip
