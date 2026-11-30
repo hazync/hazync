@@ -132,9 +132,9 @@ check "$([ $rc = 1 ] && printf '%s' "$out" | grep -q 'need a newer glibc than 2.
       "check-dist.sh checks every staged file whatever its name: a 2.39 ELF is refused, and it says why"
 
 # ...and every Linux verifier is BUILT on the floor, by reproduce/verifiers-release.sh (Fable f3 #4): package-release.sh
-# stages the x86_64 one with the zAPP CLIs (release.sh checks it), release-sign.yml builds the aarch64 one through
+# stages the x86_64 one with the zAPP CLIs (release.sh checks it: scripts/release_records.py), release-sign.yml builds the aarch64 one through
 # build-linux-verifier.sh, which wraps it.
-check "$(grep -q '\./reproduce/verifiers-release.sh --out' scripts/package-release.sh && grep -q 'check-verifiers-expected.sh "$DIST/hazync-verify-x86_64-linux-gnu"' scripts/release.sh && ! grep -qE '^run cargo build .*swiftsync-verify' scripts/release.sh && echo 1)" \
+check "$(grep -q '\./reproduce/verifiers-release.sh --out' scripts/package-release.sh && grep -q 'python3 scripts/release_records.py --dist "$DIST"' scripts/release.sh && grep -q '"reproduce/verifiers.expected", \[\] if w and sha(rd(n)) == w' scripts/release_records.py && ! grep -qE '^run cargo build .*swiftsync-verify' scripts/release.sh && echo 1)" \
       "the x86_64 verifier is reproduce/verifiers-release.sh's (package-release.sh), checked by release.sh, not this box's cargo"
 check "$(grep -q './scripts/build-linux-verifier.sh aarch64 hazync-verify-aarch64' .github/workflows/release-sign.yml && grep -q 'reproduce/verifiers-release.sh' scripts/build-linux-verifier.sh && echo 1)" \
       "release-sign.yml builds the aarch64 verifier with build-linux-verifier.sh, which wraps reproduce/verifiers-release.sh"

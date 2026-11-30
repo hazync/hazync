@@ -167,8 +167,10 @@ fi
 
 RELEASE_WF=.github/workflows/release-sign.yml
 if [ -f "$RELEASE_WF" ]; then
-    if grep -q "does not embed the canonical id" "$RELEASE_WF"; then
-        note "ok   the release workflow asserts the built verifier embeds the canonical id"
+    # Since the engine release (Fable f3 #5, 30.11.2026): the aarch64 job runs check-release-verifiers.sh --published,
+    # which requires the tag's core image id and key pin in the binary AND a real proof verified against them.
+    if grep -q "check-release-verifiers.sh --published ./hazync-verify-aarch64" "$RELEASE_WF"; then
+        note "ok   the release workflow asserts the built verifier carries and verifies the published core image"
     else
         bad "$RELEASE_WF no longer asserts the built verifier embeds the canonical id — that assertion is
        the ONLY thing standing between a re-baseline and publishing a verifier for a retired guest."
