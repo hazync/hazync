@@ -76,9 +76,22 @@ def parse_version(s):
     return tuple(int(x) for x in m.groups()) if m else None
 
 
+def version_key(s):
+    """parse_version plus the pre-release stage, for ordering: 1.0.0-beta.N < 1.0.0-rc.N < 1.0.0 (30.11.2026: the
+    release sequence is beta, rc, then the release). Any other suffix (a local -dev build) reads as the release itself,
+    as before. None when there is no version."""
+    v = parse_version(s)
+    if not v:
+        return None
+    m = re.match(r"^v?\d+\.\d+\.\d+-(beta|rc)\.(\d+)$", (s or "").strip())
+    stage = ({"beta": 0, "rc": 1}[m.group(1)], int(m.group(2))) if m else (2, 0)
+    return v + stage
+
+
 def is_newer(tag, current):
-    """True when release `tag` is a later version than `current`. Unknown either side: False (never nag on a guess)."""
-    a, b = parse_version(tag), parse_version(current)
+    """True when release `tag` is a later version than `current`. Unknown either side: False (never nag on a guess).
+    A beta or release-candidate copy of 1.0.0 is offered 1.0.0 (its version number alone would read as equal)."""
+    a, b = version_key(tag), version_key(current)
     return bool(a and b and a > b)
 
 
@@ -284,7 +297,7 @@ def manifest_hash(manifest_text, name):
 def manifest_tag(manifest_text):
     """The tag the manifest's signed first line names (`# hazync <tag> commit ...`), or ""."""
     first = (manifest_text or "").splitlines()[:1]
-    m = re.match(r"^# hazync (v\d+\.\d+\.\d+) ", first[0]) if first else None
+    m = re.match(r"^# hazync (v\d+\.\d+\.\d+(?:-(?:beta|rc)\.\d+)?) ", first[0]) if first else None
     return m.group(1) if m else ""
 
 
