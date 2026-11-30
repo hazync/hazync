@@ -41,8 +41,8 @@ check_exe() {   # <dir holding host.exe>
     [ -f "$d/host.exe" ] || die "no host.exe"
     python3 -c "import sys;sys.exit(1 if b'nvcuda.dll' in open(sys.argv[1],'rb').read().lower() else 0)" "$d/host.exe" \
         || die "host.exe names nvcuda.dll: not the CPU driver host"
-    python3 scripts/pe_imports.py "$d/host.exe" --cpu > "$d/.imports.txt" 2>&1 \
-        || { sed 's/^/       /' "$d/.imports.txt" >&2; die "host.exe needs a DLL Windows does not have"; }
+    local im; im=$(python3 scripts/pe_imports.py "$d/host.exe" --cpu 2>&1) \
+        || { printf '%s\n' "$im" | sed 's/^/       /' >&2; die "host.exe needs a DLL Windows does not have"; }
     echo "  ok   host.exe imports only DLLs Windows ships, no nvcuda.dll"
 }
 
@@ -87,7 +87,6 @@ for l in open(sys.argv[1]):
     extra=$(cd "$W/a" && find . -mindepth 1 ! -name host.exe -print)
     [ -z "$extra" ] || die "unexpected entries in $ART: $extra"
     check_exe "$W/a"
-    rm -f "$W/a/.imports.txt"
     python3 scripts/ci_artifacts.py zip --src "$W/a" --out "$OUT" host.exe >/dev/null || die "could not write the zip"
     echo "$run_id $SHA $digest $(sha256sum "$W/a/host.exe" | cut -c1-64)" > "$(dirname "$OUT")/.$(basename "$OUT").run"
     echo "  ok   $(basename "$OUT") from windows-prove run $run_id ($(stat -c%s "$OUT") bytes, $(sha256sum "$OUT" | cut -c1-16))"

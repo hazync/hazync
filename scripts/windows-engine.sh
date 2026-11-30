@@ -51,8 +51,8 @@ check_exe() {   # <dir holding the files>
     [ -f "$d/hzengine.exe" ] || die "no hzengine.exe in $ART"
     if [ "$KIND" = cuda ]; then
         [ "$(find "$d" -maxdepth 1 -name 'cudart64_*.dll' | wc -l)" = 1 ] || die "$ART must hold exactly one cudart64_*.dll"
-        python3 scripts/gpu_code_archs.py "$d/hzengine.exe" --require "$ARCHS" > "$d/.gpu.txt" 2>&1 \
-            || { sed 's/^/       /' "$d/.gpu.txt" >&2; die "hzengine.exe lacks a release GPU architecture in a module, or has a system-scope atomic"; }
+        local g; g=$(python3 scripts/gpu_code_archs.py "$d/hzengine.exe" --require "$ARCHS" 2>&1) \
+            || { printf '%s\n' "$g" | sed 's/^/       /' >&2; die "hzengine.exe lacks a release GPU architecture in a module, or has a system-scope atomic"; }
         echo "  ok   hzengine.exe: every GPU module holds $ARCHS, no system-scope atomic"
     else
         python3 -c "import sys;sys.exit(1 if b'nvcuda.dll' in open(sys.argv[1],'rb').read().lower() else 0)" "$d/hzengine.exe" \
