@@ -480,8 +480,9 @@ def live_run(a, api, runner, src, bundle, rundir, clock=time.time, sleep=time.sl
         last_ok, outcome = clock(), "deadline"
         while clock() < deadline:
             sleep(POLL_S)
+            # `; true`: a shell answer is rc 0 whether or not RUN_DONE exists yet; only ssh failing (255) is unreachable
             r = runner.ssh(pod, "cat /workspace/out/times.tsv 2>/dev/null; test -f /workspace/out/RUN_DONE && "
-                                "echo __RUN_DONE__", 30)
+                                "echo __RUN_DONE__; true", 30)
             if r.returncode != 0:
                 if clock() - last_ok > LOST_S:
                     outcome = "pod lost"
@@ -652,7 +653,7 @@ def cmd_plan(a, api=None):
     for c in cards:
         g = cat.get(c)
         price = float(((g or {}).get("price") or {}).get("secure") or 0)
-        stock = (g or {}).get("availability") or ("?" if g else "NOT LISTED")
+        stock = (g or {}).get("availability") or ("?" if g else ("offline" if not cat else "NOT LISTED"))
         s, basis = estimate(c, n, n_heavy)
         arch = arch_ok(c, a.cuda_arch.split(",") if a.cuda_arch else None)
         warn = "" if arch is not False else f"  ⛔ the binary's cuda_arch has no sm_{CARDS[c].replace('.', '')}"

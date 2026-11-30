@@ -51,6 +51,7 @@ def cpu_rows(d):
         dev = f.read().splitlines()
     model = dev[0] if dev else "CPU"
     cores = next((ln.split(" ", 1)[1] for ln in dev if ln.startswith("cpus_allowed ")), "?")
+    cores = cores.split(" ")[0] + " cores" + (" " + cores.split(" ", 1)[1] if " " in cores else "")   # "8 cores (8-15)"
     meta = {}
     bt = os.path.join(d, "bundle", "blocks.tsv")
     if os.path.isfile(bt):
@@ -61,7 +62,7 @@ def cpu_rows(d):
         ok = r.get("rc") == "0" and r.get("verify") == "0"
         m = meta.get(r["name"], {})
         out.append({
-            "kind": "cpu", "card": f"CPU: {model} ({cores} cores)", "name": r["name"], "height": m.get("height", ""),
+            "kind": "cpu", "card": f"CPU: {model}, {cores}", "name": r["name"], "height": m.get("height", ""),
             "group": m.get("group", ""), "status": "ok" if ok else f"rc={r.get('rc')} verify={r.get('verify')}",
             "seconds": float(r["wall_s"]) if ok else None,
             "leaves_s": float(r["leaves_s"]) if ok and r.get("leaves_s") else None,

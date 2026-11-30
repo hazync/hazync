@@ -31,7 +31,10 @@ else
 fi
 echo "hzengine $(sha256sum "$HZ" | cut -c1-64)" >> "$O/device.txt"
 if [ $# -gt 0 ]; then NAMES=("$@"); else mapfile -t NAMES < <(awk -F'\t' 'NR > 1 && $1 != "" {print $1}' "$B/blocks.tsv"); fi
-TIMEV=""; [ -x /usr/bin/time ] && TIMEV=/usr/bin/time
+TIMEV=""; [ -x /usr/bin/time ] && [ -z "${NO_TIMEV:-}" ] && TIMEV=/usr/bin/time   # NO_TIMEV=1: the fallback (tests)
+# tree_rss <pid>: resident KiB of the process and all its descendants
+tree_rss(){ local s c; s=$(awk '/^VmRSS/ {print $2}' "/proc/$1/status" 2>/dev/null); s=${s:-0}
+  for c in $(pgrep -P "$1"); do s=$((s + $(tree_rss "$c"))); done; echo "$s"; }
 for n in "${NAMES[@]}"; do
   awk -F'\t' -v n="$n" '$1 == n {f=1} END {exit !f}' "$T" && continue
   X=$B/export/$n; [ -f "$X/agg.in" ] || { printf '%s\t%s\t\t\t\t\t\t\t\t\n' "$n" "no-export" >> "$T"; continue; }
@@ -43,7 +46,13 @@ for n in "${NAMES[@]}"; do
   if [ -n "$TIMEV" ]; then
     timeout "$TMO" "$TIMEV" -v -o "$O/$n.rusage" "$HZ" prove-block --dir "$KEYS" --export "$X" --out "$O/$n" > "$O/$n.full.log" 2>&1; rc=$?
   else
-    timeout "$TMO" "$HZ" prove-block --dir "$KEYS" --export "$X" --out "$O/$n" > "$O/$n.full.log" 2>&1; rc=$?
+    # no /usr/bin/time (hazync-coord has none): the process tree's resident memory sampled every second (cpu)
+    timeout "$TMO" "$HZ" prove-block --dir "$KEYS" --export "$X" --out "$O/$n" > "$O/$n.full.log" 2>&1 & P=$!
+    pkr=0
+    if [ "$MODE" = cpu ]; then
+      while kill -0 "$P" 2>/dev/null; do r=$(tree_rss "$P"); [ "$r" -gt "$pkr" ] && pkr=$r; sleep 0.5; done
+    fi
+    wait "$P"; rc=$?
   fi
   w=$(( ($(date +%s%N) - s) / 1000000 ))
   [ -n "$SMI" ] && { kill "$SMI" 2>/dev/null; wait "$SMI" 2>/dev/null; }
@@ -51,6 +60,8 @@ for n in "${NAMES[@]}"; do
     # numeric max (engine/results/gpu_a40_memory: a text compare once called "673" larger than "6643")
     pk=$(awk -F', *' '$2+0 > m {m = $2+0} END {print m+0}' "$O/$n.smi" 2>/dev/null)
     ut=$(awk -F', *' '{s += $1; k++} END {if (k) printf "%.0f", s/k}' "$O/$n.smi" 2>/dev/null)
+  elif [ -z "$TIMEV" ]; then
+    pk=$((pkr / 1024)); ut=""
   else
     pk=$(awk -F': ' '/Maximum resident set size/ {printf "%.0f", $2/1024}' "$O/$n.rusage" 2>/dev/null)
     ut=$(awk -F': ' '/Percent of CPU this job got/ {gsub(/%/, "", $2); print $2}' "$O/$n.rusage" 2>/dev/null)

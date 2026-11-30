@@ -137,10 +137,17 @@ of them to fail.
 ## Tested 30.11.2026 (nothing rented)
 
 - the selftest: every check passes, all eight controls fail.
-- `plan` against the live catalogue (the output is in the report of that day).
+- `plan` against the live catalogue (prices and stock as listed that day; the estimate as labelled above).
 - `make_inputs.sh` on hazync-coord (keys-ch, the box's product host of 26.11): txcounts to 978,201 in 6 s; blocks
-  1,000, 50,000 and 100,000 built (exports 29 s, 31 s, 42 s) and bundled.
-- `cpu.sh` on block 100,000 (cores 8-15 shared with another job, so not a number to publish): see below.
+  1,000, 50,000 and 100,000 built (exports 29 s, 31 s, 42 s) and bundled (20 KB).
+- `pick.py stats` + `pick` at STRIDE=20000 (25 sampled blocks, a test of the code path, not the real pick): 36 s, so
+  about 1.5 s a block; the real stride 144 (~3,300 blocks) is about 80 minutes. Era windows by median time past:
+  336,866..501,965, 663,918..823,790, 823,791..tip.
+- `cpu.sh` on block 100,000 (3 inputs, 1 chunk; the CPU hzengine of /root/hzb28/B, cores 8-15 at nice 10 while another
+  job used the same cores, so NOT a number to publish): proved in 1,154 s wall (leaves 494.7 s, aggregate 588.7 s),
+  verified on the box, and verified again by `run_card.verify_here` under the pinned key (and refused under another pin).
+- `run_card.py run` without `--live` on hazync-coord with that CUDA build: refused an H100 (no sm_90) before anything
+  else; for an A40 every local check passed up to the RunPod key.
 
 ## Decisions (the user's)
 

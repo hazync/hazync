@@ -128,7 +128,9 @@ class FakeRunner:
             for n in self.names[:k]:
                 with open(os.path.join(self.root, "out", f"{n}.hze"), "wb") as f:
                     f.write(b"HZE1" + n.encode())
-            return self._cp(0, text + ("__RUN_DONE__\n" if k == len(self.names) else ""))
+            done = k == len(self.names)
+            # as a real shell answers: the last command's status (`test -f RUN_DONE` fails until the end)
+            return self._cp(0 if done or cmd.rstrip().endswith("; true") else 1, text + ("__RUN_DONE__\n" if done else ""))
         if "hzkill" in cmd:
             self.events.append("kill")
             return self._cp()
@@ -326,6 +328,9 @@ def run_checks(tmp):
     check(released(api, st), "⛔ normal end: released by prefix; other and protected pods untouched")
     check(os.path.isfile(os.path.join(rd, "pod", "out", "h100000.hze")), "the proofs are harvested")
     check(ev.count("get-blk") >= 1, "each block's results are fetched as it finishes")
+    rc, exc, ev, api, st, rd, ck = drive(tmp, "slow", per_block=40)
+    check(st.get("outcome") == "all blocks done" and ev.count("get-blk") == 3,
+          f"blocks slower than the lost-pod limit (13 min each) are not a lost pod ({st.get('outcome')})")
     rc, exc, ev, api, st, rd, ck = drive(tmp, "bootbad", boot_ok=False)
     check("launch" not in ev and released(api, st), "⛔ boot refused (no GPU_OK): nothing proved, released")
     rc, exc, ev, api, st, rd, ck = drive(tmp, "raise", put_raises=True)
@@ -360,7 +365,7 @@ def run_checks(tmp):
           "collect: a verified block's seconds and $ (the pod's $/hr x its time), with the file and line")
     check(got[("NVIDIA A40", "h50000")]["seconds"] is None and got[("NVIDIA A40", "h100000")]["seconds"] is None,
           "⛔ collect: no number for a proof that failed here or was not checked here")
-    c = got[("CPU: AMD EPYC 9645 96-Core Processor (8 (8-15) cores)", "h100000")]
+    c = got[("CPU: AMD EPYC 9645 96-Core Processor, 8 cores (8-15)", "h100000")]
     check(c["seconds"] == 400.0 and c["usd_block"] is None, "collect: a CPU row has its time and no price")
     pv = collect.pivot(list(got.values()), "seconds")
     check(pv[0][:3] == ["block", "height", "group"] and len(pv) == 4, "collect: the block x card table")
