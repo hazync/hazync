@@ -32,6 +32,11 @@ PY
     rm "$G/src/lineage/test.rs.lineage"
     echo "  test lineage: $(grep -c 'Handover {' "$G/src/lineage/test.rs") handover(s) pinned (assembled copy only)"
 fi
+# provenance (review R1-5 #1; Fable f1 L6, 30.11.2026), on EVERY assembly: each predecessor a lineage file pins must be
+# a released image built with the deferral fold (reproduce/engine-records, or HZ_ENGINE_RECORDS), SAME_ZKVM pins
+# included; a cross-version pin must be the key its release published, and the key must be carried. The guest checks
+# the rest.
+python3 "$K/check_xver_provenance.py" "$G/src/lineage" "${HZ_OVM_XVER_KEYS:--}" "${HZ_ENGINE_RECORDS:-$R/reproduce/engine-records}"
 # HZ_OVM_XVER_KEYS=<dir of predecessor key files, each named <its SHA-256>.vk> (engine/HANDOVER.md step 2): the keys an
 # image with the `ovm-xver` feature carries, embedded (src/xver_keys/, listed in src/xver_keys.rs: the image id commits
 # to their bytes), and every OpenVM / stark-backend crate from ONE patched tree (engine/scripts/openvm_src.sh: the
@@ -53,9 +58,6 @@ if [ -n "${HZ_OVM_XVER_KEYS:-}" ]; then
         done
         echo "];"
     } > "$G/src/xver_keys.rs"
-    # provenance (review R1-5 #1): each cross-version predecessor's pin must be the one its RELEASE published
-    # (reproduce/engine-records, or HZ_ENGINE_RECORDS), and its key must be carried; the guest checks the rest
-    python3 "$K/check_xver_provenance.py" "$G/src/lineage" "$HZ_OVM_XVER_KEYS" "${HZ_ENGINE_RECORDS:-$R/reproduce/engine-records}"
     OVM=$OUT/openvm-src
     (cd "$R" && engine/scripts/openvm_src.sh "$OVM" engine/wasm-verify/openvm-abi-stable.patch engine/handover/openvm-verify-nozstd.patch \
         engine/handover/stark-sdk-nologging.patch > /dev/null)

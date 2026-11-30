@@ -47,6 +47,28 @@ lineage main.rs; record ', "openvm": "v2.1.0", "deferral_fold": true' false;  ca
 keyat ""
 lineage main.rs; record ', "openvm": "v2.0.2"' true;   case_ "a test record used by a published lineage"        1
 lineage main.rs; record ', "openvm": "v3.0.0", "deferral_fold": true' false;  case_ "a released v3.0.0 predecessor"  0
+# SAME_ZKVM pins (Fable f1 L6, 30.11.2026): checked on every assembly, keys dir "-" when none are carried
+same() { # <file name> <verifier text>
+    rm -rf "$T/lin"; mkdir -p "$T/lin"
+    printf 'pub const LINEAGE: &[crate::handover_pin::Handover] = &[crate::handover_pin::Handover { image: [%s], first_height: 974_000, verifier: %s }];\n' "$words" "$2" > "$T/lin/$1"
+}
+case_k() { # <name> <expect 0|1> <keys dir>
+    out=$(python3 "$S" "$T/lin" "$3" "$T/rec" 2>&1); rc=$?
+    v=accepted; [ $rc = 0 ] || v=refused
+    w=accepted; [ "$2" = 0 ] || w=refused
+    [ "$v" = "$w" ] && echo "ok    $1: $v" || { echo "WRONG $1: $v (want $w) :: $out"; fail=1; }
+}
+same main.rs crate::handover_pin::SAME_ZKVM; record ', "openvm": "v2.1.0", "deferral_fold": true' false; case_k "SAME_ZKVM from a released image with the fold" 0 -
+same main.rs crate::handover_pin::SAME_ZKVM; record ', "openvm": "v2.1.0"' false;    case_k "SAME_ZKVM from a released image without deferral_fold (L6)" 1 -
+same main.rs crate::handover_pin::SAME_ZKVM; rm -rf "$T/rec"; mkdir -p "$T/rec";      case_k "SAME_ZKVM from an image with no record (L6)" 1 -
+same main.rs "[$(python3 -c "print(', '.join(['0']*32))")]";                           case_k "SAME_ZKVM written as 32 zero bytes, no record (L6)" 1 -
+same test.rs SAME_ZKVM;                                                                case_k "SAME_ZKVM in lineage/test.rs with no record (a rehearsal)" 0 -
+same main.rs SAME_ZKVM; record ', "openvm": "v2.1.0"' true;                            case_k "SAME_ZKVM from a TEST record in a published lineage" 1 -
+same main.rs crate::handover_pin::OTHER;                                               case_k "a verifier form the check cannot parse" 1 -
+lineage main.rs; record ', "openvm": "v2.1.0", "deferral_fold": true' false;           case_k "a cross-version pin with no keys dir (-)" 1 -
+rm -rf "$T/lin"; mkdir -p "$T/lin"; printf 'pub const LINEAGE: &[crate::handover_pin::Handover] = &[];\n' > "$T/lin/main.rs"
+case_k "empty lineages, no keys (every plain assembly)" 0 -
+case_k "empty lineages with a keys dir (keys carried for nothing)" 1 "$T/keys"
 # under -O the script refuses to run at all (review R4-4 L-2)
 lineage main.rs; record ', "openvm": "v2.1.0"' false
 PYTHONOPTIMIZE=1 python3 "$S" "$T/lin" "$T/keys" "$T/rec" > /dev/null 2>&1 && { echo "WRONG under PYTHONOPTIMIZE=1: ran"; fail=1; } || echo "ok    under PYTHONOPTIMIZE=1: refused to run"
