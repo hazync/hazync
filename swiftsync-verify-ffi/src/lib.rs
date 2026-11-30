@@ -162,11 +162,11 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
         match rep.state.as_ref().filter(|_| rep.verdict != Verdict::Fail) {
             Some(cs) => {
                 for c in &coins {
-                    let r = swiftsync_verify::check_coin_fact(cs, uf, c);
+                    let r = at_the_tip(cs, c.at).and_then(|_| swiftsync_verify::check_coin_fact(cs, uf, c));
                     rep.checks.push((r.is_ok(), r.unwrap_or_else(|e| e)));
                 }
                 for j in &journeys {
-                    let r = swiftsync_verify::check_coin_journey(cs, uf, j);
+                    let r = at_the_tip(cs, j.fact.at).and_then(|_| swiftsync_verify::check_coin_journey(cs, uf, j));
                     rep.checks.push((r.is_ok(), r.unwrap_or_else(|e| e)));
                 }
                 for t in &tries {
@@ -229,6 +229,18 @@ mod tests {
     }
 }
 
+/// The C result has no per-fact output: its 0 (CURRENT) says every fact holds at the caller's tip. A coin fact or journey
+/// about a block below the proof's tip held there, not necessarily at the tip (an unspent coin may have been spent
+/// since), so this interface refuses it (FAIL, with the reason), instead of returning 0 for it (Fable f2 #1). The CLI
+/// and the WASM `verify_facts` check such a fact and mark it NOT CURRENT with the block it held at.
+fn at_the_tip(cs: &ChainState, at: u32) -> Result<(), String> {
+    if at < cs.height {
+        return Err(format!("a coin fact about block {at}, below the proof's tip {}: the C ABI takes facts at the tip only \
+(its result cannot say a fact held at an earlier block; the CLI and the WASM verify_facts mark such a fact NOT CURRENT)", cs.height));
+    }
+    Ok(())
+}
+
 /// The C result carries no answer, so a trie fact must CLAIM one (its "expect") for OK to mean anything.
 fn trie_check(cs: &swiftsync_verify::ChainState, undo_from: u32, t: &swiftsync_verify::TrieFact) -> Result<String, String> {
     match &t.expect {
@@ -240,6 +252,33 @@ fn trie_check(cs: &swiftsync_verify::ChainState, undo_from: u32, t: &swiftsync_v
 #[cfg(test)]
 mod trie_tests {
     use super::*;
+
+    /// Fable f2 #1: the C ABI has no per-fact output, so a journey about block 180 of the real proof to 200 is refused
+    /// (it returned the proof's code, as if it held at the tip); the journey about the tip is the control (DEMO: 200
+    /// blocks are below the minimum work).
+    #[test]
+    fn a_fact_below_the_tip_is_refused() {
+        let d = concat!(env!("CARGO_MANIFEST_DIR"), "/../swiftsync-verify/tests/data/engine200/");
+        let rd = |f: &str| std::fs::read(format!("{d}{f}")).unwrap();
+        let (proof, vk) = (rd("proof.hze"), rd("vk.bin"));
+        let pin = swiftsync_verify::hex32(String::from_utf8(rd("vk.sha256")).unwrap().split_whitespace().next().unwrap()).unwrap();
+        let id = std::ffi::CString::new(String::from_utf8(rd("image_id")).unwrap().trim()).unwrap();
+        let call = |j: &str| {
+            let j = String::from_utf8(rd(j)).unwrap();
+            let facts = std::ffi::CString::new(format!(r#"{{"journeys": [{j}]}}"#)).unwrap();
+            let mut out = std::mem::MaybeUninit::<SwiftsyncResult>::zeroed();
+            let mut msg = [0 as c_char; 512];
+            let rc = unsafe { swiftsync_verify_engine_facts(proof.as_ptr(), proof.len(), 0x20 | 0x80, 1_800_000_000, id.as_ptr(),
+                std::ptr::null(), vk.as_ptr(), vk.len(), pin.as_ptr(), facts.as_ptr(), std::ptr::null(),
+                out.as_mut_ptr(), msg.as_mut_ptr(), msg.len()) };
+            (rc, unsafe { CStr::from_ptr(msg.as_ptr()) }.to_string_lossy().to_string())
+        };
+        let (rc, m) = call("journey_hal_170.json");
+        assert_eq!(rc, Verdict::Demo.exit_code(), "the control: {m}");
+        let (rc, m) = call("journey_change_170_at180.json");
+        assert_eq!(rc, FAIL, "{m}");
+        assert!(m.contains("about block 180, below the proof's tip 200"), "{m}");
+    }
 
     #[test]
     fn an_expect_inside_the_facts_json_is_refused() {

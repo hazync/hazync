@@ -125,6 +125,8 @@ pub fn with_key(image: &'static Image, vk: &[u8], pin: &[u8; 32]) -> Result<&'st
     use sha2::Digest as _;
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
+    // an image that carries its own key (a published record) takes only that key's pin (Fable f2 #3)
+    image.check_caller_pin(pin)?;
     let got: [u8; 32] = sha2::Sha256::digest(vk).into();
     if *pin != got {
         return Err("the verifying key is not the image's pinned key (its SHA-256 is not the pin)".into());
@@ -253,6 +255,23 @@ mod tests {
         let mut p2 = pin;
         p2[0] ^= 1;
         assert!(with_key(i, &vk, &p2).err().unwrap().contains("pinned key"));
+    }
+
+    /// Fable f2 #3: an image that carries its own key (a published record will) takes no caller key under another pin,
+    /// even one pinned to itself; the record's own pin is taken. With the real key as the stub record's.
+    #[test]
+    fn with_key_on_a_record_with_a_key() {
+        use sha2::Digest as _;
+        let vk = rd("mainnet_1_200_engine.vk");
+        let pin: [u8; 32] = sha2::Sha256::digest(&vk).into();
+        let rec = image_for("mainnet", &"ab".repeat(32), false, false).unwrap().with_engine_key_unchecked(vk.clone());
+        let mut forged = vk.clone();
+        let n = forged.len() - 1;
+        forged[n] ^= 1;
+        let fpin: [u8; 32] = sha2::Sha256::digest(&forged).into();
+        let e = with_key(rec, &forged, &fpin).err().expect("a caller key under another pin is refused");
+        assert!(e.contains("has its own verifying key"), "{e}");
+        assert!(with_key(rec, &vk, &pin).is_ok(), "the record's own key and pin");
     }
 
     /// A tip that matches in a FAILED report (this clock is before the chain's blocks: time-too-new) leaves FAIL.

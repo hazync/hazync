@@ -63,5 +63,23 @@ check('a trie fact with an unknown field is refused', r.verdict === 'fail' && (r
 r = v.verifyFacts({ ...base, facts: { trie: [fact] } });
 check('a facts wrapper with an unknown key is refused', r.verdict === 'fail' && (r.checks ?? []).some((c) => !c.ok && /unknown key "trie"/.test(c.what)),
   `${r.verdict} ${JSON.stringify(r.checks ?? r.facts)}`);
+// Fable f2 #1: a fact about a block below the proof's tip held at that block: holds_at is that block, not the tip.
+// The change output of block 170's transaction, UNSPENT after block 180 (spent in 181); Hal's coin at the tip is the control.
+const at180 = JSON.parse(D('journey_change_170_at180.json').toString());
+const atTip = JSON.parse(D('journey_hal_170.json').toString());
+r = v.verifyFacts({ ...base, facts: { journeys: [at180, atTip] }, expect: TIP + '@200' });
+check('a journey about block 180 holds at 180, the one about the tip at 200', r.verdict === 'demo' && r.facts?.length === 2
+  && r.facts[0].ok === false && r.facts[0].holds_at === 180 && /^NOT CURRENT: holds at block 180 /.test(r.facts[0].what)
+  && r.facts[1].ok === false && r.facts[1].holds_at === 200, `${r.verdict} ${JSON.stringify(r.facts ?? r.error)}`);
+// Fable f2 #10: ownImage is true or absent; "false", "0", 1 or an object is refused by the glue (by truthiness it
+// lifted the DEMO cap); true, false and null are taken
+for (const own of ['false', '0', 1, {}, true, false, null]) {
+  let threw = null;
+  try { v.verifyFacts({ ...base, facts: {}, ownImage: own }); } catch (e) { threw = e; }
+  const refuse = typeof own !== 'boolean' && own !== null;
+  const ok = refuse ? threw instanceof TypeError && /ownImage/.test(threw.message) : threw === null;
+  bad += !ok;
+  console.log(`${ok ? 'PASS' : 'WRONG'}  ownImage ${JSON.stringify(own)} ${refuse ? 'refused' : 'taken'}${threw && !refuse ? ': ' + threw.message : ''}`);
+}
 console.log(bad ? `${bad} FAILED` : 'FACTS_FRAME_OK');
 process.exit(bad ? 1 : 0);
