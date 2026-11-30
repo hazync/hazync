@@ -17,7 +17,8 @@
 #   rustc 1.99.1 (58cf8f9c3 2026-10-13); binutils 2.38-4ubuntu2.12, gcc-11 11.4.0-1ubuntu1~22.04.3, libc6-dev
 #   2.35-0ubuntu3.15; lock prover/Cargo.lock 6ce9b900...; GLIBC_2.34; smoke OK, method-id (board key) c7fe0eb8...
 # The second build's image came from docker's layer cache of the first (the image was removed, its cached layers were
-# not): the toolchain is pinned by archive hash and apt by the snapshot either way.
+# not), so a third build followed from a third clone (/root/hostrepro-agent/r/s/new-c) with the image built afresh
+# (docker build --no-cache, 613 s; only the ubuntu base layer reused): the same bytes (cmp) and the same HOST_BUILD.
 # ONE machine: a second machine's build is PENDING (CI's host-reproducible job, on a GitHub runner, is the first).
 # Before this route (prover/build-release.sh at c7c0dcaf: plain apt build-essential, rustup, the tree mounted at
 # /hazync-zkvm), two clones on the same box gave the same bytes too (a1b4ec3f4fb8f6f5..., 23,155,264 bytes, 179 s and
