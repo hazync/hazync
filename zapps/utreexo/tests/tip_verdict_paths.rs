@@ -59,9 +59,12 @@ fn v(net: &str, z: TipStatement, tip: Option<(u32, String)>) -> Verdict {
     vs(net, z, tip.map(|(h, x)| format!("{h}:{x}@{h}")))
 }
 
-/// As [`v`], the tip source in TipClaim's grammar; block H named with the caller's tip at H (`H:hash@H`).
+/// As [`v`], the tip source in TipClaim's grammar. With T = H and no tip source, block H is named with the caller's tip
+/// at H (`H:hash@H`), the tip claim; otherwise bare: a placement's `@t` says where the caller's chain ends, and `@H`
+/// beside a tip source or below T contradicts it since Fable f2 #9 (it was dropped).
 fn vs(net: &str, z: TipStatement, tip: Option<String>) -> Verdict {
-    let a = format!("{}:{}@{}", z.height, disp(&z.block_hash), z.height);
+    let a = if z.height == z.core_height && tip.is_none() { format!("{}:{}@{}", z.height, disp(&z.block_hash), z.height) }
+            else { format!("{}:{}", z.height, disp(&z.block_hash)) };
     judge_tip_statement(z, &TIP, &BASE, img(net), NOW, Some(&a), tip.as_deref()).report.verdict
 }
 
