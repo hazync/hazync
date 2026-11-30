@@ -37,7 +37,6 @@ CXX=(g++ -std=c++20 -fexceptions -fno-rtti -w -fno-strict-aliasing "${OPT[@]}" "
 CC=(gcc -w -fno-strict-aliasing "${OPT[@]}" -I"$SECP" -I"$SECP/src" -I"$SECP/include"
     -DECMULT_WINDOW_SIZE=15 -DECMULT_GEN_KB=22 -DENABLE_MODULE_SCHNORRSIG=1 -DENABLE_MODULE_EXTRAKEYS=1
     -DUSE_EXTERNAL_DEFAULT_CALLBACKS=1 -DHAZYNC_BATCH_ECDSA=1 -DHAZYNC_LIFTX_OVM=1 -DHAZYNC_SHA_OVM=1)
-jobs=()
 compile() {  # compile <obj> <cmd...>
   local o=$1; shift
   if [ ! -f "$o" ]; then "$@" -c -o "$o" 2>> "$OUT/compile.log" || { echo "FAILED: $*" >&2; return 1; }; fi
