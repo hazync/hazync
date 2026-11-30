@@ -218,11 +218,18 @@ jobs:
         # 20.11.2026). scripts/build-linux-verifier.sh cross-builds it in the hosts' pinned ubuntu:22.04 image and
         # refuses a result needing more than glibc 2.34. A tag from before that script (a re-sign by dispatch) is
         # built the old way, as it was released.
+        # Since Fable f3 #4 (30.11.2026) the script builds through reproduce/verifiers-release.sh (`git archive` of the
+        # tag, the pinned reproduce/verifiers.Dockerfile, an empty cargo home: the runner's own Rust is not used) and
+        # refuses a binary that is not the tag's reproduce/verifiers.expected; `sign` compares it with that record too.
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
         run: |
           if [ -x scripts/build-linux-verifier.sh ]; then
             ./scripts/build-linux-verifier.sh aarch64 hazync-verify-aarch64
+            if [ -f reproduce/verifiers.expected ]; then
+              ./scripts/check-verifiers-expected.sh hazync-verify-aarch64 \
+                || { echo "::error::the aarch64 verifier built from the tag is not its reproduce/verifiers.expected"; exit 1; }
+            fi
           else
             cargo build --release --locked --manifest-path swiftsync-verify/Cargo.toml \
                   --target aarch64-unknown-linux-gnu --bin swiftsync-verify
@@ -454,6 +461,7 @@ jobs:
             reproduce/engine-release.tsv
             reproduce/engine-ids.expected
             reproduce/hzengine.expected
+            reproduce/verifiers.expected
             reproduce/hzengine.Dockerfile
             reproduce/hzengine-nvcc.sh
             reproduce/hzengine-release.sh
@@ -662,6 +670,8 @@ jobs:
           # publish and signing, or a release made without release.sh, was signed. Each comparison below is with a
           # file of the tag's tree, by exact bytes or exact hash:
           #   hzengine (CPU, CUDA)        = reproduce/hzengine.expected
+          #   each verifier CLI (x86_64, aarch64) and zAPP CLI = reproduce/verifiers.expected (Fable f3 #4: every line of
+          #                                 the record names a release asset, and each must be on the release)
           #   each engine-release.tsv record = its reproduce/engine-ids.expected line (image id and key pin), and its key
           #                                 tarball's guest.vmexe = that line's vmexe
           #   each .wasm                  = the pin in its README (`sha256 (this commit, ./build.sh)`, as zapp-checks.sh)
@@ -693,6 +703,22 @@ jobs:
               got = sha(open(a, "rb").read())
               print(f"{a}: {got[:16]} (reproduce/hzengine.expected {exp.get(a, 'none')[:16]})")
               want(exp.get(a) == got, f"{a} is not reproduce/hzengine.expected's")
+          # the verifier and zAPP CLIs: every hazync-verify-<arch> / hazync-zapp-*-x86_64-linux-gnu on the release has a
+          # record, every record its asset, and the bytes are the record's
+          vexp = {}
+          for l in (rd(T + "reproduce/verifiers.expected") or b"").decode().splitlines():
+              p = l.split()
+              if len(p) == 2 and not p[0].startswith("#") and re.fullmatch(r"[0-9a-f]{64}", p[1]):
+                  vexp[p[0]] = p[1]
+          want(bool(vexp), "the tag has no reproduce/verifiers.expected (the verifier CLIs' recorded build)")
+          clis = set(glob.glob("hazync-verify-x86_64-linux-gnu") + glob.glob("hazync-verify-aarch64")
+                     + glob.glob("hazync-zapp-*-x86_64-linux-gnu"))
+          bad += [f"{a} has no line in reproduce/verifiers.expected" for a in sorted(clis - set(vexp))]
+          bad += [f"reproduce/verifiers.expected records {a}, which is not on the release" for a in sorted(set(vexp) - clis)]
+          for a in sorted(clis & set(vexp)):
+              got = sha(open(a, "rb").read())
+              print(f"{a}: {got[:16]} (reproduce/verifiers.expected {vexp[a][:16]})")
+              want(vexp[a] == got, f"{a} is not reproduce/verifiers.expected's")
           # engine-release.tsv against engine-ids.expected, and each tarball's guest.vmexe
           ids = {}
           for l in (rd(T + "reproduce/engine-ids.expected") or b"").decode().splitlines():
@@ -753,7 +779,7 @@ jobs:
                + "; ".join(sorted(set(got) ^ set(lines)))[:400])
           if bad:
               print("::error::not what the tag's tree builds: " + "; ".join(bad)); sys.exit(1)
-          print("every hzengine, key tarball, wasm module, glue, script and the build record match the tag's records")
+          print("every hzengine, verifier CLI, zAPP CLI, key tarball, wasm module, glue, script and the build record match the tag's records")
           PY
           # THE MANIFEST NAMES WHAT IT IS FOR: the tag, the commit the tag points at, and that image. `sha256sum -c`
           # (and --strict) skips `#` lines, so checking downloads works as before; the signature now also covers the

@@ -198,7 +198,9 @@ for mode in cpu cuda; do
         # OUT: into $DIST. Without it both scripts wrote to ./dist whatever DIST said, so DIST=elsewhere
         # gated and uploaded a directory nothing had built into.
         # HAZYNC_REUSE_TARGET=0: every C/C++/CUDA object from source, whatever the operator's shell exports.
-        run env SKIP_GROTH16=1 RZUP_TIMEOUT="${RZUP_TIMEOUT:-7200}" ${IMAGE:+IMAGE="$IMAGE"} OUT="$(realpath -m "$DIST")" \
+        # -u IMAGE (Fable f3 #4, 30.11.2026): the script's pinned ubuntu:22.04, never a base image from the shell (this
+        # used to forward IMAGE when it was set).
+        run env -u IMAGE SKIP_GROTH16=1 RZUP_TIMEOUT="${RZUP_TIMEOUT:-7200}" OUT="$(realpath -m "$DIST")" \
             HAZYNC_REUSE_TARGET=0 ./prover/build-release.sh "$mode" || die "$mode build failed"
         # Record what it was built from, so the next release can tell a fresh artifact from a stale
         # one that merely embeds the right guest. Written only after the build succeeds.
@@ -249,8 +251,12 @@ fi
 # in another binary. An unchanged tree makes this a no-op.
 # Built in the hosts' ubuntu:22.04 image, NOT with this box's cargo: v0.23.0-v0.27.0 shipped a verifier needing
 # GLIBC_2.39 (this box is 24.04), which on 22.04 warned on every run or, from v0.26.1, did not start at all.
-run ./scripts/build-linux-verifier.sh x86_64 "$DIST/hazync-verify-x86_64-linux-gnu" || die "verifier build failed"
-ok "x86_64 verifier staged (glibc <= 2.34)"
+# Since Fable f3 #4 (30.11.2026) package-release.sh stages it with the zAPP CLIs, from one
+# reproduce/verifiers-release.sh run of this commit (`git archive`, the pinned image, an empty cargo home), and only
+# when its bytes are reproduce/verifiers.expected's. Checked again here: a release never ships an unrecorded verifier.
+[ "$DRY" = 1 ] || ./scripts/check-verifiers-expected.sh "$DIST/hazync-verify-x86_64-linux-gnu" \
+    || die "the staged x86_64 verifier is not reproduce/verifiers.expected's"
+ok "x86_64 verifier staged (glibc <= 2.34, the recorded build)"
 
 # ---- 4. gate -----------------------------------------------------------------------------------
 # The last point at which a wrong artifact is free to fix. After this it is public and signed.

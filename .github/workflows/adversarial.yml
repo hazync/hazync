@@ -1857,6 +1857,31 @@ jobs:
           [ "$got" = "$want" ] || { echo "::error::the release CPU hzengine built here is not reproduce/hzengine.expected's: the build is not reproducible, or engine/host (or an input of its build) changed without its record"; exit 1; }
           echo "HZENGINE_REPRODUCIBLE_OK $got"
 
+  verifiers-reproducible:
+    # The release verifier CLIs (hazync-verify-x86_64-linux-gnu, hazync-verify-aarch64, every hazync-zapp-*-x86_64-linux-gnu),
+    # rebuilt from scratch by reproduce/verifiers-release.sh (`git archive` of this commit, the pinned
+    # reproduce/verifiers.Dockerfile, an empty cargo home and target), must be byte for byte the ones this tree records
+    # (reproduce/verifiers.expected; Fable f3 #4, 30.11.2026). A change that moves a binary without its record, or that
+    # breaks the build's determinism, fails here. The runner's own Rust is not used. Runs on every event: the CLIs read
+    # swiftsync-verify, libzync, engine/verify-core, engine/journal and zapps/, more than the `changes` classes name.
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build every verifier CLI in the reproducible container (reproduce/verifiers-release.sh)
+        run: reproduce/verifiers-release.sh --out "$RUNNER_TEMP/v"
+      - name: The rebuilt CLIs == reproduce/verifiers.expected's, the same set
+        run: |
+          grep -v '^#' reproduce/verifiers.expected | awk NF | sort > recorded.txt
+          (cd "$RUNNER_TEMP/v" && awk '{print $2, $1}' SHA256SUMS) | sort > built.txt
+          echo "built:"; cat built.txt
+          if [ ! -s built.txt ] || ! diff recorded.txt built.txt; then
+            echo "::error::the verifier CLIs built here are not reproduce/verifiers.expected's: the build is not reproducible, or a crate they build from changed without its record"
+            exit 1
+          fi
+          ./scripts/check-verifiers-expected.sh "$RUNNER_TEMP"/v/hazync-*
+          echo "VERIFIERS_REPRODUCIBLE_OK $(wc -l < built.txt) binaries"
+
   libzync-chain:
     # mainnet from genesis in the engine's dev mode vs the reference implementations; leaf bundles; a join tree and its
     # negatives; prep re-stamped under another image and its crash rule (scripts/libzync/ci/chain.sh). The coordinator

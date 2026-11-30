@@ -395,9 +395,15 @@ script does not pin it. The tag must match `^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9
    asserted), `hazync-coordinator.py`, `hazync-run-workers.sh`, `hazync-verify.js` (from
    `swiftsync-verify-wasm/swiftsync-verify.js`) and `hazync-verify.wasm` via `swiftsync-verify-wasm/build.sh`, only
    if a `wasm32-unknown-unknown` target is installed (otherwise it warns; stage a wasm built elsewhere in `dist/`).
-   The x86_64 verifier (`swiftsync-verify`) is built every time, by `scripts/build-linux-verifier.sh x86_64` in
-   the hosts' pinned `ubuntu:22.04` image with Rust 1.99.0 (docker only; the toolchain is cached in docker volumes),
-   **not** with the release box's cargo. `release-sign.yml` builds `hazync-verify-aarch64` the same way.
+   The x86_64 verifier (`swiftsync-verify`) and every zAPP CLI are built every time, in one run of
+   `reproduce/verifiers-release.sh` (docker only): `git archive` of HEAD at fixed paths, in
+   `reproduce/verifiers.Dockerfile` (the hosts' `ubuntu:22.04` by digest, apt from a dated snapshot, Rust 1.99.0's
+   component archives by SHA-256), with an empty cargo home and target, **not** with the release box's cargo. No
+   environment variable changes the image or the compiler. Each binary must be the bytes `reproduce/verifiers.expected`
+   records, or it is not staged (`VERIFIERS_DIR=<an earlier --out dir>` takes a build made elsewhere, under the same
+   checks). `release-sign.yml` builds `hazync-verify-aarch64` the same way (`scripts/build-linux-verifier.sh aarch64`,
+   a wrapper) and `sign` compares every verifier CLI on the release with the record; CI's `verifiers-reproducible`
+   job rebuilds them all on every push (Fable f3 #4, 30.11.2026).
 5. **Gate.** `dist/` must hold **exactly** the nine `release` assets of `scripts/release-assets.txt`, nothing
    else: it is not cleaned between releases, so move stray files out first. Then `scripts/check-dist.sh dist`:
    every staged artifact must belong to the canonical guest, and every Linux ELF must need **glibc 2.34 at most**
@@ -661,8 +667,8 @@ from v0.23.0 to v0.27.0 shipped verifiers needing `GLIBC_2.39`. Measured 20.11.2
 | v0.24.0, v0.25.0, v0.26.0 | 2.34 (v0.26.0) | 2.39 **weak**: runs on 22.04, warns on every run | 2.39 |
 | v0.26.1, v0.27.0 | 2.34 | 2.39: **does not start** on 22.04 | 2.39 (v0.27.0) |
 
-Now `scripts/build-linux-verifier.sh {x86_64|aarch64}` builds both in the hosts' pinned image and refuses its own
-output above 2.34, and `check-dist.sh` refuses any staged Linux ELF above 2.34, weak or not, and any non-numeric
+Now `reproduce/verifiers-release.sh` builds both in the hosts' pinned image and refuses its own output above 2.34
+(`scripts/build-linux-verifier.sh {x86_64|aarch64}` wraps it for one binary), and `check-dist.sh` refuses any staged Linux ELF above 2.34, weak or not, and any non-numeric
 `GLIBC_*` need (`GLIBC_ABI_DT_RELR` from `-Wl,-z,pack-relative-relocs` needs glibc 2.36; `GLIBC_PRIVATE` is internal),
 reading the needs from the program headers, not the strippable section headers (`scripts/test-glibc-floor.sh`,
 with a control). The published v0.26.1 and v0.27.0 verifiers stay broken on 22.04

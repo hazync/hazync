@@ -15,8 +15,12 @@
 #
 # THE ENGINE RELEASE (28.11.2026, engine/RELEASE_TOOLING.md; the user: "full package", every zAPP CLI and wasm
 # module ships, in the signed manifest). Also staged here:
-#   hazync-zapp-<name>-x86_64-linux-gnu   every zAPP CLI, built like the verifier CLI (build-linux-verifier.sh: the
-#                                         hosts' ubuntu:22.04 image, --locked, the glibc floor); HAZYNC_SKIP_CLIS=1 skips
+#   hazync-verify-x86_64-linux-gnu        the libzync verifier CLI and every zAPP CLI, x86_64, built by
+#   hazync-zapp-<name>-x86_64-linux-gnu   reproduce/verifiers-release.sh (the pinned container, `git archive` of HEAD,
+#                                         an empty cargo home) into $OUT/.verifiers, or taken from VERIFIERS_DIR=<a
+#                                         previous such --out dir>; either way it must name THIS commit, match its
+#                                         SHA256SUMS, its VERIFIERS_BUILD's image line the commit's Dockerfile, and
+#                                         its bytes reproduce/verifiers.expected (Fable f3 #4); HAZYNC_SKIP_CLIS=1 skips
 #   hazync-zapp-<name>.wasm / .js         every zAPP's browser module (its build.sh, the pinned container, clean and
 #                                         published required) and its glue
 #   hazync-keys-<name>.tar.gz             each published image's key files, exported by reproduce/engine-ids.sh
@@ -34,8 +38,9 @@
 #
 # ⛔ NOTHING INHERITED FROM THE OPERATOR'S SHELL CHANGES WHAT IS BUILT (Fable f3 #4, #9, #10, 30.11.2026). Each build
 # below honours development knobs from the environment, and a release used to inherit them unseen:
-#   IMAGE, HAZYNC_VERIFIER_TOOLCHAIN           build-linux-verifier.sh's base image and Rust (IMAGE is also the
-#                                              documented knob of prover/build-release.sh, which release.sh forwards)
+#   IMAGE, HAZYNC_VERIFIER_TOOLCHAIN           the old build-linux-verifier.sh's base image and Rust (gone: the CLIs
+#                                              come from reproduce/verifiers-release.sh, which has no such knob; still
+#                                              removed, as IMAGE is prover/build-release.sh's knob)
 #   HZENGINE_BIN, KEEP_KEYS, KEEP_VMEXE        reproduce/engine-ids.sh: HZENGINE_BIN builds the keys with ANY hzengine
 #   HAZYNC_WASM_WRITE_LOCK, _DRY_RUN,          the wasm build.sh files: WRITE_LOCK and DRY_RUN exit 0 WITHOUT building,
 #   _IN_CONTAINER, _TOOLCHAIN, _WITH_C         so the copy below took whatever an earlier build left in target/;
@@ -143,20 +148,43 @@ utreexo:zapps/utreexo/cli:zapp-utreexo:zapps/utreexo/wasm:zapp_utreexo_wasm.wasm
 zeroconf:zapps/zeroconf/cli:zapp-zeroconf:zapps/zeroconf/wasm:zapp_zeroconf_wasm.wasm:zapp-zeroconf.js"
 HAVE_WASM_TOOLS=0
 command -v docker >/dev/null && command -v cargo >/dev/null && command -v python3 >/dev/null && command -v git >/dev/null && HAVE_WASM_TOOLS=1
-while IFS=: read -r name crate bin wdir wfile glue; do
-    [ -n "$name" ] || continue
-    if [ "${HAZYNC_SKIP_CLIS:-0}" = 1 ]; then
-        skip "hazync-zapp-$name-x86_64-linux-gnu" "HAZYNC_SKIP_CLIS=1"
-    elif command -v docker >/dev/null; then
-        "${NO_DEV_ENV[@]}" ./scripts/build-linux-verifier.sh x86_64 "$OUT/hazync-zapp-$name-x86_64-linux-gnu" "$crate" "$bin" >/dev/null \
-            || { echo "::error::the $name zAPP CLI did not build" >&2; exit 1; }
-        # it must run: every zAPP CLI answers no arguments with its usage and exit 1 (a FAIL), never a crash (101, a
-        # signal) or a missing loader (126/127)
-        rc=0; "$OUT/hazync-zapp-$name-x86_64-linux-gnu" >/dev/null 2>&1 < /dev/null || rc=$?
-        [ "$rc" = 1 ] || { echo "::error::hazync-zapp-$name-x86_64-linux-gnu does not run (no arguments: exit $rc, want 1)" >&2; exit 1; }
-    else
-        skip "hazync-zapp-$name-x86_64-linux-gnu" "build-linux-verifier.sh needs docker"
+# The verifier CLIs (x86_64; the aarch64 verifier is release-sign.yml's): one reproduce/verifiers-release.sh run of
+# this commit, or VERIFIERS_DIR=<a previous such --out dir>, checked as hzengine is below.
+CLIS=$(./reproduce/verifiers-release.sh --list | awk '$1 ~ /-x86_64-linux-gnu$/ {print $1}' | tr '\n' ' ')
+VD="${VERIFIERS_DIR:-}"
+if [ "${HAZYNC_SKIP_CLIS:-0}" = 1 ]; then
+    for a in $CLIS; do skip "$a" "HAZYNC_SKIP_CLIS=1"; done
+elif [ -z "$VD" ] && ! command -v docker >/dev/null; then
+    for a in $CLIS; do skip "$a" "reproduce/verifiers-release.sh needs docker (or VERIFIERS_DIR=<its --out dir>)"; done
+else
+    if [ -z "$VD" ]; then
+        VD="$OUT/.verifiers"
+        "${NO_DEV_ENV[@]}" HAZYNC_VERIFIERS_ASSETS="$CLIS" ./reproduce/verifiers-release.sh --out "$VD" >/dev/null \
+            || { echo "::error::reproduce/verifiers-release.sh did not build the verifier CLIs" >&2; exit 1; }
     fi
+    # taken or built, it must be the container route's output for THIS commit, in THIS commit's image, unaltered, and
+    # the bytes this tree records
+    head=$(git rev-parse HEAD)
+    [ "$(sed -n 's/^commit //p' "$VD/VERIFIERS_BUILD" 2>/dev/null)" = "$head" ] \
+        || { echo "::error::$VD/VERIFIERS_BUILD does not name this commit (${head:0:12}): not this release's verifier build" >&2; exit 1; }
+    want_img="image reproduce/verifiers.Dockerfile $(git show HEAD:reproduce/verifiers.Dockerfile | sha256sum | cut -c1-64)"
+    grep -qxF "$want_img" "$VD/VERIFIERS_BUILD" \
+        || { echo "::error::$VD/VERIFIERS_BUILD was not built in this commit's reproduce/verifiers.Dockerfile" >&2; exit 1; }
+    (cd "$VD" && sha256sum -c --quiet SHA256SUMS) || { echo "::error::$VD does not match its SHA256SUMS" >&2; exit 1; }
+    for a in $CLIS; do
+        [ -x "$VD/$a" ] || { echo "::error::$VD/$a is missing" >&2; exit 1; }
+        ./scripts/check-verifiers-expected.sh "$VD/$a" >/dev/null \
+            || { echo "::error::$a is not reproduce/verifiers.expected's: refusing to stage it" >&2; exit 1; }
+        ./scripts/check-glibc-floor.sh "$VD/$a" >/dev/null || { echo "::error::$a needs a newer glibc than the hosts" >&2; exit 1; }
+        # it must run: the verifier and every zAPP CLI answer no arguments with their usage and exit 1 (a FAIL), never
+        # a crash (101, a signal) or a missing loader (126/127); release.sh's step 4 runs the verifier on real proofs
+        rc=0; "$VD/$a" >/dev/null 2>&1 < /dev/null || rc=$?
+        [ "$rc" = 1 ] || { echo "::error::$a does not run (no arguments: exit $rc, want 1)" >&2; exit 1; }
+        install -m 0755 "$VD/$a" "$OUT/$a"
+    done
+fi
+while IFS=: read -r name _crate _bin wdir wfile glue; do
+    [ -n "$name" ] || continue
     if [ "$wdir" = - ]; then
         skip "hazync-zapp-$name.wasm" "the $name zAPP has no wasm module yet (engine/RELEASE_TOOLING.md)"
         continue
@@ -268,7 +296,7 @@ fi
 echo "packaged into $OUT:"
 # List everything this script stages, not a subset. A summary that under-reports is how an asset gets
 # dropped without anyone noticing — the operator reads the summary, not the source.
-for f in hazync-worker hazync-coordinator.py hazync-run-workers.sh hazync-verify.wasm hazync-verify.js \
+for f in hazync-worker hazync-coordinator.py hazync-run-workers.sh hazync-verify-x86_64-linux-gnu hazync-verify.wasm hazync-verify.js \
          hazync-zapp-* hazync-keys-* hazync-engine-x86_64-linux-gnu hazync-engine-x86_64-linux-gnu-cuda hazync-engine-build.txt; do
     for g in "$OUT"/$f; do
         [ -f "$g" ] && printf '  %-40s %10d bytes  %s\n' "$(basename "$g")" "$(stat -c%s "$g")" "$(sha256sum "$g" | cut -c1-16)"
