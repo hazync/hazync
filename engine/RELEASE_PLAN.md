@@ -1,5 +1,38 @@
 # The first engine release: a proposal for 6.1 (27.11.2026)
 
+## Decided 30.11.2026: the sequence, and the checklist from every source
+
+The sequence: freeze, then **v1.0.0-beta.1** (a GitHub pre-release: never "latest", so the Windows app's updater and the
+/latest/ links stay on v0.27.1; signed, reproducible and gated like a release), then review rounds and testing (beta.2
+and on as fixes land), then **v1.0.0-rc.1**, then **v1.0.0** with the board's restart from genesis, the website and the
+GitHub About. The board does not restart on a beta: a guest fix moves the image id. One proof per block: no multi-block
+proofs (decided 30.11.2026: "every block was proven independently").
+
+The checklist below merges the open issues, engine/ROADMAP.md, this plan's open items and the review assessments
+(30.11.2026; the first freeze list came from the reviews alone and missed issue #793 and roadmap 4.1).
+
+**Before v1.0.0-beta.1 (the freeze)**
+- CI green on the merged tree (GitHub; the box covered the jobs while snapshot.ubuntu.com was failing).
+- #793: self-test modes 8/9/10 out of the release image (branch fix/793-selftest-modes), with roadmap 4.1's
+  layout-independent remap; both move image ids once, re-recorded together.
+- The Linux product host's recorded, rebuilt hash and the CPU-only Windows engine zip (branch freeze/host-repro).
+- Pre-release tags through the tooling: release.sh marks a beta or rc a pre-release, never "latest"; the app orders
+  1.0.0-beta.N < 1.0.0-rc.N < 1.0.0 and reads beta/rc manifest tags (branch freeze/prerelease-versions).
+- The fuzz harnesses and their CI step (branch freeze/fuzz).
+- At the freeze: the Windows app's CANONICAL_ENGINE_VK_PIN; the engine200 fixture re-made by the published core image;
+  the verifiers' built-in records; reproduce/engine-release.tsv; roadmap 4.4's security parameters on the frozen images.
+- The release box: qemu-aarch64 and libc6-arm64-cross (release.sh step 1).
+
+**During the beta**
+- A targeted review of the code written after the review rounds (release driver, build scripts, #793, the remap), and
+  more review rounds.
+- Roadmap 1.7: OpenVM v2.1.0's changes since its audit (asked of OpenVM 30.11.2026; our own look too).
+- Signet tip following (A), mainnet tip timing (B), the era benchmark across cards and CPU.
+- Roadmap 3.2: the board on the engine, booted on a real pod and run at scale, before it restarts at v1.0.0.
+
+**At v1.0.0:** rc.1 first; then the board restart, the website (wording approved 30.11.2026), the GitHub About, the paper
+and Delving.
+
 A draft to go through with the user (feedback: no release without discussing its contents). Nothing here is decided;
 the scripts are unchanged until it is.
 
