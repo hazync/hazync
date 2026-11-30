@@ -1,0 +1,39 @@
+# The era benchmark's fixed blocks (engine/results/era_benchmark/PLAN.md, approved by the user 30.11.2026).
+# height <TAB> group <TAB> why. make_inputs.sh pick appends the heaviest per era and the random draw (picks.tsv);
+# the adversarial blocks (q7_attack_blocks) are regtest blocks under a regtest image and are not in this list.
+1	early	the first block after genesis: coinbase only, the floor of the cost
+1000	early	coinbase only
+50000	early	light block
+100000	early	light block
+150000	early	light block
+2016	edge	first retarget
+91842	edge	BIP30 repeat
+91880	edge	BIP30 repeat
+185956	edge	spends coins made in the same block
+227931	edge	BIP34 activation
+363725	edge	BIP66 activation
+364292	edge	largest legacy transaction (legacy sighash over one huge transaction)
+388381	edge	BIP65 activation
+419328	edge	retarget + CSV activation
+481824	edge	retarget + segwit activation
+210000	halving	first halving
+420000	halving	second halving
+630000	halving	third halving
+840000	halving	fourth halving (the runes launch block)
+200000	era	even sample
+250000	era	even sample
+300000	era	even sample
+400000	era	even sample
+500000	era	even sample
+600000	era	even sample
+700000	era	even sample
+800000	era	even sample
+900000	era	even sample
+709632	modern	taproot activation (also a retarget)
+750000	modern	modern block
+775000	modern	modern block
+780000	modern	inscription-heavy
+825000	modern	modern block
+850000	modern	modern block
+950000	modern	modern block
+976379	modern	the reference block of every earlier measurement
