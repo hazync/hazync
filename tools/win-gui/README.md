@@ -405,7 +405,9 @@ has to show: engine/WINDOWS_TEST.md (hzengine.exe itself has proved on Windows: 
 ## Getting the prover
 
 `hazync-worker` is a public release asset and downloads with no login (measured: HTTP 200
-unauthenticated), so the Setup tab just gets it. Since v0.23.0 the Windows **prover** is one too, and the installer
+unauthenticated), so the Setup tab just gets it, verified: it saves and runs the worker only when the release's
+`SHA256SUMS.txt.asc` is a good signature by the pinned maintainer key, the manifest's signed first line names that tag,
+and the worker's sha256 is the one the manifest gives (the installer's chain, `appupdate.py`; Fable f3 #3). Since v0.23.0 the Windows **prover** is one too, and the installer
 carries both provers (`prover\` and `prover-cpu\`), which the app finds first. Run from source, download
 `hazync-host-x86_64-windows-cuda.zip` (or `-cpu.zip`) from the latest release and "Extract All" in Downloads or your
 home folder; the GUI searches one folder level under both for `host.exe`. ⚠ From source the GUI does not fetch it

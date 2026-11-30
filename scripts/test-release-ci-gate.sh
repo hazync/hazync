@@ -14,29 +14,43 @@ if [ "$CONTROL" = 1 ]; then
     echo "CONTROL: the gate reduced to one green job -- the checks below MUST fail"
 fi
 REQ=$(sed -n 's/^REQUIRED="\(.*\)"$/\1/p' scripts/release-ci-gate.sh)
+FULL=$(sed -n 's/^FULL_REQUIRED="\(.*\)"$/\1/p' scripts/release-ci-gate.sh)
 fails=0
 check() { if [ "$1" = 1 ]; then echo "  ok   $2"; else echo "  FAIL $2"; fails=$((fails+1)); fi; }
-# fixture <file> <name:status:conclusion:id>...  (every required job success, then the overrides, then extras)
+# fixture <file> <name:status:conclusion:id[:suite[:app]]>...  (every required job success, then the overrides, then
+# extras). Check suite 1 is a push run, 2 workflow_dispatch, 3 schedule, 4 pull_request; the full-run jobs
+# (FULL_REQUIRED) are in suite 2, the rest in suite 1; every run is GitHub Actions' unless the sixth field names an app.
 fixture() {
     local f=$1; shift
-    python3 - "$f" "$REQ" "$@" <<'PY'
+    python3 - "$f" "$REQ" "$FULL" "$@" <<'PY'
 import json, sys
 import re
-f, extra = sys.argv[1], sys.argv[3:]
-req = []
-for n in sys.argv[2].split():   # name[n]: a matrix job, its runs "name (0)" .. "name (n-1)" (as the gate expands it)
-    m = re.fullmatch(r"([A-Za-z0-9_-]+)\[([1-9][0-9]*)\]", n)
-    req += [f"{m.group(1)} ({i})" for i in range(int(m.group(2)))] if m else [n]
-runs = {n: {"name": n, "status": "completed", "conclusion": "success", "id": 100 + i} for i, n in enumerate(req)}
+f, extra = sys.argv[1], sys.argv[4:]
+def expand(s):   # name[n]: a matrix job, its runs "name (0)" .. "name (n-1)" (as the gate expands it)
+    out = []
+    for n in s.split():
+        m = re.fullmatch(r"([A-Za-z0-9_-]+)\[([1-9][0-9]*)\]", n)
+        out += [f"{m.group(1)} ({i})" for i in range(int(m.group(2)))] if m else [n]
+    return out
+req, full = expand(sys.argv[2]), set(expand(sys.argv[3]))
+def run(name, status, concl, rid, suite, app="github-actions"):
+    return {"name": name, "status": status, "conclusion": concl or None, "id": int(rid),
+            "check_suite": {"id": int(suite)}, "app": {"slug": app}}
+runs = {n: run(n, "completed", "success", 100 + i, 2 if n in full else 1) for i, n in enumerate(req)}
 out = list(runs.values())
 for e in extra:
-    name, status, concl, rid = e.split(":")
+    p = e.split(":")
+    name, status, concl, rid = p[:4]
+    suite = p[4] if len(p) > 4 and p[4] else (2 if name in full else 1)
+    app = p[5] if len(p) > 5 else "github-actions"
     if rid == "replace":
         out = [r for r in out if r["name"] != name]
         if status == "drop": continue
         rid = runs.get(name, {}).get("id", 1)
-    out.append({"name": name, "status": status, "conclusion": concl or None, "id": int(rid)})
-json.dump({"total_count": len(out), "check_runs": out}, open(f, "w"))
+    out.append(run(name, status, concl, rid, suite, app))
+wr = [{"check_suite_id": 1, "event": "push"}, {"check_suite_id": 2, "event": "workflow_dispatch"},
+      {"check_suite_id": 3, "event": "schedule"}, {"check_suite_id": 4, "event": "pull_request"}]
+json.dump({"total_count": len(out), "check_runs": out, "workflow_runs": wr}, open(f, "w"))
 PY
 }
 run() { CI_GATE_JSON="$1" "$GATE" deadbeefcafe 2>&1; }
@@ -52,11 +66,38 @@ run "$T/bare" >/dev/null; check "$([ $? = 1 ] && echo 1)" "a run named just libz
 fixture "$T/rerun_ok" "libzync-chain:completed:failure:replace" "libzync-chain:completed:success:999"
 run "$T/rerun_ok" >/dev/null; check "$([ $? = 0 ] && echo 1)" "failed, then re-run green: the newest attempt counts (green)"
 fixture "$T/rerun_bad" "libzync-chain:completed:failure:999";    run "$T/rerun_bad" >/dev/null; check "$([ $? = 1 ] && echo 1)" "green, then re-run red: the newest attempt counts (refused)"
-python3 -c 'import json,sys;json.dump({"total_count":1,"check_runs":[{"name":"windows-prove","status":"completed","conclusion":"success","id":5}]},open(sys.argv[1],"w"))' "$T/win"
+python3 -c 'import json,sys;json.dump({"total_count":1,"check_runs":[{"name":"windows-prove","status":"completed","conclusion":"success","id":5,"app":{"slug":"github-actions"},"check_suite":{"id":1}}],"workflow_runs":[{"check_suite_id":1,"event":"push"}]},open(sys.argv[1],"w"))' "$T/win"
 run "$T/win" >/dev/null; check "$([ $? = 1 ] && echo 1)" "only windows-prove green (the main suite never ran): refused"
 echo 'gh: HTTP 502' > "$T/junk"
 run "$T/junk" >/dev/null; check "$([ $? = 2 ] && echo 1)" "an unreadable answer is refused (exit 2), not 'continuing'"
 RELEASE_CI_UNREADABLE_OK=1 CI_GATE_JSON="$T/junk" "$GATE" deadbeef >/dev/null 2>&1; check "$([ $? = 0 ] && echo 1)" "... unless the operator types RELEASE_CI_UNREADABLE_OK=1"
+# Fable f3 #7 (30.11.2026)
+for j in zapps engine-tests utreexo-follower; do
+    fixture "$T/no-$j" "$j:drop::replace"; run "$T/no-$j" >/dev/null; check "$([ $? = 1 ] && echo 1)" "$j never ran (it tests what the engine release ships): refused"
+done
+fixture "$T/sample" "libzync-vectors (3):drop::replace" "libzync-vectors (3):completed:success:997:1"
+run "$T/sample" >/dev/null; check "$([ $? = 1 ] && echo 1)" "libzync-vectors green only on a push run (every 4th vector): refused"
+fixture "$T/sample-pr" "libzync-vectors (3):drop::replace" "libzync-vectors (3):completed:success:997:4"
+run "$T/sample-pr" >/dev/null; check "$([ $? = 1 ] && echo 1)" "... or only on a pull_request run: refused"
+fixture "$T/nightly" "libzync-vectors (3):drop::replace" "libzync-vectors (3):completed:success:997:3"
+run "$T/nightly" >/dev/null; check "$([ $? = 0 ] && echo 1)" "libzync-vectors green on the nightly schedule run: green"
+fixture "$T/sample-newer" "libzync-vectors (5):completed:failure:996:1"
+run "$T/sample-newer" >/dev/null; check "$([ $? = 0 ] && echo 1)" "a newer push SAMPLE run does not replace the full run's verdict (green)"
+fixture "$T/full-red" "libzync-vectors (5):completed:failure:996:2"
+run "$T/full-red" >/dev/null; check "$([ $? = 1 ] && echo 1)" "a newer full run that failed is the verdict: refused"
+fixture "$T/big" ; python3 - "$T/big" <<'PY'
+import json, sys   # a real commit: 148 check runs, 440 KB (main, 30.11.2026); here 4 MB, past the argument limit
+d = json.load(open(sys.argv[1]))
+d["check_runs"] += [{"name": f"other ({i})", "status": "completed", "conclusion": "success", "id": 10**6 + i,
+                     "check_suite": {"id": 1}, "app": {"slug": "github-actions"}, "output": {"text": "x" * 2000}}
+                    for i in range(2000)]
+json.dump(d, open(sys.argv[1], "w"))
+PY
+run "$T/big" >/dev/null; check "$([ $? = 0 ] && echo 1)" "4 MB of check runs (past the argument limit) is read, not 'not green' with no reason: green"
+fixture "$T/app" "soundness-suite:drop::replace" "soundness-suite:completed:success:995:1:some-app"
+run "$T/app" >/dev/null; check "$([ $? = 1 ] && echo 1)" "a green soundness-suite posted by another GitHub App does not count: refused"
+fixture "$T/app2" "soundness-suite:completed:failure:replace" "soundness-suite:completed:success:995:1:some-app"
+run "$T/app2" >/dev/null; check "$([ $? = 1 ] && echo 1)" "... nor does it outvote GitHub Actions' failed run: refused"
 out=$(run "$T/running"); check "$(echo "$out" | grep -q 'libzync-chain: in_progress' && echo 1)" "the refusal names the job and its state ($out)"
 
 if [ "$CONTROL" = 1 ]; then

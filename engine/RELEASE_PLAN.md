@@ -32,8 +32,12 @@ reader to reproduce the ids.
 
 ## Gates (3.6)
 
-- CI gate as today (scripts/release-ci-gate.sh), plus the engine suites (every zapps/*/test.sh, swiftsync-verify,
-  the C ABIs). CI minutes cost money: the user approves the runs.
+- CI gate: scripts/release-ci-gate.sh, which since Fable f3 #7 (30.11.2026) requires the engine suites too:
+  `zapps` (every zapps/*/test.sh and wasm pin), `engine-tests` (hzengine's unit tests, the batched signature check,
+  MSM) and `utreexo-follower`, beside the core jobs; `libzync-vectors` only from a FULL run (the nightly schedule or a
+  dispatch of adversarial at the release commit: a push runs every 4th vector); only GitHub Actions' check runs count.
+  release-sign.yml's `release-gate` applies the same script to the tag's commit, and refuses a commit not on main.
+  CI minutes cost money: the user approves the runs.
 - GPU gate (feedback: the exact binaries prove real blocks on a real Linux GPU, Blackwell included, before a
   release): the release's hzengine CUDA build proves a block and the header chain on an RTX PRO 6000 (the 268.0 s
   reference) and on one Ada/Ampere card (the A6000's 722.0 s). scripts/release-gpu-gate*.sh need the engine path.
@@ -63,6 +67,16 @@ reader to reproduce the ids.
   reader, the followers and the release gate (engine/VERIFIER.md "Caller-named images"). The zAPP wasm modules and
   swiftsync-verify-wasm change bytes: re-pin with the other reader fixes.
 - **The Windows app's key pin** (CANONICAL_ENGINE_VK_PIN, tools/win-gui) and image id are set with the published records.
+- **check-release-verifiers.sh's published-image case** (Fable f3 #15): it asserts `imageId('mainnet') === ''`
+  ("none published") and proves its fixture with `--own-image`. At the freeze it must flip to the core record, and
+  test the published-image path a user takes, not only a caller-named one.
+- **From the release-path review F3** (Fable, 30.11.2026; fixed on branch fable/release: #1 workflow side, #2, #3, #7,
+  #8, #9, #10, #11, #13, #15). Open, with the proposals in that branch's report: the repository settings of #1 (the
+  `release` environment holding the key, a required reviewer, a `v*` tag ruleset: docs/BUILD_AND_RELEASE.md);
+  #4 the verifier and zAPP CLIs built from `git archive` on fresh volumes, their hashes recorded and rebuilt in CI;
+  #5 the engine steps of release.sh (a fatal gpg check against the pinned fingerprint, the two CI-built assets fetched
+  and tested after signing, no tag moved); #6 a dispatch-only CI job rebuilding the CUDA hzengine against its record;
+  #12 the Windows engine zip's fetch step (run conclusion, head SHA, default inputs), hash-pinned pip packages.
 - **From review round 5** (29.11.2026; each assessed, none reachable before a release, since release.sh refuses at
   preflight):
   - hzengine's CPU and CUDA hashes recorded in the tree, and a CI job that rebuilds and compares (CPU per PR, CUDA on

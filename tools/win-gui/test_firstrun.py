@@ -8,6 +8,7 @@
 ⛔ WHY THESE CONTROLS. Each is a way a setup wizard quietly lies to someone:
 
   * trusting a download because a file arrived — a GitHub error page is a perfectly valid file
+  * running a downloaded worker the release's signed manifest does not name by hash (Fable f3 #3; section 7)
   * offering the CUDA build on a machine with no NVIDIA driver, where Windows cannot load it and
     the error reads like a corrupt download
   * calling `ghost:a1b2c3` a name, so work is credited publicly to a machine-generated label
@@ -72,6 +73,91 @@ def fake_pe(path, dlls):
     head += b"\0" * (0x200 - len(head))
     Path(path).write_bytes(head + section)
     return path
+
+
+FAKE_WORKER = (b"#!/usr/bin/env python3\nimport sys\n\ndef main():\n"
+               b"    print('commands: run fold prove submit id')\n\nif __name__ == '__main__':\n    main()\n")
+
+
+def fetch_worker_checks(d):
+    """⛔ Fable f3 #3: fetch_worker saves and runs ONLY a worker the signed manifest of that tag names by hash."""
+    print("── 7. the downloaded worker is verified against the SIGNED manifest before it is saved or run ──")
+    import hashlib
+    import appupdate
+    import test_appupdate as ta       # its throwaway Ed25519 OpenPGP key and signer, the way release-sign.yml signs
+    sk, pk = ta.test_key()
+    sk2, pk2 = ta.test_key()
+    tag = "v1.0.0"
+
+    def release(worker, signer=sk, signer_pk=pk, named_tag=tag, worker_hash=None, files_tag=tag):
+        h = worker_hash or hashlib.sha256(worker).hexdigest()
+        m = (f"# hazync {named_tag} commit {'0' * 40} image {'1' * 64}\n"
+             f"{h}  {firstrun.WORKER_ASSET}\n").encode()
+        return {appupdate.asset_url(files_tag, appupdate.MANIFEST): m,
+                appupdate.asset_url(files_tag, appupdate.MANIFEST + ".asc"): ta.sign(signer, signer_pk, m).encode(),
+                appupdate.asset_url(files_tag, firstrun.WORKER_ASSET): worker}
+
+    n = [0]
+
+    def attempt(files, tg=tag):
+        n[0] += 1
+        dest = d / f"fw{n[0]}"
+        ok, msg = firstrun.fetch_worker(dest_dir=dest, tag=tg, get=ta.getter(files), key_packet=pk)
+        return ok, msg, (dest / firstrun.WORKER_ASSET)
+
+    ok, msg, f = attempt(release(FAKE_WORKER))
+    check(ok and f.read_bytes() == FAKE_WORKER, f"a worker whose hash the signed manifest gives is saved and runs ({msg[:60]})")
+
+    tampered = FAKE_WORKER.replace(b"run fold", b"run  fold")
+    files = release(FAKE_WORKER)
+    files[appupdate.asset_url(tag, firstrun.WORKER_ASSET)] = tampered
+    ok, msg, f = attempt(files)
+    check(not ok and not f.exists() and "sha256" in msg,
+          f"⛔ a TAMPERED worker (asset replaced after signing) is refused and nothing is written ({msg[:70]})")
+
+    ok, msg, f = attempt(release(tampered, signer=sk2, signer_pk=pk2))
+    check(not ok and not f.exists() and "did not verify" in msg,
+          f"⛔ a manifest signed by ANOTHER key is refused, though every hash in it matches ({msg[:70]})")
+
+    files = release(FAKE_WORKER)
+    asc_url = appupdate.asset_url(tag, appupdate.MANIFEST + ".asc")
+    m_url = appupdate.asset_url(tag, appupdate.MANIFEST)
+    files[m_url] = files[m_url].replace(b"commit 0", b"commit 1")
+    ok, msg, f = attempt(files)
+    check(not ok and not f.exists(), f"⛔ a manifest changed after signing is refused ({msg[:70]})")
+
+    files = release(FAKE_WORKER)
+    files[asc_url] = b"-----BEGIN PGP SIGNATURE-----\n\nAAAA\n-----END PGP SIGNATURE-----\n"
+    ok, msg, f = attempt(files)
+    check(not ok and not f.exists(), f"⛔ a garbage signature is refused ({msg[:70]})")
+
+    files = release(FAKE_WORKER)
+    del files[asc_url]
+    ok, msg, f = attempt(files)
+    check(not ok and not f.exists(), f"⛔ a release with no signature is refused ({msg[:70]})")
+
+    ok, msg, f = attempt(release(FAKE_WORKER, named_tag="v0.9.0", files_tag="v1.0.0"))
+    check(not ok and not f.exists() and "v0.9.0" in msg,
+          f"⛔ an older signed manifest replayed under a newer tag is refused ({msg[:70]})")
+
+    files = release(FAKE_WORKER)
+    m = files[m_url].replace(firstrun.WORKER_ASSET.encode(), b"hazync-coordinator.py")
+    files[m_url], files[asc_url] = m, ta.sign(sk, pk, m).encode()
+    ok, msg, f = attempt(files)
+    check(not ok and not f.exists() and "lists no" in msg,
+          f"⛔ a signed manifest that does not name the worker is refused ({msg[:70]})")
+
+    ok, msg, f = attempt(release(FAKE_WORKER), tg="v1.0.0/../../evil")
+    check(not ok and not f.exists(), f"⛔ a tag that is not vX.Y.Z is refused before anything is fetched ({msg[:60]})")
+
+    prior = d / "fw-prior"
+    prior.mkdir()
+    (prior / firstrun.WORKER_ASSET).write_bytes(FAKE_WORKER)
+    files = release(FAKE_WORKER)
+    files[appupdate.asset_url(tag, firstrun.WORKER_ASSET)] = tampered
+    ok, msg = firstrun.fetch_worker(dest_dir=prior, tag=tag, get=ta.getter(files), key_packet=pk)
+    check(not ok and (prior / firstrun.WORKER_ASSET).read_bytes() == FAKE_WORKER,
+          "⛔ a refused download leaves an already-installed worker untouched")
 
 
 def main():
@@ -149,6 +235,8 @@ def main():
           "⛔ the prover CANNOT, and says so rather than offering a button that fails")
     check(not firstrun.ready(steps), "and setup is not ready")
     check("step(s) left" in firstrun.summarise(steps), f"summary: {firstrun.summarise(steps)[:48]}…")
+
+    fetch_worker_checks(d)
 
     print()
     if fails:

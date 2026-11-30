@@ -413,8 +413,9 @@ recover_unsigned() {
         echo "      Re-run signing (idempotent — uploads use --clobber):" >&2
         echo "          gh run rerun $SIGN_RUN && gh run watch $SIGN_RUN" >&2
     else
-        echo "      No run was created. Re-trigger by re-pushing the tag:" >&2
-        echo "          git push --force origin $TAG" >&2
+        # never move a tag (Fable f3 #5): the sign job reads the tag's files when it runs, and a v* tag ruleset refuses it
+        echo "      No run was created. Run the signing workflow by hand for this tag (it does not move the tag):" >&2
+        echo "          gh workflow run release-sign.yml -f tag=$TAG" >&2
     fi
     echo >&2
     echo "      Meanwhile, keep 'latest' pointing at the last SIGNED release:" >&2
@@ -507,9 +508,20 @@ WANT=$(printf '%s\n' $BINS $SIGNED_EXTRA | sort)
        on the release: $(echo $FINAL)
        wanted:         $(echo $WANT)"
 ok "release carries exactly the $(echo $WANT | wc -w) assets of scripts/release-assets.txt"
-gpg --verify "$A" "$M" 2>&1 | grep -q "Good signature" \
-    && ok "PGP: good signature" \
-    || echo "  --   could not verify PGP locally (is the maintainer key imported?)"
+# Fable f3 #5 (30.11.2026): a BAD signature and a missing key used to print the same "could not verify" line and go on
+# to DONE. Now: a good signature must be by the maintainer key (SECURITY.md's fingerprint, as primary or signing key);
+# a key that is not imported is said and skipped (CI verified it with the key itself); anything else is fatal.
+MAINTAINER_FPR=777FE81F8CC077FD3D08055E852C2B3190F5B928
+GPGST=$(gpg --batch --status-fd 1 --verify "$A" "$M" 2>/dev/null || true)
+if awk -v f="$MAINTAINER_FPR" '$1 == "[GNUPG:]" && $2 == "VALIDSIG" { for (i = 3; i <= NF; i++) if ($i == f) g = 1 } END { exit !g }' <<< "$GPGST" \
+   && ! grep -q '^\[GNUPG:\] BADSIG' <<< "$GPGST"; then
+    ok "PGP: good signature by $MAINTAINER_FPR"
+elif grep -q '^\[GNUPG:\] NO_PUBKEY' <<< "$GPGST" && ! grep -q '^\[GNUPG:\] \(BADSIG\|VALIDSIG\)' <<< "$GPGST"; then
+    echo "  --   could not verify PGP locally: the maintainer key is not imported (SECURITY.md); CI verified it"
+else
+    die "SHA256SUMS.txt.asc is NOT a good signature by the maintainer key $MAINTAINER_FPR:
+$(grep '^\[GNUPG:\]' <<< "$GPGST" | sed 's/^/       /')"
+fi
 
 step "8. the latest pointer — checked TWICE, by id and not by size"
 # Failure 1 (v0.15.0): a single PATCH setting draft+make_latest published but left `latest` on the

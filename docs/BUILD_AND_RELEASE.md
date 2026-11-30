@@ -432,18 +432,55 @@ Check the count yourself afterwards:
 gh release view vX.Y.Z --json assets --jq '.assets|length'    # want 13
 ```
 
-**`release-sign.yml`** (on `release: published`, or `workflow_dispatch` with a tag): builds
-`hazync-verify-aarch64` from the tag, asserts its embedded id, runs it on the real and tampered receipts, and
+**`release-sign.yml`** (on `release: published`, or `workflow_dispatch` with a tag). First `release-gate`: the
+tag's commit must be on `main` (`main...<commit>` is identical or behind) and `scripts/release-ci-gate.sh` must pass on
+it; nothing is built, attached or signed otherwise. `prior-signature` reads the release's existing manifest, if any,
+and verifies it against the pinned maintainer key (`tools/win-gui/verify_manifest.py`) before anything trusts it. Then:
+builds `hazync-verify-aarch64` from the tag, asserts its embedded id, runs it on the real and tampered receipts, and
 attaches it; calls `windows-installer.yml` with `release: true` (the tag's app around the release's own prover and
 worker; installed, used and uninstalled on the runner, with the installed `host.exe` checked byte-identical to the
-zip's) and attaches the installer; downloads the `hazync-*` assets, refuses unless they are exactly `scripts/release-assets.txt` at the
-tag, checks that every host and verifier carries the tag's published image (`reproduce/LIBZYNC_IDS`), writes
-`SHA256SUMS.txt` headed by `# hazync <tag> commit <sha> image <id>`, signs it with the `GPG_PRIVATE_KEY` secret, uploads
-`SHA256SUMS.txt` and `SHA256SUMS.txt.asc`. A re-sign (dispatch on an existing tag) must find the release's current
-manifest verifying and may not change any hash in it; an aarch64 verifier already on the release is kept, not rebuilt
-over, and so is an installer the existing manifest already signs (PyInstaller and Inno Setup are not byte-reproducible).
+zip's) and attaches the installer. `sign` (in the `release` environment, which holds the key and needs the owner's
+approval) refuses unless the tag still points at the gated commit, downloads the `hazync-*` assets, refuses unless they
+are exactly `scripts/release-assets.txt` at the tag, checks that every key tarball, host and verifier carries the
+tag's published images (`reproduce/engine-release.tsv`), and that every asset is what the tag's tree builds (Fable f3
+#2): hzengine = `reproduce/hzengine.expected`; each record = its `reproduce/engine-ids.expected` line (id, pin) and its
+tarball's `guest.vmexe` = that line's `vmexe`; each `.wasm` = its README's pin; the glue, `hazync-coordinator.py` and
+`hazync-run-workers.sh` = the tag's files; `hazync-worker` = `coordinator/hazync` stamped with the tag;
+`hazync-engine-build.txt` names the commit and the tag's recipe, patches and lock. It then writes `SHA256SUMS.txt`
+headed by `# hazync <tag> commit <sha> image <id>`, signs it, and uploads `SHA256SUMS.txt` and `SHA256SUMS.txt.asc`.
+A re-sign (dispatch on an existing tag) must find the release's current manifest verifying and may not change any hash
+in it. An aarch64 verifier or installer already on the release is kept only when the verified existing manifest signs
+it (PyInstaller and Inno Setup are not byte-reproducible); one no verified manifest names is replaced by CI's build.
 The installer is compressed, so the sign step checks only that it is an Inno Setup installer; the tie to the signed
-zip is the byte check above. Tested by `scripts/test-release-sign.sh` (review 11-12, release #2).
+zip is the byte check above. Tested by `scripts/test-release-sign.sh` (review 11-12, release #2; Fable f3 #1, #2, #8,
+#13).
+
+#### Repository settings the signing path needs (Fable f3 #1)
+
+The workflow cannot protect the key by itself: on `release: published` GitHub runs the workflow file of the tagged
+commit, so a tag on a commit that is not on `main` brings its own `release-sign.yml`, and a repository secret reaches
+any workflow a writer pushes on any branch. These settings are the control; set them by hand (only the owner can):
+
+1. **Environment `release`** (Settings → Environments → New environment, name `release`):
+   - Required reviewers: the owner's account; enable "Prevent self-review" only if a second person will approve.
+   - Deployment branches and tags: "Selected branches and tags", add the tag rule `v*` (the `release: published`
+     run) and the branch rule `main` (a re-sign by `workflow_dispatch` run from `main`).
+   - Environment secrets: `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` (the values now in the repository secrets).
+2. **Delete the repository secrets** `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` (Settings → Secrets and variables →
+   Actions → Repository secrets) once the environment holds them. Until they are gone, the environment adds nothing.
+3. **Tag ruleset for `v*`** (Settings → Rules → Rulesets → New tag ruleset): target `refs/tags/v*`, enforcement
+   Active, no bypass list (or the owner alone); rules "Restrict creations", "Restrict updates", "Restrict deletions"
+   and "Block force pushes". A release tag cannot then be made, moved or removed by anyone else.
+4. **`main`'s branch protection**: turn on "Do not allow bypassing the above settings" (`enforce_admins`), so a red
+   or unreviewed push cannot land on `main` and then pass `release-gate`'s "on main" test. Optional: also require the
+   other jobs `scripts/release-ci-gate.sh` names (today only `accumulator-tests`, `soundness-suite`,
+   `dependency-audit`, `reproducible-image-id` are required); the release gate checks them either way.
+5. **Actions → General → Workflow permissions**: "Read repository contents and packages permissions" (the default
+   token read-only; the jobs that write ask for it), and leave "Allow GitHub Actions to create and approve pull
+   requests" off.
+6. **bitcoin-ghost/ghost holds the same key.** Its writers and workflows are in the same trust set: give it the same
+   environment and ruleset, or (better) sign Hazync with a key or signing subkey of its own and publish its
+   fingerprint in SECURITY.md and `tools/win-gui/appupdate.py`.
 
 **The CUDA kernels' targets.** `prover/build-release.sh` sets `NVCC_FLAGS` to native SASS for sm_80, 86, 89, 90 and
 100 plus compute_100 PTX. Cards outside that list run from the PTX: Blackwell workstation and server cards such as

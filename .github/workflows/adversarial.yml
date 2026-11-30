@@ -1135,6 +1135,10 @@ jobs:
         run: ./scripts/test-release-sign.sh
       - name: Signing POSITIVE CONTROL (image check, binding and re-sign guard cut out — must FAIL)
         run: ./scripts/test-release-sign.sh --control
+      - name: package-release.sh builds what the tree pins whatever the shell exports (Fable f3 #4, #9, #10)
+        run: ./scripts/test-package-release-env.sh
+      - name: package-release POSITIVE CONTROL (environment scrub and wasm pin check cut out — must FAIL)
+        run: ./scripts/test-package-release-env.sh --control
       - name: Who absorbed each block into the spine (#244)
         # The record was never lost — every absorption writes a permanent spine:1-<hi> row — but the
         # only thing reading it was the 40-row `recent` feed, so attribution aged out in minutes.
@@ -1653,6 +1657,13 @@ jobs:
     #                      large declared size. extract() again, on the same path: risc0-circuit-recursion's
     #                      prove/zkr.rs only does ZipArchive::new + by_name + read_exact on its include_bytes!
     #                      archive. Accepted for the same reason as 0367-0369.
+    #   RUSTSEC-2026-0387  crypto-bigint 0.5.5 (2026-10-23): secret-dependent branches in operations meant to be
+    #                      constant time. In the ENGINE locks (Fable f3 #11: hzengine's release lock and the core,
+    #                      headers and zeroconf guest locks), via k256 / ecdsa / openvm-ecc-guest -> elliptic-curve
+    #                      0.13.8. Hazync uses them only to VERIFY Bitcoin signatures: public keys, public messages,
+    #                      public signatures, no secret scalar anywhere (SigningKey appears only in the batch and msm
+    #                      tests' fixtures). The fix (crypto-bigint 0.7.6) needs elliptic-curve 0.14, i.e. an OpenVM
+    #                      change that moves every guest image id. Re-assess if a secret ever goes through these crates.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1660,17 +1671,28 @@ jobs:
         run: cargo install cargo-audit --locked
       - name: Audit every lockfile
         run: |
-          IGNORE="--ignore RUSTSEC-2025-0055 --ignore RUSTSEC-2023-0071 --ignore RUSTSEC-2024-0388 --ignore RUSTSEC-2026-0344 --ignore RUSTSEC-2026-0367 --ignore RUSTSEC-2026-0368 --ignore RUSTSEC-2026-0369 --ignore RUSTSEC-2026-0429"
+          IGNORE="--ignore RUSTSEC-2025-0055 --ignore RUSTSEC-2023-0071 --ignore RUSTSEC-2024-0388 --ignore RUSTSEC-2026-0344 --ignore RUSTSEC-2026-0367 --ignore RUSTSEC-2026-0368 --ignore RUSTSEC-2026-0369 --ignore RUSTSEC-2026-0429 --ignore RUSTSEC-2026-0387"
           rc=0
           # The verifier lockfiles are audited too: they are what users run (the CLI, the C ABI and the browser build
           # of the libzync verifier), and they are not part of the prover workspace. The CORE verifiers' lockfiles went
           # to history/ with them.
+          # AND THE ENGINE'S (Fable f3 #11, 30.11.2026): engine/host (hzengine), engine/verify-core, engine/journal, and
+          # reproduce/engine-locks/*.Cargo.lock, the locks the release hzengine and every published guest are built
+          # with (--locked). This job is a release gate, and it read as covering the release while reading none of them.
           for f in accumulator coinbase-smt libzync prover prover/methods/guest guest-pure-fuzz \
                    swiftsync-verify swiftsync-verify-ffi swiftsync-verify-wasm \
+                   engine/host engine/verify-core engine/journal \
                    $(git ls-files 'zapps/*Cargo.lock' | xargs -rn1 dirname); do
             echo "== $f =="
             cargo audit --file "$f/Cargo.lock" $IGNORE || rc=1
           done
+          n=0
+          for f in $(git ls-files 'reproduce/engine-locks/*.Cargo.lock'); do
+            echo "== $f =="
+            cargo audit --file "$f" $IGNORE || rc=1
+            n=$((n+1))
+          done
+          [ "$n" -gt 0 ] || { echo "::error::no reproduce/engine-locks/*.Cargo.lock: the engine's locks were not audited"; rc=1; }
           exit $rc
 
   reproducible-image-id:
