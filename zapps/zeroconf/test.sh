@@ -70,7 +70,13 @@ WTXID=$(python3 -c "import json;print(json.load(open('$D/T.json'))['wtxid'])")
 want 2 "T with its wtxid (review R2-6 #3)"                       "${B[@]}" --txid $TXID --wtxid $WTXID --expect $TIP
 want 1 "T with another wtxid"                                    "${B[@]}" --txid $TXID --wtxid "${WTXID/a/b}" --expect $TIP
 set +e; "$Z" "${B[@]}" --txid $TXID --expect $TIP --json 2> /dev/null > "$W/j"; set -e
-python3 -c "import json,sys;j=json.load(open('$W/j'));assert j['verdict']=='DEMO' and j['behind'] is None and j['txid']=='$TXID' and j['next_block']==111, j" && { n=$((n+1)); echo "ok   --json: verdict, txid, next block"; }
+# Fable f2 #13: the WASM module's tokens and fields ("demo"; image_capped false: DEMO by the anchor already; tip_checked);
+# a failed assert fails the script
+python3 -c "import json,sys;j=json.load(open('$W/j'));assert j['verdict']=='demo' and j['behind'] is None and j['txid']=='$TXID' and j['next_block']==111 and j['image_capped'] is False and j['tip_checked'] is False, j" \
+  && { n=$((n+1)); echo "ok   --json: verdict, txid, next block, image_capped, tip_checked"; } || { echo "FAIL --json"; exit 1; }
+set +e; "$Z" "${B[@]}" --own-image --txid $TXID --expect "$TIP@113" --json 2> /dev/null > "$W/j"; set -e
+python3 -c "import json,sys;j=json.load(open('$W/j'));assert j['verdict']=='demo' and j['image_capped'] is False and j['tip_checked'] is True, j" \
+  && { n=$((n+1)); echo "ok   --json: --own-image, the tip placed 3 behind"; } || { echo "FAIL --json --own-image"; exit 1; }
 echo "ZAPP_ZEROCONF_CLI: $n cases as expected"
 # the browser module (wasm/README.md): its sha against the README, then its 23 cases on the same proof
 ./wasm/build.sh

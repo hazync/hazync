@@ -22,6 +22,9 @@
 //! (no source placed the tip: none, or a bare --expect h:hash naming a block but not your tip height), 5 `ZAPP_ZEROCONF_NOT_ON_YOUR_CHAIN` (the proven tip is not in your chain), 2
 //! `ZAPP_ZEROCONF_DEMO` (a given anchor, below the minimum work or the checkpoint), 1 `ZAPP_ZEROCONF_FAIL`.
 //! ⚠ Valid now, not final: a conflicting transaction can still confirm first.
+//! `--json`: stdout holds only one JSON object, the WASM module's fields and tokens (`verdict` "current", "behind",
+//! "tip-unchecked", "demo"; `behind`, `image_capped`, `tip_checked`, `txid`, `wtxid`, `next_block`, `tip`, `fee`,
+//! `weight`, `sigops`), the lines on stderr; nothing on stdout under FAIL or NOT ON YOUR CHAIN (Fable f2 #13).
 use std::process::exit;
 use swiftsync_verify::{ChainState, EngineKey, Verdict};
 use zapp_common::{Identity, IDENTITY_USAGE};
@@ -57,8 +60,15 @@ fn main() {
     // you built both images you name (--image, --core-image) yourself: else (none is published yet) at most DEMO
     let mut own_image = false;
     let mut it = a.into_iter();
+    // each flag once, as zapp-common's identity flags and zapp-statement's (a repeat kept whichever came last), and a
+    // value is never a flag (`--txid --own-image` took "--own-image" as the txid and dropped the flag): Fable f2 #14
+    let mut seen: Vec<String> = Vec::new();
     while let Some(x) = it.next() {
-        let mut val = |f: &str| it.next().unwrap_or_else(|| fail(&format!("{f} needs a value")));
+        if matches!(x.as_str(), "--network" | "--vk" | "--vk-sha256" | "--image" | "--core-image" | "--txid" | "--wtxid" | "--anchor" | "--now") {
+            if seen.contains(&x) { fail(&format!("{x}: give it once")) }
+            seen.push(x.clone());
+        }
+        let mut val = |f: &str| it.next().filter(|v| !v.starts_with("--")).unwrap_or_else(|| fail(&format!("{f} needs a value")));
         match x.as_str() {
             "--network" => network = val("--network"),
             "--vk" => vk = Some(val("--vk")),
@@ -114,9 +124,16 @@ fn main() {
             let what = format!("tx {} is consensus-valid for block {} on tip {} and spends only coins unspent there (fee {} sat, weight {}, sigops {})",
                                z.txid_hex(), z.tip_height + 1, z.tip_hex(), z.fee, z.weight, z.sigops);
             let v = *v;
-            if json {
-                println!("{}", serde_json::json!({"verdict": v.token(), "behind": v.behind(), "network": img.network, "txid": z.txid_hex(),
-                    "wtxid": z.wtxid_hex(), "next_block": z.tip_height + 1, "tip": z.tip_hex(), "fee": z.fee, "weight": z.weight, "sigops": z.sigops}));
+            // the WASM module's fields and tokens (Fable f2 #13): "verdict" as v.json() ("current", "demo", ...),
+            // "image_capped", "tip_checked"; nothing on stdout under NOT ON YOUR CHAIN (the coins' state on another
+            // chain is not one to act on), as zapp-utreexo --json
+            if json && v == Verdict::NotOnYourChain {
+                say("  (no --json output: the verdict is NOT ON YOUR CHAIN)");
+            } else if json {
+                println!("{}", serde_json::json!({"verdict": v.json(), "behind": v.behind(), "image_capped": r.image_capped,
+                    "network": img.network, "txid": z.txid_hex(), "wtxid": z.wtxid_hex(), "next_block": z.tip_height + 1, "tip": z.tip_hex(),
+                    "fee": z.fee, "weight": z.weight, "sigops": z.sigops,
+                    "tip_checked": matches!(r.tip, swiftsync_verify::TipStatus::Current | swiftsync_verify::TipStatus::Behind(_))}));
             }
             let why = match v {
                 Verdict::Current => String::new(),

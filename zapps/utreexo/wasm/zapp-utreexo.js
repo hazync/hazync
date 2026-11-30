@@ -24,6 +24,14 @@ function readString(memory, ptr) {
   return new TextDecoder().decode(new Uint8Array(memory.buffer, ptr + 4, len));
 }
 
+// ownImage is true, or absent (undefined, null, false): any other value ("false", "0", 1, an object) is refused, never
+// read as true by truthiness, so a query parameter or data attribute cannot lift the DEMO cap (Fable f2 #10).
+function ownImageFlag(v) {
+  if (v === undefined || v === null || v === false) return false;
+  if (v === true) return true;
+  throw new TypeError(`ownImage: want true or false, not ${typeof v} ${String(v)}`);
+}
+
 export async function loadUtreexo(source) {
   const resolved = await source;
   const { instance } =
@@ -40,8 +48,8 @@ export async function loadUtreexo(source) {
       const enc = new TextEncoder();
       const parts = [receipt, enc.encode(imageHex || ''), enc.encode(expectAt || ''), enc.encode(expectTip || ''),
                      enc.encode(network || 'mainnet'), enc.encode(coreImageHex || ''), vk || new Uint8Array(0), pin || new Uint8Array(0)];
-      if (baseImageHex || ownImage) parts.push(enc.encode(baseImageHex || ''));
-      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, after the (possibly empty) base image id
+      if (baseImageHex || ownImageFlag(ownImage)) parts.push(enc.encode(baseImageHex || ''));
+      if (ownImageFlag(ownImage)) parts.push(Uint8Array.of(1)); // the own-image chunk, after the (possibly empty) base image id
       const bytes = new Uint8Array(8 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(bytes.buffer);
       view.setBigUint64(0, BigInt(Math.floor(now ?? Date.now() / 1000)), true);

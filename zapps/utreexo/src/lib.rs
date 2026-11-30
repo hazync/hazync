@@ -297,6 +297,10 @@ pub fn place_and_judge(checks: &mut Vec<(bool, String)>, what: &str, height: u32
                 not_on = !placed;
                 checks.push((placed, if placed { format!("block {h} is {hash} (your header chain): {what} block {height}") }
                     else { format!("NOT ON YOUR CHAIN: your block {h} is {hash}; {what} block {height} {shown}") }));
+                // the placement's `@t` says where the caller's chain ends: used, not dropped (Fable f2 #9)
+                if let (true, Some(TipClaim::InChain { tip: t, .. })) = (placed, TipClaim::parse(e)) {
+                    (malformed, not_on) = judge_at_tip(checks, t, core_height, expect_tip);
+                }
             }
             Some(TipClaim::Tip { height: h, .. }) | Some(TipClaim::InChain { height: h, .. }) => {
                 malformed = true;
@@ -334,6 +338,30 @@ pub fn place_and_judge(checks: &mut Vec<(bool, String)>, what: &str, height: u32
         status = TipStatus::Unchecked;
     }
     (status, placed)
+}
+
+/// The `@t` of a placement `H:hash@t` when the core tip T is above H (Fable f2 #9): the caller's chain ends at block t.
+/// t < T: the core tip is not in it (NOT ON YOUR CHAIN). t >= T: a height alone cannot place block T (TIP UNCHECKED
+/// stays, and the line says what to give). A tip source that states another tip height than t: the two disagree
+/// (malformed). Returns (malformed, not on your chain).
+fn judge_at_tip(checks: &mut Vec<(bool, String)>, t: u32, core_height: u32, expect_tip: Option<&str>) -> (bool, bool) {
+    let stated = match expect_tip.and_then(TipClaim::parse) {
+        Some(TipClaim::InChain { tip, .. }) | Some(TipClaim::Ends { tip }) => Some(tip),
+        _ => None,
+    };
+    if let Some(t2) = stated.filter(|t2| *t2 != t) {
+        checks.push((false, format!("--expect says your tip is block {t}, --expect-tip says block {t2}: give one tip height")));
+        return (true, false);
+    }
+    if t < core_height {
+        checks.push((false, format!("NOT ON YOUR CHAIN: your chain ends at block {t} (the @{t} of --expect), below the core tip {core_height}")));
+        return (false, true);
+    }
+    if expect_tip.is_none() {
+        checks.push((true, format!("your tip height {t} (the @{t} of --expect) does not place the core tip {core_height} by itself: \
+give --expect-tip {core_height}:<your block {core_height}>@{t}")));
+    }
+    (false, false)
 }
 
 /// libzync::facts::Network::bits for the network's name (the statement's `network` word); None for a network this

@@ -26,6 +26,25 @@ function readString(memory, ptr) {
   return new TextDecoder().decode(new Uint8Array(memory.buffer, ptr + 4, len));
 }
 
+// ownImage is true, or absent (undefined, null, false): any other value ("false", "0", 1, an object) is refused, never
+// read as true by truthiness, so a query parameter or data attribute cannot lift the DEMO cap (Fable f2 #10).
+function ownImageFlag(v) {
+  if (v === undefined || v === null || v === false) return false;
+  if (v === true) return true;
+  throw new TypeError(`ownImage: want true or false, not ${typeof v} ${String(v)}`);
+}
+
+// JSON.stringify drops a key whose value is undefined, so { amount: undefined } would reach the module as no such
+// constraint at all (no amount check; a transaction asked about read as the block alone): refused here instead (Fable f2
+// #11). Leave an option out to take its default.
+function refuseUndefined(v, path) {
+  if (v === null || typeof v !== 'object') return;
+  for (const [k, x] of Object.entries(v)) {
+    if (x === undefined) throw new TypeError(`${path}.${k} is undefined: give a value, or leave the key out`);
+    refuseUndefined(x, `${path}.${k}`);
+  }
+}
+
 export async function loadDeposit(source) {
   const resolved = await source;
   const { instance } =
@@ -39,13 +58,14 @@ export async function loadDeposit(source) {
      *  min_validated_depth? (default 1), allow_pow_only_block? (needs min_validated_depth 0), expect?, max_tip_age?, require_identity? (default true),
      *  allow_demo? (default false), network? }. Gate on `accepted` only. statement is null unless accepted,
      *  or under any other verdict but 'fail' with allow_demo (a DEMO chain is cheap to forge). Leave an option out for its default: an unknown key,
-     *  or one that is null (as NaN and Infinity become in JSON), is refused. `now` defaults to this device's clock. */
+     *  or one that is null (as NaN and Infinity become in JSON) or undefined (by this glue), is refused. `now` defaults to this device's clock. */
     verifyDeposit({ bundle, ask, now, coreImageHex, coreVk, corePin, headersImageHex, headersVk, headersPin, ownImage }) {
+      refuseUndefined(ask, 'ask');
       const enc = new TextEncoder();
       const z = new Uint8Array(0);
       const parts = [enc.encode(typeof bundle === 'string' ? bundle : JSON.stringify(bundle)), enc.encode(JSON.stringify(ask)),
         enc.encode(coreImageHex || ''), coreVk || z, corePin || z, enc.encode(headersImageHex || ''), headersVk || z, headersPin || z];
-      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, last
+      if (ownImageFlag(ownImage)) parts.push(Uint8Array.of(1)); // the own-image chunk, last
       const bytes = new Uint8Array(8 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(bytes.buffer);
       view.setBigUint64(0, BigInt(Math.floor(now ?? Date.now() / 1000)), true);

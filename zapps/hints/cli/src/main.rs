@@ -61,7 +61,14 @@ fn run(a: Vec<String>) -> ! {
     // you built both images you name (--image, --core-image) yourself: else (none is published yet) at most DEMO
     let mut own_image = false;
     let mut it = a.into_iter();
+    // each flag once, as zapp-common's identity flags and zapp-statement's: a repeat would silently keep whichever came
+    // last, so a wrapper that appends its caller's arguments could have its image, pin or tip source overridden (Fable f2 #14)
+    let mut seen: Vec<String> = Vec::new();
     while let Some(x) = it.next() {
+        if matches!(x.as_str(), "--image" | "--vk" | "--vk-sha256" | "--core-image" | "--network" | "--format" | "--expect-tip" | "--undo" | "--now") {
+            if seen.contains(&x) { fail(&format!("{x}: give it once")) }
+            seen.push(x.clone());
+        }
         match x.as_str() {
             "--image" => image = it.next().unwrap_or_else(|| usage()),
             "--vk" => vk_path = Some(it.next().unwrap_or_else(|| usage())),

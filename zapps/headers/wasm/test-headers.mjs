@@ -172,5 +172,25 @@ for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'demo',
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${r.verdict}${ok ? '' : ' ' + JSON.stringify(r.checks).slice(0, 160)}`);
   }
 }
+// Fable f2 #10: ownImage is true or absent; "false", "0", 1 or an object is refused by the glue (by truthiness it
+// lifted the DEMO cap); true, false and null are taken
+for (const own of ['false', '0', 1, {}, true, false, null]) {
+  let threw = null;
+  try { v.verifyHeaders({ receipts: [a], ownImage: own }); } catch (e) { threw = e; }
+  const refuse = typeof own !== 'boolean' && own !== null;
+  const ok = refuse ? threw instanceof TypeError && /ownImage/.test(threw.message) : threw === null;
+  fails += !ok;
+  console.log(`${ok ? 'PASS' : 'WRONG'}  ownImage ${JSON.stringify(own)} ${refuse ? 'refused' : 'taken'}${threw && !refuse ? ': ' + threw.message : ''}`);
+}
+// Fable f2 #11: a key of include that is undefined is refused by the glue (JSON.stringify dropped it: { txid: undefined }
+// was asked as the block alone)
+for (const [name, inc] of [['txid', { height: 1, hash: '00'.repeat(32), path: [], txid: undefined }],
+                           ['tx.raw', { height: 1, hash: '00'.repeat(32), path: [], txid: '00'.repeat(32), tx: { raw: undefined } }]]) {
+  let threw = null;
+  try { v.verifyHeaders({ receipts: [a], include: inc }); } catch (e) { threw = e; }
+  const ok = threw instanceof TypeError && threw.message.startsWith(`include.${name} is undefined`);
+  if (!ok) fails++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} include.${name} undefined is refused${threw ? '' : ' (not refused)'}`);
+}
 console.log(fails ? `WASM_HEADERS: ${fails} FAILED` : 'WASM_HEADERS_OK');
 process.exit(fails ? 1 : 0);

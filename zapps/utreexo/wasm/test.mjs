@@ -87,5 +87,15 @@ t('tip 150: checked as signet', u.verify({ ...TK, network: 'signet', expectAt: `
   const len = new DataView(memory.buffer).getUint32(p, true);
   t('the frame without the key', JSON.parse(new TextDecoder().decode(new Uint8Array(memory.buffer, p + 4, len))), 'fail');
 }
+// Fable f2 #10: ownImage is true or absent; "false", "0", 1 or an object is refused by the glue (by truthiness it
+// lifted the DEMO cap); true, false and null are taken
+for (const own of ['false', '0', 1, {}, true, false, null]) {
+  let threw = null;
+  try { u.verify({ ...B, ownImage: own }); } catch (e) { threw = e; }
+  const refuse = typeof own !== 'boolean' && own !== null;
+  const ok = refuse ? threw instanceof TypeError && /ownImage/.test(threw.message) : threw === null;
+  fail += !ok;
+  console.log(`${ok ? 'PASS' : 'WRONG'}  ownImage ${JSON.stringify(own)} ${refuse ? 'refused' : 'taken'}${threw && !refuse ? ': ' + threw.message : ''}`);
+}
 console.log(`ZAPP_UTREEXO_WASM ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

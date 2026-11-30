@@ -216,6 +216,13 @@ fn block_h_and_the_core_tip() {
     assert_eq!(j(&t, Some(format!("{}:{}", a.0 + 1, a.1)), Some(format!("{tt}:{th}"))), Verdict::Fail);
     assert_eq!(j(&t, None, Some(format!("{tt}:{th}@{tt}"))), Verdict::TipUnchecked, "the tip placed, block H not");
     assert_eq!(j(&z, None, h(&a.1)), Verdict::TipUnchecked, "T = H with --expect-tip only: block H not named");
+    // Fable f2 #9: T > H, the placement's @t is where your chain ends: t < T NOT ON YOUR CHAIN (it was TIP UNCHECKED);
+    // t >= T TIP UNCHECKED; another tip height from --expect-tip: FAIL
+    let placed_at = |t: u32| Some(format!("{}:{}@{t}", a.0, a.1));
+    assert_eq!(j(&t, placed_at(tt - 1), None), Verdict::NotOnYourChain, "your chain ends below T");
+    assert_eq!(j(&t, placed_at(tt + 3), None), Verdict::TipUnchecked, "a tip height alone does not place T");
+    assert_eq!(j(&t, placed_at(tt + 7), Some(format!("{tt}:{th}@{}", tt + 7))), Verdict::Behind(7), "the same tip height twice");
+    assert_eq!(j(&t, placed_at(tt + 3), Some(format!("{tt}:{th}@{}", tt + 7))), Verdict::Fail, "two tip heights");
     // under DEMO (below the minimum work) a placed tip leaves DEMO, one not on your chain is FAIL
     let mut d = t.clone();
     d.cum_work[0] -= 1;
