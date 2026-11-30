@@ -16,6 +16,10 @@ node test-facts-frame.mjs                    # verify_facts' frame on the engine
 cp target/wasm32-unknown-unknown/release/swiftsync_verify_wasm.wasm . && python3 -m http.server   # then open index.html
 ```
 
+`swiftsync-verify.js` is an ES module. Node 24 imports it as it is; Node 18 reads a `.js` file outside an ES package
+as CommonJS and fails on its `export` (other older Node versions may too). Copy it to a `.mjs` name first and import
+that, as `test-facts-frame.mjs` does (checked on Node 18 and Node 24, 30.11.2026).
+
 | | |
 |---|---|
 | size | 429,328 bytes raw, 169,109 gzipped (engine only; before the cutover 1,241,166 bytes raw, 360,495 gzipped) |
