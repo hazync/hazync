@@ -808,7 +808,7 @@ def cmd_plan_test_network(a, api=None):
         m = MEASURED_1GPU.get(t)
         g = cat.get(t)
         price = float(((g or {}).get("price") or {}).get("secure") or 0)
-        src = "catalogue (secure)" if price else ("measured " + (m[2].split(" (")[1].rstrip(")") if m else "?"))
+        src = "catalogue (secure)" if price else ("measured (right)" if m else "?")
         if not price and m:
             price = m[1]
         stock = (g or {}).get("availability") or ("?" if g else ("offline" if not cat else "NOT LISTED"))
