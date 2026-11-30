@@ -1,7 +1,9 @@
 #!/bin/bash
 # BIP68 relative-locktime test matrix, driven with REAL mainnet median-time-past (MTP) data.
 #
-# Exercises the real Core-derived check `check_input_locks` (guest mode 8, via `host test-locks`).
+# Exercises the real Core-derived check `check_input_locks` (guest mode 8, via `host test-locks`). Mode 8 exists only in
+# the self-test image (HAZYNC_ENGINE_KEYS = reproduce/engine-ids.sh core-selftest's keys): a release image refuses it
+# (hazync#793), and every case then fails.
 # No block is proven: the check only reads tx.version + vin[idx].nSequence + the coin's creation-MTP +
 # the spending block's MTP, so we feed it real MTP numbers directly. This is the branch NO tested block
 # exercises (time-based relative locks are rare on mainnet), so we test it in isolation.

@@ -1764,10 +1764,11 @@ jobs:
   # ── the soundness pass on the ENGINE (CUTOVER C8.5, 28.11.2026) ─────────────────────────────────────────────────────
   # The libzync test pass in CI, on the engine: the product host (the engine's driver, prover/build-release.sh cpu), the
   # release CPU hzengine (reproduce/hzengine-release.sh) and the engine images built in the reproducible container
-  # (engine-ids.sh): the core image (the recorded id) and three METERING images (the core guest with bench-noverify, for
-  # mainnet, regtest and signet). The chain, the rig and signet run in the host's engine DEV MODE (HAZYNC_ENGINE_DEV=1:
-  # every guest executed and its claims checked, nothing proved; only a metering image is accepted); Core's vectors and
-  # the edge blocks' chunks on the core image itself. Real proofs (GPU) are not CI's: engine/gpu-gate and the release
+  # (engine-ids.sh): the core image (the recorded id), three METERING images (the core guest with bench-noverify, for
+  # mainnet, regtest and signet) and the SELF-TEST image core-selftest (the core guest with the test feature selftest:
+  # guest modes 8, 9, 10, which the release image refuses, hazync#793), for Core's vectors and the BIP68 lock checks. The chain, the rig and signet run in the host's engine DEV MODE (HAZYNC_ENGINE_DEV=1:
+  # every guest executed and its claims checked, nothing proved; only a metering image is accepted); the edge blocks'
+  # chunks on the core image itself, Core's vectors on core-selftest. Real proofs (GPU) are not CI's: engine/gpu-gate and the release
   # GPU gate (engine/RELEASE_TOOLING.md). `soundness-suite` (the required check) gates on all of them. Drivers:
   # scripts/libzync/ci/ (each step greps a positive marker: a step that crashed or printed nothing fails).
   libzync-hosts:
@@ -1805,9 +1806,9 @@ jobs:
           grep -aq '^test result: ok\.' "$RUNNER_TEMP/host_unit.log" && ! grep -aq '^test result: FAILED' "$RUNNER_TEMP/host_unit.log" \
             || { echo "::error::host unit tests failed"; exit 1; }
           echo "HOST_UNIT_OK $(grep -a '^test result' "$RUNNER_TEMP/host_unit.log" | awk '{p+=$4; f+=$6} END{print p" passed, "f" failed"}')" | tee ../hosts/ids.txt
-      - name: The core image and the metering images, keys included (engine-ids.sh with the release hzengine)
+      - name: The core image, the metering images and the self-test image, keys included (engine-ids.sh with the release hzengine)
         run: |
-          KEEP_KEYS=1 HZENGINE_BIN=hosts/hzengine IMAGES="core core-meter core-regtest-meter core-signet-meter" \
+          KEEP_KEYS=1 HZENGINE_BIN=hosts/hzengine IMAGES="core core-meter core-regtest-meter core-signet-meter core-selftest" \
             reproduce/engine-ids.sh --out "$RUNNER_TEMP/img"
           rec=$(grep '^core ' reproduce/engine-ids.expected) || { echo "::error::no core record in reproduce/engine-ids.expected"; exit 1; }
           got=$(grep '^core ' "$RUNNER_TEMP/img/ENGINE_IDS")
@@ -1815,11 +1816,12 @@ jobs:
           # the whole line: the id, exe, vm, guest.vmexe and the KEY PIN (the release hzengine's `hzengine key` makes the
           # recorded vk.bin; review round 5)
           vm=$(awk '{print $6}' <<< "$rec")
-          for n in core core-meter core-regtest-meter core-signet-meter; do
+          for n in core core-meter core-regtest-meter core-signet-meter core-selftest; do
             k="$RUNNER_TEMP/img/$n/keys"
             [ -s "$k/guest.vmexe" ] && [ -s "$k/sdk.pk" ] || { echo "::error::$n: no key directory"; exit 1; }
             [ "$(grep "^$n " "$RUNNER_TEMP/img/ENGINE_IDS" | awk '{print $6}')" = "$vm" ] || { echo "::error::$n: another vm commitment (keys)"; exit 1; }
             case $n in core) [ ! -e "$k/BENCH_NOVERIFY" ] ;; *) [ -e "$k/BENCH_NOVERIFY" ] ;; esac || { echo "::error::$n: the metering mark is wrong"; exit 1; }
+            case $n in core-selftest) [ -e "$k/SELFTEST" ] ;; *) [ ! -e "$k/SELFTEST" ] ;; esac || { echo "::error::$n: the self-test mark is wrong"; exit 1; }
             mkdir -p hosts/keys && cp -r "$k" "hosts/keys/$n"
           done
           grep -v '^commit ' "$RUNNER_TEMP/img/ENGINE_IDS" | tee -a hosts/ids.txt
@@ -2016,7 +2018,7 @@ jobs:
           # every case on the nightly schedule and a manual run; a sample (every 4th case) on a push or pull request
           case $EVENT in schedule|workflow_dispatch) SAMPLE=1 ;; *) SAMPLE=4 ;; esac
           chmod +x hosts/host_* hosts/hzengine
-          SAMPLE=$SAMPLE bash scripts/libzync/ci/vectors.sh hosts/host_m hosts/hzengine hosts/keys/core hosts/core_vectors.json hosts/core_vectors_base.json out "$SHARD" 8
+          SAMPLE=$SAMPLE bash scripts/libzync/ci/vectors.sh hosts/host_m hosts/hzengine hosts/keys/core-selftest hosts/core_vectors.json hosts/core_vectors_base.json out "$SHARD" 8
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "libzync-vectors-logs-${{ matrix.shard }}", path: "out/**/*.log", retention-days: 7 }
@@ -2075,8 +2077,9 @@ jobs:
     # job that failed would otherwise leave this one SKIPPED, and GitHub counts a skipped required check as passing,
     # hence `if: always()` and a positive test of each result. Then the checks that need Core's source tree and not a
     # guest: Core's compiled consensus constants against the canonical mainnet values, Core's retarget code against
-    # the on-chain nBits at every mainnet retarget; and BIP68 relative locks (guest mode 8) on the engine core image
-    # (the recorded id, executed by the release hzengine through the product host's test-locks).
+    # the on-chain nBits at every mainnet retarget; BIP68 relative locks (guest mode 8) on the core guest's self-test
+    # image (executed by the release hzengine through the product host's test-locks); and the release core image's
+    # refusal of the self-test modes 8, 9, 10, with the self-test image as the control (hazync#793).
     #
     # On a pull request that `changes` cleared (it SUCCEEDED and said soundness=false) the pass is not needed: then every
     # job above must be "skipped" -- not one of them ran, failed or was cancelled -- and the steps after the gate are
@@ -2130,9 +2133,15 @@ jobs:
       - name: Retarget differential (Core's pow.cpp vs the on-chain nBits at every mainnet retarget)
         if: steps.gate.outputs.run == 'true'
         run: cd prover && HAZYNC_BASE="$HOME/lzbase" ./retarget_diff_test.sh
-      - name: BIP68 relative-lock matrix (real mainnet MTP, height and time based), engine core image
+      - name: BIP68 relative-lock matrix (real mainnet MTP, height and time based), engine core self-test image
         if: steps.gate.outputs.run == 'true'
-        run: chmod +x hosts/host_m hosts/hzengine && cd prover && HAZYNC_ENGINE=$PWD/../hosts/hzengine HAZYNC_ENGINE_KEYS=$PWD/../hosts/keys/core HAZYNC_HOST=../hosts/host_m ./test_bip68_locks.sh
+        run: chmod +x hosts/host_m hosts/hzengine && cd prover && HAZYNC_ENGINE=$PWD/../hosts/hzengine HAZYNC_ENGINE_KEYS=$PWD/../hosts/keys/core-selftest HAZYNC_HOST=../hosts/host_m ./test_bip68_locks.sh
       - name: BIP68 time lock on a real mainnet transaction (and the pre-CSV non-enforcement control)
         if: steps.gate.outputs.run == 'true'
-        run: cd prover && HAZYNC_ENGINE=$PWD/../hosts/hzengine HAZYNC_ENGINE_KEYS=$PWD/../hosts/keys/core HAZYNC_HOST=../hosts/host_m ./test_bip68_real.sh
+        run: cd prover && HAZYNC_ENGINE=$PWD/../hosts/hzengine HAZYNC_ENGINE_KEYS=$PWD/../hosts/keys/core-selftest HAZYNC_HOST=../hosts/host_m ./test_bip68_real.sh
+      - name: The release core image refuses the self-test modes 8, 9, 10 and the self-test image runs them (hazync#793)
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set -o pipefail
+          bash scripts/libzync/ci/selftest_modes.sh hosts/host_m hosts/hzengine hosts/keys/core hosts/keys/core-selftest hosts/core_vectors_base.json out-selftest | tee selftest_modes.log
+          grep -aq '^selftest modes: ALL PASSED$' selftest_modes.log

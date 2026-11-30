@@ -56,7 +56,7 @@ $H libzync-prep-rewind <out dir> <block dir> [--allow-deep]  # undo prep's store
 $H libzync-verify <proof> [--expect <h>:<hash>]           # OK / DEMO / FAIL, as swiftsync-verify
 $H libzync-hints <out>                                    # one block's hint bundle (HAZYNC_BLOCK), from engine runs
 HAZYNC_BLOCK=block_962000.json $H engine-export <dir>     # one block's streams and journals for hzengine's tools
-$H exec-chunk <i> | test-locks | test-merkle | core-vectors ...  # one chunk, guest self-tests (modes 8, 9, 10) on the engine
+$H exec-chunk <i> | test-locks | test-merkle | core-vectors ...  # one chunk, guest self-tests (modes 8, 9, 10) on the engine's self-test image (core-selftest; a release image refuses them, hazync#793)
 ```
 
 For the board coordinator (`HAZYNC_LIBZYNC=1`, [`../docs/COORDINATOR.md`](../docs/COORDINATOR.md) §1a,
