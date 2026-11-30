@@ -256,9 +256,11 @@ jobs:
             exit 1
           fi
       - name: It must accept a real libzync proof and refuse tampered ones
-        # An embedded id is not a working verifier. Run the binary (under qemu) on the real mainnet
-        # block 1 receipt by this release's image (and v0.24.0's 1..200 one) in the tree, and on a flipped seal byte, a flipped journal byte, a wrong tip and
-        # RISC0_DEV_MODE: the same CLI cases scripts/release.sh runs on the x86_64 verifier before publish.
+        # An embedded id is not a working verifier. Run the binary (under qemu) through
+        # scripts/check-release-verifiers.sh --cli: the engine proof of mainnet 1..200 pinned in the tag (DEMO), then
+        # that proof tampered four ways (each must be refused), the same CLI cases scripts/release.sh runs on the
+        # x86_64 verifier before publish.
+        # (Fable f3 #15: this comment still described the RISC Zero block 1 receipt and RISC0_DEV_MODE.)
         env:
           CLI_WRAP: qemu-aarch64 -L /usr/aarch64-linux-gnu
         run: ./scripts/check-release-verifiers.sh --cli ./hazync-verify-aarch64
