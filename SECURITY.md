@@ -90,7 +90,8 @@ Whichever you use, the fingerprint must be:
 into the app (`tools/win-gui/appupdate.py`), and refuses any other signer, any signature made after 2028-04-25, and
 any release not newer than the installed one. So rotating or replacing the release key means every installed app
 fails closed: it will not update itself until the person installs a release carrying the new key by hand. Plan the
-rotation before 2028-04-25, and say so in the release notes of the last release signed by this key.
+rotation before 2028-04-25, and say so in the release notes of the last release signed by this key. What I do if
+the key leaks is in [`docs/KEY_COMPROMISE.md`](docs/KEY_COMPROMISE.md).
 
 **`gpg` will also warn that the key "is not certified with a trusted signature".** That is expected and
 is not a problem with the signature: it means *you* have not personally signed this key, which nobody

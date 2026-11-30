@@ -1842,8 +1842,8 @@ jobs:
     # The release CPU hzengine that libzync-hosts rebuilt from scratch (reproduce/hzengine-release.sh, VARIANTS=cpu, the
     # pinned container) must be byte for byte the one this tree records (reproduce/hzengine.expected, measured on the
     # build box; review round 5): a change that breaks the build's determinism, or moves the binary without its record,
-    # fails here. Reads the binary libzync-hosts built (no second build). The CUDA build is not rebuilt in CI (its record
-    # is checked by scripts/package-release.sh, which builds or takes it for a release).
+    # fails here. Reads the binary libzync-hosts built (no second build). The CUDA build's record is checked by
+    # hzengine-cuda-reproducible (its own from-scratch build) and by scripts/package-release.sh.
     needs: libzync-hosts
     if: ${{ !cancelled() && needs.libzync-hosts.result == 'success' }}
     runs-on: ubuntu-latest
@@ -1862,6 +1862,59 @@ jobs:
           [ "$got" = "$want" ] || { echo "::error::the release CPU hzengine built here is not reproduce/hzengine.expected's: the build is not reproducible, or engine/host (or an input of its build) changed without its record"; exit 1; }
           echo "HZENGINE_REPRODUCIBLE_OK $got"
 
+  hzengine-cuda-reproducible:
+    # Fable f3 #6 (30.11.2026): the release CUDA hzengine (reproduce/hzengine-release.sh, VARIANTS=cuda, the pinned
+    # container) rebuilt from scratch must be byte for byte the CUDA line of reproduce/hzengine.expected. Until this job
+    # that line was one machine's measurement (the build box). Compiling CUDA needs no GPU and no driver (the image
+    # links against the toolkit's stub). Its own runner, in parallel with libzync-hosts (a second, longer build there
+    # would put this on the soundness pass's critical path). It runs exactly where the CPU check does (the same
+    # `changes` gate as libzync-hosts): the inputs that move the CPU binary move this one too, plus the CUDA sources,
+    # and a pull request that moves either without its record should fail before it merges, not after. The release
+    # gate (scripts/release-ci-gate.sh) requires it.
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.soundness != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Free disk space (the runner's unused SDKs and images)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost \
+            /usr/share/swift /usr/local/lib/node_modules
+          docker image prune -af > /dev/null
+          df -h /; free -h; nproc
+      - name: hzengine, the release CUDA build (reproduce/hzengine-release.sh)
+        run: |
+          CARGO_BUILD_JOBS=4 VARIANTS=cuda reproduce/hzengine-release.sh --out "$RUNNER_TEMP/hz"
+          cat "$RUNNER_TEMP/hz/HZENGINE_BUILD" "$RUNNER_TEMP/hz/SHA256SUMS"
+          cp "$RUNNER_TEMP/hz/HZENGINE_BUILD" "$RUNNER_TEMP/hz/SHA256SUMS" "$RUNNER_TEMP/" && df -h /
+      - name: The rebuilt CUDA hzengine == reproduce/hzengine.expected's
+        run: |
+          a=hazync-engine-x86_64-linux-gnu-cuda
+          want=$(awk -v a="$a" '$1 == a {print $2}' reproduce/hzengine.expected)
+          [[ "$want" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::reproduce/hzengine.expected has no CUDA hzengine hash"; exit 1; }
+          [ -s "$RUNNER_TEMP/hz/$a" ] || { echo "::error::the build left no $a"; exit 1; }
+          got=$(sha256sum "$RUNNER_TEMP/hz/$a" | cut -c1-64)
+          echo "built ${got} ($(stat -c%s "$RUNNER_TEMP/hz/$a") B), recorded ${want}"
+          [ "$got" = "$want" ] || { echo "::error::the release CUDA hzengine built here is not reproduce/hzengine.expected's: the build is not reproducible, or engine/host, the CUDA sources (or an input of its build) changed without its record"; exit 1; }
+          echo "HZENGINE_CUDA_REPRODUCIBLE_OK $got"
+      # what built it, always (a mismatch is diffed against the record's HZENGINE_BUILD); the binary only on failure
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: hzengine-cuda-build
+          path: |
+            ${{ runner.temp }}/HZENGINE_BUILD
+            ${{ runner.temp }}/SHA256SUMS
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: hzengine-cuda-binary
+          path: ${{ runner.temp }}/hz/hazync-engine-x86_64-linux-gnu-cuda
+          if-no-files-found: ignore
+          retention-days: 3
   verifiers-reproducible:
     # The release verifier CLIs (hazync-verify-x86_64-linux-gnu, hazync-verify-aarch64, every hazync-zapp-*-x86_64-linux-gnu),
     # rebuilt from scratch by reproduce/verifiers-release.sh (`git archive` of this commit, the pinned
@@ -2053,7 +2106,7 @@ jobs:
     # On a pull request that `changes` cleared (it SUCCEEDED and said soundness=false) the pass is not needed: then every
     # job above must be "skipped" -- not one of them ran, failed or was cancelled -- and the steps after the gate are
     # skipped. In every other case (any other event, `changes` failed or said true) every job must have succeeded.
-    needs: [changes, libzync-hosts, hzengine-reproducible, libzync-chain, libzync-blocks, libzync-vectors, libzync-rig, libzync-signet]
+    needs: [changes, libzync-hosts, hzengine-reproducible, hzengine-cuda-reproducible, libzync-chain, libzync-blocks, libzync-vectors, libzync-rig, libzync-signet]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 75
@@ -2066,7 +2119,7 @@ jobs:
           python3 - <<'PY'
           import json, os, sys
           needs = json.loads(os.environ["NEEDS"])
-          want = ["libzync-hosts", "hzengine-reproducible", "libzync-chain", "libzync-blocks", "libzync-vectors", "libzync-rig", "libzync-signet"]
+          want = ["libzync-hosts", "hzengine-reproducible", "hzengine-cuda-reproducible", "libzync-chain", "libzync-blocks", "libzync-vectors", "libzync-rig", "libzync-signet"]
           ch = needs.get("changes", {})
           print(f"changes: {ch.get('result', 'absent')} {ch.get('outputs', {})}")
           for j in want:

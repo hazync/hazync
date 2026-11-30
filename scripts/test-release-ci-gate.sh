@@ -75,6 +75,11 @@ RELEASE_CI_UNREADABLE_OK=1 CI_GATE_JSON="$T/junk" "$GATE" deadbeef >/dev/null 2>
 for j in zapps engine-tests utreexo-follower; do
     fixture "$T/no-$j" "$j:drop::replace"; run "$T/no-$j" >/dev/null; check "$([ $? = 1 ] && echo 1)" "$j never ran (it tests what the engine release ships): refused"
 done
+# Fable f3 #6 (30.11.2026): the release CUDA hzengine's from-scratch rebuild
+fixture "$T/no-cuda" "hzengine-cuda-reproducible:drop::replace"; run "$T/no-cuda" >/dev/null
+check "$([ $? = 1 ] && echo 1)" "hzengine-cuda-reproducible never ran (the CUDA release binary unchecked): refused"
+fixture "$T/red-cuda" "hzengine-cuda-reproducible:completed:failure:replace"; run "$T/red-cuda" >/dev/null
+check "$([ $? = 1 ] && echo 1)" "hzengine-cuda-reproducible failed (the CUDA bytes are not the record's): refused"
 fixture "$T/sample" "libzync-vectors (3):drop::replace" "libzync-vectors (3):completed:success:997:1"
 run "$T/sample" >/dev/null; check "$([ $? = 1 ] && echo 1)" "libzync-vectors green only on a push run (every 4th vector): refused"
 fixture "$T/sample-pr" "libzync-vectors (3):drop::replace" "libzync-vectors (3):completed:success:997:4"

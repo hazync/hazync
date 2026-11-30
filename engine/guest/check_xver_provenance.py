@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""check_xver_provenance.py <assembled lineage dir> <HZ_OVM_XVER_KEYS dir> <records dir>: the build-time half of a
-cross-version handover's key check (review R1-5 #1, 27.11.2026).
+"""check_xver_provenance.py <assembled lineage dir> <HZ_OVM_XVER_KEYS dir, or - for none> <records dir>: the
+build-time half of a handover's predecessor check (review R1-5 #1, 27.11.2026; Fable f1 L6, 30.11.2026). assemble.sh
+runs it on EVERY engine assembly; the keys dir is "-" when the image carries no cross-version keys.
 
 In the guest, a predecessor's proof is accepted under the key whose SHA-256 is the pin in LINEAGE.last().verifier, and
 image_id_of(key) must equal LINEAGE.last().image (verify-core Refusal::Image). That binds the key to the pin and the
@@ -19,12 +20,17 @@ It also refuses an ovm-xver assembly in which no lineage file crosses versions (
 records dir holding a NON-test record built on OpenVM below v2.1.0 (review R4-2 F3, 28.11.2026: v2.0.x transpiled
 `unimp` to a no-op, ignored a std main's error status and left ProgramAir's height unbound, so an image built on it
 must never become a released predecessor; a test record of a rehearsal may name v2.0.2).
+A SAME_ZKVM handover (verifier zero: the predecessor is an engine image of this OpenVM, verified by deferral) carries
+no key, but it inherits the predecessor's chain state just the same (Fable f1 L6): outside lineage/test.rs it needs a
+published non-test record of that image with "deferral_fold": true. lineage/test.rs (never a published image) may pin
+a SAME_ZKVM predecessor with no record, as the rehearsals do. Every `Handover {` in a lineage file must parse (a form
+this script cannot read is refused, never skipped).
 Exit 0 and one line per checked lineage; exit 1 with the reason."""
 import json, os, re, struct, sys
 if sys.flags.optimize: sys.exit("check_xver_provenance.py: refuses to run under python -O / PYTHONOPTIMIZE (its checks must run; review R4-4 L-2)")
 
 lin_dir, keys_dir, rec_dir = sys.argv[1:4]
-H = re.compile(r"Handover\s*\{\s*image:\s*\[([^\]]*)\],\s*first_height:\s*(\d+),\s*verifier:\s*\[([^\]]*)\]", re.S)
+H = re.compile(r"Handover\s*\{\s*image:\s*\[([^\]]*)\],\s*first_height:\s*([\d_]+),\s*verifier:\s*(?:\[([^\]]*)\]|((?:crate::)?(?:handover_pin::)?SAME_ZKVM))\s*,?\s*\}", re.S)
 
 
 def ints(s):
@@ -65,17 +71,35 @@ crossing = 0
 for f in sorted(os.listdir(lin_dir)):
     if not f.endswith(".rs"):
         continue
-    hs = H.findall(open(os.path.join(lin_dir, f)).read())
+    text = open(os.path.join(lin_dir, f)).read()
+    hs = H.findall(text)
+    if len(hs) != len(re.findall(r"\bHandover\s*\{", text)):
+        die(f"lineage/{f}: a Handover entry this check cannot parse (image: [8 words], first_height: N, verifier: [32 bytes] or SAME_ZKVM)")
     if not hs:
         continue
-    words, first, ver = hs[-1]
-    w, pin = ints(words), bytes(ints(ver))
+    words, first, ver, same = hs[-1]
+    first = first.replace("_", "")
+    w, pin = ints(words), (bytes(32) if same else bytes(ints(ver)))
     if len(w) != 8 or len(pin) != 32:
         die(f"lineage/{f}: the last handover is not 8 image words and a 32-byte verifier")
-    if pin == bytes(32):
-        continue   # SAME_ZKVM: an OpenVM deferral, no carried key
-    crossing += 1
     image = struct.pack("<8I", *w).hex()
+    if pin == bytes(32):
+        # SAME_ZKVM: an OpenVM deferral, no carried key; the predecessor must still be a released image built with the
+        # fold (Fable f1 L6), except in the never-published test lineage
+        r = records.get(image)
+        if f == "test.rs" and r is None:
+            print(f"  provenance: lineage/test.rs hands over at {first} from {image[:16]}... (SAME_ZKVM, test lineage, no record)")
+            continue
+        if r is None:
+            die(f"lineage/{f}: no published record for the SAME_ZKVM predecessor image {image} in {rec_dir}")
+        if r.get("test") and f != "test.rs":
+            die(f"lineage/{f}: the record for {image} is a TEST record (a rehearsal's predecessor): only lineage/test.rs may use it")
+        print(f"  provenance: lineage/{f} hands over at {first} from {image[:16]}... (SAME_ZKVM, record with deferral_fold)"
+              f"{' (TEST record)' if r.get('test') else ''}")
+        continue
+    crossing += 1
+    if keys_dir == "-":
+        die(f"lineage/{f}: hands over across OpenVM versions (a key pin), but HZ_OVM_XVER_KEYS is not set: the key must be carried")
     p = pin.hex()
     r = records.get(image)
     if r is None:
@@ -98,5 +122,5 @@ for f in sorted(os.listdir(lin_dir)):
             f"must sit {'under v2.0.2/' if want else 'at the top of the keys dir'} (the verifier is chosen by where it sits)")
     print(f"  provenance: lineage/{f} hands over at {first} from {image[:16]}... under the published key {p[:16]}..."
           f"{' (TEST record)' if r.get('test') else ''}")
-if crossing == 0:
+if crossing == 0 and keys_dir != "-":
     die("HZ_OVM_XVER_KEYS is set, but no lineage file hands over across OpenVM versions")

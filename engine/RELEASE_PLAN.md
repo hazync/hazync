@@ -76,8 +76,37 @@ reader to reproduce the ids.
   `release` environment holding the key, a required reviewer, a `v*` tag ruleset: docs/BUILD_AND_RELEASE.md);
   #4 the verifier and zAPP CLIs built from `git archive` on fresh volumes, their hashes recorded and rebuilt in CI;
   #5 the engine steps of release.sh (a fatal gpg check against the pinned fingerprint, the two CI-built assets fetched
-  and tested after signing, no tag moved); #6 a dispatch-only CI job rebuilding the CUDA hzengine against its record;
-  #12 the Windows engine zip's fetch step (run conclusion, head SHA, default inputs), hash-pinned pip packages.
+  and tested after signing, no tag moved); #6 a CI job (hzengine-cuda-reproducible, under the same `changes` gate as libzync-hosts) rebuilding the CUDA hzengine against its record, confirmed 30.11.2026;
+  #12 the Windows engine zip's fetch step (run conclusion, head SHA, default inputs); its workflow side is done on
+  branch freeze/windows-pinning (below).
+- **Fable f3 #12, the Windows binaries' pinning** (branch freeze/windows-pinning, 30.11.2026).
+  - Done in engine-windows.yml: checkout without persisted credentials; Rust 1.97.1, the Linux release's (was
+    1.91.1); the MSVC toolset pinned to 14.44 by default (was "the newest CUDA 12.9 supports"); any non-default
+    dispatch input (`cuda_arch`, `toolset`, `cuda`) names both artifacts `*-nonrelease`; binaries uploaded only when
+    every step passed (a failed run uploads its logs alone, as `hzengine-windows-build-logs-failed`); each artifact
+    carries BUILD-INFO.txt (commit, run, image version, cl.exe, NVCC_CCBIN, nvcc, rustc, the lock's sha256, the inputs
+    and the sha256 of every file), printed in the log too.
+  - Done in windows-installer.yml: checkout without persisted credentials; pyinstaller, cryptography and all eight of
+    their dependencies installed `--require-hashes` from tools/win-gui/installer/requirements-build.txt (the wheels
+    run 46366773899 resolved on windows-2022 / Python 3.12.7; hashes from PyPI's JSON API, checked by a local
+    `pip download --platform win_amd64 --python-version 3.12 --require-hashes`); Inno Setup 6.7.1 always installed
+    from jrsoftware/issrc's release by sha256 into the run's own folder (was the image's copy, or choco by version);
+    the copied Visual C++ runtime DLLs must carry a valid Microsoft Authenticode signature, and their versions and
+    hashes are logged; the key tarball's members are checked with release-sign.yml's rules
+    (tools/win-gui/installer/extract_keys.py) before anything is written; the install check now compares the
+    installed hazync-worker and every DLL (cudart64_12.dll, the VC runtime) with what was packed, and refuses an
+    installed DLL that was not.
+  - Cannot be pinned on GitHub's windows-2022 runner, and recorded instead: the runner image itself (it moves weekly)
+    and so the Visual Studio 2022 install. Microsoft services the 14.44 toolset in place (folder 14.44.35207 held
+    cl.exe 19.44.35230 in run 46267029347), so the compiler's build number moves under a fixed toolset; the VC runtime
+    DLLs the installer ships are that image's redist (14.44.35112 in run 46366773899), with no versioned download to
+    pin them to; pip itself is the one setup-python leaves (26.3). Windows 2025 / Visual Studio 2026 is no way out: its
+    14.5x toolset is one CUDA 12.9 refuses (#631). A self-hosted Windows builder, or a second build compared byte for
+    byte, would close this; neither exists (open).
+  - **The release driver's fetch step** (written on freeze/release-driver: scripts/windows-engine.sh, below) takes the Windows engine zips only from an
+    engine-windows run whose conclusion is `success`, whose head SHA is the release commit, and whose inputs were the
+    defaults: artifacts named exactly `hzengine-windows-x86_64-cuda` / `-cpu`, never `*-nonrelease`; and it should
+    check each file against that artifact's BUILD-INFO.txt.
 - **Fable f3 #5, the engine release driver: written (branch freeze/release-driver, 30.11.2026).** scripts/release.sh's
   RISC Zero steps are gone and the unconditional refusal with them; the steps are in docs/BUILD_AND_RELEASE.md ("The
   engine release driver"). The step 7 signature check is fatal unless GOOD by the pinned fingerprint
@@ -99,8 +128,11 @@ reader to reproduce the ids.
   - hzengine's CPU and CUDA hashes recorded in the tree, and a CI job that rebuilds and compares (CPU per PR, CUDA on
     dispatch); package-release checks HZENGINE_BUILD's lock, patch and Dockerfile hashes against the commit; the nvcc
     wrapper refuses a compile it cannot seed (`--output-file`, `-o=`). **Done (branch release-harden, 29.11.2026)**:
-    reproduce/hzengine.expected, CI job hzengine-reproducible (CPU, on libzync-hosts' build; CUDA in package-release
-    only, no CI CUDA job), package-release's recipe and record checks, the refusing wrapper (CUDA build passes with it).
+    reproduce/hzengine.expected, CI job hzengine-reproducible (CPU, on libzync-hosts' build), package-release's recipe
+    and record checks, the refusing wrapper (CUDA build passes with it). **30.11.2026 (Fable f3 #6, freeze/cuda-repro)**:
+    CI job hzengine-cuda-reproducible rebuilds the CUDA one from scratch on a GitHub-hosted runner (no GPU) wherever the
+    CPU check runs, and the release CI gate requires it. Its first run (46410605313, commit cd2e3b48) built eb96f2e9,
+    the recorded bytes: the CUDA hash is confirmed on a second machine (the job took 37 min).
   - The key pin (vk.bin SHA-256) in engine-ids.expected's line format, reproducible-image-id with EXPORT_KEYS=1, and
     release-sign checks the pin in each verifier, as it does the id. **Done (release-harden)**; the verifier pin check
     is PENDING like the id check (no engine verifier embeds either yet).
