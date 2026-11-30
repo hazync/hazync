@@ -196,4 +196,26 @@ fn every_verdict() {
     assert_eq!(judge(&t, true, s(&format!("201:{H200}")), s(&format!("205:{th}"))).0, Verdict::Fail, "block H named at another height");
     assert_eq!(judge(&t, true, s(&h), s(&h)).0, Verdict::TipUnchecked, "block H named bare as the tip source: a block below T cannot place it");
     assert_eq!(judge(&t, true, s(&h), s("@204")).0, Verdict::NotOnYourChain, "a chain ending below T");
+    // Fable f2 #9: T > H, the placement's @t is where your chain ends, used and not dropped. t < T: the core tip is not
+    // in your chain (it was TIP UNCHECKED with identity_checked); t >= T: TIP UNCHECKED, the line says what to give; a
+    // tip source with another tip height: the two disagree (FAIL)
+    let (v, r) = judge(&t, true, s(&format!("{h}@203")), None);
+    assert_eq!(v, Verdict::NotOnYourChain, "{:?}", r.checks);
+    assert!(r.checks.iter().any(|(ok, l)| !ok && l.contains("your chain ends at block 203") && l.contains("below the core tip 205")), "{:?}", r.checks);
+    let (v, r) = judge(&t, true, s(&format!("{h}@210")), None);
+    assert_eq!(v, Verdict::TipUnchecked);
+    assert!(r.checks.iter().any(|(ok, l)| *ok && l.contains("does not place the core tip 205") && l.contains("@210")), "{:?}", r.checks);
+    assert_eq!(judge(&t, true, s(&format!("{h}@230")), s(&format!("205:{th}@230"))).0, Verdict::Behind(25), "the same tip height twice");
+    assert_eq!(judge(&t, true, s(&format!("{h}@210")), s(&format!("205:{th}@230"))).0, Verdict::Fail, "two tip heights");
+    assert_eq!(judge(&t, true, s(&format!("{h}@203")), s("@203")).0, Verdict::NotOnYourChain, "@203 twice");
+    // Fable f2 notes: H <= T, and at H = T the file's block is the core tip's, checked by the reader too (a statement
+    // the guest would never write: FAIL, whatever the tip source)
+    let mut above = z0.clone();
+    above.height = 201;
+    let (v, r) = judge(&above, true, s(&format!("201:{H200}@201")), None);
+    assert!(v == Verdict::Fail && r.checks.iter().any(|(ok, l)| !ok && l.contains("at or below the core tip")), "{:?}", r.checks);
+    let mut other_tip = z0.clone();
+    other_tip.tip_hash = [0x22; 32];
+    let (v, r) = judge(&other_tip, true, s(&format!("{h}@200")), None);
+    assert!(v == Verdict::Fail && r.checks.iter().any(|(ok, l)| !ok && l.contains("is the core tip's block")), "{:?}", r.checks);
 }

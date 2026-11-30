@@ -74,5 +74,24 @@ for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'demo',
   bad += !ok; nraw++;
   console.log(`${ok ? 'PASS' : 'WRONG'}  ${name.padEnd(18)} ${r.verdict} (want ${want})`);
 }
+// Fable f2 #10: ownImage is true or absent; "false", "0", 1 or an object is refused by the glue (by truthiness it
+// lifted the DEMO cap); true, false and null are taken
+for (const own of ['false', '0', 1, {}, true, false, null]) {
+  let threw = null;
+  try { v.verifyAssume({ network: 'mainnet', ...K, receipt, assumevalid: 'tip', ownImage: own }); } catch (e) { threw = e; }
+  const refuse = typeof own !== 'boolean' && own !== null;
+  const ok = refuse ? threw instanceof TypeError && /ownImage/.test(threw.message) : threw === null;
+  bad += !ok;
+  console.log(`${ok ? 'PASS' : 'WRONG'}  ownImage ${JSON.stringify(own)} ${refuse ? 'refused' : 'taken'}${threw && !refuse ? ': ' + threw.message : ''}`);
+}
+// Fable f2 #12: a snapshot or headers given empty is refused by the glue (it read as no snapshot check: 'current' with
+// assume.assumeutxo null; the C ABI fails the same bytes)
+for (const [name, args] of [['snapshot', { snapshot: new Uint8Array(0) }], ['headers', { headers: new Uint8Array(0) }], ['snapshot', { snapshot: '' }]]) {
+  let threw = null;
+  try { v.verifyAssume({ network: 'mainnet', ...K, receipt, assumevalid: 'tip', ...args }); } catch (e) { threw = e; }
+  const ok = threw instanceof TypeError && threw.message.startsWith(`${name}: given but empty`);
+  bad += !ok;
+  console.log(`${ok ? 'PASS' : 'WRONG'}  an empty ${name} is refused${threw ? '' : ' (not refused)'}`);
+}
 console.log(`${cases.length + nraw - bad}/${cases.length + nraw} cases as expected (wasm, assume)`);
 process.exit(bad ? 1 : 0);

@@ -88,7 +88,9 @@ is NOT covered; a `spent` answer stays true); 4 TIP UNCHECKED (no source, or a b
 source's chain: do not rely on the answers); 2 DEMO; 1 FAIL. The C ABI returns the same codes (`ZAPP_LIVENESS_*`),
 the WASM module the same names ("current", "behind" with `behind`, "tip-unchecked", "not-on-your-chain", "demo",
 "fail"), and a fact is `ok` there only under "current" (29.11.2026): under any other verdict a fact that holds is
-`ok: false` with `holds_at` (the proof's height) and `behind` (engine/VERIFIER.md "Facts under a verdict").
+`ok: false` with `holds_at` (the proof's height) and `behind` (engine/VERIFIER.md "Facts under a verdict"). A
+question `@h` below the proof's tip H held at block h only: `ok: false` under every verdict, `holds_at: h`, `behind:
+(H - h) + n`, the CLI line `[NOT CURRENT: holds at block h, ...]`; the C ABI refuses it (FAIL). Fable f2 #2, 30.11.2026.
 
 Not proven, or left to the caller:
 

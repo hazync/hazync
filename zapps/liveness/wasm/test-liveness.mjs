@@ -46,9 +46,13 @@ let bad = 0;
 for (const [name, f, ask, want, over, expect] of cases) {
   const proof = Array.isArray(f) ? (f[1] === 'nl' ? hex(f[0]) + '\n' : flip(hex(f[0]), f[1])) : hex(f);
   const r = v.verifyLiveness({ network: 'mainnet', image: 'product', receipt, liveness: [{ proof, ask }], expect, ...(over || {}) });
-  // under demo the fact holds but is not current: ok false, holds_at the proof's height (engine/VERIFIER.md "Facts under a verdict")
+  // under demo the fact holds but is not current: ok false, holds_at the height it is about (engine/VERIFIER.md "Facts
+  // under a verdict"): the proof's tip, or the lower block the question names (Fable f2 #2: it said 200 for @169 too)
+  const at = /@(\d+)/.exec(ask)?.[1];
+  const heldAt = at === undefined ? 200 : Number(at);
   const ok = r.verdict === want && (want !== 'demo' || ((r.checks || []).every((c) => c.ok) && r.facts.length === 1
-    && r.facts[0].ok === false && r.facts[0].holds_at === 200 && r.facts[0].behind === null));
+    && r.facts[0].ok === false && r.facts[0].holds_at === heldAt && r.facts[0].behind === null
+    && r.facts[0].what.startsWith(`NOT CURRENT: holds at block ${heldAt} `)));
   bad += !ok;
   const why = (r.facts || []).map((x) => x.what).concat((r.checks || []).filter((c) => !c.ok).map((c) => c.what))[0] || '';
   console.log(`${ok ? 'PASS' : 'WRONG'}  ${name.padEnd(22)} ${r.verdict} (want ${want})  ${why.slice(0, 110)}`);
@@ -100,6 +104,16 @@ for (const [name, j, want, why] of [['facts JSON: documented key', `{"liveness":
   bad += !ok;
   cases.push([name]);
   console.log(`${ok ? 'PASS' : 'WRONG'}  ${name.padEnd(22)} ${r.verdict} (want ${want})  ${JSON.stringify(r.checks || r).slice(0, 110)}`);
+}
+// Fable f2 #10: ownImage is true or absent; "false", "0", 1 or an object is refused by the glue (by truthiness it
+// lifted the DEMO cap); true, false and null are taken
+for (const own of ['false', '0', 1, {}, true, false, null]) {
+  let threw = null;
+  try { v.verifyLiveness({ network: 'mainnet', image: 'product', receipt, liveness: [], ownImage: own }); } catch (e) { threw = e; }
+  const refuse = typeof own !== 'boolean' && own !== null;
+  const ok = refuse ? threw instanceof TypeError && /ownImage/.test(threw.message) : threw === null;
+  bad += !ok;
+  console.log(`${ok ? 'PASS' : 'WRONG'}  ownImage ${JSON.stringify(own)} ${refuse ? 'refused' : 'taken'}${threw && !refuse ? ': ' + threw.message : ''}`);
 }
 console.log(`LIVENESS_WASM ${cases.length - bad}/${cases.length} cases as expected`);
 process.exit(bad ? 1 : 0);

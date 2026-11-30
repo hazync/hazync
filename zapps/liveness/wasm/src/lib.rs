@@ -102,8 +102,10 @@ pub extern "C" fn verify_liveness(ptr: *mut u8, len: usize) -> *const u8 {
     // A fact is "ok" ONLY when it holds and the verdict is CURRENT (29.11.2026): one that holds under BEHIND (an
     // "unspent" as of the proof's tip may have been spent since), TIP UNCHECKED, NOT ON YOUR CHAIN or DEMO is "ok":
     // false with "holds_at" (the proof's height) and "behind" (n, or null), so a page gating on "ok" never takes it.
+    // A question about block at below the tip H is "ok": false under every verdict, "holds_at": at, "behind":
+    // (H - at) + n (Fable f2 #2).
     let h = rep.state.as_ref().map_or(0, |c| c.height);
-    let facts = swiftsync_verify::FactStanding::json_all(&o.facts, rep.verdict, h);
+    let facts = swiftsync_verify::FactStanding::json_all(&o.facts_with_heights(), rep.verdict, h);
     ret(serde_json::json!({
         "verdict": rep.verdict.json(),
         "behind": rep.verdict.behind(),

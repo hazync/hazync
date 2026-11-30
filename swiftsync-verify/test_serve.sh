@@ -35,7 +35,7 @@ get /proof > "$W/proof.hze"; get /coin/200/8 > "$W/coin8.json"; get "/trie/balan
 t "  a served coin fact is zync-path's" "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), sort_keys=True))' $D/coin_spent_8.json)" \
   "$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), sort_keys=True))' "$W/coin8.json")"
 "$V" --image "$ID" --vk $D/vk.bin --vk-sha256 "$PIN" --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 --coin "$W/coin8.json" "$W/proof.hze" > "$W/v.log" 2>&1
-t "  and checks against the served proof under the pinned key (a valid chain: DEMO, below the minimum work)" "2 1" "$? $(grep -c '\[ok\] --coin' "$W/v.log")"
+t "  and checks against the served proof under the pinned key (a valid chain: DEMO, below the minimum work: the fact NOT CURRENT, held at 200)" "2 1" "$? $(grep -c '\[NOT CURRENT: holds at block 200\] --coin' "$W/v.log")"
 stop
 
 ctl () { local what=$1 want=$2; shift 2

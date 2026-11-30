@@ -19,6 +19,14 @@ function readString(memory, ptr) {
   return new TextDecoder().decode(new Uint8Array(memory.buffer, ptr + 4, len));
 }
 
+// ownImage is true, or absent (undefined, null, false): any other value ("false", "0", 1, an object) is refused, never
+// read as true by truthiness, so a query parameter or data attribute cannot lift the DEMO cap (Fable f2 #10).
+function ownImageFlag(v) {
+  if (v === undefined || v === null || v === false) return false;
+  if (v === true) return true;
+  throw new TypeError(`ownImage: want true or false, not ${typeof v} ${String(v)}`);
+}
+
 export async function loadAssume(source) {
   const resolved = await source;
   const { instance } =
@@ -32,12 +40,17 @@ export async function loadAssume(source) {
      *  expect: your tip from a source you trust ('<height>:<hash>@<tip height>' your block at the
      *  proof's height and your tip's height, CURRENT needs it; '@<tip height>'; a bare '<height>:<hash>' names a block,
      *  not your tip height: at most 'tip-unchecked'). `image`: 'product', 'coinlog' or the
-     *  built-in profile; `now` defaults to this device's clock. */
+     *  built-in profile; `now` defaults to this device's clock. A snapshot or headers given empty (zero bytes, '') is
+     *  refused: the frame cannot tell it from none, and it read as "no snapshot check" (the C ABI fails it). */
     verifyAssume({ network, image, now, receipt, imageHex, vk, pin, expect, assumevalid, headers, snapshot, tracked, ownImage }) {
+      // Fable f2 #12: given means checked, so an empty snapshot is an error here, not a verdict without the check
+      for (const [k, b] of [['snapshot', snapshot], ['headers', headers]]) {
+        if (b !== undefined && b !== null && !(b.length > 0)) throw new TypeError(`${k}: given but empty: leave it out for no ${k} check`);
+      }
       const enc = new TextEncoder();
       const parts = [receipt, enc.encode(imageHex || ''), vk || new Uint8Array(0), pin || new Uint8Array(0), enc.encode(expect || ''), enc.encode(assumevalid || ''),
         headers || new Uint8Array(0), snapshot || new Uint8Array(0), enc.encode(tracked || '')];
-      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, last
+      if (ownImageFlag(ownImage)) parts.push(Uint8Array.of(1)); // the own-image chunk, last
       const out = new Uint8Array(1 + 8 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(out.buffer);
       out[0] = (network === 'signet' ? 1 : network === 'mainnet' ? 0 : 255)

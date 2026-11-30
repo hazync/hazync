@@ -85,5 +85,24 @@ const xf = structuredClone(tip); xf.block.extra = 1;
 t('bundle with an unknown field', FAIL, v.verifyDeposit({ bundle: xf, ask: { txid: T, expect: TIP } }));
 const xm = structuredClone(tip); xm.block.mmr_path = [];
 t('bundle with an mmr_path on a fully validated block', FAIL, v.verifyDeposit({ bundle: xm, ask: { txid: T, expect: TIP } }));
+// Fable f2 #10: ownImage is true or absent; "false", "0", 1 or an object is refused by the glue (by truthiness it
+// lifted the DEMO cap); true, false and null are taken
+for (const own of ['false', '0', 1, {}, true, false, null]) {
+  let threw = null;
+  try { v.verifyDeposit({ bundle: core, ask: { txid: T, vout: 0 }, ownImage: own }); } catch (e) { threw = e; }
+  const refuse = typeof own !== 'boolean' && own !== null;
+  const ok = refuse ? threw instanceof TypeError && /ownImage/.test(threw.message) : threw === null;
+  fails += !ok;
+  console.log(`${ok ? 'PASS' : 'WRONG'}  ownImage ${JSON.stringify(own)} ${refuse ? 'refused' : 'taken'}${threw && !refuse ? ': ' + threw.message : ''}`);
+}
+// Fable f2 #11: a key of ask that is undefined is refused by the glue (JSON.stringify dropped it: { amount: undefined }
+// was accepted with no amount check)
+for (const k of ['amount', 'vout', 'min_depth']) {
+  let threw = null;
+  try { v.verifyDeposit({ bundle: core, ask: { txid: T, vout: 0, [k]: undefined } }); } catch (e) { threw = e; }
+  const ok = threw instanceof TypeError && threw.message.startsWith(`ask.${k} is undefined`);
+  fails += !ok;
+  console.log(`${ok ? 'PASS' : 'WRONG'}  ask.${k} undefined is refused${threw ? '' : ' (not refused)'}`);
+}
 console.log(fails ? `test_deposit_wasm: ${fails} FAILED` : 'test_deposit_wasm: all as expected');
 process.exit(fails ? 1 : 0);

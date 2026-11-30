@@ -135,8 +135,10 @@ impl Image {
     /// an older image. Leaked so it can live in `Inputs` like the built-in table.
     pub fn with_method_id(&'static self, hex: &str) -> Option<&'static Image> {
         hex32(hex)?;
-        // another id: the caller's statement that they built this one is made again for it ([`Image::as_own_build`])
-        Some(Box::leak(Box::new(Image { method_id_hex: Box::leak(hex.to_string().into_boxed_str()), own_build: false, ..*self })))
+        // another id: the caller's statement that they built this one is made again for it ([`Image::as_own_build`]),
+        // and a key the record carries is its own id's, not this one's (Fable f2 #3): the caller gives this id's
+        let engine_key = if hex.eq_ignore_ascii_case(self.method_id_hex) { self.engine_key } else { None };
+        Some(Box::leak(Box::new(Image { method_id_hex: Box::leak(hex.to_string().into_boxed_str()), own_build: false, engine_key, ..*self })))
     }
     /// The same image with a stated lineage: for a reader who rebuilt an image that pins one.
     pub fn with_lineage(&'static self, list: Vec<Handover>) -> &'static Image {
@@ -500,8 +502,10 @@ impl Verdict {
 /// How a fact (a coin, a balance, a statement) stands under a verdict (engine/VERIFIER.md "Facts under a verdict",
 /// decided 29.11.2026): `ok` is true ONLY when the fact holds AND the verdict is CURRENT, so a page or script that gates
 /// on `ok` never acts on a stale or unplaced fact. A fact that holds under any other verdict is `ok: false` with
-/// `holds_at` (the proof's height H: it held on the proven chain at H) and `behind` (n under BEHIND n, 0 under CURRENT,
-/// None when unknown); a fact that does not hold, or was not checked, has neither.
+/// `holds_at` (the height it held at: the proof's height H, or the lower block a fact is about) and `behind` (how far
+/// below the caller's tip that is: n under BEHIND n, 0 under CURRENT, plus H - at for a fact about block at < H; None
+/// when unknown); a fact about a block below the tip is never `ok` ([`FactStanding::of_at`], Fable f2 #1); a fact that
+/// does not hold, or was not checked, has neither.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FactStanding {
     pub ok: bool,
@@ -510,17 +514,28 @@ pub struct FactStanding {
 }
 
 impl FactStanding {
-    /// A fact that `holds` (or not) on the proven chain at `height`, under `verdict`.
+    /// A fact about the proof's tip `height` that `holds` (or not), under `verdict`: [`FactStanding::of_at`] at `height`.
     pub fn of(holds: bool, verdict: Verdict, height: u32) -> FactStanding {
+        FactStanding::of_at(holds, verdict, height, height)
+    }
+
+    /// A fact about block `at` of the proven chain to `height` (a coin fact or journey opened below the tip, a liveness
+    /// question `@at`) that `holds` (or not), under `verdict` (Fable f2 #1, #2). It held at `at`, not necessarily at
+    /// `height`: an unspent coin may have been spent in the blocks between. So below the tip it is never `ok`, whatever
+    /// the verdict: `holds_at` is `at`, and `behind` counts from `at` to the caller's tip: (height - at) + n under
+    /// BEHIND n, height - at under CURRENT, None when the tip was not placed. At the tip (`at == height`) nothing
+    /// changes: `ok` only under CURRENT.
+    pub fn of_at(holds: bool, verdict: Verdict, height: u32, at: u32) -> FactStanding {
         if !holds {
             return FactStanding { ok: false, holds_at: None, behind: None };
         }
+        let below = height.saturating_sub(at);
         let behind = match verdict {
-            Verdict::Current => Some(0),
-            Verdict::Behind(n) => Some(n),
+            Verdict::Current => Some(below),
+            Verdict::Behind(n) => Some(below.saturating_add(n)),
             _ => None,
         };
-        FactStanding { ok: verdict == Verdict::Current, holds_at: Some(height), behind }
+        FactStanding { ok: verdict == Verdict::Current && below == 0, holds_at: Some(height.min(at)), behind }
     }
 
     /// The fact as a WASM module's JSON gives it: `{"ok", "what", "holds_at", "behind"}` (the last two null when
@@ -532,6 +547,24 @@ impl FactStanding {
     /// What a fact's line says before its own text under `verdict`: nothing under CURRENT; under any other verdict
     /// "NOT CURRENT: holds at block H ...: " and why (a WASM module's fact `what`, a CLI's fact line).
     pub fn note(verdict: Verdict, height: u32) -> String {
+        FactStanding::note_at(verdict, height, height)
+    }
+
+    /// [`FactStanding::note`] for a fact about block `at` of the proven chain to `height` ([`FactStanding::of_at`]):
+    /// below the tip it starts "NOT CURRENT: holds as of block <at>" under every verdict, CURRENT too.
+    pub fn note_at(verdict: Verdict, height: u32, at: u32) -> String {
+        let below = height.saturating_sub(at);
+        if below > 0 {
+            return match verdict {
+                Verdict::Current => format!("NOT CURRENT: holds as of block {at}, {below} block(s) below the proof's tip {height}, which is \
+your source's tip (it may have changed since: an unspent coin may have been spent): "),
+                Verdict::Behind(n) => format!("NOT CURRENT: holds as of block {at}, {} block(s) below your source's tip ({below} below the \
+proof's tip {height}, which is {n} below yours; it may have changed since: an unspent coin may have been spent): ", below.saturating_add(n)),
+                Verdict::TipUnchecked => format!("NOT CURRENT: holds as of block {at}, {below} block(s) below the proof's tip {height}, and \
+the proof's tip was not placed at your tip (pass expect {height}:<hash>@<your tip height>): "),
+                v => FactStanding::note_at(v, at, at),
+            };
+        }
         let h = height;
         match verdict {
             Verdict::Current => String::new(),
@@ -545,13 +578,14 @@ network's: "),
         }
     }
 
-    /// Facts checked against a verified state (Ok: the fact's line, it holds; Err: why it does not), as a WASM module's
-    /// `facts` gives them under `verdict` ([`FactStanding::json`], [`FactStanding::note`] before a holding fact's line).
-    pub fn json_all(facts: &[Result<String, String>], verdict: Verdict, height: u32) -> Vec<serde_json::Value> {
-        let note = FactStanding::note(verdict, height);
-        facts.iter().map(|r| match r {
-            Ok(w) => FactStanding::of(true, verdict, height).json(&format!("{note}{w}")),
-            Err(w) => FactStanding::of(false, verdict, height).json(w),
+    /// Facts checked against a verified state, each with the block it is about (`at`: the proof's tip `height`, or a
+    /// block below it; Ok: the fact's line, it holds; Err: why it does not), as a WASM module's `facts` gives them under
+    /// `verdict` ([`FactStanding::json`] of [`FactStanding::of_at`], [`FactStanding::note_at`] before a holding fact's
+    /// line).
+    pub fn json_all(facts: &[(u32, Result<String, String>)], verdict: Verdict, height: u32) -> Vec<serde_json::Value> {
+        facts.iter().map(|(at, r)| match r {
+            Ok(w) => FactStanding::of_at(true, verdict, height, *at).json(&format!("{}{w}", FactStanding::note_at(verdict, height, *at))),
+            Err(w) => FactStanding::of_at(false, verdict, height, *at).json(w),
         }).collect()
     }
 
@@ -2469,6 +2503,7 @@ impl Image {
     /// record or the reader's own build): the image id does not bind the key (engine/VERIFIER.md; review R2-5 #1).
     pub fn with_pinned_engine_key(&'static self, bytes: Vec<u8>, pin: &[u8; 32]) -> Result<&'static Image, String> {
         use sha2::Digest as _;
+        self.check_caller_pin(pin)?;
         let got: [u8; 32] = sha2::Sha256::digest(&bytes).into();
         if got != *pin {
             return Err(format!("the verifying key is not the image's pinned key (its SHA-256 is {}, the pin {})", hex(&got), hex(pin)));
@@ -2606,7 +2641,7 @@ mod tip_tests {
         assert_eq!(FactStanding::of(true, Verdict::Behind(3), 200).mark(), "NOT CURRENT: holds at block 200, 3 behind");
         assert_eq!(FactStanding::of(true, Verdict::TipUnchecked, 200).mark(), "NOT CURRENT: holds at block 200");
         assert_eq!(FactStanding::of(false, Verdict::Current, 200).mark(), "FAIL");
-        let facts = [Ok("a".to_string()), Err("b".to_string())];
+        let facts = [(200, Ok("a".to_string())), (200, Err("b".to_string()))];
         let cur = FactStanding::json_all(&facts, Verdict::Current, 200);
         assert_eq!(cur[0], serde_json::json!({"ok": true, "what": "a", "holds_at": 200, "behind": 0}));
         assert_eq!(cur[1], serde_json::json!({"ok": false, "what": "b", "holds_at": null, "behind": null}));
@@ -2614,6 +2649,28 @@ mod tip_tests {
         assert_eq!((beh[0]["ok"].clone(), beh[0]["holds_at"].clone(), beh[0]["behind"].clone()), (false.into(), 200.into(), 5.into()));
         assert!(beh[0]["what"].as_str().unwrap().starts_with("NOT CURRENT: holds as of block 200, 5 block(s)"));
         assert_eq!(beh[1]["ok"], false);
+    }
+
+    /// Fable f2 #1, #2: a fact about block `at` below the proof's tip H held at `at`: never `ok`, under CURRENT too;
+    /// `holds_at` is `at`; `behind` is (H - at) + n.
+    #[test]
+    fn a_fact_below_the_tip_is_never_ok() {
+        use Verdict::*;
+        for (v, behind) in [(Current, Some(20)), (Behind(12), Some(32)), (TipUnchecked, None), (NotOnYourChain, None), (Demo, None), (Fail, None)] {
+            let f = FactStanding::of_at(true, v, 200, 180);
+            assert_eq!(f, FactStanding { ok: false, holds_at: Some(180), behind }, "{v:?}");
+            assert_eq!(FactStanding::of_at(false, v, 200, 180), FactStanding { ok: false, holds_at: None, behind: None }, "{v:?}");
+            assert!(FactStanding::note_at(v, 200, 180).starts_with("NOT CURRENT: holds "), "{v:?}");
+            assert!(FactStanding::note_at(v, 200, 180).contains("block 180"), "{v:?}");
+            assert_eq!(FactStanding::of_at(true, v, 200, 200), FactStanding::of(true, v, 200), "{v:?}: at the tip, as before");
+        }
+        assert_eq!(FactStanding::of_at(true, Current, 200, 180).mark(), "NOT CURRENT: holds at block 180, 20 behind");
+        assert_eq!(FactStanding::of_at(true, Behind(u32::MAX), 200, 0).behind, Some(u32::MAX), "saturates");
+        let facts = [(180, Ok("a".to_string())), (200, Ok("b".to_string()))];
+        let cur = FactStanding::json_all(&facts, Current, 200);
+        assert_eq!((cur[0]["ok"].clone(), cur[0]["holds_at"].clone(), cur[0]["behind"].clone()), (false.into(), 180.into(), 20.into()));
+        assert!(cur[0]["what"].as_str().unwrap().starts_with("NOT CURRENT: holds as of block 180, 20 block(s) below the proof's tip 200"));
+        assert_eq!(cur[1], serde_json::json!({"ok": true, "what": "b", "holds_at": 200, "behind": 0}));
     }
 
     #[test]
@@ -2626,5 +2683,57 @@ mod tip_tests {
         assert!(merge_lookups(200, &[l("node", 212, Some(H200)), l("explorer", 199, None)]).unwrap_err().contains("disagree"));
         assert!(merge_lookups(200, &[l("node", 212, None)]).is_err(), "a tip above 200 with no block 200");
         assert!(merge_lookups(200, &[]).is_err());
+    }
+}
+
+impl Image {
+    /// May a CALLER's key, pinned by `pin`, stand in for this image's? (Fable f2 #3.) Not when the image carries its own
+    /// key (a published record, once the Stage 4 freeze embeds one) and `pin` is not that key's pin: the published id
+    /// would otherwise lift the caller-image cap ([`Image::caps_verdict`] looks only at the id) for a key the reader
+    /// cannot vouch for, and OpenVM's verifier trusts the key it is given. A caller key with the record's own pin is the
+    /// record's key byte for byte, so it is taken. An image without a key (every one today) takes any pinned key.
+    pub fn check_caller_pin(&self, pin: &[u8; 32]) -> Result<(), String> {
+        match &self.engine_key {
+            Some(k) if k.pin_hex != hex(pin) => Err(format!(
+                "image {} has its own verifying key (pin {}): a key with another pin ({}) is refused; give that pin, or no key",
+                self.method_id_hex, k.pin_hex, hex(pin))),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Fable f2 #3: a record that carries a key (what a published image will be) takes only its own pin.
+#[cfg(test)]
+mod record_key_tests {
+    use super::*;
+    fn record() -> &'static Image {
+        let m = Image::by_network("mainnet").unwrap().with_method_id(&"ab".repeat(32)).unwrap();
+        m.with_engine_key_unchecked(b"the record's key".to_vec())
+    }
+    fn pin_of(b: &[u8]) -> [u8; 32] {
+        use sha2::Digest as _;
+        sha2::Sha256::digest(b).into()
+    }
+
+    #[test]
+    fn a_record_with_a_key_refuses_another_pin() {
+        let rec = record();
+        // a forged key, pinned by the caller to itself: refused, whatever the bytes
+        let forged = b"a forged key".to_vec();
+        let e = rec.with_pinned_engine_key(forged.clone(), &pin_of(&forged)).err().expect("refused");
+        assert!(e.contains("has its own verifying key") && e.contains(rec.engine_key.unwrap().pin_hex), "{e}");
+        assert!(rec.check_caller_pin(&pin_of(&forged)).is_err());
+        // the record's own key under its own pin: taken (the same bytes)
+        let own = b"the record's key".to_vec();
+        let i = rec.with_pinned_engine_key(own.clone(), &pin_of(&own)).unwrap();
+        assert_eq!(i.engine_key.unwrap().pin_hex, rec.engine_key.unwrap().pin_hex);
+        // an image without a key takes any pinned key (every image today), and still checks the pin
+        let bare = Image::by_network("mainnet").unwrap().with_method_id(&"ab".repeat(32)).unwrap();
+        assert!(bare.with_pinned_engine_key(forged.clone(), &pin_of(&forged)).is_ok());
+        assert!(bare.with_pinned_engine_key(forged, &pin_of(b"other")).is_err());
+        // another id on a record with a key does not inherit that key (it is the record's id's, not the new one's)
+        let other = rec.with_method_id(&"cd".repeat(32)).unwrap();
+        assert!(other.engine_key.is_none());
+        assert!(other.with_pinned_engine_key(b"x".to_vec(), &pin_of(b"x")).is_ok());
     }
 }

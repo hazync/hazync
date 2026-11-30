@@ -31,6 +31,10 @@ case_ "first payment to Hal: unspent at the tip"      2 --liveness "$D/b170_0_at
 case_ "first payment change: spent at 181"            2 --liveness "$D/b170_1_at200.hex" "$T170:1@200=spent:181" "$R"
 case_ "first payment change: unspent after 170"       2 --liveness "$D/b170_1_at170.hex" "$T170:1@170=unspent" "$R"
 case_ "question without a claim (the CLI states it)"  2 --liveness "$D/b9_0_at200.hex"   "$T9:0@200" "$R"
+# Fable f2 #2: the line of a question about block 169 says it held at 169, not at the proof's tip 200
+if "$V" $IMG --liveness "$D/b9_0_at169.hex" "$T9:0@169=unspent" "$R" 2>&1 | grep -aqF "[NOT CURRENT: holds at block 169] --liveness"; then
+  pass=$((pass+1)); echo "ok   a question about block 169 is marked as holding at 169"
+else fail=$((fail+1)); echo "FAIL a question about block 169 is not marked as holding at 169"; fi
 # refusals
 case_ "spent coin, question claims unspent"           1 --liveness "$D/b9_0_at200.hex"   "$T9:0@200=unspent" "$R"
 case_ "unspent coin, question claims spent"           1 --liveness "$D/b170_0_at200.hex" "$T170:0@200=spent" "$R"

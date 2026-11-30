@@ -223,8 +223,10 @@ pub extern "C" fn verify_frame(ptr: *mut u8, len: usize) -> *const u8 {
 /// the caller's chain with no tip height (at most "tip-unchecked"), "@<tip height>"), kept out of the facts JSON so a fact server cannot vouch for its own fork (an "expect" key inside it
 /// is refused; cold review 11-06). Returns `verify_frame`'s JSON plus `facts`: one {ok, what} per fact, checked
 /// against the verified state, as {ok, what, holds_at, behind}: "ok" is true ONLY when the fact holds AND the verdict
-/// is "current"; a fact that holds under any other verdict is "ok": false, "holds_at": the proof's height, "behind": n
-/// under "behind" (0 under "current", null when unknown), and both are null for a fact that does not hold
+/// is "current" AND the fact is about the proof's tip; a fact that holds under any other verdict is "ok": false,
+/// "holds_at": the proof's height, "behind": n under "behind" (0 under "current", null when unknown); a coin fact or
+/// journey about block at below the tip H is "ok": false under every verdict, "holds_at": at, "behind": (H - at) + n
+/// (H - at under "current"; Fable f2 #1), and both are null for a fact that does not hold
 /// (engine/VERIFIER.md "Facts under a verdict"). A failed fact makes the verdict "fail", as `swiftsync-verify --coin` does.
 #[no_mangle]
 pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
@@ -257,27 +259,28 @@ pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
         Err(e) => fail(e),
         Ok(((mut rep, image), coins, journeys, tries, expect)) => {
             let any = !coins.is_empty() || !journeys.is_empty() || !tries.is_empty();
-            let mut out: Vec<Result<String, String>> = Vec::new();
+            // each fact with the block it is about (Fable f2 #1): a coin fact or journey below the tip held there
+            let mut out: Vec<(u32, Result<String, String>)> = Vec::new();
             if rep.verdict == Verdict::Fail {
                 // the journal of a receipt that did not verify is the prover's word: nothing is checked against it
                 if any {
-                    out.push(Err("facts NOT checked: the receipt did not verify".to_string()));
+                    out.push((0, Err("facts NOT checked: the receipt did not verify".to_string())));
                 }
             } else if let Some(cs) = rep.state.as_ref() {
                 let uf = rep.undo_from; // the block-leaf format by height (docs/libzync/UNDO.md)
                 for c in &coins {
-                    out.push(swiftsync_verify::check_coin_fact(cs, uf, c));
+                    out.push((c.at, swiftsync_verify::check_coin_fact(cs, uf, c)));
                 }
                 for j in &journeys {
-                    out.push(swiftsync_verify::check_coin_journey(cs, uf, j));
+                    out.push((j.fact.at, swiftsync_verify::check_coin_journey(cs, uf, j)));
                 }
                 for t in &tries {
-                    out.push(swiftsync_verify::check_trie_fact(cs, uf, t));
+                    out.push((t.at, swiftsync_verify::check_trie_fact(cs, uf, t)));
                 }
             } else if any {
-                out.push(Err("no verified state to check facts against".to_string()));
+                out.push((0, Err("no verified state to check facts against".to_string())));
             }
-            if out.iter().any(|r| r.is_err()) {
+            if out.iter().any(|r| r.1.is_err()) {
                 rep.verdict = Verdict::Fail;
             }
             // the facts' FAIL first, then the tip against the page's source (ZYNCAPPS.md §8, adversarial review 11-03)
@@ -285,7 +288,8 @@ pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
             let h = rep.state.as_ref().map_or(0, |c| c.height);
             // A fact is "ok" ONLY when it holds and the verdict is CURRENT (29.11.2026): one that holds under BEHIND,
             // TIP UNCHECKED, NOT ON YOUR CHAIN or DEMO is "ok": false with "holds_at": the proof's height and "behind"
-            // (n, or null when unknown), so a page gating on "ok" never acts on a stale or unplaced fact.
+            // (n, or null when unknown), so a page gating on "ok" never acts on a stale or unplaced fact. A coin fact or
+            // journey about block at < H is "ok": false under every verdict, "holds_at": at, "behind": (H - at) + n.
             let facts = swiftsync_verify::FactStanding::json_all(&out, rep.verdict, h);
             ret(serde_json::json!({
                 "verdict": rep.verdict.json(),

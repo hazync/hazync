@@ -160,16 +160,19 @@ these files. Limits:
   truthfully, and the verifier returns CURRENT. A caller (C ABI `swiftsync_verify_facts`, the WASM `verify_facts`, the
   CLI's `--coin` / `--trie`) must check, for every fact it acts on:
   - `at` is the proof's height (`out->height`). A `CoinFact` at a lower height can be a true "unspent" from before the
-    coin was spent.
+    coin was spent. Since 30.11.2026 (Fable f2 #1, #2) the readers mark this themselves: a coin fact, journey or
+    liveness question about block `at` below the tip is `ok: false` under every verdict, CURRENT included, with
+    `holds_at: at` and `behind: (H - at) + n` (WASM), its CLI line `[NOT CURRENT: holds at block <at>, ...]`, and the
+    C ABIs refuse it (FAIL). A page that gates on `ok` needs no check of its own; one that reads the fact's fields does.
   - The script, `txid`, `vout` or log position are the ones it asked about, not the server's.
   - A `TrieFact`'s own `expect` (`absent`, `unspent:<sat>`, `spent:…`, `<count>:<sat>`) is the answer it reads. A
     server can send whichever form is true for a script it chose; CURRENT means only that that form holds.
   - The tip `expect` ("<height>:<hash>@<tip height>", "@<tip height>", or a bare "<height>:<hash>", which names a
     block but not the tip height and so gives at most TIP UNCHECKED: the grammar of engine/VERIFIER.md "Verdicts")
     comes from a source the caller trusts, never from the fact server. A fact's `ok` is true only under CURRENT: under
-    BEHIND (and every other verdict) a fact that holds is `ok: false` with `holds_at` (the proof's height) and
-    `behind` (engine/VERIFIER.md "Facts under a verdict"): a fact about the tip (unspent, a balance) is as of the
-    proof's tip, not now.
+    BEHIND (and every other verdict) a fact that holds is `ok: false` with `holds_at` (the height it held at: the
+    proof's, or the lower block it is about) and `behind` (engine/VERIFIER.md "Facts under a verdict"): a fact about the
+    tip (unspent, a balance) is as of the proof's tip, not now.
 
   Coin check on hazync.org does all of these (`assets/zapp.js`: a fact about another script, kind or height is
   refused before the verifier runs).

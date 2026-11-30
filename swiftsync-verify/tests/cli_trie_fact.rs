@@ -38,3 +38,22 @@ fn an_unknown_field_in_a_trie_fact_is_refused() {
     assert_eq!(rc, 1, "{out}");
     assert!(out.contains("unknown field `expected`"), "{out}");
 }
+
+/// Fable f2 #1: `--journey` with a journey about block 180 of the proof to 200 marks its line with the block it held at,
+/// not the proof's tip (it said "holds at block 200", and "[ok]" under CURRENT); the journey about the tip is the control.
+#[test]
+fn a_journey_below_the_tip_is_marked_with_its_block() {
+    let id = std::fs::read_to_string(format!("{DIR}/image_id")).unwrap();
+    let pin = std::fs::read_to_string(format!("{DIR}/vk.sha256")).unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_swiftsync-verify"))
+        .args(["--network", "mainnet", "--image", id.trim(), "--vk", &format!("{DIR}/vk.bin"), "--vk-sha256", pin.split_whitespace().next().unwrap()])
+        .args(["--journey", &format!("{DIR}/journey_change_170_at180.json"), "--journey", &format!("{DIR}/journey_hal_170.json")])
+        .arg(format!("{DIR}/proof.hze"))
+        .output()
+        .unwrap();
+    let out = String::from_utf8_lossy(&o.stdout).to_string();
+    assert_eq!(o.status.code(), Some(2), "{out}");
+    let line = |name: &str| out.lines().find(|l| l.contains(name)).unwrap_or_else(|| panic!("{name}: {out}")).to_string();
+    assert!(line("journey_change_170_at180.json").starts_with("  [NOT CURRENT: holds at block 180] "), "{out}");
+    assert!(line("journey_hal_170.json").starts_with("  [NOT CURRENT: holds at block 200] "), "{out}");
+}

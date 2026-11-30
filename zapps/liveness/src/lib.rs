@@ -289,6 +289,18 @@ pub struct Outcome {
     /// The image the proof verified against (zapp_corecheck::CoreCheck::image): the one given.
     pub image: &'static Image,
     pub facts: Vec<Result<String, String>>,
+    /// The block each fact's question is about, in order with `facts` (Fable f2 #2): `@<h>`, or the proof's tip for
+    /// `@tip` (and for a fact that was not checked). A question below the tip held there only:
+    /// swiftsync_verify::FactStanding::of_at.
+    pub facts_at: Vec<u32>,
+}
+
+impl Outcome {
+    /// Each fact with the block it is about, as swiftsync_verify::FactStanding::json_all takes them.
+    pub fn facts_with_heights(&self) -> Vec<(u32, Result<String, String>)> {
+        let tip = self.report.state.as_ref().map_or(0, |c| c.height);
+        self.facts.iter().enumerate().map(|(i, r)| (self.facts_at.get(i).copied().unwrap_or(tip), r.clone())).collect()
+    }
 }
 
 /// The one implementation the CLI, the C ABI and the WASM module run: verify the core receipt (or .sspf bundle) with
@@ -323,7 +335,9 @@ pub fn verify_liveness(receipt: &[u8], image: &'static Image, anchor: Option<Cha
     if out.iter().any(|r| r.is_err()) || zapp_corecheck::zapp_failed(&rep, tip) {
         rep.verdict = Verdict::Fail;
     }
-    Outcome { report: rep, tip, image: used, facts: out }
+    let h = rep.state.as_ref().map_or(0, |c| c.height);
+    let facts_at = facts.iter().map(|f| LivenessAsk::parse(&f.ask).ok().and_then(|a| a.at).unwrap_or(h)).collect();
+    Outcome { report: rep, tip, image: used, facts: out, facts_at }
 }
 
 /// The producer side (`zapp-liveness prove` / `zapp-liveness serve`): the proof for the outpoint `txid:vout` after

@@ -80,6 +80,9 @@ int main(void) {
     live("own_image_unknown_network", R, "b170_0_at200.hex", q, -1, behind, ZAPP_LIVENESS_FAIL);
     net = 0x20;
     live("liveness_spent", R, "b9_0_at200.hex", "0437cd7f8525ceed2324359c2d0ba26006d92d856a9c20fa0241106ee5a597c9:0@200=spent:170:1:0", -1, NULL, ZAPP_LIVENESS_DEMO);
+    /* Fable f2 #2: a question about a block below the proof's tip (true there: block 9's coin was spent in 170) is
+     * refused here, where the result cannot say it held at 169 only; it returned the proof's code (DEMO) */
+    live("liveness_below_the_tip", R, "b9_0_at169.hex", "0437cd7f8525ceed2324359c2d0ba26006d92d856a9c20fa0241106ee5a597c9:0@169=unspent", -1, NULL, ZAPP_LIVENESS_FAIL);
     snprintf(q, sizeof q, "%s=spent", H);
     live("liveness_false_claim", R, "b170_0_at200.hex", q, -1, NULL, ZAPP_LIVENESS_FAIL);
     live("liveness_no_claim", R, "b170_0_at200.hex", H, -1, NULL, ZAPP_LIVENESS_FAIL);

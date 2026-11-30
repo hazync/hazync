@@ -71,11 +71,13 @@ fn v(net: &str, z: UtreexoStatement, tip: Option<(u32, String)>) -> Verdict {
     vs(net, z, tip.map(|(h, x)| format!("{h}:{x}@{h}")))
 }
 
-/// As [`v`], the tip source in TipClaim's grammar. Block H is named with the caller's tip at H (`H:hash@H`): with T = H
-/// and no tip source it is the tip claim too.
+/// As [`v`], the tip source in TipClaim's grammar. With T = H block H is named with the caller's tip at H (`H:hash@H`):
+/// with no tip source it is the tip claim too. With T > H it is named bare: its `@t` would say where the caller's chain
+/// ends, and `@H` (below T) is NOT ON YOUR CHAIN since Fable f2 #9 (it was dropped).
 fn vs(net: &str, z: UtreexoStatement, tip: Option<String>) -> Verdict {
     let a = at(&z);
-    let r = judge_verified_statement(z, &ID, img(net), NOW, Some(&format!("{}:{}@{}", a.0, a.1, a.0)), tip.as_deref());
+    let place = if z.core_height == z.height { format!("{}:{}@{}", a.0, a.1, a.0) } else { format!("{}:{}", a.0, a.1) };
+    let r = judge_verified_statement(z, &ID, img(net), NOW, Some(&place), tip.as_deref());
     r.verdict
 }
 
@@ -216,6 +218,13 @@ fn block_h_and_the_core_tip() {
     assert_eq!(j(&t, Some(format!("{}:{}", a.0 + 1, a.1)), Some(format!("{tt}:{th}"))), Verdict::Fail);
     assert_eq!(j(&t, None, Some(format!("{tt}:{th}@{tt}"))), Verdict::TipUnchecked, "the tip placed, block H not");
     assert_eq!(j(&z, None, h(&a.1)), Verdict::TipUnchecked, "T = H with --expect-tip only: block H not named");
+    // Fable f2 #9: T > H, the placement's @t is where your chain ends: t < T NOT ON YOUR CHAIN (it was TIP UNCHECKED);
+    // t >= T TIP UNCHECKED; another tip height from --expect-tip: FAIL
+    let placed_at = |t: u32| Some(format!("{}:{}@{t}", a.0, a.1));
+    assert_eq!(j(&t, placed_at(tt - 1), None), Verdict::NotOnYourChain, "your chain ends below T");
+    assert_eq!(j(&t, placed_at(tt + 3), None), Verdict::TipUnchecked, "a tip height alone does not place T");
+    assert_eq!(j(&t, placed_at(tt + 7), Some(format!("{tt}:{th}@{}", tt + 7))), Verdict::Behind(7), "the same tip height twice");
+    assert_eq!(j(&t, placed_at(tt + 3), Some(format!("{tt}:{th}@{}", tt + 7))), Verdict::Fail, "two tip heights");
     // under DEMO (below the minimum work) a placed tip leaves DEMO, one not on your chain is FAIL
     let mut d = t.clone();
     d.cum_work[0] -= 1;

@@ -30,7 +30,7 @@ function frame({ network, now, receipt, imageHex, vk, pin, statement, expect, pu
     enc.encode(typeof statement === 'string' ? statement : JSON.stringify(statement)),
     enc.encode(expect || ''), enc.encode(purpose || ''), enc.encode(nonce || ''),
     enc.encode(maxAge == null ? '' : String(maxAge)), enc.encode(tipHeight == null ? '' : String(tipHeight))];
-  if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, last
+  if (ownImageFlag(ownImage)) parts.push(Uint8Array.of(1)); // the own-image chunk, last
   const out = new Uint8Array(1 + 8 + parts.reduce((n, p) => n + 4 + p.length, 0));
   const view = new DataView(out.buffer);
   out[0] = network === 'signet' ? 1 : network === 'mainnet' ? 0 : 255;
@@ -38,6 +38,14 @@ function frame({ network, now, receipt, imageHex, vk, pin, statement, expect, pu
   let o = 9;
   for (const p of parts) { view.setUint32(o, p.length, true); out.set(p, o + 4); o += 4 + p.length; }
   return out;
+}
+
+// ownImage is true, or absent (undefined, null, false): any other value ("false", "0", 1, an object) is refused, never
+// read as true by truthiness, so a query parameter or data attribute cannot lift the DEMO cap (Fable f2 #10).
+function ownImageFlag(v) {
+  if (v === undefined || v === null || v === false) return false;
+  if (v === true) return true;
+  throw new TypeError(`ownImage: want true or false, not ${typeof v} ${String(v)}`);
 }
 
 export async function loadStatementVerifier(source) {

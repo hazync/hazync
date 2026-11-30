@@ -71,6 +71,11 @@ if $V $K $P 2>&1 | grep -q 'is one you named, not a published one: .*at most DEM
 else
   echo "== the caller-named image line, and --own-image's: WRONG"; BAD=$((BAD+1))
 fi
+# a flag that takes one value, given twice, is refused (Fable f2 #14: the last one won, so a wrapper appending its
+# caller's arguments could have its image, pin or tip source overridden)
+run 1 $V $K --image $ID $P
+run 1 $V $K --expect 200:$TIP@200 --expect 200:$TIP@212 $P
+run 1 $V $K --mempool --mempool-url http://127.0.0.1:9 $P
 run 1 $V $K $P $D/signet2600.hints
 run 1 $V $K $P -
 echo "swiftsync-verify test.sh: $((N-BAD))/$N as expected"

@@ -24,6 +24,14 @@ function readString(memory, ptr) {
 
 const NETWORKS = { mainnet: 0, signet: 1 };
 
+// ownImage is true, or absent (undefined, null, false): any other value ("false", "0", 1, an object) is refused, never
+// read as true by truthiness, so a query parameter or data attribute cannot lift the DEMO cap (Fable f2 #10).
+function ownImageFlag(v) {
+  if (v === undefined || v === null || v === false) return false;
+  if (v === true) return true;
+  throw new TypeError(`ownImage: want true or false, not ${typeof v} ${String(v)}`);
+}
+
 export async function loadZeroconf(source) {
   const resolved = await source;
   const { instance } =
@@ -47,7 +55,7 @@ export async function loadZeroconf(source) {
       const parts = [proof, anchor ? enc.encode(anchor) : new Uint8Array(0), enc.encode(imageHex || ''),
         enc.encode(coreImageHex || ''), enc.encode(txid || ''), enc.encode(wtxid || ''), enc.encode(expectTip || ''),
         vk || new Uint8Array(0), pin || new Uint8Array(0)];
-      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, last
+      if (ownImageFlag(ownImage)) parts.push(Uint8Array.of(1)); // the own-image chunk, last
       const bytes = new Uint8Array(9 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(bytes.buffer);
       bytes[0] = code;

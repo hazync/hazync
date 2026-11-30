@@ -129,7 +129,7 @@ pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex:
         }
         Err(e) => { rep.check(false, format!("the engine proof verifies against the hints image {image_hex}: {e}")); return rep; }
     };
-    let z: HintsStatement = match journal.decode() {
+    let z: HintsStatement = match swiftsync_verify::decode_journal(&journal) { // whole words first: a journal that is not panicked the decoder (Fable f2 notes)
         Ok(z) => z,
         Err(e) => { rep.check(false, format!("the journal is a hints statement ({e})")); return rep; }
     };
@@ -195,6 +195,12 @@ pub fn judge_chain(rep: &mut HintsReport, z: &HintsStatement, img: &Image, now: 
     rep.check(z.profile == img.profile, format!("core profile 0x{:x} == the image's 0x{:x} ({})", z.profile, img.profile, swiftsync_verify::describe_profile(z.profile)));
     rep.check(hex32(img.genesis_anchor_hex) == Some(z.anchor_id), format!("anchored at the {net} genesis"));
     rep.check(z.max_time as u64 <= now.saturating_add(MAX_FUTURE_BLOCK_TIME), "time-too-new: no core block more than 2 h ahead of this clock");
+    // what the guest guarantees, checked here too rather than relied on (Fable f2 notes): the file's block H is on the
+    // core chain to T, so H <= T, and at H = T it is T's block
+    if rep.check(z.height <= z.core_height, format!("the file's block {} is at or below the core tip {}", z.height, z.core_height))
+        && z.height == z.core_height {
+        rep.check(z.block_hash == z.tip_hash, format!("the file's block {} is the core tip's block", z.height));
+    }
     // the other checks' FAIL first: the tip line's `false` is NOT ON YOUR CHAIN, its own verdict. A core tip given is
     // ALWAYS judged, also when T = H (review 11-16: it was ignored then, so a wrong --expect-tip passed); when T = H the
     // expect for H is the tip claim if no tip is given
@@ -230,6 +236,10 @@ pub fn place_and_judge(checks: &mut Vec<(bool, String)>, what: &str, height: u32
                 not_on = !placed;
                 checks.push((placed, if placed { format!("block {h} is {hash} (your header chain): {what} block {height}") }
                     else { format!("NOT ON YOUR CHAIN: your block {h} is {hash}; {what} block {height} {shown}") }));
+                // the placement's `@t` says where the caller's chain ends: used, not dropped (Fable f2 #9)
+                if let (true, Some(TipClaim::InChain { tip: t, .. })) = (placed, TipClaim::parse(e)) {
+                    (malformed, not_on) = judge_at_tip(checks, t, core_height, expect_tip);
+                }
             }
             Some(TipClaim::Tip { height: h, .. }) | Some(TipClaim::InChain { height: h, .. }) => {
                 malformed = true;
@@ -267,6 +277,30 @@ pub fn place_and_judge(checks: &mut Vec<(bool, String)>, what: &str, height: u32
         status = TipStatus::Unchecked;
     }
     (status, placed)
+}
+
+/// The `@t` of a placement `H:hash@t` when the core tip T is above H (Fable f2 #9): the caller's chain ends at block t.
+/// t < T: the core tip is not in it (NOT ON YOUR CHAIN). t >= T: a height alone cannot place block T (TIP UNCHECKED
+/// stays, and the line says what to give). A tip source that states another tip height than t: the two disagree
+/// (malformed). Returns (malformed, not on your chain).
+fn judge_at_tip(checks: &mut Vec<(bool, String)>, t: u32, core_height: u32, expect_tip: Option<&str>) -> (bool, bool) {
+    let stated = match expect_tip.and_then(TipClaim::parse) {
+        Some(TipClaim::InChain { tip, .. }) | Some(TipClaim::Ends { tip }) => Some(tip),
+        _ => None,
+    };
+    if let Some(t2) = stated.filter(|t2| *t2 != t) {
+        checks.push((false, format!("--expect says your tip is block {t}, --expect-tip says block {t2}: give one tip height")));
+        return (true, false);
+    }
+    if t < core_height {
+        checks.push((false, format!("NOT ON YOUR CHAIN: your chain ends at block {t} (the @{t} of --expect), below the core tip {core_height}")));
+        return (false, true);
+    }
+    if expect_tip.is_none() {
+        checks.push((true, format!("your tip height {t} (the @{t} of --expect) does not place the core tip {core_height} by itself: \
+give --expect-tip {core_height}:<your block {core_height}>@{t}")));
+    }
+    (false, false)
 }
 
 fn engine_run(file: &[u8], key: &EngineKey, id: &[u8; 32]) -> Result<Journal, String> {

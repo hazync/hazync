@@ -204,6 +204,42 @@ fn engine_trie_facts_and_journey() {
     assert!(ok.is_ok());
 }
 
+/// Fable f2 #1: a fact about a block below the proof's tip is never `ok`, under CURRENT too. The change output of block
+/// 170's transaction (f4184fc5...9e16:1, log position 171) was spent in block 181; its journey with the coin state
+/// after block 180 (`zync-path coin history.bin 200 180 171`) truly says UNSPENT at 180. Under CURRENT (the zero-work
+/// image, own build, `200:<hash>@200`) it used to be `{"ok": true, "holds_at": 200, "behind": 0}`.
+#[test]
+fn a_fact_below_the_tip_is_not_current() {
+    const H200: &str = "000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320";
+    let m = image();
+    let zero: &'static Image = Box::leak(Box::new(Image {
+        min_work_hex: "0000000000000000000000000000000000000000000000000000000000000000", checkpoint_height: 0, ..*m
+    })).as_own_build();
+    let (file, vk) = (rd("proof.hze"), rd("vk.bin"));
+    let j: CoinJourney = serde_json::from_slice(&rd("journey_change_170_at180.json")).unwrap();
+    let tip: CoinJourney = serde_json::from_slice(&rd("journey_hal_170.json")).unwrap();
+    for (claim, want, behind) in [(format!("200:{H200}@200"), Verdict::Current, Some(20)),
+                                  (format!("200:{H200}@212"), Verdict::Behind(12), Some(32)),
+                                  (format!("200:{H200}"), Verdict::TipUnchecked, None)] {
+        let mut r = run(&file, zero, &vk, pin());
+        judge_report_tip(&mut r, Some(&claim));
+        assert_eq!(r.verdict, want, "{claim}");
+        let cs = r.state.as_ref().unwrap();
+        let line = check_coin_journey(cs, r.undo_from, &j);
+        assert!(line.as_ref().is_ok_and(|l| l.contains("UNSPENT at height 180")), "{line:?}");
+        let facts = FactStanding::json_all(&[(j.fact.at, line), (tip.fact.at, check_coin_journey(cs, r.undo_from, &tip))], r.verdict, cs.height);
+        eprintln!("  {claim}: {}", facts[0]);
+        assert_eq!((facts[0]["ok"].clone(), facts[0]["holds_at"].clone(), facts[0]["behind"].clone()),
+                   (false.into(), 180.into(), serde_json::json!(behind)), "{claim}");
+        assert!(facts[0]["what"].as_str().unwrap().starts_with("NOT CURRENT: holds as of block 180"), "{claim}: {}", facts[0]);
+        // the control: the journey about the tip is ok under CURRENT only
+        assert_eq!(facts[1]["ok"], want == Verdict::Current, "{claim}");
+        assert_eq!(facts[1]["holds_at"], 200, "{claim}");
+        let mark = FactStanding::of_at(true, r.verdict, cs.height, 180).mark();
+        assert!(mark.starts_with("NOT CURRENT: holds at block 180"), "{mark}");
+    }
+}
+
 /// Malformed files, each a FAIL from `verify` and never a panic (a panic is an abort in the CLI, the C ABI and WASM:
 /// panic = "abort"). The engine counterparts of the RISC Zero receipt cases (fuzz round 11-17): bytes appended, a
 /// journal that is not whole words, a truncated file, and lengths that run past the file.

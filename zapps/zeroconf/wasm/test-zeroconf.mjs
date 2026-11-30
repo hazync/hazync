@@ -105,5 +105,15 @@ const id = v.zeroconfImageId();
 bad += id !== '';
 cases.push(['no built-in image id yet']);
 console.log(`${id === '' ? 'PASS' : 'WRONG'} no built-in image id yet: ${JSON.stringify(id)}`);
+// Fable f2 #10: ownImage is true or absent; "false", "0", 1 or an object is refused by the glue (by truthiness it
+// lifted the DEMO cap); true, false and null are taken
+for (const own of ['false', '0', 1, {}, true, false, null]) {
+  let threw = null;
+  try { v.verifyZeroconf({ ...base, ownImage: own }); } catch (e) { threw = e; }
+  const refuse = typeof own !== 'boolean' && own !== null;
+  const ok = refuse ? threw instanceof TypeError && /ownImage/.test(threw.message) : threw === null;
+  bad += !ok;
+  console.log(`${ok ? 'PASS' : 'WRONG'}  ownImage ${JSON.stringify(own)} ${refuse ? 'refused' : 'taken'}${threw && !refuse ? ': ' + threw.message : ''}`);
+}
 console.log(`ZEROCONF_WASM ${cases.length - bad}/${cases.length}`);
 process.exit(bad ? 1 : 0);

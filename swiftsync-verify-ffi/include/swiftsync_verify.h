@@ -80,10 +80,13 @@ int swiftsync_verify(const uint8_t* receipt, size_t receipt_len,
  * gate on 0, as the WASM modules' per-fact "ok" does (engine/VERIFIER.md "Facts under a verdict").
  *
  * CURRENT SAYS THE FACTS HOLD, NOT THAT THEY ANSWER YOUR QUESTION. The question's fields come inside facts_json, from the
- * fact server, so a server can truthfully answer a different one. Before acting on a fact, check yourself that its
- * "at" == out->height (a CoinFact at a lower height can be a true UNSPENT from before the spend), that its script /
- * txid / vout / position are the ones YOU asked about, and read a TrieFact's answer from its own "expect" (unspent or
- * spent: CURRENT means only that the form the server sent holds). docs/libzync/ZYNCAPPS.md section 8. */
+ * fact server, so a server can truthfully answer a different one. A CoinFact or CoinJourney whose "at" is below the
+ * proof's tip is FAIL here, with the reason in msg (a true UNSPENT at a lower height can be from before the spend, and
+ * this result has no per-fact output to say so; Fable f2 #1, 30.11.2026): every fact this call accepts is about block
+ * out->height. Before acting on a fact, check yourself that its script / txid / vout / position are the ones YOU
+ * asked about, and read a TrieFact's answer from its own "expect" (unspent or spent: CURRENT means only that the form
+ * the server sent holds). A fact about an earlier block: the CLI or the WASM verify_facts, which mark it NOT CURRENT
+ * with the block it held at. docs/libzync/ZYNCAPPS.md section 8. */
 int swiftsync_verify_facts(const uint8_t* receipt, size_t receipt_len,
                            uint8_t network, uint64_t now, const char* image_hex, const char* anchor_json,
                            const char* facts_json, const char* expect, swiftsync_result* out, char* msg, size_t msg_len);
@@ -92,7 +95,9 @@ int swiftsync_verify_facts(const uint8_t* receipt, size_t receipt_len,
  * image_hex is required. vk/vk_len: the image's verifying key file. vk_pin: 32 bytes, SHA-256 of that file, which you
  * must hold as the image's PUBLISHED pin (or your own build's): never compute it from the key you were handed, because
  * OpenVM's verifier trusts the key it is given (the image id does not authenticate a key). A key whose SHA-256 is not
- * vk_pin is FAIL. out->profile has bit 7 (node format 2). */
+ * vk_pin is FAIL. When image_hex names a published image whose record carries its own key (none until the Stage 4
+ * freeze), a vk_pin that is not that record's pin is FAIL too: a published id never vouches for a caller's key (Fable
+ * f2 #3). out->profile has bit 7 (node format 2). */
 int swiftsync_verify_engine_facts(const uint8_t* proof, size_t proof_len,
                                   uint8_t network, uint64_t now, const char* image_hex, const char* anchor_json,
                                   const uint8_t* vk, size_t vk_len, const uint8_t* vk_pin,

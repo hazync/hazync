@@ -114,10 +114,19 @@ exit=2 PASS
 SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 exit=1 PASS
 == the caller-named image line, and --own-image's: PASS
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+SWIFTSYNC_VERIFY_FAIL: --image: give it once
+exit=1 PASS
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320@200 --expect 200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320@212 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+SWIFTSYNC_VERIFY_FAIL: --expect: give it once
+exit=1 PASS
+== swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a --mempool --mempool-url http://127.0.0.1:9 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
+SWIFTSYNC_VERIFY_FAIL: --mempool / --mempool-url: give it once
+exit=1 PASS
 == swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a swiftsync-verify/vectors/mainnet_1_200_engine.hze swiftsync-verify/vectors/signet2600.hints (expect exit 1)
 SWIFTSYNC_VERIFY_FAIL: no proof takes a SwiftSync hints file any more (design B is retired, E2): give the proof alone
 exit=1 PASS
 == swiftsync-verify/target/release/swiftsync-verify --image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 b5b94f9c0eb4e4e90ee3653da7b1f521b056a994b6d486b90e1e19622a16da7a swiftsync-verify/vectors/mainnet_1_200_engine.hze - (expect exit 1)
 SWIFTSYNC_VERIFY_FAIL: no proof takes a SwiftSync hints file any more (design B is retired, E2): give the proof alone
 exit=1 PASS
-swiftsync-verify test.sh: 36/36 as expected
+swiftsync-verify test.sh: 39/39 as expected

@@ -10,3 +10,6 @@
   coin's `origin` from the journey below.
 - `journey_hal_170.json`: `zync-path journey history.bin 200 170 --bitcoin-cli fake-cli-170.sh` (a stand-in node that
   serves block 170 and block 169's median time past from the repo's mainnet block files: nothing else).
+- `journey_change_170_at180.json`: the same journey's origin for output 1 (the change, log position 171, spent in
+  block 181), with `vout` 1, no `spend`, and the coin state after block 180 as its `fact`
+  (`zync-path coin history.bin 200 180 171`): a true UNSPENT about a block below the tip (Fable f2 #1).

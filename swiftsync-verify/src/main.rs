@@ -102,7 +102,23 @@ fn main() {
     let mut n_facts = 0usize;
     // the facts' lines among rep.checks (their marker follows the verdict)
     let mut fact_lines = 0..0;
+    // the block each fact line is about, in order (Fable f2 #1): a coin fact or journey below the tip held there only
+    let mut fact_ats: Vec<Option<u32>> = Vec::new();
+    // each flag that takes one value once (--mempool and --mempool-url are one source): a repeat kept whichever came
+    // last, so a wrapper that appends its caller's arguments could have its image, pin or tip source overridden
+    // (Fable f2 #14). --coin, --journey, --trie and --handover take one each time.
+    let mut seen: Vec<&'static str> = Vec::new();
     while let Some(a) = args.next() {
+        let one = match a.as_str() {
+            "--network" => Some("--network"), "--anchor" => Some("--anchor"), "--bitcoin-cli" => Some("--bitcoin-cli"),
+            "--image" => Some("--image"), "--vk" => Some("--vk"), "--vk-sha256" => Some("--vk-sha256"), "--now" => Some("--now"),
+            "--expect" => Some("--expect"), "--mempool" | "--mempool-url" => Some("--mempool / --mempool-url"),
+            _ => None,
+        };
+        if let Some(f) = one {
+            if seen.contains(&f) { fail(&format!("{f}: give it once")) }
+            seen.push(f);
+        }
         match a.as_str() {
             "--network" => network = args.next().unwrap_or_else(|| usage()),
             "--anchor" => anchor = Some(args.next().unwrap_or_else(|| usage())),
@@ -298,6 +314,7 @@ fn main() {
         for p in &trie_facts {
             let f: Result<swiftsync_verify::TrieFact, String> = std::fs::read(p).map_err(|e| e.to_string())
                 .and_then(|b| serde_json::from_slice(&b).map_err(|e| e.to_string()));
+            fact_ats.push(f.as_ref().ok().map(|f| f.at));
             match f.and_then(|f| swiftsync_verify::check_trie_fact(cs, uf, &f)) {
                 Ok(line) => rep.checks.push((true, format!("--trie {}: {line}", esc(p)))),
                 Err(e) => rep.checks.push((false, format!("--trie {}: {e}", esc(p)))),
@@ -306,6 +323,7 @@ fn main() {
         for p in &coin_facts {
             let f: Result<swiftsync_verify::CoinFact, String> = std::fs::read(p).map_err(|e| e.to_string())
                 .and_then(|b| serde_json::from_slice(&b).map_err(|e| e.to_string()));
+            fact_ats.push(f.as_ref().ok().map(|f| f.at));
             match f.and_then(|f| swiftsync_verify::check_coin_fact(cs, uf, &f)) {
                 Ok(line) => rep.checks.push((true, format!("--coin {}: {line}", esc(p)))),
                 Err(e) => rep.checks.push((false, format!("--coin {}: {e}", esc(p)))),
@@ -314,6 +332,7 @@ fn main() {
         for p in &journeys {
             let f: Result<swiftsync_verify::CoinJourney, String> = std::fs::read(p).map_err(|e| e.to_string())
                 .and_then(|b| serde_json::from_slice(&b).map_err(|e| e.to_string()));
+            fact_ats.push(f.as_ref().ok().map(|f| f.fact.at));
             match f.and_then(|f| swiftsync_verify::check_coin_journey(cs, uf, &f)) {
                 Ok(line) => rep.checks.push((true, format!("--journey {}: {line}", esc(p)))),
                 Err(e) => rep.checks.push((false, format!("--journey {}: {e}", esc(p)))),
@@ -324,10 +343,12 @@ fn main() {
     // the other checks' FAIL first, then the tip line and the verdict (a failed source or fact is FAIL whatever the tip)
     let status = swiftsync_verify::judge_report_tip(&mut rep, claim.as_deref());
 
-    // a fact's line is [ok] only under CURRENT: one that holds under another verdict says where it held (29.11.2026)
+    // a fact's line is [ok] only under CURRENT: one that holds under another verdict says where it held (29.11.2026);
+    // one about a block below the tip is [NOT CURRENT: holds at block <at>, <n> behind] under CURRENT too (Fable f2 #1)
     let fact_h = rep.state.as_ref().map_or(0, |c| c.height);
     for (i, (ok, what)) in rep.checks.iter().enumerate() {
-        let mark = if fact_lines.contains(&i) { swiftsync_verify::FactStanding::of(*ok, rep.verdict, fact_h).mark() }
+        let at = |i: usize| fact_ats.get(i - fact_lines.start).copied().flatten().unwrap_or(fact_h);
+        let mark = if fact_lines.contains(&i) { swiftsync_verify::FactStanding::of_at(*ok, rep.verdict, fact_h, at(i)).mark() }
             else if *ok { "ok".to_string() } else { "FAIL".to_string() };
         println!("  [{mark}] {what}");
     }

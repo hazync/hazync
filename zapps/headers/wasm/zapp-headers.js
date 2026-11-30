@@ -38,6 +38,25 @@ function readString(memory, ptr) {
   return new TextDecoder().decode(new Uint8Array(memory.buffer, ptr + 4, len));
 }
 
+// ownImage is true, or absent (undefined, null, false): any other value ("false", "0", 1, an object) is refused, never
+// read as true by truthiness, so a query parameter or data attribute cannot lift the DEMO cap (Fable f2 #10).
+function ownImageFlag(v) {
+  if (v === undefined || v === null || v === false) return false;
+  if (v === true) return true;
+  throw new TypeError(`ownImage: want true or false, not ${typeof v} ${String(v)}`);
+}
+
+// JSON.stringify drops a key whose value is undefined, so { amount: undefined } would reach the module as no such
+// constraint at all (no amount check; a transaction asked about read as the block alone): refused here instead (Fable f2
+// #11). Leave an option out to take its default.
+function refuseUndefined(v, path) {
+  if (v === null || typeof v !== 'object') return;
+  for (const [k, x] of Object.entries(v)) {
+    if (x === undefined) throw new TypeError(`${path}.${k} is undefined: give a value, or leave the key out`);
+    refuseUndefined(x, `${path}.${k}`);
+  }
+}
+
 export async function loadHeaders(source) {
   const resolved = await source;
   const { instance } =
@@ -51,12 +70,13 @@ export async function loadHeaders(source) {
      *  include ({ height, hash, path, txid?, tx? }): also check that this block (and transaction txid, the one asked
      *  about, by the /tx answer tx) is on the proven chain. included is true only for verdict 'current' or 'behind';
      *  included_demo for 'demo', 'tip-unchecked' and 'not-on-your-chain'; inclusion names what was shown: asking about a transaction, check inclusion.txid is the txid asked
-     *  about. txid / tx null are refused (leave both out for the block alone). */
+     *  about. txid / tx null or undefined are refused (leave both out for the block alone). */
     verifyHeaders({ receipts, now, imageHex, vk, pin, expect, include, ownImage }) {
+      refuseUndefined(include, 'include');
       const enc = new TextEncoder();
       const parts = [...receipts, enc.encode(imageHex || ''), enc.encode(expect || ''), vk || new Uint8Array(0),
                      pin || new Uint8Array(0), enc.encode(include ? JSON.stringify(include) : '')];
-      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, after the (possibly empty) include chunk
+      if (ownImageFlag(ownImage)) parts.push(Uint8Array.of(1)); // the own-image chunk, after the (possibly empty) include chunk
       const bytes = new Uint8Array(12 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(bytes.buffer);
       view.setBigUint64(0, BigInt(Math.floor(now ?? Date.now() / 1000)), true);
