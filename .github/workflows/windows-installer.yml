@@ -283,10 +283,14 @@ jobs:
             "//DIR=$(cygpath -w "$INNO_DIR")" "//LOG=$(cygpath -w "$RUNNER_TEMP/innosetup-install.log")"
           ISCC="$INNO_DIR/ISCC.exe"
           [ -x "$ISCC" ] || { echo "::error::no ISCC.exe in $INNO_DIR after the install"; cat "$RUNNER_TEMP/innosetup-install.log" || true; exit 1; }
-          # positive check: the compiler that runs is 6.7.1 (the version resource of the ISCC.exe this step calls)
-          isv=$(ISCC_W="$(cygpath -w "$ISCC")" pwsh -NoProfile -Command '(Get-Item -LiteralPath $env:ISCC_W).VersionInfo.ProductVersion' | tr -d '\r')
-          echo "ISCC.exe: $isv ($(sha256sum < "$ISCC" | cut -d' ' -f1))"
-          [[ "$isv" == 6.7.1* ]] || { echo "::error::ISCC.exe reports '$isv', not 6.7.1"; exit 1; }
+          # positive check: the ISCC.exe this step calls is 6.7.1's, by its sha256 (measured: what this installer put
+          # down in run 46380198953; ISCC.exe's version resource says 0.0.0.0, so it cannot be asked), and the
+          # installer's own log, printed, names the version
+          grep -a "6\.7\.1" "$RUNNER_TEMP/innosetup-install.log" | tr -d '\r' | head -5 || true
+          ISCC_SHA=eb6f4410c8db367a5f74127e8025ad2ccacc0afabbe783959d237df3050f97fb
+          got=$(sha256sum < "$ISCC" | cut -d' ' -f1)
+          [ "$got" = "$ISCC_SHA" ] || { echo "::error::ISCC.exe sha256 $got, want $ISCC_SHA (6.7.1's)"; exit 1; }
+          echo "ISCC.exe = 6.7.1's ($got)"
           # -D/-O, not /D//O: Git bash rewrites an argument starting with "/" into a Windows path
           cpu=(); [ "${CPU_PROVER:-}" != 1 ] || cpu=("-DProverCpuDir=$(cygpath -w "$PWD/rel/prover-cpu")")
           "$ISCC" -Q "-DAppVersion=$VERSION" "-DAppDir=$(cygpath -w "$PWD/tools/win-gui/dist/Hazync")" \
