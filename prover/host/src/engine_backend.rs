@@ -24,6 +24,9 @@ pub(crate) struct Engine {
     stdout: BufReader<ChildStdout>,
     work: PathBuf,
     seq: u64,
+    /// Held for the process's life: no other process numbers its files in this work dir (CI 30.11.2026: two
+    /// libzync-join runs in one out dir both wrote 00001_join.*, and one read the other's journal).
+    _lock: std::fs::File,
 }
 
 static ENGINE: Mutex<Option<Engine>> = Mutex::new(None);
@@ -78,10 +81,26 @@ fn start(work: &str, gpu: Option<usize>, tag: &str) -> Engine {
     let mut l = String::new();
     stdout.read_line(&mut l).expect("engine: no ready line");
     assert!(l.contains("\"ready\":true"), "engine did not start: {l}");
-    let work = PathBuf::from(work).join("engine").join(tag);
-    std::fs::create_dir_all(&work).unwrap();
+    let (work, _lock) = claim_work_dir(&PathBuf::from(work).join("engine"), tag);
     println!("  engine: {bin} serving keys {keys}{}; work dir {}", gpu.map(|g| format!(" on GPU {g}")).unwrap_or_default(), work.display());
-    Engine { child, stdin, stdout, work, seq: 0 }
+    Engine { child, stdin, stdout, work, seq: 0, _lock }
+}
+
+/// `<base>/<tag>`, or `<tag>.1`, `<tag>.2`, ... when another live process holds it: each work dir is numbered by one
+/// process only. The lock goes with the process (a crash included), so a later run takes `<tag>` again.
+fn claim_work_dir(base: &Path, tag: &str) -> (PathBuf, std::fs::File) {
+    for k in 0u32.. {
+        let dir = base.join(if k == 0 { tag.to_string() } else { format!("{tag}.{k}") });
+        std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("engine: work dir {}: {e}", dir.display()));
+        let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(".lock"))
+            .unwrap_or_else(|e| panic!("engine: work dir lock {}: {e}", dir.display()));
+        match f.try_lock() {
+            Ok(()) => return (dir, f),
+            Err(std::fs::TryLockError::WouldBlock) => continue,
+            Err(std::fs::TryLockError::Error(e)) => panic!("engine: work dir lock {}: {e}", dir.display()),
+        }
+    }
+    unreachable!()
 }
 
 fn gpus() -> usize {
