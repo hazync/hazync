@@ -2,6 +2,8 @@
 # A stand-in for bitcoin-cli over a "height hexheader" file: getblockcount, getblockhash <h>, getblockheader <hash> false.
 # FAKE_TIP caps the tip; FAKE_HASH_AT=<h>:<hash> makes getblockhash lie at one height (a reorg below the base);
 # FAKE_TIP_MOVES=<state file>:<h>: the first getblockcount answers FAKE_TIP, every later one h (the tip moved).
+# FAKE_REORG_AT=<state file>:<h>:<hash>: the first getblockhash <h> answers the real hash, every later one <hash> (block h
+# was reorged away after it was first read: during the run).
 import sys, os, hashlib
 rows = {}
 for f in os.environ['FAKE_HEADERS'].split(':'):
@@ -19,7 +21,10 @@ if a[0] == 'getblockcount' and moves:
 elif a[0] == 'getblockcount': print(tip)
 elif a[0] == 'getblockhash':
     h = int(a[1])
+    reorg = os.environ.get('FAKE_REORG_AT', '')
     if lie and int(lie.split(':')[0]) == h: print(lie.split(':')[1])
+    elif reorg and int(reorg.split(':')[1]) == h and os.path.exists(reorg.split(':')[0]): print(reorg.split(':')[2])
+    elif reorg and int(reorg.split(':')[1]) == h: open(reorg.split(':')[0], 'a').close(); print(hsh(rows[h]))
     else: print(hsh(rows[h]))
 elif a[0] == 'getblockheader':
     for h, raw in rows.items():

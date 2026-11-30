@@ -10,8 +10,9 @@
 # SAVE_RUNS=<dir>: keep the real runs' proofs and their inputs' SHA-256 (how data/ was made). Checks: base install (a
 # wrong hash and a file that is not HZE1 refused), publish (the pair, the key file and runs.json naming the image and
 # the pin), a bare --expect is TIP UNCHECKED, unchanged tip, a moved tip replaces the run, a tip that moves during a
-# run is not published, a reorg below the base, a run that does not verify, a key dir of
-# another image and a key file that is not the pinned one: each refused with the published folder untouched. CONTROL=1
+# run is published as BEHIND, a reorg of the run's tip block during the run (Fable f2 #4), a reorg below the base, a run
+# that does not verify, a key dir of another image, a key file that is not the pinned one, and a --set-base whose copy
+# fails beside a stale base.hze.new: each refused with the published folder (or the base) untouched. CONTROL=1
 # runs a copy of the follower with its verify step removed: the "does not verify" checks must then FAIL.
 set -uo pipefail
 V=$1; MODE=$2
@@ -99,6 +100,15 @@ t "a tip that moved during the run: exit 0" 0 $?
 t "  and says so" 1 "$(grep -c 'moved from 975300 to 975315 while the run was proved: published to 975300 (BEHIND 15)' "$W/5.log")"
 t "  and publishes the run to 975300 (an exact proof of the node's chain, BEHIND 15)" 1 "$([ "$before" != "$(sha256sum "$W/www/runs.json")" ] && grep -q 975300 "$W/www/runs.json" && echo 1)"
 
+# Fable f2 #4: the node reorgs the run's tip block away while the run is proved. The follower read 975315's hash before
+# proving; the check after proving must read it again and refuse (it used to verify against the old hash and publish)
+before=$(sha256sum "$W/www/runs.json")
+FAKE_TIP=975315 FAKE_REORG_AT=$W/reorged:975315:00000000000000000000000000000000000000000000000000000000000000ee "$F" > "$W/5r.log" 2>&1
+t "a reorg of the run's tip block during the run is not published (Fable f2 #4)" 1 $?
+t "  and names it" 1 "$(grep -c 'REORG: the node.s block 975315 is now 0*ee, not ' "$W/5r.log")"
+t "  and leaves the published folder alone" "$before" "$(sha256sum "$W/www/runs.json")"
+t "  (the fake node did reorg: the follower read 975315 before the run)" yes "$([ -e "$W/reorged" ] && echo yes)"
+
 before=$(sha256sum "$W/www/runs.json")
 FAKE_TIP=975315 FAKE_HASH_AT=$B:00000000000000000000000000000000000000000000000000000000000000ee "$F" > "$W/4.log" 2>&1
 t "a reorg below the base is refused" 1 $?
@@ -119,5 +129,14 @@ cp "$DATA/vk.bin" "$W/vk2.bin"; printf '\x00' >> "$W/vk2.bin"
 HDR_VK=$W/vk2.bin FAKE_TIP=975310 "$F" > "$W/8.log" 2>&1
 t "a key file that is not the pinned one is refused" "1 1" "$? $(grep -c 'is not the pinned key' "$W/8.log")"
 t "  and the published folder is untouched" "$before" "$(sha256sum "$W/www/runs.json")"
+
+# --set-base: a copy that fails is an error, never "installed" with a stale base.hze.new left by an earlier attempt (the
+# old `cp && printf` went on to rename the stale file into place under set -e: Fable f2, notes)
+mkdir -p "$W/shim"; printf '#!/bin/bash\ncase "$*" in *base.hze.new*) echo "cp: write error: No space left on device" >&2; exit 1;; esac\nexec /usr/bin/cp "$@"\n' > "$W/shim/cp"; chmod +x "$W/shim/cp"
+bsum=$(sha256sum < "$W/d/base.hze"); msum=$(sha256sum < "$W/d/base.meta")
+echo stale > "$W/d/base.hze.new"; echo "1 stale" > "$W/d/base.meta.new"
+PATH=$W/shim:$PATH FAKE_TIP=975315 "$F" --set-base "$DATA/proof.hze" $B $BX > "$W/9.log" 2>&1
+t "--set-base whose copy fails is refused" "1 1" "$? $(grep -c 'ERROR: cp ' "$W/9.log")"
+t "  and the installed base and meta are untouched" "$bsum $msum" "$(sha256sum < "$W/d/base.hze") $(sha256sum < "$W/d/base.meta")"
 
 [ "$fails" -eq 0 ] && echo HEADERS_FOLLOW_TESTS_OK || { echo "HEADERS_FOLLOW_TESTS_FAILED ($fails)"; exit 1; }
