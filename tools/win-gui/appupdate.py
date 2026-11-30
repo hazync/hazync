@@ -83,7 +83,7 @@ def version_key(s):
     v = parse_version(s)
     if not v:
         return None
-    m = re.match(r"^v?\d+\.\d+\.\d+-(beta|rc)\.(\d+)$", (s or "").strip())
+    m = re.match(r"^v?\d+\.\d+\.\d+-(beta|rc)\.(\d+)(?:-dev\.\d+)?$", (s or "").strip())
     stage = ({"beta": 0, "rc": 1}[m.group(1)], int(m.group(2))) if m else (2, 0)
     return v + stage
 

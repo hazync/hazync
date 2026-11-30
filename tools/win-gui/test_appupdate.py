@@ -281,6 +281,7 @@ def main():
     check(appupdate.is_newer("v1.0.0-beta.2", "1.0.0-beta.1"), "beta.2 follows beta.1")
     check(appupdate.is_newer("v1.0.0-beta.10", "1.0.0-beta.9"), "beta numbers compare as numbers")
     check(not appupdate.is_newer("v1.0.0-beta.1", "1.0.0"), "a beta is never offered over its release")
+    check(appupdate.is_newer("v1.0.0", "1.0.0-beta.1-dev.7"), "a dev build of a beta is offered the release too")
     check(not appupdate.is_newer("v1.0.0-rc.1", "1.0.0-rc.1"), "the same release candidate is not offered")
     check(appupdate.is_newer("v1.0.0-beta.1", "0.27.1"), "a beta of the next version is newer than the last release")
     check(appupdate.manifest_tag("# hazync v1.0.0-beta.1 commit " + "0" * 40 + " image " + "1" * 64 + "\n") == "v1.0.0-beta.1",
