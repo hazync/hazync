@@ -9,6 +9,10 @@
 # name (the GPU binary is hzengine's CUDA build, engine/RELEASE_TOOLING.md).
 #
 # Env: REPO (default: this checkout) · OUT (default: ./dist) · IMAGE (default: ubuntu:22.04 by digest)
+#      HOST_NETWORK (default mainnet): signet or regtest builds that network's host (HAZYNC_NETWORK), named
+#      hazync-host-x86_64-linux-gnu-<network>, for a test run on that network (the signet tip run, coordinator/
+#      tip_engine.py --network signet). NOT a release asset: its smoke is the genesis tip (not mainnet's) and method-id
+#      (prep 1..200 and the engine200 proof are mainnet's), and no .clean-build stamp is written for it.
 #
 #   ubuntu:22.04     glibc 2.34, so the binary runs on 22.04+/Debian 12+ (scripts/check-glibc-floor.sh). A 24.04 build
 #                    needs glibc 2.39.
@@ -58,6 +62,12 @@ case "$REUSE_TARGET" in 0|1) ;; *) echo "HAZYNC_REUSE_TARGET must be 0 or 1, got
 # In-container path of this mode's own target directory (see "A RELEASE BUILD STARTS FROM AN EMPTY TARGET" above).
 CLEAN_TARGET="/hazync-zkvm/prover/target/clean-$MODE"
 asset=hazync-host-x86_64-linux-gnu
+NET="${HOST_NETWORK:-mainnet}"
+case "$NET" in
+    mainnet) ;;
+    signet|regtest) asset="$asset-$NET" ;;
+    *) echo "HOST_NETWORK must be mainnet, signet or regtest, got '$NET'" >&2; exit 2 ;;
+esac
 
 # ⚠ DO NOT CHECKOUT ANOTHER BRANCH WHILE THIS RUNS. The repo is bind-MOUNTED, not copied, so the container compiles
 # whatever is in the working tree when each crate is built: a branch switch mid-build gives a binary that is a mixture
@@ -67,7 +77,7 @@ echo "   NOTE: $REPO is mounted live — do not switch branches in it until this
 echo "   HEAD: $(git -C "$REPO" describe --tags --always 2>/dev/null || echo unknown) ($(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown))"
 docker run --rm -v "$REPO:/hazync-zkvm" -e HOME=/root -e DEBIAN_FRONTEND=noninteractive \
     -e "RUSTUP_INIT_VERSION=$RUSTUP_INIT_VERSION" -e "RUSTUP_INIT_SHA256=$RUSTUP_INIT_SHA256" -e "TOOLCHAIN=$TOOLCHAIN" \
-    -e "CARGO_TARGET_DIR=$CLEAN_TARGET" -e "HAZYNC_REUSE_TARGET=$REUSE_TARGET" -e "BUILD_MODE=$MODE" \
+    -e "CARGO_TARGET_DIR=$CLEAN_TARGET-$NET" -e "HAZYNC_REUSE_TARGET=$REUSE_TARGET" -e "BUILD_MODE=$MODE" -e "NET=$NET" \
     ${CARGO_BUILD_JOBS:+-e "CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS"} \
     "$IMAGE" bash -c '
     set -euo pipefail
@@ -98,9 +108,21 @@ docker run --rm -v "$REPO:/hazync-zkvm" -e HOME=/root -e DEBIAN_FRONTEND=noninte
     # engine guest is assembled with): HAZYNC_LIBZYNC=1, the mainnet libzync profile, as windows-prove.yml builds it.
     # An inherited HAZYNC_* lever must not reach the build.
     for v in $(compgen -e | grep "^HAZYNC_" | grep -vx HAZYNC_REUSE_TARGET); do unset "$v"; done
-    HAZYNC_LIBZYNC=1 cargo build --release --locked -p host
+    if [ "$NET" = mainnet ]; then HAZYNC_LIBZYNC=1 cargo build --release --locked -p host
+    else HAZYNC_LIBZYNC=1 HAZYNC_NETWORK=$NET cargo build --release --locked -p host; fi
     H="$CARGO_TARGET_DIR/release/host"
     echo "=== GLIBC ==="; objdump -T "$H" | grep -oE "GLIBC_[0-9]+[.][0-9]+" | sort -V | tail -1
+    if [ "$NET" != mainnet ]; then
+      # a test network host: its genesis tip must not be mainnet'"'"'s (that would be a mainnet build); method-id as below
+      G=$("$H" libzync-genesis-tip)
+      [ ${#G} = 64 ] && [ "$G" != 852c5c7e009317c2dd232dcf9b1a9e2babd58df324add461a6ff61824f390167 ] || { echo "=== FAIL: $NET genesis tip $G ===" >&2; exit 1; }
+      rc=0; "$H" method-id > /tmp/mid0.log 2>&1 || rc=$?
+      [ "$rc" = 1 ] && grep -aq "runs the guest on the OpenVM engine" /tmp/mid0.log || { echo "=== FAIL: method-id with no engine: exit $rc ===" >&2; exit 1; }
+      echo "=== SMOKE OK ($NET): genesis tip $G (not mainnet'"'"'s), method-id refuses with no engine ==="
+      install -m 0755 "$H" "/hazync-zkvm/dist/.host-$BUILD_MODE-$NET.out"
+      if [ "$HAZYNC_REUSE_TARGET" != 1 ]; then rm -rf "$CARGO_TARGET_DIR"; fi
+      exit 0
+    fi
     # The smoke test: windows-prove.yml'"'"'s checks of the Windows driver, on Linux.
     D=/hazync-zkvm/swiftsync-verify/tests/data/engine200; PIN=$(cut -c1-64 "$D/vk.sha256"); S=$(mktemp -d)
     fail() { echo "=== FAIL: $* ===" >&2; exit 1; }
@@ -124,7 +146,7 @@ docker run --rm -v "$REPO:/hazync-zkvm" -e HOME=/root -e DEBIAN_FRONTEND=noninte
     done
     echo "=== SMOKE OK: genesis tip, method-id, prep 1..200 == the engine-proved state at 200 (end=board), forgeries refused ==="
     # Copy the binary out, then drop the target (unless reusing): the next release starts from nothing either way.
-    install -m 0755 "$H" "/hazync-zkvm/dist/.host-$BUILD_MODE.out"
+    install -m 0755 "$H" "/hazync-zkvm/dist/.host-$BUILD_MODE-$NET.out"
     if [ "$HAZYNC_REUSE_TARGET" != 1 ]; then rm -rf "$CARGO_TARGET_DIR"; fi
 '
 
@@ -134,10 +156,10 @@ docker run --rm -v "$REPO:/hazync-zkvm" -e HOME=/root -e DEBIAN_FRONTEND=noninte
 # target. Removed BEFORE the binary moves (a crash between the two leaves no stamp, never a stale one vouching for a
 # new file) and written after, for a clean build only.
 rm -f "$OUT/.clean-build-$asset"
-install -m 0755 "$REPO/dist/.host-$MODE.out" "$OUT/.$asset.tmp.$$"
+install -m 0755 "$REPO/dist/.host-$MODE-$NET.out" "$OUT/.$asset.tmp.$$"
 mv -f "$OUT/.$asset.tmp.$$" "$OUT/$asset"
-rm -f "$REPO/dist/.host-$MODE.out"
-if [ "$REUSE_TARGET" != 1 ]; then
+rm -f "$REPO/dist/.host-$MODE-$NET.out"
+if [ "$REUSE_TARGET" != 1 ] && [ "$NET" = mainnet ]; then
     echo "$(git -C "$REPO" rev-parse HEAD) $(sha256sum "$OUT/$asset" | cut -c1-64)" > "$OUT/.clean-build-$asset"
 fi
 echo

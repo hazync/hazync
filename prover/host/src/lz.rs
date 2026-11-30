@@ -826,7 +826,8 @@ pub(crate) fn lz_join_cmd(left: &str, right: &str, out: &str) {
 /// Per block: every chunk executed in collect mode (signature hints), then hinted (its journal); the aggregate's ECMH
 /// hints learned by one DRY collect run; the chunks and the trie update proved at once; then the aggregate proved.
 /// `<anchor.json>` may be the word `genesis`: the network's genesis state, built here, so lo must be 1; or `leaf` with
-/// HAZYNC_LEAF_BUNDLE (one block from prep's bundle). HAZYNC_HANDOVER_PROOF: the first block is a handover step on a
+/// HAZYNC_LEAF_BUNDLE (one block from prep's bundle), and with HAZYNC_LEAF_PREV=<the chain's proof up to lo-1> that
+/// block is a recursive step on that proof instead of a base step (the tip's linear chain). HAZYNC_HANDOVER_PROOF: the first block is a handover step on a
 /// pinned engine predecessor (engine/HANDOVER.md). HAZYNC_ENGINE_DEV=1 (a metering image): executions, no proofs (the
 /// core-rules rig). Resuming a run (HAZYNC_RESUME) is not supported on the engine yet.
 pub(crate) fn lz_prove_range_cmd(lo: u32, hi: u32, dir: &str, anchor_path: &str, out: &str) {
@@ -876,10 +877,29 @@ pub(crate) fn lz_prove_range_cmd(lo: u32, hi: u32, dir: &str, anchor_path: &str,
         }
         None => dir,
     };
-    let mut prev: ChainState = if let Some((_, _, st)) = &ehandover { st.clone() } else if let Some(b) = &leaf { b.prev.clone() } else if anchor_path == "genesis" { genesis_anchor() } else {
+    // HAZYNC_LEAF_PREV=<proof of the chain up to h-1> with HAZYNC_LEAF_BUNDLE (the tip's linear chain, coordinator/
+    // tip_engine.py): block h is a RECURSIVE step, not a base step. Its aggregate verifies that proof in-guest and continues
+    // its state, so the result is one proof from the chain's anchor to h. The bundle's witnesses were cut against prep's
+    // S(h-1): that state must be the proof's, every field but anchor_id (link_digest zeroes it), or the guest would refuse
+    // the witnesses anyway; refused here first, with the reason.
+    let leaf_prev: Option<crate::engine_backend::EngineProof> = std::env::var("HAZYNC_LEAF_PREV").ok().map(|p| {
+        let b = leaf.as_ref().expect("HAZYNC_LEAF_PREV continues a chain with ONE leaf block: set HAZYNC_LEAF_BUNDLE too");
+        assert!(ehandover.is_none(), "HAZYNC_LEAF_PREV and HAZYNC_HANDOVER_PROOF: one or the other");
+        let pp = crate::engine_backend::read_any(&p);
+        let ps = crate::engine_backend::decode_state(&pp.journal);
+        assert!(ps.kind == KIND_CHAIN && ps.height + 1 == lo, "HAZYNC_LEAF_PREV: {p} is a state at {}, not the chain before block {lo}", ps.height);
+        assert!(crate::link_digest(&ps) == crate::link_digest(&b.prev) && ps.tip_hash == b.prev.tip_hash,
+                "HAZYNC_LEAF_PREV: {p}'s state at {} is not the bundle's S({}) (tip {} vs {}): not the chain prep cut the witnesses on",
+                ps.height, lo - 1, hex(&ps.tip_hash), hex(&b.prev.tip_hash));
+        pp
+    });
+    let mut prev: ChainState = if let Some((_, _, st)) = &ehandover { st.clone() }
+        else if let Some(p) = &leaf_prev { crate::engine_backend::decode_state(&p.journal) }
+        else if let Some(b) = &leaf { b.prev.clone() } else if anchor_path == "genesis" { genesis_anchor() } else {
         serde_json::from_str(&std::fs::read_to_string(anchor_path).unwrap_or_else(|e| panic!("{anchor_path}: {e}"))).unwrap()
     };
-    demo_block_forest(&mut prev, true);
+    // a committed state always has its block forest; only an anchor read from a file may lack one
+    if leaf_prev.is_none() { demo_block_forest(&mut prev, true); }
     assert_eq!(prev.height + 1, lo, "anchor is at height {}, range starts at {lo}", prev.height);
     // history.bin starts at height 0 only on a run from genesis (libzync::history).
     let prev_is_genesis = ehandover.is_none() && leaf.is_none() && anchor_path == "genesis";
@@ -935,7 +955,7 @@ pub(crate) fn lz_prove_range_cmd(lo: u32, hi: u32, dir: &str, anchor_path: &str,
     // the previous block's proof (a recursive step verifies it in-guest), and the predecessor's proof as the guest's
     // xver reads it after the tail (xver_ovm.rs): its byte length, then the bytes packed little-endian, zero-padded to a
     // word. Only for the handover block (step 2).
-    let mut eprev: Option<crate::engine_backend::EngineProof> = None;
+    let mut eprev: Option<crate::engine_backend::EngineProof> = leaf_prev;
     let mut eforeign: Option<Vec<u32>> = None;
     if let Some((p, bin, _)) = ehandover {
         let mut b = bin.clone();
