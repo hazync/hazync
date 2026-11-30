@@ -12,7 +12,9 @@
 //   r.verdict  // 'current' | 'behind' (r.behind blocks: an 'unspent' is as of the proof's tip) | 'tip-unchecked' |
 //              // 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
 //   r.facts: one {ok, what, holds_at, behind} per liveness proof: ok ONLY when it holds and r.verdict is 'current';
-//   one that holds under another verdict is ok: false, holds_at: the proof's height, behind: n | null
+//   one that holds under another verdict is ok: false, holds_at: the proof's height, behind: n | null; an ask about
+//   block at below the proof's tip H is ok: false under every verdict, holds_at: at, behind: (H - at) + n | null: it
+//   held at that block, not necessarily now
 //   ownImage: true when you built the core image imageHex names yourself. Without it an image you name that is not a
 //   published one caps the verdict at 'demo' (r.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
 
@@ -20,6 +22,14 @@ function readString(memory, ptr) {
   const view = new DataView(memory.buffer);
   const len = view.getUint32(ptr, true);
   return new TextDecoder().decode(new Uint8Array(memory.buffer, ptr + 4, len));
+}
+
+// ownImage is true, or absent (undefined, null, false): any other value ("false", "0", 1, an object) is refused, never
+// read as true by truthiness, so a query parameter or data attribute cannot lift the DEMO cap (Fable f2 #10).
+function ownImageFlag(v) {
+  if (v === undefined || v === null || v === false) return false;
+  if (v === true) return true;
+  throw new TypeError(`ownImage: want true or false, not ${typeof v} ${String(v)}`);
 }
 
 export async function loadLiveness(source) {
@@ -38,7 +48,7 @@ export async function loadLiveness(source) {
       const enc = new TextEncoder();
       const parts = [receipt, enc.encode(anchorJson || ''), enc.encode(imageHex || ''),
         enc.encode(JSON.stringify({ liveness: liveness || [] })), enc.encode(expect || ''), vk || new Uint8Array(0), pin || new Uint8Array(0)];
-      if (ownImage) parts.push(Uint8Array.of(1)); // the own-image chunk, last
+      if (ownImageFlag(ownImage)) parts.push(Uint8Array.of(1)); // the own-image chunk, last
       const out = new Uint8Array(1 + 8 + parts.reduce((n, p) => n + 4 + p.length, 0));
       const view = new DataView(out.buffer);
       out[0] = (network === 'signet' ? 1 : network === 'mainnet' ? 0 : 255)

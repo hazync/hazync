@@ -68,6 +68,15 @@ pub unsafe extern "C" fn zapp_liveness_verify(receipt: *const u8, receipt_len: u
         Some(j) => match zapp_liveness::facts_from_json(j.as_bytes()) { Ok(f) => f, Err(e) => return fail(&e) },
     };
     let o = zapp_liveness::verify_liveness(slice(receipt, receipt_len), image, anchor, now, &facts, expect, true);
+    // no per-fact output here: 0 says every claim holds at the caller's tip, so a question about a block below the
+    // proof's tip (it held there, an "unspent" may have been spent since) is refused, not returned as the proof's code
+    // (Fable f2 #2). The CLI and the WASM module mark such a fact NOT CURRENT with the block it held at.
+    if let Some(cs) = o.report.state.as_ref().filter(|_| o.report.verdict != Verdict::Fail) {
+        if let Some(at) = o.facts_at.iter().find(|a| **a < cs.height) {
+            return fail(&format!("a liveness question about block {at}, below the proof's tip {}: this interface takes questions \
+at the tip only (@{} or @tip; its result cannot say a claim held at an earlier block)", cs.height, cs.height));
+        }
+    }
     let v = o.report.verdict;
     match v {
         Verdict::Current => write_msg(msg, msg_len, "CURRENT: every liveness claim holds on the proven chain, its tip the tip expect names (h:hash@h)"),

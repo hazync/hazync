@@ -89,7 +89,14 @@ fn check_main(a: Vec<String>) -> ! {
     // you built the image --image names yourself: else an image that is not a published one caps the verdict at DEMO
     let mut own_image = false;
     let mut it = a.into_iter();
+    // each flag once (--liveness excepted: one per question), as zapp-common's identity flags and zapp-statement's: a
+    // repeat would silently keep whichever came last (Fable f2 #14)
+    let mut seen: Vec<String> = Vec::new();
     while let Some(x) = it.next() {
+        if matches!(x.as_str(), "--network" | "--image" | "--vk" | "--vk-sha256" | "--anchor" | "--now") {
+            if seen.contains(&x) { fail(&format!("{x}: give it once")) }
+            seen.push(x.clone());
+        }
         match x.as_str() {
             "--network" => network = it.next().unwrap_or_else(|| usage()),
             "--image" => image_hex = it.next().unwrap_or_else(|| usage()),
@@ -151,12 +158,16 @@ fn check_main(a: Vec<String>) -> ! {
     if extra.iter().any(|c| !c.0) { o.report.verdict = Verdict::Fail; }
     o.report.checks.splice(0..0, extra);
     for (ok, what) in &o.report.checks { println!("  [{}] {what}", if *ok { " ok " } else { "FAIL" }); }
-    // a fact's line is [ ok ] only under CURRENT; one that holds under another verdict says where it held (29.11.2026)
-    let held = swiftsync_verify::FactStanding::of(true, o.report.verdict, o.report.state.as_ref().map_or(0, |c| c.height)).mark();
-    let held = if held == "ok" { " ok ".to_string() } else { held };
-    for ((p, _), r) in liveness.iter().zip(o.facts.iter().chain(std::iter::repeat(&Err(String::new())))) {
+    // a fact's line is [ ok ] only under CURRENT; one that holds under another verdict says where it held (29.11.2026);
+    // a question about a block below the tip is [NOT CURRENT: holds at block <at>, <n> behind] under CURRENT too (Fable f2 #2)
+    let tip_h = o.report.state.as_ref().map_or(0, |c| c.height);
+    let held = |i: usize| {
+        let m = swiftsync_verify::FactStanding::of_at(true, o.report.verdict, tip_h, o.facts_at.get(i).copied().unwrap_or(tip_h)).mark();
+        if m == "ok" { " ok ".to_string() } else { m }
+    };
+    for (i, ((p, _), r)) in liveness.iter().zip(o.facts.iter().chain(std::iter::repeat(&Err(String::new())))).enumerate() {
         match r {
-            Ok(w) => println!("  [{held}] --liveness {}: {w}", esc(p)),
+            Ok(w) => println!("  [{}] --liveness {}: {w}", held(i), esc(p)),
             Err(e) => println!("  [FAIL] --liveness {}: {e}", esc(p)),
         }
     }

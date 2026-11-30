@@ -165,7 +165,7 @@ fn every_verdict_on_a_valid_chain() {
         if want != Verdict::Fail { assert!(o.facts.iter().all(|f| f.is_ok()), "{e:?}: {:?}", o.facts); }
         // as the WASM module gives them: ok ONLY under CURRENT; under any other verdict ok false, holds_at 200, behind n
         if want != Verdict::Fail {
-            for f in FactStanding::json_all(&o.facts, o.report.verdict, 200) {
+            for f in FactStanding::json_all(&o.facts_with_heights(), o.report.verdict, 200) {
                 assert_eq!(f["ok"], want == Verdict::Current, "{e:?}: {f}");
                 assert_eq!(f["holds_at"], 200, "{e:?}: {f}");
                 assert_eq!(f["behind"], match want { Verdict::Current => 0.into(), Verdict::Behind(n) => n.into(), _ => serde_json::Value::Null }, "{e:?}: {f}");
@@ -179,10 +179,29 @@ fn every_verdict_on_a_valid_chain() {
         assert_eq!(o.report.image_capped, capped != want, "{e:?}");
         if want != Verdict::Fail {
             assert!(o.report.checks.iter().any(|c| c.0 && c.1.contains("at most DEMO") && c.1.contains("--own-image")), "{e:?}");
-            for f in FactStanding::json_all(&o.facts, o.report.verdict, 200) {
+            for f in FactStanding::json_all(&o.facts_with_heights(), o.report.verdict, 200) {
                 assert_eq!((f["ok"].clone(), f["holds_at"].clone()), (false.into(), 200.into()), "{e:?}: a capped fact is not current: {f}");
             }
         }
         assert_eq!(verify_liveness(&r, named, None, now, &bad, e.as_deref(), true).report.verdict, Verdict::Fail, "a false fact under {e:?}");
+    }
+}
+
+/// Fable f2 #2: a question about block 169 of the proof to 200 (block 9's coin, UNSPENT after 169, spent in 170) held at
+/// 169 only: under CURRENT it is ok: false, holds_at 169, behind 31 (it was ok: true, holds_at 200); the question at the
+/// tip is the control.
+#[test]
+fn a_question_below_the_tip_is_not_current() {
+    let (r, img, now) = (receipt_1_200(), zero_work_image().as_own_build(), 1_800_000_000);
+    let facts = [fact("b9_0_at169.hex", format!("{T9}:0@169=unspent")), fact("b170_0_at200.hex", format!("{T170}:0@tip=unspent"))];
+    for (e, want, behind) in [(format!("200:{H200}@200"), Verdict::Current, Some(31)), (format!("200:{H200}@203"), Verdict::Behind(3), Some(34)),
+                              (format!("200:{H200}"), Verdict::TipUnchecked, None)] {
+        let o = verify_liveness(&r, img, None, now, &facts, Some(&e), true);
+        assert_eq!(o.report.verdict, want, "{e}: {:?}", o.report.checks);
+        assert_eq!(o.facts_at, vec![169, 200]);
+        let j = FactStanding::json_all(&o.facts_with_heights(), o.report.verdict, 200);
+        assert_eq!((j[0]["ok"].clone(), j[0]["holds_at"].clone(), j[0]["behind"].clone()), (false.into(), 169.into(), serde_json::json!(behind)), "{e}: {}", j[0]);
+        assert!(j[0]["what"].as_str().unwrap().starts_with("NOT CURRENT: holds as of block 169"), "{e}: {}", j[0]);
+        assert_eq!((j[1]["ok"].clone(), j[1]["holds_at"].clone()), ((want == Verdict::Current).into(), 200.into()), "{e}: {}", j[1]);
     }
 }

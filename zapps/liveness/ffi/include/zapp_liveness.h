@@ -42,7 +42,9 @@ extern "C" {
  *   TIP_UNCHECKED); never inside facts_json (refused there). "<height>:<hash>@<tip height>" your block at the proof's
  *   height and your tip's height (CURRENT, BEHIND or NOT_ON_YOUR_CHAIN), "@<tip height>" your chain ends below the
  *   proof's tip, a bare "<height>:<hash>" a block of your chain but not your tip height (at most TIP_UNCHECKED, never
- *   CURRENT) (swiftsync_verify.h's grammar). The claims are current only under CURRENT (0).
+ *   CURRENT) (swiftsync_verify.h's grammar). The claims are current only under CURRENT (0). An ask about a height below
+ *   the proof's tip ("@169" on a proof to 200) is FAIL here, with the reason in msg: it held at that block only, and
+ *   this result cannot say so (the CLI and the WASM module mark it NOT CURRENT with its block; Fable f2 #2, 30.11.2026).
  * Returns a ZAPP_LIVENESS_* verdict (reason in msg). */
 int zapp_liveness_verify(const uint8_t* receipt, size_t receipt_len, uint8_t network, uint64_t now, const char* image_hex,
                          const uint8_t* vk, size_t vk_len, const uint8_t* vk_pin, const char* anchor_json, const char* facts_json, const char* expect, char* msg, size_t msg_len);
