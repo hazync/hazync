@@ -77,6 +77,22 @@ reader to reproduce the ids.
   #5 the engine steps of release.sh (a fatal gpg check against the pinned fingerprint, the two CI-built assets fetched
   and tested after signing, no tag moved); #6 a dispatch-only CI job rebuilding the CUDA hzengine against its record;
   #12 the Windows engine zip's fetch step (run conclusion, head SHA, default inputs), hash-pinned pip packages.
+- **Fable f3 #5, the engine release driver: written (branch freeze/release-driver, 30.11.2026).** scripts/release.sh's
+  RISC Zero steps are gone and the unconditional refusal with them; the steps are in docs/BUILD_AND_RELEASE.md ("The
+  engine release driver"). The step 7 signature check is fatal unless GOOD by the pinned fingerprint
+  (scripts/release-gpg-check.sh, `--status-fd`: GOODSIG and VALIDSIG by 777FE81F...B928, no BADSIG / ERRSIG / expired /
+  revoked; the key's presence asked separately, and step 1 requires it); the aarch64 verifier and the installer are
+  downloaded and tested after signing (step 7b); step 8 runs the served verifier on a real proof against the published
+  image instead of grepping an id; no tag is ever moved (recovery: release-sign.yml again for the same tag); every
+  staged asset is checked against its record before publishing, an asset with no rule refused
+  (scripts/release_records.py). The Windows engine zip's fetch step (#12's release side) is scripts/windows-engine.sh:
+  an engine-windows run of this repository, conclusion success, head SHA the release commit, artifacts named exactly
+  hzengine-windows-x86_64-cuda and -cpu (both, once each), none *-nonrelease, every file as the artifact's
+  BUILD-INFO.txt records it with the release inputs; it needs freeze/windows-pinning's engine-windows.yml (BUILD-INFO.txt,
+  the -nonrelease names). release-sign.yml's aarch64 job checks the tag's core record (image id and key pin) on a real
+  proof instead of the RISC Zero id. Tested without publishing by scripts/test-release-driver.sh (`--control` fails).
+  Still needed before it can run: the Stage 4 records, the verifiers' built-in records, and the engine200 fixture
+  re-made by the published core image (steps 1, 4, 7b, 8 and the aarch64 job require a proof by that image).
 - **From review round 5** (29.11.2026; each assessed, none reachable before a release, since release.sh refuses at
   preflight):
   - hzengine's CPU and CUDA hashes recorded in the tree, and a CI job that rebuilds and compares (CPU per PR, CUDA on

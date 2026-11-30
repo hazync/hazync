@@ -8,9 +8,9 @@ design, last released as v0.22.1) and are kept as history, not as instructions.
 
 **The engine (28.11.2026).** Everything below is the RISC Zero releases' flow, v0.23.0 to v0.27.1 (the last), kept
 as their record. Since CUTOVER C8 ([`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)) this branch builds no RISC Zero
-guest, prover or verifier, so the RISC Zero steps of `release.sh` (the embedded guest, `LIBZYNC_IDS`, the CUDA product
-host, `check-dist.sh`, `check-release-verifiers.sh` on receipts) cannot run, and `release.sh` refuses at preflight
-until its engine steps are written. No engine release has been cut. I go through its contents before it is
+guest, prover or verifier. Its RISC Zero steps (the embedded guest, `LIBZYNC_IDS`, the CUDA product host,
+`check-dist.sh`, `check-release-verifiers.sh` on receipts) are gone from `release.sh` since 30.11.2026, replaced by the
+engine steps below ("The engine release driver"). No engine release has been cut. I go through its contents before it is
 ([`../engine/RELEASE_PLAN.md`](../engine/RELEASE_PLAN.md): decided 27.11.2026, after many audits and reviews, Windows
 in, the full package, v1.0.0 if the reviews go well; 28.11.2026, no CUDA build of the product host: `hzengine`
 proves). What exists on the branch ([`../engine/RELEASE_TOOLING.md`](../engine/RELEASE_TOOLING.md)):
@@ -30,10 +30,33 @@ proves). What exists on the branch ([`../engine/RELEASE_TOOLING.md`](../engine/R
   fail); Windows: `release-gpu-gate-windows.ps1` with `hzengine.exe`. Its fixtures are made from the frozen image, so
   until then it refuses ("Nothing to gate"). Reference times (information only): the whole header chain in 268.0 s on
   an RTX PRO 6000 Blackwell Workstation Edition and 722.0 s on an RTX A6000 (engine/results/zapp_headers).
-- **Still to write**, each with its reason in RELEASE_TOOLING.md: `release.sh` steps 2, 2b and 4 (the engine builds
-  and identity checks); a reproducible container build of `hzengine` CPU and CUDA with the engine/ci patches; the
-  key-file export; the aarch64 verifier job; the Windows driver host and installer (ROADMAP 2.9);
-  `prover/build-release.sh` as the engine driver host's build (C8 step 5).
+- **Still to do**, each with its reason in RELEASE_TOOLING.md: the Stage 4 freeze (`reproduce/engine-release.tsv`, the
+  verifiers' built-in records, and the engine200 fixture re-made by the published image, which steps 1, 4, 7b and 8 of
+  `release.sh` require); the Windows app on the engine and its installer (ROADMAP 2.9).
+
+**The engine release driver (`scripts/release.sh`, Fable f3 #5, 30.11.2026).** One command, as before; `--dry-run` runs
+steps 1 to 4b for real (builds, fetches, packages, checks) and stops before the tag, listing every refusal instead of
+stopping at the first; `--verify-only` resumes at step 6.
+
+| step | what it does |
+|---|---|
+| 1 | preflight: clean tree, `HEAD` = `origin/main`, the tag free, `release-ci-gate.sh`, docker / node / gpg / qemu-aarch64 and the aarch64 loader, 25 GB free, the maintainer key in the keyring, the core mainnet record, and the engine200 fixture made by that image |
+| 2 | the Linux product host (the engine's driver): `prover/build-release.sh cpu` from an empty target, unless the staged one carries this commit's clean-build stamp |
+| 2b | the Windows zips from CI runs of this commit: the driver host from a windows-prove RELEASE BUILD (`scripts/windows-host.sh`), `hzengine.exe` from an engine-windows run with the release inputs, its files checked against the artifact's BUILD-INFO.txt (`scripts/windows-engine.sh`); both through `gh api`, each download checked against the digest GitHub recorded |
+| 3 | everything else: `scripts/package-release.sh`; a skipped asset is a refusal |
+| 4 | `dist/` holds exactly the release set; every staged asset is its record (`scripts/release_records.py`; an asset with no rule is refused); the staged verifiers on the real proof and tampered copies (`check-release-verifiers.sh`), and the CLI against the PUBLISHED image and key with nothing given (`--published`) |
+| 4b | the real-GPU gate's markers for exactly these files |
+| 5 | tag and publish, every asset in the create call; the exact set and sizes read back |
+| 6 | wait for release-sign.yml (`gh api`; `SIGN_RUN=<id>` names a dispatched re-sign) |
+| 7 | the manifest: a GOOD signature by 777FE81F8CC077FD3D08055E852C2B3190F5B928 (`scripts/release-gpg-check.sh`: anything else is fatal; a key not in the keyring is said, and step 1 requires it), the `# hazync <tag> commit <sha> image <id>` line, every asset, the staged bytes, the exact set |
+| 7b | the two assets CI adds, downloaded: `hazync-verify-aarch64` (its `reproduce/verifiers.expected` line; run under qemu on the real proof, tampered copies, and the published image) and the installer (an Inno Setup executable whose hash is the one its build recorded in the `hazync-setup-x86_64-windows` artifact; `INSTALLER_RUN=<id>` when a re-sign kept an earlier one) |
+| 8 | `latest`, read back; `/latest/download/` serving this release's verifier by its hash, then run on the real proof and the published image |
+
+A tag is never moved: the sign job reads the tag's files and refuses a tag that moved since `release-gate`, and the
+`v*` tag ruleset refuses the move. A failed signing is recovered by running release-sign.yml again for the same tag
+(the message at step 6 says how); a wrong release is a new version. What can be tested without publishing is
+(`scripts/test-release-driver.sh`, and `--control`): the signature check on throwaway keys, the CI run selection on
+fake API answers, the Windows engine zip end to end, every record rule on synthetic records, and the script's shape.
 
 ⚠ **Hazync v1 (CORE) was retired from the active tree on 2026-11-09** ([`../history/README.md`](../history/README.md)).
 The v1 verifiers (`verifier/`, `verifier-ffi/`, `verifier-wasm/`), the SNARK fixtures (`prover/testdata/snark/`)

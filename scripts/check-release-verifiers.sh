@@ -24,8 +24,51 @@
 #                                    'fail'; imageId('mainnet') is '' (no engine image is published yet)
 #   hazync-host-x86_64-linux-gnu*    each host that can execute here: `verify-any` under the pinned key (the board's
 #                                    HAZYNC_ENGINE_VK / _PIN) real -> RANGE-OK 1..200 by the image, tampered -> REJECT
+#
+#   scripts/check-release-verifiers.sh --published <binary>   (Fable f3 #5, 30.11.2026)
+#     the PUBLISHED core image, as a reader gets it: reproduce/engine-release.tsv's core mainnet record (image id and key
+#     pin) must be the fixture's (image_id, vk.sha256: the fixture is re-made from the published image at the freeze),
+#     and <binary> run with NO --image / --vk / --vk-sha256 / --own-image must verify the fixture against exactly that
+#     image under exactly that key (DEMO at height 200, no caller-named image note), refuse it with a flipped proof
+#     byte, and carry the id and the pin in its bytes. release.sh runs it on the staged verifier, on the aarch64 one
+#     it downloads after signing and on what /latest/download/ serves; release-sign.yml on its aarch64 build. CLI_WRAP
+#     as for --cli.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+if [ "${1:-}" = "--published" ]; then
+    V="${2:?usage: $0 --published <binary>}"
+    read -ra WRAP <<< "${CLI_WRAP:-}"
+    D=swiftsync-verify/tests/data/engine200
+    REC="${HAZYNC_ENGINE_RELEASE_TSV:-reproduce/engine-release.tsv}"
+    [ -s "$REC" ] || { echo "FAIL no $REC: no engine image is published (the Stage 4 freeze writes it)"; exit 1; }
+    ID=$(awk '$1=="core" && $2=="mainnet" {print $3}' "$REC"); PIN=$(awk '$1=="core" && $2=="mainnet" {print $4}' "$REC")
+    [[ "$ID" =~ ^[0-9a-f]{64}$ && "$PIN" =~ ^[0-9a-f]{64}$ ]] || { echo "FAIL $REC has no core mainnet record"; exit 1; }
+    FX_ID=$(cat "$D/image_id" 2>/dev/null); FX_PIN=$(cut -c1-64 "$D/vk.sha256" 2>/dev/null)
+    [ "$FX_ID" = "$ID" ] && [ "$FX_PIN" = "$PIN" ] || {
+        echo "FAIL $D is a proof by image ${FX_ID:0:8} (key ${FX_PIN:0:8}), not the published core record ${ID:0:8} (key ${PIN:0:8}):"
+        echo "     re-make the fixture from the published image (engine/RELEASE_PLAN.md, the published-image case)"; exit 1; }
+    [ -x "$V" ] || { echo "FAIL $V is missing or not executable"; exit 1; }
+    pf=0
+    n=$(python3 -c "import sys;b=open(sys.argv[1],'rb').read();print(sum(b.count(x) for x in (bytes.fromhex(sys.argv[2]),sys.argv[2].encode()))*(sum(b.count(x) for x in (bytes.fromhex(sys.argv[3]),sys.argv[3].encode()))>0))" "$V" "$ID" "$PIN")
+    if [ "${n:-0}" -ge 1 ]; then echo "  ok   $(basename "$V") carries the core image ${ID:0:8} and its key pin ${PIN:0:8}"
+    else echo "FAIL $(basename "$V") does not carry the core image ${ID:0:8} and its key pin ${PIN:0:8}"; pf=1; fi
+    out=$("${WRAP[@]}" "$V" --network mainnet "$D/proof.hze" 2>&1); rc=$?
+    if [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q '^SWIFTSYNC_VERIFY_DEMO' \
+       && printf '%s\n' "$out" | grep -qF "engine proof verifies against image $ID (mainnet) under the pinned key $PIN" \
+       && ! printf '%s\n' "$out" | grep -q 'you named\|you built'; then
+        echo "  ok   $(basename "$V") verifies the fixture against the published image ${ID:0:8} under its key ${PIN:0:8}, unprompted"
+    else
+        echo "FAIL $(basename "$V") with no image given: exit $rc, want 2 with DEMO against the published image $ID under $PIN"
+        printf '%s\n' "$out" | tail -4 | sed 's/^/       /'; pf=1
+    fi
+    T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+    python3 -c "import sys
+d=bytearray(open(sys.argv[1],'rb').read()); d[len(d)//2]^=1; open(sys.argv[2],'wb').write(d)" "$D/proof.hze" "$T/seal.hze"
+    out=$("${WRAP[@]}" "$V" --network mainnet "$T/seal.hze" 2>&1); rc=$?
+    if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q '^SWIFTSYNC_VERIFY_FAIL'; then echo "  ok   ...and refuses a flipped proof byte"
+    else echo "FAIL $(basename "$V") did not refuse a flipped proof byte under the published image (exit $rc)"; pf=1; fi
+    exit "$pf"
+fi
 CLI_ONLY=0
 if [ "${1:-}" = "--cli" ]; then CLI_ONLY=1; V="${2:?usage: $0 --cli <binary>}"; DIST=$(dirname "$V"); else DIST="${1:-dist}"; V="$DIST/hazync-verify-x86_64-linux-gnu"; fi
 read -ra WRAP <<< "${CLI_WRAP:-}"
