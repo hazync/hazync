@@ -218,44 +218,35 @@ jobs:
         # 20.11.2026). scripts/build-linux-verifier.sh cross-builds it in the hosts' pinned ubuntu:22.04 image and
         # refuses a result needing more than glibc 2.34. A tag from before that script (a re-sign by dispatch) is
         # built the old way, as it was released.
+        # Since Fable f3 #4 (30.11.2026) the script builds through reproduce/verifiers-release.sh (`git archive` of the
+        # tag, the pinned reproduce/verifiers.Dockerfile, an empty cargo home: the runner's own Rust is not used) and
+        # refuses a binary that is not the tag's reproduce/verifiers.expected; `sign` compares it with that record too.
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
         run: |
           if [ -x scripts/build-linux-verifier.sh ]; then
             ./scripts/build-linux-verifier.sh aarch64 hazync-verify-aarch64
+            if [ -f reproduce/verifiers.expected ]; then
+              ./scripts/check-verifiers-expected.sh hazync-verify-aarch64 \
+                || { echo "::error::the aarch64 verifier built from the tag is not its reproduce/verifiers.expected"; exit 1; }
+            fi
           else
             cargo build --release --locked --manifest-path swiftsync-verify/Cargo.toml \
                   --target aarch64-unknown-linux-gnu --bin swiftsync-verify
             cp swiftsync-verify/target/aarch64-unknown-linux-gnu/release/swiftsync-verify hazync-verify-aarch64
           fi
-      # ⛔ PENDING for the engine release (engine/RELEASE_TOOLING.md): this job still builds and checks the RISC Zero-era
-      # verifier against reproduce/LIBZYNC_IDS. The engine's: the same build (OpenVM's verifier cross-compiled), the
-      # core record of reproduce/engine-release.tsv, and check-release-verifiers.sh on engine proofs.
-      - name: Assert it embeds the CANONICAL guest id
-        # The whole reason this job exists. A verifier pinned to the wrong guest rejects every real
-        # proof, and nothing downstream would notice — sha256 and PGP both pass over a stale binary.
-        #
-        # "Canonical" means canonical FOR THE TAG BEING SIGNED. That is only true because the checkout
-        # above is pinned to that tag: reproduce/METHOD_ID is read from the checked-out tree, so an
-        # unpinned checkout would silently compare against main's id and pass while building a verifier
-        # that is wrong for this release (hazync#90).
-        #
-        # Since v0.23.0 "canonical" is the published libzync mainnet image (reproduce/LIBZYNC_IDS), which
-        # reproduce/METHOD_ID must name too; the FULL 64-hex id is matched, as scripts/check-dist.sh does.
-        run: |
-          CANON=$(awk '$1=="libzync-product" && $2=="mainnet" {print $4}' reproduce/LIBZYNC_IDS)
-          MID=$(grep -vE '^[[:space:]]*#' reproduce/METHOD_ID | grep -oE '[0-9a-f]{64}' | head -1)
-          if [ -z "$CANON" ] || [ "$CANON" != "$MID" ]; then
-            echo "::error::reproduce/LIBZYNC_IDS (mainnet '$CANON') and reproduce/METHOD_ID ('$MID') disagree"
-            exit 1
-          fi
-          n=$(strings hazync-verify-aarch64 | grep -c "$CANON" || true)
-          echo "embedded occurrences of ${CANON:0:8}: $n"
-          if [ "$n" -lt 1 ]; then
-            echo "::error::aarch64 verifier does not embed the canonical id ${CANON:0:8} — it would reject every current proof"
-            exit 1
-          fi
-      - name: It must accept a real libzync proof and refuse tampered ones
+      - name: It verifies a proof by the tag's published core image under its key, given neither
+        # Fable f3 #5 (30.11.2026): this step used to assert the RISC Zero id of reproduce/LIBZYNC_IDS, which no engine
+        # verifier carries. Now the engine pins of THE TAG (the checkout above is pinned to it): the core mainnet record
+        # of reproduce/engine-release.tsv (image id and key pin). scripts/check-release-verifiers.sh --published requires
+        # the binary to carry both, to verify the tag's fixture proof (swiftsync-verify/tests/data/engine200, a proof by
+        # that image) against exactly that image under exactly that key with NO image or key given (DEMO at height 200,
+        # no caller-named note), and to refuse it with a flipped proof byte; under qemu. release.sh runs the same check
+        # on the asset it downloads after signing.
+        env:
+          CLI_WRAP: qemu-aarch64 -L /usr/aarch64-linux-gnu
+        run: ./scripts/check-release-verifiers.sh --published ./hazync-verify-aarch64
+      - name: It must accept a real engine proof and refuse tampered ones
         # An embedded id is not a working verifier. Run the binary (under qemu) through
         # scripts/check-release-verifiers.sh --cli: the engine proof of mainnet 1..200 pinned in the tag (DEMO), then
         # that proof tampered four ways (each must be refused), the same CLI cases scripts/release.sh runs on the
@@ -301,6 +292,8 @@ jobs:
         run: |
           ./scripts/check-release-verifiers.sh --cli ./kept/hazync-verify-aarch64 \
             || { echo "::error::the release's own hazync-verify-aarch64 fails the verifier test: refusing to keep it"; exit 1; }
+          ./scripts/check-release-verifiers.sh --published ./kept/hazync-verify-aarch64 \
+            || { echo "::error::the release's own hazync-verify-aarch64 does not verify the published image: refusing to keep it"; exit 1; }
           echo "the signed hazync-verify-aarch64 passed the same test"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.decide.outputs.attach == 'true'
@@ -450,10 +443,10 @@ jobs:
           # the coordinator, the fleet launcher) and what hazync-engine-build.txt must name (the recipe, patches, lock).
           sparse-checkout: |
             scripts/release-assets.txt
-            reproduce/LIBZYNC_IDS
             reproduce/engine-release.tsv
             reproduce/engine-ids.expected
             reproduce/hzengine.expected
+            reproduce/verifiers.expected
             reproduce/hzengine.Dockerfile
             reproduce/hzengine-nvcc.sh
             reproduce/hzengine-release.sh
@@ -662,6 +655,8 @@ jobs:
           # publish and signing, or a release made without release.sh, was signed. Each comparison below is with a
           # file of the tag's tree, by exact bytes or exact hash:
           #   hzengine (CPU, CUDA)        = reproduce/hzengine.expected
+          #   each verifier CLI (x86_64, aarch64) and zAPP CLI = reproduce/verifiers.expected (Fable f3 #4: every line of
+          #                                 the record names a release asset, and each must be on the release)
           #   each engine-release.tsv record = its reproduce/engine-ids.expected line (image id and key pin), and its key
           #                                 tarball's guest.vmexe = that line's vmexe
           #   each .wasm                  = the pin in its README (`sha256 (this commit, ./build.sh)`, as zapp-checks.sh)
@@ -693,6 +688,22 @@ jobs:
               got = sha(open(a, "rb").read())
               print(f"{a}: {got[:16]} (reproduce/hzengine.expected {exp.get(a, 'none')[:16]})")
               want(exp.get(a) == got, f"{a} is not reproduce/hzengine.expected's")
+          # the verifier and zAPP CLIs: every hazync-verify-<arch> / hazync-zapp-*-x86_64-linux-gnu on the release has a
+          # record, every record its asset, and the bytes are the record's
+          vexp = {}
+          for l in (rd(T + "reproduce/verifiers.expected") or b"").decode().splitlines():
+              p = l.split()
+              if len(p) == 2 and not p[0].startswith("#") and re.fullmatch(r"[0-9a-f]{64}", p[1]):
+                  vexp[p[0]] = p[1]
+          want(bool(vexp), "the tag has no reproduce/verifiers.expected (the verifier CLIs' recorded build)")
+          clis = set(glob.glob("hazync-verify-x86_64-linux-gnu") + glob.glob("hazync-verify-aarch64")
+                     + glob.glob("hazync-zapp-*-x86_64-linux-gnu"))
+          bad += [f"{a} has no line in reproduce/verifiers.expected" for a in sorted(clis - set(vexp))]
+          bad += [f"reproduce/verifiers.expected records {a}, which is not on the release" for a in sorted(set(vexp) - clis)]
+          for a in sorted(clis & set(vexp)):
+              got = sha(open(a, "rb").read())
+              print(f"{a}: {got[:16]} (reproduce/verifiers.expected {vexp[a][:16]})")
+              want(vexp[a] == got, f"{a} is not reproduce/verifiers.expected's")
           # engine-release.tsv against engine-ids.expected, and each tarball's guest.vmexe
           ids = {}
           for l in (rd(T + "reproduce/engine-ids.expected") or b"").decode().splitlines():
@@ -753,7 +764,7 @@ jobs:
                + "; ".join(sorted(set(got) ^ set(lines)))[:400])
           if bad:
               print("::error::not what the tag's tree builds: " + "; ".join(bad)); sys.exit(1)
-          print("every hzengine, key tarball, wasm module, glue, script and the build record match the tag's records")
+          print("every hzengine, verifier CLI, zAPP CLI, key tarball, wasm module, glue, script and the build record match the tag's records")
           PY
           # THE MANIFEST NAMES WHAT IT IS FOR: the tag, the commit the tag points at, and that image. `sha256sum -c`
           # (and --strict) skips `#` lines, so checking downloads works as before; the signature now also covers the

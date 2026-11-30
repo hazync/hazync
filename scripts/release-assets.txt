@@ -13,8 +13,8 @@
 # THE ENGINE (OpenVM) RELEASE, 28.11.2026 (engine/RELEASE_TOOLING.md, engine/RELEASE_PLAN.md: the user's decisions of
 # 27.11.2026: full package, Windows in, v1.0.0 if the reviews go well). The user went through it on 28.11.2026: the old host's CUDA build dropped,
 # the zeroconf zAPP gets a browser module. Lines marked PENDING have no build route yet: release.sh's exact-set check refuses a release without them,
-# which is the intended state until each route exists. release.sh itself refuses at preflight until its engine steps
-# are written.
+# which is the intended state until each route exists. release.sh checks every staged asset against its record
+# (scripts/release_records.py), and refuses an asset no rule names.
 
 # The product host (Linux, CPU): the engine's driver (prep, engine-export, the board's commands). PENDING CUTOVER C8:
 # its RISC Zero backend is removed first. No CUDA build (user 28.11.2026: dropped; the CUDA prover is hzengine).
@@ -29,9 +29,8 @@ release hazync-engine-x86_64-linux-gnu-cuda
 # patch's and the lock's SHA-256), signed with the binaries, so anyone can rebuild them and compare the bytes.
 release hazync-engine-build.txt
 # hzengine.exe for Windows with its CUDA runtime, zipped: .github/workflows/engine-windows.yml's artifact
-# (hzengine-windows-x86_64-cuda; sm_61..sm_120). PENDING: a release step that fetches it for the release commit (as
-# scripts/windows-host.sh does for the product host) and a proof on a real Windows card (ROADMAP 2.9, the gate's
-# record-windows).
+# (hzengine-windows-x86_64-cuda; sm_61..sm_120), fetched for the release commit by scripts/windows-engine.sh (release.sh
+# step 2b). PENDING a proof on a real Windows card (ROADMAP 2.9, the gate's record-windows).
 release hazync-engine-x86_64-windows-cuda.zip
 # The product host for Windows (CPU, host.exe alone): the app's driver (it runs hzengine.exe beside it); no proving of
 # its own. As the Linux CPU host above (user 28.11.2026: the product host stays as the driver). PENDING CUTOVER C8 and

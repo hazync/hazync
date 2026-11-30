@@ -7,7 +7,9 @@
 #   - with the development knobs exported (IMAGE, HAZYNC_VERIFIER_TOOLCHAIN, HZENGINE_BIN, KEEP_KEYS, KEEP_VMEXE,
 #     HAZYNC_WASM_WRITE_LOCK, _DRY_RUN, _IN_CONTAINER, _TOOLCHAIN, _WITH_C) no build sees any of them, and the staged
 #     modules are the freshly built, pinned ones;
-#   - a build whose module is not its README's pin is refused and nothing of it is staged.
+#   - a build whose module is not its README's pin is refused and nothing of it is staged;
+#   - the verifier and zAPP CLIs come from reproduce/verifiers-release.sh, and one that is not
+#     reproduce/verifiers.expected's is refused and not staged.
 #
 #   scripts/test-package-release-env.sh             # must PASS
 #   scripts/test-package-release-env.sh --control   # the script with the scrub and the pin check taken out: MUST FAIL
@@ -37,7 +39,24 @@ record() { cat <<SH
 for k in $KNOBS; do [ -z "\${!k+x}" ] || echo "\$k=\${!k}"; done >> "$T/env.$1"
 SH
 }
-{ echo '#!/bin/bash'; record verifier; echo 'printf "#!/bin/sh\nexit 1\n" > "$2"; chmod +x "$2"'; } > "$R/scripts/build-linux-verifier.sh"
+# reproduce/verifiers-release.sh: --list as the real one; a build writes each asset as a stub CLI (no arguments: exit
+# 1), its SHA256SUMS and VERIFIERS_BUILD for the scratch tree's HEAD (Fable f3 #4)
+cp scripts/check-verifiers-expected.sh scripts/check-glibc-floor.sh "$R/scripts/"
+echo '# stub image' > "$R/reproduce/verifiers.Dockerfile"
+{ echo '#!/bin/bash'
+  echo 'if [ "${1:-}" = --list ]; then'
+  echo '  echo "hazync-verify-x86_64-linux-gnu swiftsync-verify swiftsync-verify"; echo "hazync-verify-aarch64 swiftsync-verify swiftsync-verify"'
+  echo '  for n in assume deposit headers hints liveness statement utreexo zeroconf; do echo "hazync-zapp-$n-x86_64-linux-gnu zapps/$n/cli zapp-$n"; done; exit 0; fi'
+  record verifier
+  echo 'O=$2; mkdir -p "$O"; cd "$O" || exit 1; : > SHA256SUMS'
+  echo 'for a in $HAZYNC_VERIFIERS_ASSETS; do printf "#!/bin/sh\nexit 1\n" > "$a"; chmod +x "$a"; sha256sum "$a" >> SHA256SUMS; done'
+  echo 'R=$(dirname "$(dirname "$(realpath "$0")")")'
+  echo '{ echo "commit $(git -C "$R" rev-parse HEAD)"; echo "image reproduce/verifiers.Dockerfile $(git -C "$R" show HEAD:reproduce/verifiers.Dockerfile | sha256sum | cut -c1-64)"; } > VERIFIERS_BUILD'
+} > "$R/reproduce/verifiers-release.sh"
+STUBCLI=$(printf '#!/bin/sh\nexit 1\n' | sha256sum | cut -c1-64)
+{ echo "hazync-verify-x86_64-linux-gnu $STUBCLI"
+  for n in assume deposit headers hints liveness statement utreexo zeroconf; do echo "hazync-zapp-$n-x86_64-linux-gnu $STUBCLI"; done
+} > "$R/reproduce/verifiers.expected"
 # a wasm build.sh: <dir> <file>: WRITE_LOCK / DRY_RUN exit 0 without building (as the real ones); otherwise write the
 # module, the pinned bytes unless the dir has a BREAK file
 wasm_stub() {
@@ -60,6 +79,9 @@ done
 echo 'core mainnet 00 00' > "$R/reproduce/engine-release.tsv"
 { echo '#!/bin/bash'; record engine-ids; echo 'exit 0'; } > "$R/reproduce/engine-ids.sh"; chmod +x "$R"/reproduce/*.sh "$R"/scripts/*.sh
 for c in docker cargo; do printf '#!/bin/sh\nexit 0\n' > "$T/bin/$c"; chmod +x "$T/bin/$c"; done
+# a commit: the verifier CLIs' build record must name HEAD and its Dockerfile
+git -C "$R" init -q && git -C "$R" add -A && git -C "$R" -c user.name=test -c user.email=test@invalid commit -q -m scratch \
+    || { echo "FAIL could not make the scratch tree a git commit"; exit 1; }
 
 run() {   # run [VAR=value...]: package-release.sh with the knobs exported
     rm -f "$T"/env.*; rm -rf "$R/dist"
@@ -73,6 +95,12 @@ check "$([ -f "$T/env.verifier" ] && [ -f "$T/env.engine-ids" ] && [ -f "$T/env.
 check "$([ -z "$seen" ] && echo 1)" "no build saw an exported development knob (seen: $(echo $seen | cut -c1-120))"
 check "$([ "$(cat "$R/dist/hazync-verify.wasm" 2>/dev/null)" = fresh-verify ] && echo 1)" "hazync-verify.wasm is the freshly built module, not target/'s leftover"
 check "$([ "$(cat "$R/dist/hazync-zapp-hints.wasm" 2>/dev/null)" = fresh-hints ] && echo 1)" "hazync-zapp-hints.wasm is the freshly built module, not target/'s leftover"
+check "$([ -x "$R/dist/hazync-verify-x86_64-linux-gnu" ] && [ -x "$R/dist/hazync-zapp-zeroconf-x86_64-linux-gnu" ] && echo 1)" "the verifier CLI and the zAPP CLIs are staged from the verifier build"
+cp "$R/reproduce/verifiers.expected" "$T/verifiers.expected"
+sed -i "s/^hazync-zapp-deposit-x86_64-linux-gnu .*/hazync-zapp-deposit-x86_64-linux-gnu $(printf '%064d' 0)/" "$R/reproduce/verifiers.expected"
+run
+check "$([ ! -e "$R/dist/hazync-zapp-deposit-x86_64-linux-gnu" ] && grep -q "hazync-zapp-deposit-x86_64-linux-gnu is not reproduce/verifiers.expected's" "$T/log" && echo 1)" "a zAPP CLI that is not reproduce/verifiers.expected's is refused, and not staged"
+cp "$T/verifiers.expected" "$R/reproduce/verifiers.expected"
 touch "$R/zapps/deposit/wasm/BREAK"
 run HAZYNC_WASM_WRITE_LOCK= HAZYNC_WASM_DRY_RUN=
 check "$([ ! -e "$R/dist/hazync-zapp-deposit.wasm" ] && grep -q "hazync-zapp-deposit.wasm is not the module" "$T/log" && echo 1)" "a zAPP module that is not its README's pin is refused, and not staged"

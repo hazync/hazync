@@ -1097,13 +1097,18 @@ jobs:
         run: |
           cd coordinator
           python3 test_worker_notify.py --control
-      - name: release.sh attests the CUDA host it cannot run (#275)
-        # The fallback that lets a GPU-less release box publish the CUDA host sat under a STALENESS
-        # check, which is true for exactly the fresh artifact that needs it — so it never ran, and
-        # v0.21.1 and v0.21.2 were published only because the operator passed the id by hand.
+      - name: The id byte check finds an id exactly once (#275)
+        # release.sh's CUDA-host attestation it once guarded went with the CUDA product host (CUTOVER C8); the byte
+        # check itself stays for check-dist.sh and publish_host_asset.sh.
         run: ./scripts/test-release-attest.sh
-      - name: CUDA attestation POSITIVE CONTROL (staleness gate restored — must FAIL)
+      - name: Id byte check POSITIVE CONTROL (a check that accepts anything — must FAIL)
         run: ./scripts/test-release-attest.sh --control
+      - name: The release driver refuses a bad signature, a non-release Windows run and any asset off its record (Fable f3 5)
+        # release.sh's engine steps, without publishing: the signature check on throwaway keys, the CI run a release may
+        # take on fake API answers, the Windows engine zip end to end, every asset against synthetic records.
+        run: ./scripts/test-release-driver.sh
+      - name: Release driver POSITIVE CONTROL (the checks cut out of copies — must FAIL)
+        run: ./scripts/test-release-driver.sh --control
       - name: The release CI gate needs the main suite green on the commit (review 11-12, release #4)
         run: ./scripts/test-release-ci-gate.sh
       - name: CI gate POSITIVE CONTROL (reduced to one green job — must FAIL)
@@ -1910,6 +1915,30 @@ jobs:
           path: ${{ runner.temp }}/hz/hazync-engine-x86_64-linux-gnu-cuda
           if-no-files-found: ignore
           retention-days: 3
+  verifiers-reproducible:
+    # The release verifier CLIs (hazync-verify-x86_64-linux-gnu, hazync-verify-aarch64, every hazync-zapp-*-x86_64-linux-gnu),
+    # rebuilt from scratch by reproduce/verifiers-release.sh (`git archive` of this commit, the pinned
+    # reproduce/verifiers.Dockerfile, an empty cargo home and target), must be byte for byte the ones this tree records
+    # (reproduce/verifiers.expected; Fable f3 #4, 30.11.2026). A change that moves a binary without its record, or that
+    # breaks the build's determinism, fails here. The runner's own Rust is not used. Runs on every event: the CLIs read
+    # swiftsync-verify, libzync, engine/verify-core, engine/journal and zapps/, more than the `changes` classes name.
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build every verifier CLI in the reproducible container (reproduce/verifiers-release.sh)
+        run: reproduce/verifiers-release.sh --out "$RUNNER_TEMP/v"
+      - name: The rebuilt CLIs == reproduce/verifiers.expected's, the same set
+        run: |
+          grep -v '^#' reproduce/verifiers.expected | awk NF | sort > recorded.txt
+          (cd "$RUNNER_TEMP/v" && awk '{print $2, $1}' SHA256SUMS) | sort > built.txt
+          echo "built:"; cat built.txt
+          if [ ! -s built.txt ] || ! diff recorded.txt built.txt; then
+            echo "::error::the verifier CLIs built here are not reproduce/verifiers.expected's: the build is not reproducible, or a crate they build from changed without its record"
+            exit 1
+          fi
+          ./scripts/check-verifiers-expected.sh "$RUNNER_TEMP"/v/hazync-*
+          echo "VERIFIERS_REPRODUCIBLE_OK $(wc -l < built.txt) binaries"
 
   libzync-chain:
     # mainnet from genesis in the engine's dev mode vs the reference implementations; leaf bundles; a join tree and its
@@ -2052,7 +2081,7 @@ jobs:
     # On a pull request that `changes` cleared (it SUCCEEDED and said soundness=false) the pass is not needed: then every
     # job above must be "skipped" -- not one of them ran, failed or was cancelled -- and the steps after the gate are
     # skipped. In every other case (any other event, `changes` failed or said true) every job must have succeeded.
-    needs: [changes, libzync-hosts, hzengine-reproducible, libzync-chain, libzync-blocks, libzync-vectors, libzync-rig, libzync-signet]
+    needs: [changes, libzync-hosts, hzengine-reproducible, hzengine-cuda-reproducible, libzync-chain, libzync-blocks, libzync-vectors, libzync-rig, libzync-signet]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 75
@@ -2065,7 +2094,7 @@ jobs:
           python3 - <<'PY'
           import json, os, sys
           needs = json.loads(os.environ["NEEDS"])
-          want = ["libzync-hosts", "hzengine-reproducible", "libzync-chain", "libzync-blocks", "libzync-vectors", "libzync-rig", "libzync-signet"]
+          want = ["libzync-hosts", "hzengine-reproducible", "hzengine-cuda-reproducible", "libzync-chain", "libzync-blocks", "libzync-vectors", "libzync-rig", "libzync-signet"]
           ch = needs.get("changes", {})
           print(f"changes: {ch.get('result', 'absent')} {ch.get('outputs', {})}")
           for j in want:
