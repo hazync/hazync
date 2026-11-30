@@ -71,11 +71,13 @@ fn v(net: &str, z: UtreexoStatement, tip: Option<(u32, String)>) -> Verdict {
     vs(net, z, tip.map(|(h, x)| format!("{h}:{x}@{h}")))
 }
 
-/// As [`v`], the tip source in TipClaim's grammar. Block H is named with the caller's tip at H (`H:hash@H`): with T = H
-/// and no tip source it is the tip claim too.
+/// As [`v`], the tip source in TipClaim's grammar. With T = H block H is named with the caller's tip at H (`H:hash@H`):
+/// with no tip source it is the tip claim too. With T > H it is named bare: its `@t` would say where the caller's chain
+/// ends, and `@H` (below T) is NOT ON YOUR CHAIN since Fable f2 #9 (it was dropped).
 fn vs(net: &str, z: UtreexoStatement, tip: Option<String>) -> Verdict {
     let a = at(&z);
-    let r = judge_verified_statement(z, &ID, img(net), NOW, Some(&format!("{}:{}@{}", a.0, a.1, a.0)), tip.as_deref());
+    let place = if z.core_height == z.height { format!("{}:{}@{}", a.0, a.1, a.0) } else { format!("{}:{}", a.0, a.1) };
+    let r = judge_verified_statement(z, &ID, img(net), NOW, Some(&place), tip.as_deref());
     r.verdict
 }
 

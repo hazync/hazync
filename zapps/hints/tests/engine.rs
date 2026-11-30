@@ -208,4 +208,14 @@ fn every_verdict() {
     assert_eq!(judge(&t, true, s(&format!("{h}@230")), s(&format!("205:{th}@230"))).0, Verdict::Behind(25), "the same tip height twice");
     assert_eq!(judge(&t, true, s(&format!("{h}@210")), s(&format!("205:{th}@230"))).0, Verdict::Fail, "two tip heights");
     assert_eq!(judge(&t, true, s(&format!("{h}@203")), s("@203")).0, Verdict::NotOnYourChain, "@203 twice");
+    // Fable f2 notes: H <= T, and at H = T the file's block is the core tip's, checked by the reader too (a statement
+    // the guest would never write: FAIL, whatever the tip source)
+    let mut above = z0.clone();
+    above.height = 201;
+    let (v, r) = judge(&above, true, s(&format!("201:{H200}@201")), None);
+    assert!(v == Verdict::Fail && r.checks.iter().any(|(ok, l)| !ok && l.contains("at or below the core tip")), "{:?}", r.checks);
+    let mut other_tip = z0.clone();
+    other_tip.tip_hash = [0x22; 32];
+    let (v, r) = judge(&other_tip, true, s(&format!("{h}@200")), None);
+    assert!(v == Verdict::Fail && r.checks.iter().any(|(ok, l)| !ok && l.contains("is the core tip's block")), "{:?}", r.checks);
 }

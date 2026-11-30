@@ -129,7 +129,7 @@ pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex:
         }
         Err(e) => { rep.check(false, format!("the engine proof verifies against the hints image {image_hex}: {e}")); return rep; }
     };
-    let z: HintsStatement = match journal.decode() {
+    let z: HintsStatement = match swiftsync_verify::decode_journal(&journal) { // whole words first: a journal that is not panicked the decoder (Fable f2 notes)
         Ok(z) => z,
         Err(e) => { rep.check(false, format!("the journal is a hints statement ({e})")); return rep; }
     };
@@ -195,6 +195,12 @@ pub fn judge_chain(rep: &mut HintsReport, z: &HintsStatement, img: &Image, now: 
     rep.check(z.profile == img.profile, format!("core profile 0x{:x} == the image's 0x{:x} ({})", z.profile, img.profile, swiftsync_verify::describe_profile(z.profile)));
     rep.check(hex32(img.genesis_anchor_hex) == Some(z.anchor_id), format!("anchored at the {net} genesis"));
     rep.check(z.max_time as u64 <= now.saturating_add(MAX_FUTURE_BLOCK_TIME), "time-too-new: no core block more than 2 h ahead of this clock");
+    // what the guest guarantees, checked here too rather than relied on (Fable f2 notes): the file's block H is on the
+    // core chain to T, so H <= T, and at H = T it is T's block
+    if rep.check(z.height <= z.core_height, format!("the file's block {} is at or below the core tip {}", z.height, z.core_height))
+        && z.height == z.core_height {
+        rep.check(z.block_hash == z.tip_hash, format!("the file's block {} is the core tip's block", z.height));
+    }
     // the other checks' FAIL first: the tip line's `false` is NOT ON YOUR CHAIN, its own verdict. A core tip given is
     // ALWAYS judged, also when T = H (review 11-16: it was ignored then, so a wrong --expect-tip passed); when T = H the
     // expect for H is the tip claim if no tip is given

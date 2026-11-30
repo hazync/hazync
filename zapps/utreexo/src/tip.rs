@@ -115,7 +115,7 @@ pub fn verify_utreexo_tip_on_own(network: &str, receipt: &[u8], tip_image_hex: &
     let Some(journal) = crate::proven_journal(&mut rep.checks, receipt, &id, &format!("the utreexo tip image {tip_image_hex}"), key) else {
         return fail(rep);
     };
-    let z: TipStatement = match journal.decode() {
+    let z: TipStatement = match swiftsync_verify::decode_journal(&journal) { // whole words first (Fable f2 notes)
         Ok(z) => z,
         Err(e) => { rep_check(&mut rep, false, format!("the journal is a utreexo tip statement ({e})")); return fail(rep); }
     };

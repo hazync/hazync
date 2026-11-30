@@ -184,7 +184,7 @@ pub fn verify_utreexo_on_own(network: &str, receipt: &[u8], image_hex: &str, key
     let Some(journal) = proven_journal(&mut rep.checks, receipt, &id, &format!("the utreexo image {image_hex}"), key) else {
         return rep;
     };
-    let z: UtreexoStatement = match journal.decode() {
+    let z: UtreexoStatement = match swiftsync_verify::decode_journal(&journal) { // whole words first: a journal that is not panicked the decoder (Fable f2 notes)
         Ok(z) => z,
         Err(e) => { rep.check(false, format!("the journal is a utreexo statement ({e})")); return rep; }
     };
