@@ -135,6 +135,13 @@ rb = lambda n: open(os.path.join(d, n), "rb").read()
 ex = "# hzengine\n" + "".join(f"{a} {os.urandom(32).hex() if mode == 'bad-hzengine' and a.endswith('cuda') else sha(rb(a))}\n"
                                for a in ("hazync-engine-x86_64-linux-gnu", "hazync-engine-x86_64-linux-gnu-cuda"))
 put("reproduce/hzengine.expected", ex)
+# the verifier and zAPP CLIs (Fable f3 #4): bad-cli breaks one hash, cli-extra records an asset the release lacks
+clis = sorted(os.path.basename(p) for p in glob.glob(os.path.join(d, "hazync-verify-*")) + glob.glob(os.path.join(d, "hazync-zapp-*-x86_64-linux-gnu"))
+              if not p.endswith((".wasm", ".js")))
+vx = "# verifiers\n" + "".join(f"{a} {os.urandom(32).hex() if mode == 'bad-cli' and a == 'hazync-zapp-utreexo-x86_64-linux-gnu' else sha(rb(a))}\n" for a in clis)
+if mode == "cli-extra":
+    vx += f"hazync-zapp-nothere-x86_64-linux-gnu {os.urandom(32).hex()}\n"
+put("reproduce/verifiers.expected", vx)
 ids = "# engine ids\n"
 for tb in sorted(glob.glob(os.path.join(d, "hazync-keys-*.tar.gz"))):
     name = os.path.basename(tb)[len("hazync-keys-"):-len(".tar.gz")]
@@ -230,6 +237,8 @@ check "$([ $? != 0 ] && grep -q "hazync-keys-headers.tar.gz: members must be exa
 
 # Fable f3 #2 (30.11.2026): what is signed is what the tag's tree builds
 for c in "bad-hzengine:hazync-engine-x86_64-linux-gnu-cuda is not reproduce/hzengine.expected's:a CUDA hzengine that is not reproduce/hzengine.expected's" \
+         "bad-cli:hazync-zapp-utreexo-x86_64-linux-gnu is not reproduce/verifiers.expected's:a zAPP CLI that is not reproduce/verifiers.expected's" \
+         "cli-extra:records hazync-zapp-nothere-x86_64-linux-gnu, which is not on the release:a verifier record whose asset is not on the release" \
          "ids-image:the headers record's image:a record whose image id is not reproduce/engine-ids.expected's" \
          "ids-pin:the headers record's key pin:a record whose key pin is not reproduce/engine-ids.expected's" \
          "ids-vmexe:hazync-keys-headers.tar.gz's guest.vmexe is not the program:a key tarball whose guest.vmexe is not the recorded program" \

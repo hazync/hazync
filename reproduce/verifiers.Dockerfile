@@ -30,8 +30,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     HOME=/root \
     CARGO_HOME=/root/.cargo \
     PATH=/usr/local/rust/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-# apt and every download retry (a transient mirror error); retries change no fetched byte.
-RUN printf 'Acquire::Retries "5";\n' > /etc/apt/apt.conf.d/80-retries \
+# apt and every download retry (a transient mirror error), and apt gives up on a stalled connection after 120 s (the
+# snapshot service answered 500/503 and left a download hanging for minutes, 30.11.2026); neither changes a fetched byte.
+RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "120";\nAcquire::https::Timeout "120";\n' > /etc/apt/apt.conf.d/80-retries \
  && apt-get update && apt-get install -y --no-install-recommends ca-certificates \
  && printf 'deb https://snapshot.ubuntu.com/ubuntu/%s/ jammy main universe\ndeb https://snapshot.ubuntu.com/ubuntu/%s/ jammy-updates main universe\ndeb https://snapshot.ubuntu.com/ubuntu/%s/ jammy-security main universe\n' \
       "$APT_SNAPSHOT" "$APT_SNAPSHOT" "$APT_SNAPSHOT" > /etc/apt/sources.list \
