@@ -1,0 +1,26 @@
+# The Rust half the engine guest's C/C++ calls, as a static library for the native harnesses (../README.md): the
+# SHIPPED batch_ecdsa_ovm.rs + msm_ovm.rs (no hints installed: every signature takes the direct path) and edits.py's
+# hz_fe_sqrt, on OpenVM's host implementations; OpenVM's SHA-256 extension as RustCrypto's compression function.
+[package]
+name = "hazync-fuzz-native-hooks"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+[lib]
+crate-type = ["staticlib"]
+path = "lib.rs"
+
+[workspace]
+
+[dependencies]
+openvm-algebra-guest = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0" }
+openvm-ecc-guest = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0" }
+k256 = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0", package = "k256" }
+sha2 = { path = "../../../guest/batch-test/sha2shim", package = "hazync-batch-test-sha2shim" }
+risc0_zkvm = { path = "../../../guest/batch-test/r0shim", package = "hazync-batch-test-r0shim" }
+realsha2 = { package = "sha2", version = "0.10", features = ["compress"] }
+
+[profile.release]
+panic = "abort"
