@@ -82,8 +82,11 @@ reader to reproduce the ids.
   - hzengine's CPU and CUDA hashes recorded in the tree, and a CI job that rebuilds and compares (CPU per PR, CUDA on
     dispatch); package-release checks HZENGINE_BUILD's lock, patch and Dockerfile hashes against the commit; the nvcc
     wrapper refuses a compile it cannot seed (`--output-file`, `-o=`). **Done (branch release-harden, 29.11.2026)**:
-    reproduce/hzengine.expected, CI job hzengine-reproducible (CPU, on libzync-hosts' build; CUDA in package-release
-    only, no CI CUDA job), package-release's recipe and record checks, the refusing wrapper (CUDA build passes with it).
+    reproduce/hzengine.expected, CI job hzengine-reproducible (CPU, on libzync-hosts' build), package-release's recipe
+    and record checks, the refusing wrapper (CUDA build passes with it). **30.11.2026 (Fable f3 #6, freeze/cuda-repro)**:
+    CI job hzengine-cuda-reproducible rebuilds the CUDA one from scratch on a GitHub-hosted runner (no GPU) wherever the
+    CPU check runs, and the release CI gate requires it. Its first run (46410605313, commit cd2e3b48) built eb96f2e9,
+    the recorded bytes: the CUDA hash is confirmed on a second machine (the job took 37 min).
   - The key pin (vk.bin SHA-256) in engine-ids.expected's line format, reproducible-image-id with EXPORT_KEYS=1, and
     release-sign checks the pin in each verifier, as it does the id. **Done (release-harden)**; the verifier pin check
     is PENDING like the id check (no engine verifier embeds either yet).

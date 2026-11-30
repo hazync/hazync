@@ -1,13 +1,14 @@
 # The release hzengine (the OpenVM prover, engine/host) this tree builds: "<asset> <sha256>", one line per asset, as
 # reproduce/hzengine-release.sh writes them to its SHA256SUMS. CI's hzengine-reproducible job requires the CPU line of
-# the CPU build that libzync-hosts makes from scratch (VARIANTS=cpu); scripts/package-release.sh requires both lines
+# the CPU build that libzync-hosts makes from scratch (VARIANTS=cpu), and hzengine-cuda-reproducible the CUDA line of
+# its own from-scratch build (VARIANTS=cuda; Fable f3 #6, 30.11.2026); scripts/package-release.sh requires both lines
 # of the build it makes or takes (HZENGINE_DIR). Review round 5 (29.11.2026).
 # NOT a publication (the release's SHA256SUMS.txt is). The bytes move with ANY change to what the build reads: engine/host
 # and every crate it reaches by path, engine/host/Cargo.lock and reproduce/engine-locks/hzengine-release.Cargo.lock,
 # engine/ci/*.patch, the OpenVM pins (engine/scripts/openvm_src.sh), reproduce/hzengine.Dockerfile / hzengine-nvcc.sh /
 # hzengine-release.sh (Rust, CUDA, the arch list), and the CUDA line with the CUDA sources. The commit that makes such a
 # change updates these lines from hzengine-release.sh's SHA256SUMS (both variants), measured on two machines before it
-# is recorded; CI's job prints the CPU hash it built.
+# is recorded; CI's two jobs print the hashes they built.
 # Measured 29.11.2026 on hazync-coord (DOCKER_CPUS=4, CARGO_BUILD_JOBS=4, an empty target) at commit 118cf728
 # (release-harden; engine/host as at 12ba96af, the hzengine-nvcc.sh that refuses unseedable compiles). HZENGINE_BUILD:
 #   image reproduce/hzengine.Dockerfile + hzengine-nvcc.sh f742970473b22192dcc00606cd762747eacb21d029285ea08d378b1f1ed4c3ca
@@ -19,10 +20,16 @@
 #   lock 97f895f86cefd1af3045c648572a0c258792ffad9bfe2aa3da983a4aa3e32632
 # CPU 254,086,072 B, CUDA 290,681,480 B; both GLIBC_2.34 at most. A second build on the same box, of 12ba96af (the old
 # wrapper, which passed unseedable compiles through), gave both binaries byte-identical (cmp): the refusing wrapper
-# refused nothing the real build runs. Not yet measured on a second machine (CI's hzengine-reproducible is the first).
+# refused nothing the real build runs. The second machine is CI's GitHub-hosted runner (below).
 # Re-measured 29.11.2026 at 586ae364 (the CPU segment cap's refitted formula, engine/host/src/engine.rs), the same box
 # and setup, from a fresh clone: CPU 2f7f2656..., CUDA eb96f2e9... (sizes unchanged); the build's own checks passed
 # (GLIBC_2.34 at most; gpu_code_archs: every module holds 61,70,75,80,86,89,90,120, no system-scope atomics). Before
 # them, at 118cf728: CPU 64b44774..., CUDA 336aa83e....
+# Second machine, CUDA: 30.11.2026, CI's hzengine-cuda-reproducible on a GitHub-hosted ubuntu-latest runner (4 CPUs,
+# no GPU), adversarial run 46410605313 (attempt 3; attempts 1-2 and the run before it, 46403854125, died in the image
+# build on snapshot.ubuntu.com 503s), commit cd2e3b48: CUDA eb96f2e9... (290,681,480 B), equal to the line below, from
+# an HZENGINE_BUILD equal to the one above line for line (image f7429704..., the patches, lock 97f895f8...); the build's
+# own checks passed. Image build ~22 min, the cargo CUDA build 788 s, the job 37 min. CPU 2f7f2656...: CI's
+# hzengine-reproducible on libzync-hosts' build (runs 46310606741, 46326491770, 46335650130 among others).
 hazync-engine-x86_64-linux-gnu 2f7f2656b2c25467f528a744abef416106c81e58baa5a3e1382db6ee24f9c9d0
 hazync-engine-x86_64-linux-gnu-cuda eb96f2e99cf2f3848716ddeb474a6041e5a416dbb52afcf34bd4ee6ac7d284b3
