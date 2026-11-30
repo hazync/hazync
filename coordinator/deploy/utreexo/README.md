@@ -28,7 +28,10 @@ Nothing is published unless `zapp-utreexo verify`, given the node's own hashes a
 the node's chain (CURRENT, or BEHIND: the core tip trails the node's tip, the normal case here; engine/VERIFIER.md
 "Verdicts", 28.11.2026) (or
 DEMO with `ALLOW_DEMO=1`: every proof is DEMO while the core proof is below minimum
-work). Published folder: `latest.json` (written last: the height, roots, `proof`, `format` HZE1, `image`, `key`,
+work). The verdict is the reader's exit code (0 CURRENT, 3 BEHIND, 2 DEMO only with `ALLOW_DEMO=1`), and the verdict
+line of that code naming block H and its hash must be there too (a fixed-string match: before Fable f2 #6 an `-E`
+pattern read the line's "(Floresta's)" as a group, so CURRENT and BEHIND were refused and only DEMO could publish).
+Published folder: `latest.json` (written last: the height, roots, `proof`, `format` HZE1, `image`, `key`,
 `key_sha256`, `base_image`, `base_key_sha256`, `core_image`), `latest.hze` (the stable name), `utreexo-<H>.hze` (the
 last 3), `tip-key.bin` and `base-key.bin` (the pinned key files, for convenience: a reader pins them from the records).
 Proposed URL: `https://hazync.org/utreexo-live/` (an nginx alias outside the site root, as `/headers-live/`).
@@ -177,7 +180,9 @@ the `FOREST_KEEP` newest forests kept, a fall-back starting from the kept forest
 step's children (the base proof under the base image's keys, then the tip image's own previous proof) and the core proof
 under the core's, zyncapp's `--base-id`, the cache committed only after the statement check, a proof whose statement is
 not the replay's refused (nothing installed or published, the cache left pending), a key file that is not its pin, a
-key dir of another image, an image id not given and a core proof that is not HZE1 refused.
+key dir of another image, an image id not given and a core proof that is not HZE1 refused; the reader's CURRENT and
+BEHIND lines and exit codes acted on without `ALLOW_DEMO`, DEMO refused without it, an exit 0 without its CURRENT line
+refused, and a published copy whose re-check is TIP UNCHECKED not published (Fable f2 #6).
 
 `test/test_follow.sh <zyncapp> <zapp-utreexo> <hzengine> <tip keys> <base keys> <core keys> <tip key file>` runs the
 script against a fake bitcoin-cli over real mainnet block files 1..200 (prover/testdata/libzync/mainnet), with the real

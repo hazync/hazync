@@ -107,11 +107,23 @@ if tip:
 import os
 if os.path.exists(os.environ['W'] + '/vfail') and str(h) == open(os.environ['W'] + '/vfail').read().strip(): ok = False
 if not ok: print('ZAPP_UTREEXO_FAIL: stub'); sys.exit(1)
+# STUB_VERDICT: demo (the default: below the minimum work), current, behind (the real reader's lines and exit codes,
+# zapps/utreexo/cli/src/main.rs), or liar (exit 0 with only a DEMO line). Without a tip claim the real reader is TIP
+# UNCHECKED (4) where it would be CURRENT or BEHIND. STUB_JSON_EXIT overrides the exit of the call with the tip claim
+# in JSON form (the follower's re-check of the published copy)
+v = os.environ.get('STUB_VERDICT', 'demo')
+rc = {'demo': 2, 'current': 0, 'behind': 3, 'liar': 0}[v]
+if not tip and v in ('current', 'behind'): rc = 4
 if '--json' in a:
+    if tip and os.environ.get('STUB_JSON_EXIT'): rc = int(os.environ['STUB_JSON_EXIT'])
     j = {'height': h, 'block_hash': x, 'leaves': h, 'roots': [], 'core_height': t}
     if steps: j.update(mode='tip', steps=steps, base_height=3)
-    print(json.dumps(j)); sys.exit(2)
-print(f"ZAPP_UTREEXO_DEMO: mainnet Utreexo accumulator (Floresta's) after block {h} {x} is stub"); sys.exit(2)
+    print(json.dumps(j)); sys.exit(rc)
+line = f"mainnet Utreexo accumulator (Floresta's) after block {h} {x} is leaves={h} roots= (tip mode: {steps} steps from the base at 3, the last from {h}; core tip {t})"
+if v == 'current': print(f"ZAPP_UTREEXO_CURRENT: {line} (under images you built yourself: --own-image)")
+elif v == 'behind': print(f"ZAPP_UTREEXO_BEHIND: {line} (under images you built yourself: --own-image) -- the core proof is 140 block(s) behind your tip: the roots for block {h} stand while block {h} stays in your chain")
+else: print(f"ZAPP_UTREEXO_DEMO: {line} -- but the chain is not shown to be the network's (below minimum work or the checkpoint)")
+sys.exit(rc)
 EOF
 cat > "$W/bin/fetch" <<'EOF'
 #!/bin/bash
@@ -380,6 +392,28 @@ cp "$W/core.hze" "$W/core.keep"; echo "not hze" > "$W/core.hze"
 MAX_STEP=5 "$F" > "$W/54.log" 2>&1; t "a core proof that is not an engine proof file is refused (3.4)" "1 1" "$? $(grep -c 'is not an engine proof file' "$W/54.log")"
 mv "$W/core.keep" "$W/core.hze"
 t "  none of them changed anything" "$before" "$(snap)"
+
+# Fable f2 #6: the reader's CURRENT (exit 0) and BEHIND (exit 3), each with its own line, are acted on without
+# ALLOW_DEMO (the -E pattern read "(Floresta's)" as a group and refused both); DEMO without ALLOW_DEMO=1, an exit that
+# disagrees with its line, and a published copy whose re-check is TIP UNCHECKED are not
+jv () { python3 -c "import json;d=json.load(open('$W/d/pub/latest.json'));print(d['height'], d['verdict_here'])"; }
+export STUB_T=200; P6=$(lat)   # room above the core tip (160) the cases before reached
+ALLOW_DEMO=0 STUB_VERDICT=current MAX_STEP=2 "$F" > "$W/60.log" 2>&1
+t "a CURRENT step is published with ALLOW_DEMO=0 (Fable f2 #6)" "0 $((P6 + 2)) current" "$? $(jv)"
+ALLOW_DEMO=0 STUB_VERDICT=behind MAX_STEP=2 "$F" > "$W/61.log" 2>&1
+t "a BEHIND step is published with ALLOW_DEMO=0 (Fable f2 #6)" "0 $((P6 + 4)) behind" "$? $(jv)"
+ALLOW_DEMO=1 MAX_STEP=2 "$F" > "$W/62.log" 2>&1
+t "  a DEMO step with ALLOW_DEMO=1 is published as demo" "0 $((P6 + 6)) demo" "$? $(jv)"
+before=$(snap)
+ALLOW_DEMO=0 MAX_STEP=2 "$F" > "$W/63.log" 2>&1
+t "a DEMO step without ALLOW_DEMO=1 is refused" "1 $((P6 + 6))" "$? $(lat)"
+t "  nothing installed or published" "$before" "$(snap)"
+ALLOW_DEMO=0 STUB_VERDICT=liar MAX_STEP=2 "$F" > "$W/64.log" 2>&1
+t "an exit 0 without its CURRENT line is refused" "1 1" "$? $(grep -c 'exited 0 (CURRENT) without its line' "$W/64.log")"
+t "  nothing installed or published" "$before" "$(snap)"
+ALLOW_DEMO=0 STUB_VERDICT=current STUB_JSON_EXIT=4 MAX_STEP=2 "$F" > "$W/65.log" 2>&1
+t "a published copy whose re-check is TIP UNCHECKED (4) is not published (Fable f2 notes)" "1 1 $((P6 + 6))" \
+  "$? $(grep -c 'the published proof does not verify' "$W/65.log") $(jv | cut -d' ' -f1)"
 
 # settings: a bad FOREST_KEEP or WITNESS_SOURCE is refused before anything runs
 FOREST_KEEP=0 "$F" > "$W/28.log" 2>&1; t "FOREST_KEEP=0 is refused" "1 1" "$? $(grep -c 'FOREST_KEEP must be' "$W/28.log")"

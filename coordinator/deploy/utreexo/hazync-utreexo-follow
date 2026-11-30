@@ -190,10 +190,21 @@ point () {
 
 # checker <proof.hze> <H> <hash> [json]: verify under the pinned key with the node's hash at H and at the proof's OWN
 # core tip T (read from the proof itself and then checked against the node: review L1), with the node's tip height
-# (`--expect-tip T:hash@<getblockcount>`). Prints "OK|DEMO T TX" (or the JSON when asked).
+# (`--expect-tip T:hash@<getblockcount>`). Prints "CURRENT|BEHIND|DEMO T TX" (or the JSON when asked).
+# The verdict is decided from the EXIT CODE (engine/VERIFIER.md "Verdicts"): 0 CURRENT and 3 BEHIND are acted on, 2 DEMO
+# only with ALLOW_DEMO=1, anything else never; the verdict line of that code, naming block H and its hash, must be
+# there too (a fixed-string prefix: the line holds "(Floresta's)", which an -E pattern read as a group and never
+# matched, so CURRENT and BEHIND were refused: Fable f2 #6). The JSON form takes the same exit codes.
 # json_exit <code>: an exit after which `--json --allow-demo` printed its JSON: DEMO 2, BEHIND 3, TIP UNCHECKED 4
-# (CURRENT is 0; engine/VERIFIER.md "Verdicts"; before 28.11.2026 only DEMO 2)
+# (CURRENT is 0; before 28.11.2026 only DEMO 2). Only the first call (reading the proof's core tip, no tip claim
+# yet) takes these; the verdict is the second call's
 json_exit () { [ "$1" = 2 ] || [ "$1" = 3 ] || [ "$1" = 4 ]; }
+# verdict_of <exit code>: the verdict a follower acts on, or nothing (engine/VERIFIER.md: CURRENT or BEHIND; DEMO only
+# with ALLOW_DEMO=1)
+verdict_of () {
+  case "$1" in 0) echo CURRENT ;; 3) echo BEHIND ;; 2) [ "$ALLOW_DEMO" = 1 ] && echo DEMO ;; esac
+  return 0
+}
 
 checker () {
   local r=$1 h=$2 x=$3 base=() out t tx
@@ -217,12 +228,26 @@ checker () {
   local nt; nt=$(cli getblockcount 2>/dev/null) || return 1
   [[ "$nt" =~ ^[0-9]+$ ]] || return 1
   [ "$nt" -ge "$t" ] || return 1
-  local args=(verify "$r" --network "$NETWORK" --expect "$h:$x" "${base[@]}" --expect-tip "$t:$tx@$nt")
-  [ "${4:-}" = json ] && { "$VERIFY" "${args[@]}" --json --allow-demo 2>/dev/null || json_exit $?; return; }
-  out=$("$VERIFY" "${args[@]}" 2>&1) || true
-  # ZAPP_UTREEXO_OK: a reader before 28.11.2026; CURRENT or BEHIND since (engine/VERIFIER.md "Verdicts")
-  if echo "$out" | grep -qE "^ZAPP_UTREEXO_(OK|CURRENT|BEHIND): $NETWORK Utreexo accumulator (Floresta's) after block $h $x "; then echo "OK $t $tx"; return 0; fi
-  if [ "$ALLOW_DEMO" = 1 ] && echo "$out" | grep -q "^ZAPP_UTREEXO_DEMO: $NETWORK Utreexo accumulator (Floresta's) after block $h $x "; then echo "DEMO $t $tx"; return 0; fi
+  local args=(verify "$r" --network "$NETWORK" --expect "$h:$x" "${base[@]}" --expect-tip "$t:$tx@$nt") rc=0 v line
+  if [ "${4:-}" = json ]; then
+    out=$("$VERIFY" "${args[@]}" --json --allow-demo 2>/dev/null) || rc=$?
+    v=$(verdict_of "$rc")
+    [ -n "$v" ] || { log "the published proof's check exited $rc (not CURRENT 0, BEHIND 3, or DEMO 2 with ALLOW_DEMO=1)"; return 1; }
+    printf '%s\n' "$out"
+    return 0
+  fi
+  out=$("$VERIFY" "${args[@]}" 2>&1) || rc=$?
+  v=$(verdict_of "$rc")
+  if [ -n "$v" ]; then
+    # the line of that verdict for block H: ZAPP_UTREEXO_OK is a reader before 28.11.2026 (exit 0 only)
+    local pre=" $NETWORK Utreexo accumulator (Floresta's) after block $h $x "
+    while IFS= read -r line; do
+      if [[ "$line" == "ZAPP_UTREEXO_$v:$pre"* ]] || { [ "$v" = CURRENT ] && [[ "$line" == "ZAPP_UTREEXO_OK:$pre"* ]]; }; then
+        echo "$v $t $tx"; return 0
+      fi
+    done <<< "$out"
+    log "the check exited $rc ($v) without its line for block $h $x"
+  fi
   echo "$out" | grep -E 'FAIL|ZAPP_UTREEXO' | tail -3 >&2
   return 1
 }
@@ -315,7 +340,7 @@ if [ "${1:-}" = "--set-base" ]; then
   bimg=(--image "$BASE_ID" --vk "$BASE_VK" --vk-sha256 "$BASE_VK_PIN" --core-image "$CORE_IMAGE" --own-image)
   out=$("$VERIFY" verify "$R" --network "$NETWORK" --expect "$H:$X" "${bimg[@]}" --json --allow-demo 2>/dev/null) || json_exit $? || die "the base does not verify as block $H $X"
   echo "$out" | python3 -c 'import json,sys; assert "mode" not in json.load(sys.stdin)' || die "not a base proof (a tip step's?)"
-  V=$(checker "$R" "$H" "$X") || die "the base is not OK$([ "$ALLOW_DEMO" = 1 ] && echo ' or DEMO') for block $H $X with the node's chain"
+  V=$(checker "$R" "$H" "$X") || die "the base is not CURRENT or BEHIND$([ "$ALLOW_DEMO" = 1 ] && echo ' or DEMO') for block $H $X with the node's chain"
   # the new base's state first, both links to it, THEN the previous base's states move aside (kept, not deleted)
   n=$(new_state "$R" "$H" "$X") || die "cannot write the base's state"
   point base "$n"; point latest "$n"
