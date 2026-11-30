@@ -1,0 +1,29 @@
+# The release verifier CLIs this tree builds: "<asset> <sha256>", one line per asset, as reproduce/verifiers-release.sh
+# writes them to its SHA256SUMS (Fable f3 #4, 30.11.2026). scripts/package-release.sh stages a verifier CLI only when it
+# is its line here, release.sh checks the x86_64 verifier again, release-sign.yml checks the aarch64 build and, in
+# `sign`, every verifier CLI on the release; CI's verifiers-reproducible job rebuilds them all from scratch and compares.
+# NOT a publication (the release's SHA256SUMS.txt is). The bytes move with ANY change to what the build reads:
+# swiftsync-verify, libzync, engine/verify-core, engine/journal, zapps/ (each CLI and the crates it reaches by path),
+# each CLI's Cargo.lock, reproduce/verifiers.Dockerfile and reproduce/verifiers-release.sh. The commit that makes such a
+# change updates these lines from verifiers-release.sh's SHA256SUMS, measured twice before it is recorded.
+# Measured 30.11.2026 on hazync-coord (DOCKER_CPUS=4, CARGO_BUILD_JOBS=4) at commit 2fadd8b5 (freeze/verifier-repro; the
+# crates as at engine/openvm 71327426): two fresh clones at different paths (/root/vrepro-agent/new-a and
+# /root/vrepro-agent/x/y/z/new-b), each with the build image built afresh (the first run's image removed before the
+# second), every binary equal (cmp) and both VERIFIERS_BUILD records equal but for the commit line:
+#   image reproduce/verifiers.Dockerfile f140803d0eba25c74642e41d5f09702b17ca6debe8659fa847abd442c1e278b6
+#   rustc 1.99.0 (b940084d7 2026-09-28); gcc-11 11.4.0-1ubuntu1~22.04.3, gcc-11-aarch64-linux-gnu
+#   11.4.0-1ubuntu1~22.04.3cross1, libc6-dev 2.35-0ubuntu3.15, libc6-dev-arm64-cross 2.35-0ubuntu1cross3
+# ONE machine: a second machine's build is PENDING (CI's verifiers-reproducible job, on a GitHub runner, is the first).
+# Before this route (scripts/build-linux-verifier.sh at 71327426, the live tree at /src, the shared docker volumes), two
+# clones on the same box gave the same verifier bytes too (x86_64 40cd2eaf..., aarch64 f009abab...): the old build was
+# repeatable there, but nothing recorded or compared it, and the shell's IMAGE / HAZYNC_VERIFIER_TOOLCHAIN could change it.
+hazync-verify-x86_64-linux-gnu f9e6124bb9e958429897edd5f032b031aa495effd0014628b6b0d92c7d77d30e
+hazync-verify-aarch64 63fd3a7a1cc98661e7ec4475a1095c128eabc9d84a70e11acd18ed0c69219ed9
+hazync-zapp-assume-x86_64-linux-gnu d926f736c991356683ca39301f07660c63a6d420c9b4e795440610a81e9b26ea
+hazync-zapp-deposit-x86_64-linux-gnu c9806a7cc2b692dc36791601f7f408c992b21362264a295de694f847a812bcb7
+hazync-zapp-headers-x86_64-linux-gnu 1e830ce51829aa3a94f0b7dd2b79e5cb413f2183a77dd8f4037a1981c2a56ea5
+hazync-zapp-hints-x86_64-linux-gnu 908f909dd66a14dc26ab5d5b976d5db920ee83acbadf492d782fbae53f9fe05f
+hazync-zapp-liveness-x86_64-linux-gnu ecf035b97c4541b5e074080db0a20063f8870e20f7898bcdf0f65dd8444ad852
+hazync-zapp-statement-x86_64-linux-gnu a4b51bcda6b604845429ccaf0168f75ede5f82db3ef55d2aefaf5dbcaf749d1a
+hazync-zapp-utreexo-x86_64-linux-gnu 86010a6b624e7f03c0e620b33be05bba9203ef7b05c2c974a543fc05ad3c5397
+hazync-zapp-zeroconf-x86_64-linux-gnu cc85631351195fcce6c9277bfe7aa3d73a2a7aa393be27492451e0c7c491a763
