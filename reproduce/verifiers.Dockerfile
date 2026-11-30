@@ -35,9 +35,14 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # The snapshot also refused a burst of parallel downloads (503 on a dozen packages at once, the whole install failed
 # three times in a row, 30.11.2026), so apt fetches one file at a time, an index it could not fetch is an error (not a
 # silently partial list), and update and install are retried as a whole with a pause: the .debs already fetched stay
-# in apt's archive cache, so each try fetches only what is missing.
+# in apt's archive cache, so each try fetches only what is missing. The first step, ca-certificates from the plain
+# archive (to reach the snapshot over https), is retried the same way: it had no retry of its own (30.11.2026).
 RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "120";\nAcquire::https::Timeout "120";\nAcquire::Queue-Mode "access";\n' > /etc/apt/apt.conf.d/80-retries \
- && apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+ && ok=0 && for i in 1 2 3 4 5 6 7 8 9 10; do \
+      apt-get update --error-on=any \
+      && apt-get install -y --no-install-recommends ca-certificates \
+      && { ok=1; break; }; echo "apt (archive) try $i failed; again in 60 s"; sleep 60; \
+    done && [ "$ok" = 1 ] \
  && printf 'deb https://snapshot.ubuntu.com/ubuntu/%s/ jammy main universe\ndeb https://snapshot.ubuntu.com/ubuntu/%s/ jammy-updates main universe\ndeb https://snapshot.ubuntu.com/ubuntu/%s/ jammy-security main universe\n' \
       "$APT_SNAPSHOT" "$APT_SNAPSHOT" "$APT_SNAPSHOT" > /etc/apt/sources.list \
  && rm -f /etc/apt/sources.list.d/* \
