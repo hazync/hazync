@@ -210,6 +210,16 @@ jobs:
         run: cargo test --release --manifest-path engine/guest/batch-test/Cargo.toml
       - name: engine/guest/msm-test (its multi-scalar multiplication, msm_ovm.rs)
         run: cargo test --release --manifest-path engine/guest/msm-test/Cargo.toml
+      - name: engine/fuzz/sigbatch short run (the hinted batch check and the MSM vs libsecp and k256, adversarial hints; its controls must be caught)
+        # engine/fuzz/sigbatch/README.md. Fixed seed and iteration counts: the same cases every run. The long campaign
+        # (engine/fuzz/sigbatch/RESULTS.md) is run by hand.
+        run: |
+          cd engine/fuzz/sigbatch && cargo build --release
+          B=target/release/hazync-fuzz-sigbatch
+          $B --pass batch --mode shipped --iters 150 --jobs 4 --secs 100000
+          $B --pass msm --mode shipped --iters 40 --jobs 4 --secs 100000
+          for m in old ctl_no_accept_r ctl_from_xy; do $B --pass batch --mode $m --iters 200 --jobs 4 --secs 100000 --stop-on-first --expect-findings; done
+          $B --pass msm --mode old --iters 150 --jobs 4 --secs 100000 --stop-on-first --expect-findings
       - name: engine/host (hzengine)
         run: cargo test --release --manifest-path engine/host/Cargo.toml
       - name: The guest's Rust transaction parsers against Core v28.0's (prover/methods/guest/test-txparse.sh)
