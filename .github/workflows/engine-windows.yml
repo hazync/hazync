@@ -4,6 +4,20 @@ name: engine-windows
 # (sm_61, the GTX 1050 Ti: OpenVM's one Volta-only instruction, __match_any_sync in histogram.cuh, has a plain-atomicAdd fallback below sm_70 in openvm-msvc.patch) to Blackwell (sm_120), with sm_90 (H100) between, unless told otherwise, checks the binary runs and which DLLs it
 # imports, and uploads it with the CUDA runtime it needs. Proving happens on a real card (Xesktop, the 1050 Ti laptop).
 # The MSVC, CUDA and protoc steps are windows-prove.yml's, copied as they are (their comments explain each choice).
+#
+# WHAT IS PINNED, AND WHAT IS NOT (Fable f3 #12, 30.11.2026; engine/RELEASE_PLAN.md):
+#   pinned  the source (the commit), the crates (--locked on the Linux release's lock), Rust 1.97.1 (the Linux
+#           release's), CUDA 12.9.1 and protoc 36.2 by sha256, the GPU architectures, the MSVC toolset's major.minor
+#           (14.44, the last Visual Studio 2022 toolset), the actions by commit.
+#   NOT     the runner image (windows-2022 moves weekly), and with it the Visual Studio 2022 install: inside the 14.44
+#           folder Microsoft services the compiler in place (folder 14.44.35207 held cl.exe 19.44.35230 in run
+#           46267029347), and no older image can be asked for. Windows 2025 / Visual Studio 2026 is not an option:
+#           its toolset 14.5x is one CUDA 12.9 refuses. So each run writes BUILD-INFO.txt into its artifacts: image
+#           version, cl.exe, the toolset folder, rustc, nvcc, the inputs and the sha256 of every file; the log prints
+#           the same. Nothing rebuilds the Windows binaries a second time to compare them (open).
+#   A RELEASE TAKES ONLY a run with conclusion success, head SHA = the release commit, and the default inputs; a run
+#   with any other input uploads under names ending in -nonrelease, so it can never be taken for the release one.
+#   Binaries are uploaded only when every step passed; a failed run uploads its build logs alone.
 
 on:
   # On the engine branch a run is requested by changing engine/ci/windows-build.request (dispatch needs the workflow on
@@ -18,8 +32,8 @@ on:
         description: "GPU architectures, comma-separated (CUDA_ARCH)"
         default: "61,70,75,80,86,89,90,120"
       toolset:
-        description: "MSVC toolset prefix (blank = the newest CUDA 12.9 supports)"
-        default: ''
+        description: "MSVC toolset prefix (blank = 14.44, the release's; newest-supported = the newest under 14.50)"
+        default: '14.44'
       cuda:
         description: "CUDA redist set"
         default: '12.9.1'
@@ -33,10 +47,35 @@ jobs:
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
+      # Rust 1.97.1, the Linux release's (reproduce/hzengine.Dockerfile). It was 1.91.1 here until 30.11.2026 (Fable f3
+      # #12); the pinned lock resolves the same under both (measured on Linux).
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          toolchain: 1.91.1
+          toolchain: 1.97.1
+
+      - name: Release inputs or not (a non-default input names the artifacts -nonrelease)
+        id: flavour
+        shell: bash
+        # inputs through env:, never spliced (check-workflow-injection.sh). A push has no inputs: the defaults.
+        env:
+          IN_ARCH: ${{ inputs.cuda_arch }}
+          IN_TOOLSET: ${{ inputs.toolset }}
+          IN_CUDA: ${{ inputs.cuda }}
+        run: |
+          set -euo pipefail
+          suffix=
+          case "$IN_ARCH" in ''|61,70,75,80,86,89,90,120) ;; *) suffix=-nonrelease ;; esac
+          case "$IN_TOOLSET" in ''|14.44) ;; *) suffix=-nonrelease ;; esac
+          case "$IN_CUDA" in ''|12.9.1) ;; *) suffix=-nonrelease ;; esac
+          echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
+          if [ -n "$suffix" ]; then
+            echo "::warning::non-default inputs (cuda_arch='$IN_ARCH' toolset='$IN_TOOLSET' cuda='$IN_CUDA'): the artifacts are named *-nonrelease and are not release artefacts"
+          else
+            echo "default inputs: release-flavoured artifacts"
+          fi
 
       - name: Put MSVC on PATH, preferring a toolset CUDA 12.9 supports
         shell: pwsh
@@ -80,8 +119,12 @@ jobs:
           # 14.29 (VS 2019) is also installed here and is a different front-end/host pairing, so it
           # is worth one run. ⚠ This is an experiment, not a fix: if it also crashes, the blocker is
           # upstream and no toolset on this runner will move it.
+          # Fable f3 #12 (30.11.2026): blank means 14.44 (the release's toolset), not "the newest", so the default
+          # build no longer moves when the image adds a toolset. 'newest-supported' keeps the old behaviour (an
+          # experiment; its artifacts are named -nonrelease).
           $want = $env:TOOLSET
-          if ($want -and $want -ne 'newest-supported') {
+          if (-not $want) { $want = '14.44' }
+          if ($want -ne 'newest-supported') {
             $pick = $eligible | Where-Object { $_.StartsWith($want) } | Select-Object -Last 1
             if (-not $pick) {
               Write-Host "requested toolset '$want' is not installed; have: $($all -join ', ')"
@@ -306,11 +349,10 @@ jobs:
           cd engine/host || exit 1
           # --locked (review round 5): openvm-patches.sh patched only the crates the lock uses and checked that the
           # resulting lock IS reproduce/engine-locks/hzengine-release.Cargo.lock, the Linux release build's pinned lock
-          # (resolved by Rust 1.97.1 there, 1.91.1 here: the same lock, measured on Linux with both). The toolchain
-          # still differs from the Linux release's 1.97.1, so this binary is pinned in its crates, not its compiler's
-          # version beyond 1.91.1 itself.
+          # (resolved by Rust 1.97.1 there and here since 30.11.2026; 1.91.1 before: the same lock, measured on Linux
+          # with both).
           # The whole log is kept: the error of a failed cargo build sits ABOVE the trailing warnings.
-          cargo +1.91.1 build --release --locked --features cuda > ../../build.log 2>&1
+          cargo +1.97.1 build --release --locked --features cuda > ../../build.log 2>&1
           rc=$?
           echo "cargo rc=$rc"
           grep -n "error" ../../build.log | grep -v "thiserror" | head -60
@@ -346,7 +388,7 @@ jobs:
         run: |
           set +e
           cd engine/host || exit 1
-          CARGO_TARGET_DIR=target-cpu cargo +1.91.1 build --release --locked > ../../build-cpu.log 2>&1
+          CARGO_TARGET_DIR=target-cpu cargo +1.97.1 build --release --locked > ../../build-cpu.log 2>&1
           rc=$?
           echo "cargo rc=$rc"
           grep -n "error" ../../build-cpu.log | grep -v "thiserror" | head -60
@@ -365,20 +407,56 @@ jobs:
           cp "$exe" out-cpu/
           ls -la out-cpu
 
+      - name: Record what was built (BUILD-INFO.txt in each artifact, and in this log)
+        shell: bash
+        env:
+          ARCHS: ${{ inputs.cuda_arch || '61,70,75,80,86,89,90,120' }}
+          IN_TOOLSET: ${{ inputs.toolset }}
+          IN_CUDA: ${{ inputs.cuda }}
+          SUFFIX: ${{ steps.flavour.outputs.suffix }}
+        run: |
+          set -euo pipefail
+          info() {
+            echo "commit $GITHUB_SHA"
+            echo "run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT event $GITHUB_EVENT_NAME ref $GITHUB_REF"
+            echo "image ${ImageOS:-?} ${ImageVersion:-?}"
+            echo "inputs cuda_arch='$ARCHS' toolset='${IN_TOOLSET:-}' cuda='${IN_CUDA:-}' artifact suffix='${SUFFIX:-}'"
+            echo "cl $(cl.exe 2>&1 | head -1 | tr -d '\r')"
+            echo "nvcc_ccbin ${NVCC_CCBIN:-}"
+            echo "nvcc $("$CUDA_POSIX/bin/nvcc.exe" --version | grep -i 'release' | tr -d '\r')"
+            rustc +1.97.1 -vV | tr -d '\r' | sed 's/^/rustc /'
+            echo "lock $(sha256sum < engine/host/Cargo.lock | cut -d' ' -f1) engine/host/Cargo.lock"
+          }
+          for o in out out-cpu; do
+            { info; (cd "$o" && find . -type f ! -name BUILD-INFO.txt | sed 's|^\./||' | sort | while read -r f; do
+                echo "sha256 $(sha256sum < "$f" | cut -d' ' -f1) $f"; done); } > "$o/BUILD-INFO.txt"
+            echo "== $o/BUILD-INFO.txt"; cat "$o/BUILD-INFO.txt"
+          done
+
+      # Binaries only when every step passed (Fable f3 #12: both uploads were `if: always()`, so a failed run could
+      # leave a CUDA artifact). A non-default input names them -nonrelease.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
         with:
-          name: hzengine-windows-x86_64-cpu
+          name: hzengine-windows-x86_64-cpu${{ steps.flavour.outputs.suffix }}
           path: |
             out-cpu/
             build-cpu.log
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
         with:
-          name: hzengine-windows-x86_64-cuda
+          name: hzengine-windows-x86_64-cuda${{ steps.flavour.outputs.suffix }}
           path: |
             out/
             build.log
+          if-no-files-found: error
+
+      # a failed run keeps its logs (the error of a failed cargo build sits ABOVE the trailing warnings), and no binary
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: hzengine-windows-build-logs-failed
+          path: |
+            build.log
+            build-cpu.log
           if-no-files-found: warn

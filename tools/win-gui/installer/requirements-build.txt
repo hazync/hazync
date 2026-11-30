@@ -1,0 +1,27 @@
+# The installer's build tools, hash-pinned with every transitive dependency (Fable f3 #12, 30.11.2026):
+#   pip install --only-binary=:all: --require-hashes -r this file
+# The set is what windows-installer.yml's unpinned `pip install pyinstaller==6.11.1 cryptography==44.0.0` resolved to
+# on windows-2022 with Python 3.12.7 (run 46366773899, 30.11.2026), each wheel the one that run downloaded. The hashes
+# are PyPI's, from https://pypi.org/pypi/<name>/<version>/json (urls[].digests.sha256 of that exact filename), read
+# 30.11.2026. Only those wheels' hashes are listed: a different Python or platform fails here, loudly, rather than
+# taking a wheel nobody checked. To move a version, read the new wheel's hash from the same JSON and re-run the job.
+pyinstaller==6.11.1 --hash=sha256:7ac83c0dc0e04357dab98c487e74ad2adb30e7eb186b58157a8faf46f1fa796f
+    # pyinstaller-6.11.1-py3-none-win_amd64.whl
+cryptography==44.0.0 --hash=sha256:708ee5f1bafe76d041b53a4f95eb28cdeb8d18da17e597d46d7833ee59b97ede
+    # cryptography-44.0.0-cp39-abi3-win_amd64.whl
+cffi==2.1.1 --hash=sha256:f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a
+    # cffi-2.1.1-cp312-cp312-win_amd64.whl (cryptography's)
+pycparser==3.12 --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
+    # pycparser-3.12-py3-none-any.whl (cffi's)
+setuptools==84.2.1 --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2
+    # setuptools-84.2.1-py3-none-any.whl (pyinstaller's)
+altgraph==0.17.5 --hash=sha256:f3a22400bce1b0c701683820ac4f3b159cd301acab067c51c653e06961600597
+    # altgraph-0.17.5-py2.py3-none-any.whl (pyinstaller's)
+pyinstaller-hooks-contrib==2026.10 --hash=sha256:dfc3cde20a7ce6c92e803016e66eed4b7050467e2c5f886a3745d89b258c6d6d
+    # pyinstaller_hooks_contrib-2026.10-py3-none-any.whl (pyinstaller's)
+packaging==26.4 --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2
+    # packaging-26.4-py3-none-any.whl (pyinstaller's and the hooks')
+pefile==2023.2.7 --hash=sha256:da185cd2af68c08a6cd4481f7325ed600a88f6a813bad9dea07ab3ef73d8d8d6
+    # pefile-2023.2.7-py3-none-any.whl (pyinstaller's, on Windows)
+pywin32-ctypes==0.2.3 --hash=sha256:8a1513379d709975552d202d942d9837758905c8d01eb82b8bcc30918929e7b8
+    # pywin32_ctypes-0.2.3-py3-none-any.whl (pyinstaller's, on Windows)
