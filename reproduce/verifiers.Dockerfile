@@ -32,14 +32,21 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PATH=/usr/local/rust/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # apt and every download retry (a transient mirror error), and apt gives up on a stalled connection after 120 s (the
 # snapshot service answered 500/503 and left a download hanging for minutes, 30.11.2026); neither changes a fetched byte.
-RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "120";\nAcquire::https::Timeout "120";\n' > /etc/apt/apt.conf.d/80-retries \
+# The snapshot also refused a burst of parallel downloads (503 on a dozen packages at once, the whole install failed
+# three times in a row, 30.11.2026), so apt fetches one file at a time, an index it could not fetch is an error (not a
+# silently partial list), and update and install are retried as a whole with a pause: the .debs already fetched stay
+# in apt's archive cache, so each try fetches only what is missing.
+RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "120";\nAcquire::https::Timeout "120";\nAcquire::Queue-Mode "access";\n' > /etc/apt/apt.conf.d/80-retries \
  && apt-get update && apt-get install -y --no-install-recommends ca-certificates \
  && printf 'deb https://snapshot.ubuntu.com/ubuntu/%s/ jammy main universe\ndeb https://snapshot.ubuntu.com/ubuntu/%s/ jammy-updates main universe\ndeb https://snapshot.ubuntu.com/ubuntu/%s/ jammy-security main universe\n' \
       "$APT_SNAPSHOT" "$APT_SNAPSHOT" "$APT_SNAPSHOT" > /etc/apt/sources.list \
  && rm -f /etc/apt/sources.list.d/* \
- && apt-get update \
- && apt-get install -y --no-install-recommends gcc libc6-dev gcc-aarch64-linux-gnu libc6-dev-arm64-cross curl xz-utils binutils \
- && rm -rf /var/lib/apt/lists/* \
+ && ok=0 && for i in 1 2 3 4 5 6 7 8 9 10; do \
+      apt-get update --error-on=any \
+      && apt-get install -y --no-install-recommends gcc libc6-dev gcc-aarch64-linux-gnu libc6-dev-arm64-cross curl xz-utils binutils \
+      && { ok=1; break; }; echo "apt try $i failed; again in 60 s"; sleep 60; \
+    done && [ "$ok" = 1 ] \
+ && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb \
  && for a in "$RUSTC_ARCHIVE:$RUSTC_SHA256" "$CARGO_ARCHIVE:$CARGO_SHA256" "$STD_X86_64_ARCHIVE:$STD_X86_64_SHA256" "$STD_AARCH64_ARCHIVE:$STD_AARCH64_SHA256"; do \
       curl --retry 5 --retry-all-errors -sSfLo /tmp/c.tar.xz "$RUST_DIST/${a%%:*}" \
       && echo "${a##*:}  /tmp/c.tar.xz" | sha256sum -c - \
