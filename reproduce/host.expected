@@ -1,0 +1,26 @@
+# The Linux product host this tree builds: "<asset> <sha256>", as reproduce/host-release.sh writes it to its SHA256SUMS
+# (30.11.2026). scripts/release.sh stages the host only when it is this line (step 2) and checks it again with every
+# asset (scripts/release_records.py); release-sign.yml's `sign` compares the signed asset with it; CI's
+# host-reproducible job rebuilds it from scratch and compares. NOT a publication (the release's SHA256SUMS.txt is).
+# A file of its own, not a line of verifiers.expected: another toolchain (Rust 1.99.1, prover/rust-toolchain.toml's;
+# the verifiers 1.99.0), another image (reproduce/host.Dockerfile) and other inputs, and CI compares verifiers.expected
+# as a whole with one verifiers-release.sh run.
+# The bytes move with ANY change to what the build reads: prover/ (host, methods, the workspace and its Cargo.lock),
+# libzync, accumulator, coinbase-smt, engine/verify-core, engine/journal, reproduce/host.Dockerfile and
+# reproduce/host-release.sh. The commit that makes such a change updates this line from host-release.sh's SHA256SUMS,
+# measured twice before it is recorded.
+# Measured 30.11.2026 on hazync-coord (DOCKER_CPUS=4, CARGO_BUILD_JOBS=4, cores 4-7) at commit 7d71ea0d (freeze/host-repro;
+# the crates as at freeze/release-driver c7c0dcaf): two fresh clones at different paths (/root/hostrepro-agent/new-a and
+# /root/hostrepro-agent/p/q/new-b), each build in its own container with an empty cargo home and target (468 s and 466 s
+# of cargo), the binaries equal (cmp, 23,020,304 bytes) and both HOST_BUILD records equal but for the commit line:
+#   image reproduce/host.Dockerfile 5fff9a7ef7fe6c20553efcd58a3240035c3b6cf982e7cd4dd5f6c566a6422c8e
+#   rustc 1.99.1 (58cf8f9c3 2026-10-13); binutils 2.38-4ubuntu2.12, gcc-11 11.4.0-1ubuntu1~22.04.3, libc6-dev
+#   2.35-0ubuntu3.15; lock prover/Cargo.lock 6ce9b900...; GLIBC_2.34; smoke OK, method-id (board key) c7fe0eb8...
+# The second build's image came from docker's layer cache of the first (the image was removed, its cached layers were
+# not): the toolchain is pinned by archive hash and apt by the snapshot either way.
+# ONE machine: a second machine's build is PENDING (CI's host-reproducible job, on a GitHub runner, is the first).
+# Before this route (prover/build-release.sh at c7c0dcaf: plain apt build-essential, rustup, the tree mounted at
+# /hazync-zkvm), two clones on the same box gave the same bytes too (a1b4ec3f4fb8f6f5..., 23,155,264 bytes, 179 s and
+# 169 s): the old build was repeatable there (it mounted every clone at the same path), but nothing recorded or
+# compared it, its apt packages came from the live archive, and the shell's IMAGE could change it.
+hazync-host-x86_64-linux-gnu 5d34c480063fd821b8915e32dec61bcdd7ce32c3aaba8317f0b2ba89cc54e0f4

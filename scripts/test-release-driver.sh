@@ -246,6 +246,7 @@ for n, b in bins.items():
     S(n, b)
 W("reproduce/hzengine.expected", f"# x\nhazync-engine-x86_64-linux-gnu {sha(bins['hazync-engine-x86_64-linux-gnu'])}\n")
 W("reproduce/verifiers.expected", "".join(f"{n} {sha(bins[n])}\n" for n in ("hazync-verify-x86_64-linux-gnu", "hazync-zapp-headers-x86_64-linux-gnu")))
+W("reproduce/host.expected", f"# x\nhazync-host-x86_64-linux-gnu {sha(bins['hazync-host-x86_64-linux-gnu'])}\n")
 W("swiftsync-verify-wasm/README.md", f"| sha256 (this commit, `./build.sh`) | `{sha(bins['hazync-verify.wasm'])}` |\n")
 W("zapps/headers/wasm/README.md", f"| sha256 (this commit, `./build.sh`) | `{sha(bins['hazync-zapp-headers.wasm'])}` |\n")
 for p, n in (("swiftsync-verify-wasm/swiftsync-verify.js", "hazync-verify.js"), ("zapps/headers/wasm/zapp-headers.js", "hazync-zapp-headers.js"),
@@ -282,9 +283,6 @@ lines = [f"commit {c}", "rustc 1.97.1",
          "cuda_arch 61,120 nvcc_threads 4", f"patch a.patch {sha('engine/ci/a.patch')}",
          f"lock {sha('reproduce/engine-locks/hzengine-release.Cargo.lock')}"]
 open(os.path.join(dd, "hazync-engine-build.txt"), "w").write("\n".join(lines) + "\n")
-h = hashlib.sha256(open(os.path.join(dd, "hazync-host-x86_64-linux-gnu"), "rb").read()).hexdigest()
-open(os.path.join(dd, ".clean-build-hazync-host-x86_64-linux-gnu"), "w").write(f"{c} {h}\n")
-open(os.path.join(dd, ".built-from-hazync-host-x86_64-linux-gnu"), "w").write(c + "\n")
 PY
 # the Windows CPU engine zip and its records, as fetch leaves them
 printf 'MZ%s' "$(head -c 64 /dev/urandom | od -An -tx1 | tr -d ' \n')" > "$T/hzengine.exe"
@@ -314,8 +312,7 @@ mut hazync-run-workers.sh "a script that is not the tree's" "echo x >> hazync-ru
 mut hazync-worker "a worker stamped with another version" "sed -i 's/1.0.0/1.0.1/' hazync-worker"
 mut hazync-engine-build.txt "a build record naming another commit" "sed -i 's/^commit .*/commit $(printf '%040d' 1)/' hazync-engine-build.txt"
 mut hazync-engine-build.txt "a build record with another lock" "sed -i 's/^lock .*/lock $(printf '%064d' 1)/' hazync-engine-build.txt"
-mut hazync-host-x86_64-linux-gnu "a host swapped after its clean build" "$flip hazync-host-x86_64-linux-gnu"
-mut hazync-host-x86_64-linux-gnu "a host with no clean-build stamp" "rm .clean-build-hazync-host-x86_64-linux-gnu"
+mut hazync-host-x86_64-linux-gnu "a host that is not reproduce/host.expected's" "$flip hazync-host-x86_64-linux-gnu"
 mut hazync-engine-x86_64-windows-cpu.zip "a Windows zip whose exe is not its BUILD-INFO's" "python3 -c \"import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],'w'); z.writestr('hzengine.exe', b'MZ0'); z.close()\" hazync-engine-x86_64-windows-cpu.zip"
 mut hazync-engine-x86_64-windows-cpu.zip "a Windows zip fetched for another commit" "echo '300 $(printf '%040d' 2)' > .hazync-engine-x86_64-windows-cpu.zip.run"
 mut hazync-keys-core.tar.gz "a key tarball whose vk.bin is not the record's pin" "python3 - <<'PY'

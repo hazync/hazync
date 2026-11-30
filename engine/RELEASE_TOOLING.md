@@ -40,10 +40,11 @@ its record). It does not exist yet, so all of them refuse: that is the intended 
 
 | assets | build route | state |
 |---|---|---|
-| hazync-host-x86_64-linux-gnu | prover/build-release.sh cpu (release.sh step 2) | PENDING cutover C8 (RISC Zero backend removed first); the CUDA product host is dropped (proving is hzengine's): to confirm |
+| hazync-host-x86_64-linux-gnu | reproduce/host-release.sh (release.sh step 2; prover/build-release.sh cpu wraps it) | the recorded bytes: reproduce/host.expected (30.11.2026; how they were measured is in that file). CI's host-reproducible rebuilds it from scratch and compares; until 30.11.2026 it was checked by a clean-build stamp only. The CUDA product host is dropped (proving is hzengine's) |
 | hazync-engine-x86_64-linux-gnu, -cuda | reproduce/hzengine-release.sh (package-release.sh runs it) | the recorded bytes (reproduce/hzengine.expected: CPU 2f7f2656, CUDA eb96f2e9) were measured on ONE machine (hazync-coord, twice); CI's hzengine-reproducible rebuilds the CPU one from scratch, nothing rebuilds the CUDA one (Fable f3 #6, 30.11.2026). The two-machine table below is for older bytes (3b4f43db / 447f3565, then 80a89001). Not yet proved with on a GPU (the real-GPU gate, release.sh step 4b) |
 | hazync-engine-build.txt | the same build's HZENGINE_BUILD (package-release.sh, after checking it against the commit's files) | added 29.11.2026 (review round 5, agreed): the recipe record signed with the binaries, so anyone can rebuild and compare |
 | hazync-engine-x86_64-windows-cuda.zip | engine-windows.yml artifact, fetched by scripts/windows-engine.sh (release.sh step 2b: this commit, success, the release inputs, every file as its BUILD-INFO.txt records) | PENDING 2.9 (a real Windows prove); the fetch needs freeze/windows-pinning's BUILD-INFO.txt |
+| hazync-engine-x86_64-windows-cpu.zip | the same engine-windows run's hzengine-windows-x86_64-cpu artifact, fetched and checked by scripts/windows-engine.sh as the CUDA zip (its exe must not name nvcuda.dll) | added 30.11.2026 (approved): the prover for a Windows machine with no NVIDIA card; release-sign.yml checks it holds one hzengine.exe, windows-installer.yml requires it for the release and packs it into prover-cpu\ |
 | hazync-verify-x86_64-linux-gnu | reproduce/verifiers-release.sh (package-release.sh runs it; release.sh checks the result) | the recorded bytes: reproduce/verifiers.expected (Fable f3 #4, 30.11.2026; how they were measured is in that file). CI's verifiers-reproducible rebuilds every verifier CLI from scratch and compares |
 | hazync-verify.wasm, .js | package-release.sh | as before (engine verifier) |
 | hazync-zapp-<8>-x86_64-linux-gnu | reproduce/verifiers-release.sh, the same run | the recorded bytes: reproduce/verifiers.expected, as the verifier CLI (until 30.11.2026 build-linux-verifier.sh, unrecorded: the dry run below) |
@@ -169,6 +170,7 @@ Exit 0 in 35 min 11 s (docker builds of 8 zAPP CLIs and 8 wasm modules; the firs
 2 min 22 s). Staged 27 files; skipped, each with its reason on stderr: hazync-zapp-zeroconf.wasm (no module),
 hazync-keys-*.tar.gz (no reproduce/engine-release.tsv), hazync-engine-x86_64-linux-gnu[-cuda] (no release build).
 Not run here (release.sh's job): hazync-host-x86_64-linux-gnu, hazync-verify-x86_64-linux-gnu, the Windows zip.
+(A dated record: since 30.11.2026 package-release.sh builds the verifier CLIs, and the Windows zips are two.)
 
 - Every wasm module is byte-identical to its round 2 pin (8be4f773, confirmed on hazync-coord at b203967a): core
   4cbc884d, assume ee336764, deposit 69a3dbec, headers c1d551e4, hints ee444a7a, liveness 004a7aa7, statement

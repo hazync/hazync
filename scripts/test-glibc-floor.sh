@@ -138,8 +138,12 @@ check "$(grep -q '\./reproduce/verifiers-release.sh --out' scripts/package-relea
       "the x86_64 verifier is reproduce/verifiers-release.sh's (package-release.sh), checked by release.sh, not this box's cargo"
 check "$(grep -q './scripts/build-linux-verifier.sh aarch64 hazync-verify-aarch64' .github/workflows/release-sign.yml && grep -q 'reproduce/verifiers-release.sh' scripts/build-linux-verifier.sh && echo 1)" \
       "release-sign.yml builds the aarch64 verifier with build-linux-verifier.sh, which wraps reproduce/verifiers-release.sh"
-check "$(grep -q 'check-glibc-floor.sh' reproduce/verifiers-release.sh && grep -q '^FROM ubuntu:22.04@sha256:0e0a0fc6' reproduce/verifiers.Dockerfile && grep -q 'ubuntu:22.04@sha256:0e0a0fc6' prover/build-release.sh && echo 1)" \
-      "reproduce/verifiers-release.sh builds in the hosts' pinned ubuntu:22.04 image and checks its own output"
+check "$(grep -q 'check-glibc-floor.sh' reproduce/verifiers-release.sh && grep -q '^FROM ubuntu:22.04@sha256:0e0a0fc6' reproduce/verifiers.Dockerfile && grep -q '^FROM ubuntu:22.04@sha256:0e0a0fc6' reproduce/host.Dockerfile && echo 1)" \
+      "reproduce/verifiers-release.sh builds in the hosts' pinned ubuntu:22.04 image (reproduce/host.Dockerfile's) and checks its own output"
+# The product host (30.11.2026): reproduce/host-release.sh checks its own output, prover/build-release.sh and release.sh build through it
+check "$(grep -q 'check-glibc-floor.sh' reproduce/host-release.sh && grep -q 'reproduce/host-release.sh" --out' prover/build-release.sh \
+         && grep -q './reproduce/host-release.sh --out' scripts/release.sh && grep -q 'check-glibc-floor.sh "\$DIST/\$asset"' scripts/release.sh && echo 1)" \
+      "the product host: reproduce/host-release.sh checks its own output; build-release.sh and release.sh build through it, release.sh checks the staged host"
 
 if [ "$CONTROL" = 1 ]; then echo "CONTROL: $fails failure(s)"; else echo "$fails failure(s)"; fi
 if [ "$CONTROL" = 1 ]; then [ "$fails" != 0 ]; else [ "$fails" = 0 ]; fi

@@ -25,7 +25,8 @@ REPO="${2:-hazync/hazync}"
 # once the rig became a matrix, and every release would have been refused).
 # Fable f3 #7: zapps (every zAPP's tests and wasm pins), engine-tests (hzengine's unit tests, the batched signature
 # check, MSM) and utreexo-follower test what the engine release ships, and were not required.
-REQUIRED="reproducible-image-id soundness-suite libzync-hosts hzengine-reproducible verifiers-reproducible libzync-chain libzync-rig[2] libzync-vectors[8] libzync-signet libzync-blocks libzync-tests zapps engine-tests utreexo-follower accumulator-tests dependency-audit"
+# host-reproducible (30.11.2026): the Linux product host rebuilt from scratch = reproduce/host.expected.
+REQUIRED="reproducible-image-id soundness-suite libzync-hosts hzengine-reproducible verifiers-reproducible host-reproducible libzync-chain libzync-rig[2] libzync-vectors[8] libzync-signet libzync-blocks libzync-tests zapps engine-tests utreexo-follower accumulator-tests dependency-audit"
 # The jobs whose push run is a SAMPLE: adversarial.yml's libzync-vectors runs every 4th Core vector on a push or pull
 # request and every case on the nightly schedule or a manual run. For these only a check run whose workflow run's event
 # is in FULL_EVENTS counts (the newest such attempt). Release a commit the nightly run has covered, or dispatch

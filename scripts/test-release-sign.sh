@@ -109,7 +109,8 @@ for n in names:
     p = os.path.join(d, n)
     if n.endswith(".zip"):
         with zipfile.ZipFile(p, "w") as z:
-            z.writestr("host.exe" if mode == "bad-zip" else "hzengine.exe", os.urandom(64)); z.writestr("cudart64_12.dll", b"x")
+            bad = mode == "bad-zip" or (mode == "bad-cpu-zip" and n == "hazync-engine-x86_64-windows-cpu.zip")
+            z.writestr("host.exe" if bad else "hzengine.exe", os.urandom(64)); z.writestr("cudart64_12.dll", b"x")
     else:
         open(p, "wb").write(body)
 if mode != "no-records":
@@ -142,6 +143,12 @@ vx = "# verifiers\n" + "".join(f"{a} {os.urandom(32).hex() if mode == 'bad-cli' 
 if mode == "cli-extra":
     vx += f"hazync-zapp-nothere-x86_64-linux-gnu {os.urandom(32).hex()}\n"
 put("reproduce/verifiers.expected", vx)
+# the Linux product host (30.11.2026): bad-host breaks its hash, host-extra records a host the release lacks
+hx = "# host\n" + f"hazync-host-x86_64-linux-gnu {os.urandom(32).hex() if mode == 'bad-host' else sha(rb('hazync-host-x86_64-linux-gnu'))}\n"
+if mode == "host-extra":
+    hx += f"hazync-host-x86_64-linux-gnu-other {os.urandom(32).hex()}\n"
+if mode != "host-norecord":
+    put("reproduce/host.expected", hx)
 ids = "# engine ids\n"
 for tb in sorted(glob.glob(os.path.join(d, "hazync-keys-*.tar.gz"))):
     name = os.path.basename(tb)[len("hazync-keys-"):-len(".tar.gz")]
@@ -219,6 +226,9 @@ workspace badpin bad-verifier-pin; write
 check "$([ $? != 0 ] && grep -q "hazync-verify-aarch64 does not carry the core key pin" "$WS/write.log" && echo 1)" "a core verifier with the core image but not its key pin is refused"
 workspace badzip bad-zip; write
 check "$([ $? != 0 ] && grep -q "does not hold exactly one hzengine.exe" "$WS/write.log" && echo 1)" "a Windows zip without hzengine.exe is refused"
+workspace badcpuzip bad-cpu-zip; write
+check "$([ $? != 0 ] && grep -q "zip hazync-engine-x86_64-windows-cpu.zip does not hold exactly one hzengine.exe" "$WS/write.log" && echo 1)" \
+      "the Windows CPU engine zip without hzengine.exe is refused (the CUDA one right)"
 workspace norec no-records; write
 check "$([ $? != 0 ] && grep -q "no engine image is published at this tag" "$WS/write.log" && echo 1)" "a tag with no reproduce/engine-release.tsv is refused"
 workspace notinst not-installer; write
@@ -239,6 +249,9 @@ check "$([ $? != 0 ] && grep -q "hazync-keys-headers.tar.gz: members must be exa
 for c in "bad-hzengine:hazync-engine-x86_64-linux-gnu-cuda is not reproduce/hzengine.expected's:a CUDA hzengine that is not reproduce/hzengine.expected's" \
          "bad-cli:hazync-zapp-utreexo-x86_64-linux-gnu is not reproduce/verifiers.expected's:a zAPP CLI that is not reproduce/verifiers.expected's" \
          "cli-extra:records hazync-zapp-nothere-x86_64-linux-gnu, which is not on the release:a verifier record whose asset is not on the release" \
+         "bad-host:hazync-host-x86_64-linux-gnu is not reproduce/host.expected's:a Linux host that is not reproduce/host.expected's" \
+         "host-extra:records hazync-host-x86_64-linux-gnu-other, which is not on the release:a host record whose asset is not on the release" \
+         "host-norecord:the tag has no reproduce/host.expected:a tag with no reproduce/host.expected" \
          "ids-image:the headers record's image:a record whose image id is not reproduce/engine-ids.expected's" \
          "ids-pin:the headers record's key pin:a record whose key pin is not reproduce/engine-ids.expected's" \
          "ids-vmexe:hazync-keys-headers.tar.gz's guest.vmexe is not the program:a key tarball whose guest.vmexe is not the recorded program" \
@@ -273,8 +286,12 @@ goodtag() { cp "$GOOD"/dist/* "$WS/dist/"; cp "$GOOD"/SHA256SUMS.txt "$GOOD"/SHA
 workspace resign; goodtag
 write && sign; check "$([ $? = 0 ] && echo 1)" "a re-sign over unchanged assets passes"
 workspace swap; goodtag
+# (an asset with no tree record, so the write step passes and the re-sign comparison is what refuses it)
+python3 -c "import zipfile,sys,os; z=zipfile.ZipFile(sys.argv[1],'w'); z.writestr('host.exe', os.urandom(64)); z.close()" "$WS/dist/hazync-host-x86_64-windows-cpu.zip"
+write; sign; check "$([ $? != 0 ] && grep -q "differ from the hashes" "$WS/sign.log" && echo 1)" "a re-sign after swapping hazync-host-x86_64-windows-cpu.zip is refused"
+workspace swaph; goodtag
 echo "swapped" > "$WS/dist/hazync-host-x86_64-linux-gnu"
-write; sign; check "$([ $? != 0 ] && grep -q "differ from the hashes" "$WS/sign.log" && echo 1)" "a re-sign after swapping hazync-host-x86_64-linux-gnu is refused"
+write; check "$([ $? != 0 ] && grep -q "hazync-host-x86_64-linux-gnu is not reproduce/host.expected's" "$WS/write.log" && echo 1)" "a re-sign after swapping hazync-host-x86_64-linux-gnu is refused (it is not the tag's record)"
 workspace swapw; goodtag
 echo "#!/bin/sh  swapped" > "$WS/dist/hazync-worker"
 write; check "$([ $? != 0 ] && grep -q "hazync-worker is not the tag's coordinator/hazync" "$WS/write.log" && echo 1)" "a re-sign after swapping hazync-worker is refused (it is not the tag's worker)"

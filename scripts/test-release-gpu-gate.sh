@@ -10,8 +10,8 @@
 #            Windows marker for another zip.   proceeds: both markers right.   dry run: reports, does not die.
 # The engine release (28.11.2026): the gate reads reproduce/engine-release.tsv and engine/gpu-gate, which exist only
 # after the Stage 4 freeze; this test gives it its own (HAZYNC_TEST_ENGINE_RELEASE_TSV, HAZYNC_TEST_GPU_GATE_FIXTURES).
-# Plus the clean-build stamp: host_is_current (release.sh's own function) treats a host without
-# .clean-build-<asset> = HEAD as stale, so it is rebuilt from an empty target.
+# Plus the recorded host: release.sh stages a product host only when it is reproduce/host.expected's bytes
+# (scripts/check-host-expected.sh), built by reproduce/host-release.sh (it replaced the clean-build stamp, 30.11.2026).
 #
 #   scripts/test-release-gpu-gate.sh            # must PASS
 #   scripts/test-release-gpu-gate.sh --control  # step 4b's refusal made non-fatal in a COPY: must FAIL
@@ -143,22 +143,30 @@ out=$(run4b 1)
 check "$(printf '%s' "$out" | grep -q REACHED_PUBLISH && printf '%s' "$out" | grep -q 'would REFUSE' && echo 1)" \
       "dry run: reports that the publish would be refused, and does not die"
 
-# ---- the clean-build stamp, through release.sh's own host_is_current ----------------------------------------------
-FN=$(sed -n '/^host_is_current() {/,/^}/p' "$R")
-H="$T/hd"; mkdir -p "$H"
-python3 -c "import sys;open(sys.argv[1],'wb').write(b'\x7fELFnot-runnable'+bytes.fromhex(sys.argv[2])+b'tail')" "$H/hazync-host-x86_64-linux-gnu-cuda" "$CANON"
-echo deadbeef > "$H/.built-from-hazync-host-x86_64-linux-gnu-cuda"
-# shellcheck disable=SC2034  # DIST and SRC_REV are read by the eval'd host_is_current
-hic() { ( DIST="$H"; SRC_REV=deadbeef; eval "$FN"; host_is_current "$H/hazync-host-x86_64-linux-gnu-cuda" hazync-host-x86_64-linux-gnu-cuda ); }
-hic; check "$([ $? = 1 ] && echo 1)" "a host with no .clean-build stamp is stale (rebuilt from an empty target)"
-echo "deadbeef $(sha256sum "$H/hazync-host-x86_64-linux-gnu-cuda" | cut -c1-64)" > "$H/.clean-build-hazync-host-x86_64-linux-gnu-cuda"
-hic; check "$([ $? = 0 ] && echo 1)" "  ...with the stamp for this commit AND this binary's sha256 it is current"
-echo "deadbeef $(printf '%064d' 0)" > "$H/.clean-build-hazync-host-x86_64-linux-gnu-cuda"
-hic; check "$([ $? = 1 ] && echo 1)" "  ...a stamp for another binary (swapped after the clean build) is stale"
-check "$(grep -q 'HAZYNC_REUSE_TARGET=0 ./prover/build-release.sh' "$R" && echo 1)" "release.sh builds with HAZYNC_REUSE_TARGET=0"
-check "$(awk '/rm -f "\$OUT\/.clean-build-\$asset"/{r=NR} /mv -f "\$OUT\/.\$asset.tmp/{m=NR} /> "\$OUT\/.clean-build-\$asset"/{w=NR} END{exit !(r && m && w && r<m && m<w)}' prover/build-release.sh && echo 1)" \
-      "build-release.sh removes the stamp BEFORE moving the binary in and writes it after"
-check "$(grep -q 'flock -n 9' prover/build-release.sh && echo 1)" "build-release.sh refuses a second same-mode build in one checkout"
+# ---- the recorded host (30.11.2026): release.sh stages a product host only as reproduce/host.expected's bytes ------
+# (it replaced the clean-build stamp: the host is rebuilt from `git archive` in a pinned image and compared)
+mkdir -p "$T/rt/scripts" "$T/rt/reproduce" "$T/hd"
+cp scripts/check-host-expected.sh "$T/rt/scripts/"; CH="$T/rt/scripts/check-host-expected.sh"
+HB="$T/hd/hazync-host-x86_64-linux-gnu"; head -c 4096 /dev/urandom > "$HB"
+printf '# a comment line\nhazync-host-x86_64-linux-gnu %s\n' "$(sha256sum "$HB" | cut -c1-64)" > "$T/rt/reproduce/host.expected"
+"$CH" "$HB" >/dev/null 2>&1; check "$([ $? = 0 ] && echo 1)" "check-host-expected: the record's bytes pass"
+cp "$HB" "$T/hd/hazync-host-other"
+"$CH" "$T/hd/hazync-host-other" >/dev/null 2>&1; check "$([ $? = 1 ] && echo 1)" "  ...a file no record names is refused (no pass by absence)"
+echo x >> "$HB"
+"$CH" "$HB" >/dev/null 2>&1; check "$([ $? = 1 ] && echo 1)" "  ...a host with other bytes (rebuilt elsewhere, swapped) is refused"
+printf '# hazync-host-x86_64-linux-gnu %s\n' "$(sha256sum "$HB" | cut -c1-64)" > "$T/rt/reproduce/host.expected"
+"$CH" "$HB" >/dev/null 2>&1; check "$([ $? = 1 ] && echo 1)" "  ...a commented-out line is no record"
+S2=$(sed -n '/^step "2\. the Linux product host/,/^step "2b\./p' "$R")
+check "$(grep -q 'reproduce/host-release.sh --out' <<< "$S2" && grep -qF 'check-host-expected.sh "$HB/$asset"' <<< "$S2" \
+         && grep -qF 'check-host-expected.sh "$DIST/$asset"' <<< "$S2" && ! grep -q 'build-release.sh' <<< "$S2" && echo 1)" \
+      "release.sh step 2 builds with reproduce/host-release.sh and stages only the record's bytes"
+check "$(grep -q 'reproduce/host-release.sh" --out' prover/build-release.sh && ! grep -qE '\$\{?(IMAGE|HAZYNC_REUSE_TARGET)' prover/build-release.sh \
+         && grep -qF 'mv -f "$OUT/.$asset.tmp' prover/build-release.sh && echo 1)" \
+      "build-release.sh is host-release.sh plus an atomic install; no IMAGE or HAZYNC_REUSE_TARGET knob"
+check "$(grep -qF 'git -C "$REPO" archive' reproduce/host-release.sh && grep -q 'cargo build --release --locked -p host' reproduce/host-release.sh \
+         && grep -q -- '--network none' reproduce/host-release.sh && ! grep -qE '\$\{?IMAGE' reproduce/host-release.sh \
+         && grep -q '^FROM ubuntu:22.04@sha256:' reproduce/host.Dockerfile && echo 1)" \
+      "host-release.sh: git archive, --locked, the smoke test with no network, the image by digest, no IMAGE knob"
 
 POD=scripts/release-gpu-gate-pod.sh
 if [ "$CONTROL" = 1 ]; then         # the old last resort: the process GROUP, which `timeout` escapes
