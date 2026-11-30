@@ -13,8 +13,18 @@ name: Sign release
 # Runs automatically when a release is published, and can be run manually against an existing tag
 # (Actions → Sign release → Run workflow → enter the tag) to sign or re-sign a past release.
 #
-# REQUIRES two repo secrets (same values as bitcoin-ghost/ghost): GPG_PRIVATE_KEY (armoured private
+# REQUIRES two secrets (same values as bitcoin-ghost/ghost): GPG_PRIVATE_KEY (armoured private
 # key) and GPG_PASSPHRASE. Until they are set the sign step fails with an actionable message.
+#
+# ⛔ WHERE THE KEY LIVES (Fable f3 #1, 30.11.2026). The `sign` job runs in the GitHub environment `release`. The two
+# secrets belong to THAT environment (Settings → Environments → release), not to the repository: a repository secret
+# reaches any workflow on any branch a writer pushes, so the checks below would guard an input a writer does not need.
+# The environment carries a required reviewer and a deployment rule (tags v*, branch main), so every signing waits for
+# the owner's approval. That is the control: on `release: published` GitHub runs the workflow file OF THE TAGGED
+# COMMIT, so a commit that is not on main brings its own copy of this file, with these checks taken out. What this
+# file adds on top, for an honest run: `release-gate` refuses unless the tag's commit is on main (an ancestor of
+# main, or main itself) and scripts/release-ci-gate.sh passes on it, and `sign` refuses unless the tag still points
+# at that commit. The settings themselves: docs/BUILD_AND_RELEASE.md "Repository settings the signing path needs".
 
 on:
   release:
@@ -33,6 +43,110 @@ permissions:
   contents: read
 
 jobs:
+  release-gate:
+    # Fable f3 #1 (30.11.2026): nothing is built, attached or signed for a tag whose commit is not on main or has not
+    # passed the release CI gate. The signing job used to check the release only against the tag's own files, so any
+    # tag a writer pushed, on any commit, was signed. Read-only: it reads the commit comparison and the check runs.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+    outputs:
+      commit: ${{ steps.gate.outputs.commit }}
+    steps:
+      - name: Resolve and validate tag
+        id: tag
+        env:
+          RAW_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          if [[ ! "$RAW_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+            echo "::error::refusing: '$RAW_TAG' is not a vMAJOR.MINOR.PATCH release tag"
+            exit 1
+          fi
+          echo "tag=$RAW_TAG" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release-ci-gate.sh
+          sparse-checkout-cone-mode: false
+          path: tagtree
+      - name: The tag's commit is on main and passed the release CI gate
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          COMMIT=$(git -C tagtree rev-parse HEAD)
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::cannot resolve $TAG to a commit"; exit 1; }
+          # on main: main...COMMIT is "identical" (the tag is main's head) or "behind" (an ancestor of main's head)
+          st=$(gh api "repos/$REPO/compare/main...$COMMIT" --jq .status) \
+            || { echo "::error::cannot compare $TAG (${COMMIT:0:12}) with main: refusing (an unreadable answer is not a pass)"; exit 1; }
+          case "$st" in
+            identical|behind) echo "$TAG = ${COMMIT:0:12}: on main ($st)" ;;
+            *) echo "::error::$TAG = ${COMMIT:0:12} is not on main (main...commit is '$st'): refusing to sign a commit main never had"; exit 1 ;;
+          esac
+          [ -f tagtree/scripts/release-ci-gate.sh ] \
+            || { echo "::error::the tag has no scripts/release-ci-gate.sh: refusing (no CI gate to apply)"; exit 1; }
+          # the operator's override and the test hook are not honoured here: the gate reads the API, and unreadable fails
+          env -u RELEASE_CI_UNREADABLE_OK -u CI_GATE_JSON bash tagtree/scripts/release-ci-gate.sh "$COMMIT" "$REPO" \
+            || { echo "::error::the release CI gate did not pass on ${COMMIT:0:12}: refusing"; exit 1; }
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+
+  prior-signature:
+    # What the release's EXISTING manifest signs, if it has one (a re-sign), read once and verified before anything
+    # trusts it (Fable f3 #8, #13). Outputs the signed sha256 of hazync-verify-aarch64 and of the installer ("" when no
+    # manifest names them, i.e. a first signing). A manifest the release lists that does not download, has no .asc, or
+    # whose signature is not the pinned maintainer key's (tools/win-gui/verify_manifest.py, the app's own check) stops
+    # the run. Read-only: tree code (the tag's verify_manifest.py) runs here, never in a job that can write.
+    needs: release-gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      aarch64: ${{ steps.read.outputs.aarch64 }}
+      installer: ${{ steps.read.outputs.installer }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-gate.outputs.commit }}
+          persist-credentials: false
+          sparse-checkout: |
+            tools/win-gui/appupdate.py
+            tools/win-gui/verify_manifest.py
+          sparse-checkout-cone-mode: false
+          path: tagtree
+      - name: Read and verify the release's existing manifest
+        id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAW_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          [[ "$RAW_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || { echo "::error::not a release tag: '$RAW_TAG'"; exit 1; }
+          assets=$(gh release view "$RAW_TAG" -R "$REPO" --json assets --jq '.assets[].name') \
+            || { echo "::error::cannot list the release's assets: refusing"; exit 1; }
+          a="" i=""
+          if grep -qx 'SHA256SUMS.txt' <<< "$assets"; then
+            grep -qx 'SHA256SUMS.txt.asc' <<< "$assets" \
+              || { echo "::error::the release carries SHA256SUMS.txt with no SHA256SUMS.txt.asc: refusing"; exit 1; }
+            mkdir -p prev && gh release download "$RAW_TAG" -R "$REPO" -p 'SHA256SUMS.txt*' -D prev --clobber \
+              || { echo "::error::the release carries SHA256SUMS.txt but it did not download: refusing"; exit 1; }
+            python3 tagtree/tools/win-gui/verify_manifest.py "$RAW_TAG" prev/SHA256SUMS.txt prev/SHA256SUMS.txt.asc \
+              || { echo "::error::the release's existing SHA256SUMS.txt is not signed by the maintainer key for $RAW_TAG: refusing"; exit 1; }
+            a=$(awk '$2=="hazync-verify-aarch64" || $2=="*hazync-verify-aarch64" {print $1}' prev/SHA256SUMS.txt)
+            i=$(awk '$2=="hazync-setup-x86_64-windows.exe" || $2=="*hazync-setup-x86_64-windows.exe" {print $1}' prev/SHA256SUMS.txt)
+            echo "a verified manifest: aarch64 verifier ${a:-not named}, installer ${i:-not named}"
+          else
+            echo "no manifest on the release: a first signing"
+          fi
+          for h in "$a" "$i"; do [ -z "$h" ] || [[ "$h" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::a malformed hash in the manifest"; exit 1; }; done
+          { echo "aarch64=$a"; echo "installer=$i"; } >> "$GITHUB_OUTPUT"
+
   build-aarch64-verifier:
     # BUILT HERE, NOT COMMITTED (hazync#85). This binary used to live in verifier/dist/ and be
     # cross-compiled by hand. Every re-baseline stranded it: refreshing it needs a cross-toolchain no
@@ -48,6 +162,7 @@ jobs:
     # a verifier binary attached it never asked for, and then a red run when `sign` refused the tag.
     # Skipping here skips `sign` too (it `needs:` this job). A manual run is still allowed, and `sign`
     # still validates the tag it is given.
+    needs: [release-gate, prior-signature]
     if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     # builds and runs tree code: read only. It decides whether the release needs this build (output `attach`) and hands
@@ -153,24 +268,38 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}
           REPO: ${{ github.repository }}
-        # Not over one the release already carries: on a re-sign this build's bytes can differ from the signed one
-        # (another runner image), and the sign job refuses a re-sign that changes a signed asset. The one already there
-        # was tested by this job when it was attached.
+          SIGNED: ${{ needs.prior-signature.outputs.aarch64 }}
+        # Kept ONLY WHEN ALREADY SIGNED (Fable f3 #8, 30.11.2026; the installer's rule): on a re-sign this build's bytes
+        # can differ from the signed one (another runner image), and the sign job refuses a re-sign that changes a signed
+        # asset, so the signed copy stays. But a copy on the release that no verified manifest names was never signed:
+        # release.sh never uploads this asset, so its presence on a first signing is itself the anomaly, and it used to
+        # be kept and signed if it passed five functional cases. It is now replaced by this build.
         run: |
           assets=$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name') \
             || { echo "::error::cannot list the release's assets"; exit 1; }
-          if grep -qx hazync-verify-aarch64 <<< "$assets"; then
-            # the one kept is the one signed: run the same test on THOSE bytes, not only on this build (review round 5)
+          if grep -qx hazync-verify-aarch64 <<< "$assets" && [ -n "$SIGNED" ]; then
             mkdir -p kept && gh release download "$TAG" -R "$REPO" -p hazync-verify-aarch64 -D kept --clobber \
               || { echo "::error::the release's hazync-verify-aarch64 did not download"; exit 1; }
+            got=$(sha256sum kept/hazync-verify-aarch64 | cut -c1-64)
+            [ "$got" = "$SIGNED" ] || { echo "::error::the release's hazync-verify-aarch64 ($got) is not the signed one ($SIGNED): refusing"; exit 1; }
             chmod +x kept/hazync-verify-aarch64
-            ./scripts/check-release-verifiers.sh --cli ./kept/hazync-verify-aarch64 \
-              || { echo "::error::the release's own hazync-verify-aarch64 fails the verifier test: refusing to keep it"; exit 1; }
-            echo "the release already carries hazync-verify-aarch64: kept, and it passed the same test"
+            echo "the release carries the signed hazync-verify-aarch64 (${SIGNED:0:16}): kept, tested next"
             echo "attach=false" >> "$GITHUB_OUTPUT"
           else
+            grep -qx hazync-verify-aarch64 <<< "$assets" \
+              && echo "::warning::the release carries an hazync-verify-aarch64 no signed manifest names: it is replaced by this build"
             echo "attach=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: The kept copy passes the same verifier test
+        # the one kept is the one signed: run the same test on THOSE bytes, not only on this build (review round 5).
+        # No token in this step: it executes a binary downloaded from the release (Fable f3 #8).
+        if: steps.decide.outputs.attach == 'false'
+        env:
+          CLI_WRAP: qemu-aarch64 -L /usr/aarch64-linux-gnu
+        run: |
+          ./scripts/check-release-verifiers.sh --cli ./kept/hazync-verify-aarch64 \
+            || { echo "::error::the release's own hazync-verify-aarch64 fails the verifier test: refusing to keep it"; exit 1; }
+          echo "the signed hazync-verify-aarch64 passed the same test"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.decide.outputs.attach == 'true'
         with:
@@ -181,8 +310,9 @@ jobs:
 
   attach-aarch64-verifier:
     # The only job that writes the aarch64 verifier to the release: no checkout, no tree code, no build; it uploads the
-    # binary build-aarch64-verifier built and tested, and only when that job found none on the release. No --clobber:
-    # an asset of that name appearing in between makes the upload fail (closed), never replaces anything.
+    # binary build-aarch64-verifier built and tested, unless that job kept the release's SIGNED copy. --clobber (Fable f3
+    # #8): a copy no verified manifest names is replaced, never signed; `sign` waits for this job, so nothing is signed
+    # in between.
     needs: build-aarch64-verifier
     runs-on: ubuntu-latest
     permissions:
@@ -201,9 +331,9 @@ jobs:
         run: |
           [[ "$RAW_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || { echo "::error::not a release tag: '$RAW_TAG'"; exit 1; }
           case $ATTACH in
-            false) echo "the release already carries hazync-verify-aarch64 (tested by build-aarch64-verifier): kept" ;;
+            false) echo "the release already carries the signed hazync-verify-aarch64 (tested by build-aarch64-verifier): kept" ;;
             true)  [ -s hazync-verify-aarch64 ] || { echo "::error::no hazync-verify-aarch64 artifact"; exit 1; }
-                   gh release upload "$RAW_TAG" -R "$REPO" hazync-verify-aarch64
+                   gh release upload "$RAW_TAG" -R "$REPO" hazync-verify-aarch64 --clobber
                    echo "attached hazync-verify-aarch64 ($(sha256sum hazync-verify-aarch64 | cut -c1-64))" ;;
             *)     echo "::error::build-aarch64-verifier decided nothing ('$ATTACH')"; exit 1 ;;
           esac
@@ -214,6 +344,7 @@ jobs:
     # host.exe is the release zip's byte for byte. It is a `sign` asset like the aarch64 verifier: it needs the
     # release's Windows host, so it can only be built after publishing, and sign must wait for it (the race above).
     # The tag is validated inside (env, then a vMAJOR.MINOR.PATCH match) before anything uses it.
+    needs: release-gate
     if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
     permissions:
       contents: read
@@ -223,7 +354,7 @@ jobs:
       release: true
 
   attach-installer:
-    needs: build-installer
+    needs: [build-installer, prior-signature]
     runs-on: ubuntu-latest
     # writes the installer to the release: no checkout, no tree code
     permissions:
@@ -237,18 +368,20 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RAW_TAG: ${{ github.event.release.tag_name || inputs.tag }}
           REPO: ${{ github.repository }}
+          SIGNED: ${{ needs.prior-signature.outputs.installer }}
         # ⚠ KEPT ONLY WHEN ALREADY SIGNED. PyInstaller and Inno Setup do not build byte-identical files, so on a re-sign
         # this build differs from the signed one and sign would refuse it (a re-sign may not change a signed hash): the
         # signed one stays, this build was only tested. But an installer on the release that NO manifest names yet was
         # never signed, so it is replaced by this tested build rather than trusted.
+        # "Signed" is prior-signature's answer (Fable f3 #13, 30.11.2026): a manifest whose signature verified and
+        # that names the installer. This step used to download SHA256SUMS.txt itself, unverified, and read a failed
+        # download as "not signed" (replacing a signed installer) and an unsigned manifest as "signed" (keeping an
+        # unsigned one); sign refused both later, leaving a release whose installer did not match its manifest.
         run: |
           [[ "$RAW_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || { echo "::error::not a release tag: '$RAW_TAG'"; exit 1; }
           f=hazync-setup-x86_64-windows.exe
           [ -s "$f" ] || { echo "::error::the build produced no $f"; exit 1; }
-          signed=""
-          if gh release download "$RAW_TAG" -R "$REPO" -p SHA256SUMS.txt -D prev 2>/dev/null; then
-            signed=$(awk -v f="$f" '$2==f {print $1}' prev/SHA256SUMS.txt)
-          fi
+          signed="$SIGNED"
           if [ -n "$signed" ]; then
             echo "$f is already signed in $RAW_TAG's manifest ($signed): kept (this build was only tested)"
           else
@@ -271,8 +404,11 @@ jobs:
     #
     # The step that writes the manifest now also asserts the count, so a future reordering fails loudly
     # rather than shipping an unsigned artifact again.
-    needs: [attach-aarch64-verifier, attach-installer]
+    needs: [release-gate, attach-aarch64-verifier, attach-installer]
     runs-on: ubuntu-latest
+    # ⛔ Fable f3 #1: the signing key is an ENVIRONMENT secret of `release`, which has a required reviewer (the owner)
+    # and a deployment rule; this job waits for that approval before any step runs (header of this file).
+    environment: release
     # uploads the manifest and its signature; runs no tree code (a sparse checkout of data files)
     permissions:
       contents: write
@@ -307,12 +443,37 @@ jobs:
           # no token left in .git/config for build code to read (the repo is mounted into the build; uploads use gh
           # with GH_TOKEN in the step's env; review round 5)
           persist-credentials: false
+          # ...and the records every signed asset is compared with (Fable f3 #2): what CI reproduces (hzengine.expected,
+          # engine-ids.expected), each wasm module's pin (its README), the files copied verbatim (the glue, the worker,
+          # the coordinator, the fleet launcher) and what hazync-engine-build.txt must name (the recipe, patches, lock).
           sparse-checkout: |
             scripts/release-assets.txt
             reproduce/LIBZYNC_IDS
             reproduce/engine-release.tsv
+            reproduce/engine-ids.expected
+            reproduce/hzengine.expected
+            reproduce/hzengine.Dockerfile
+            reproduce/hzengine-nvcc.sh
+            reproduce/hzengine-release.sh
+            reproduce/engine-locks/hzengine-release.Cargo.lock
+            engine/ci/*.patch
+            swiftsync-verify-wasm/README.md
+            swiftsync-verify-wasm/swiftsync-verify.js
+            zapps/*/wasm/README.md
+            zapps/*/wasm/zapp-*.js
+            coordinator/hazync
+            coordinator/server.py
+            coordinator/run-workers.sh
           sparse-checkout-cone-mode: false
           path: tagtree
+      - name: The tag still points at the commit release-gate passed
+        env:
+          GATED: ${{ needs.release-gate.outputs.commit }}
+        run: |
+          got=$(git -C tagtree rev-parse HEAD)
+          [[ "$GATED" =~ ^[0-9a-f]{40}$ ]] && [ "$got" = "$GATED" ] \
+            || { echo "::error::the tag now points at ${got:0:12}, release-gate passed ${GATED:0:12}: refusing (a moved tag is a new release)"; exit 1; }
+          echo "signing ${got:0:12}, the commit release-gate passed"
       - name: Download the release binaries
         env:
           GH_TOKEN: ${{ github.token }}
@@ -492,6 +653,105 @@ jobs:
           bad += [] if ok else ["hazync-setup-x86_64-windows.exe is not an Inno Setup installer"]
           if bad:
               print("::error::not this tag's images (core " + idh[:8] + "): " + "; ".join(bad)); sys.exit(1)
+          PY
+          # AND WHAT IS SIGNED IS WHAT THE TAG'S TREE BUILDS (Fable f3 #2, 30.11.2026). Above, the release is checked
+          # against engine-release.tsv only; the reproducibility records (what CI rebuilds from scratch) were read by
+          # package-release.sh on the release box and by nobody here, so an asset replaced on the release between
+          # publish and signing, or a release made without release.sh, was signed. Each comparison below is with a
+          # file of the tag's tree, by exact bytes or exact hash:
+          #   hzengine (CPU, CUDA)        = reproduce/hzengine.expected
+          #   each engine-release.tsv record = its reproduce/engine-ids.expected line (image id and key pin), and its key
+          #                                 tarball's guest.vmexe = that line's vmexe
+          #   each .wasm                  = the pin in its README (`sha256 (this commit, ./build.sh)`, as zapp-checks.sh)
+          #   each .js glue, hazync-coordinator.py, hazync-run-workers.sh = the tree's file, byte for byte
+          #   hazync-worker               = coordinator/hazync with only its VERSION line stamped to this tag
+          #   hazync-engine-build.txt     names this commit, and its image / cuda_arch / patch / lock lines are the
+          #                                 tree's files (as package-release.sh checks them)
+          python3 - "$(git -C ../tagtree rev-parse HEAD)" "$RELEASE_TAG" <<'PY'
+          import glob, hashlib, os, re, sys, tarfile
+          commit, tag = sys.argv[1], sys.argv[2]
+          T = "../tagtree/"
+          sha = lambda b: hashlib.sha256(b).hexdigest()
+          def rd(p):
+              try:
+                  return open(p, "rb").read()
+              except OSError:
+                  return None
+          bad = []
+          def want(ok, why):
+              if not ok:
+                  bad.append(why)
+          # hzengine
+          exp = {}
+          for l in (rd(T + "reproduce/hzengine.expected") or b"").decode().splitlines():
+              p = l.split()
+              if len(p) == 2 and not p[0].startswith("#") and re.fullmatch(r"[0-9a-f]{64}", p[1]):
+                  exp[p[0]] = p[1]
+          for a in ("hazync-engine-x86_64-linux-gnu", "hazync-engine-x86_64-linux-gnu-cuda"):
+              got = sha(open(a, "rb").read())
+              print(f"{a}: {got[:16]} (reproduce/hzengine.expected {exp.get(a, 'none')[:16]})")
+              want(exp.get(a) == got, f"{a} is not reproduce/hzengine.expected's")
+          # engine-release.tsv against engine-ids.expected, and each tarball's guest.vmexe
+          ids = {}
+          for l in (rd(T + "reproduce/engine-ids.expected") or b"").decode().splitlines():
+              p = l.split()
+              if not p or p[0].startswith("#"):
+                  continue
+              f = dict(zip(p[2::2], p[3::2]))
+              ids[p[0]] = (p[1], f.get("vmexe"), f.get("pin"))
+          for l in open(T + "reproduce/engine-release.tsv"):
+              p = l.split()
+              if not p or p[0].startswith("#"):
+                  continue
+              name, img, pin = p[0], p[2], p[3]
+              e = ids.get(name)
+              if e is None:
+                  bad.append(f"the {name} record is not in reproduce/engine-ids.expected"); continue
+              want(e[0] == img, f"the {name} record's image {img[:8]} is not reproduce/engine-ids.expected's {e[0][:8]}")
+              want(e[2] == pin, f"the {name} record's key pin {pin[:8]} is not reproduce/engine-ids.expected's")
+              try:
+                  with tarfile.open(f"hazync-keys-{name}.tar.gz", "r:gz") as t:
+                      vmexe = t.extractfile(t.getmember("guest.vmexe")).read()
+              except (OSError, KeyError, tarfile.TarError) as x:
+                  bad.append(f"hazync-keys-{name}.tar.gz: {x!r}"); continue
+              print(f"hazync-keys-{name}.tar.gz: guest.vmexe {sha(vmexe)[:16]} (engine-ids.expected {(e[1] or 'none')[:16]})")
+              want(e[1] is not None and sha(vmexe) == e[1], f"hazync-keys-{name}.tar.gz's guest.vmexe is not the program reproduce/engine-ids.expected records")
+          # wasm modules against their README pins, glue and scripts byte for byte
+          PIN = re.compile(rb"sha256 \(this commit, `\./build\.sh`\) \| `([0-9a-f]{64})`")
+          mods = {"hazync-verify.wasm": ("swiftsync-verify-wasm/README.md", "hazync-verify.js", "swiftsync-verify-wasm/swiftsync-verify.js")}
+          for w in sorted(glob.glob("hazync-zapp-*.wasm")):
+              n = w[len("hazync-zapp-"):-len(".wasm")]
+              mods[w] = (f"zapps/{n}/wasm/README.md", f"hazync-zapp-{n}.js", f"zapps/{n}/wasm/zapp-{n}.js")
+          for w, (readme, js, jsrc) in sorted(mods.items()):
+              m = PIN.search(rd(T + readme) or b"")
+              got = sha(open(w, "rb").read())
+              print(f"{w}: {got[:16]} ({readme} pins {m.group(1).decode()[:16] if m else 'nothing'})")
+              want(m is not None and m.group(1).decode() == got, f"{w} is not the module {readme} pins")
+              src = rd(T + jsrc)
+              want(src is not None and os.path.exists(js) and open(js, "rb").read() == src, f"{js} is not the tag's {jsrc}")
+          for asset, src in (("hazync-coordinator.py", "coordinator/server.py"), ("hazync-run-workers.sh", "coordinator/run-workers.sh")):
+              s = rd(T + src)
+              want(s is not None and open(asset, "rb").read() == s, f"{asset} is not the tag's {src}")
+          src = rd(T + "coordinator/hazync") or b""
+          stamped, n = re.subn(rb'(?m)^VERSION = "dev"$', b'VERSION = "' + tag[1:].encode() + b'"', src)
+          want(n == 1 and open("hazync-worker", "rb").read() == stamped,
+               "hazync-worker is not the tag's coordinator/hazync stamped VERSION = \"" + tag[1:] + "\"")
+          # hazync-engine-build.txt
+          rel = (rd(T + "reproduce/hzengine-release.sh") or b"").decode()
+          pin_of = lambda k: (re.search(rf"(?m)^{k}=(\S*)$", rel) or [None, ""])[1]
+          lines = [f"image reproduce/hzengine.Dockerfile + hzengine-nvcc.sh "
+                   f"{sha((rd(T + 'reproduce/hzengine.Dockerfile') or b'') + (rd(T + 'reproduce/hzengine-nvcc.sh') or b''))}",
+                   f"cuda_arch {pin_of('CUDA_ARCH_PIN')} nvcc_threads {pin_of('NVCC_THREADS_PIN')}"]
+          lines += [f"patch {os.path.basename(p)} {sha(open(p, 'rb').read())}" for p in sorted(glob.glob(T + "engine/ci/*.patch"))]
+          lines += [f"lock {sha(rd(T + 'reproduce/engine-locks/hzengine-release.Cargo.lock') or b'')}"]
+          bt = open("hazync-engine-build.txt", encoding="utf-8", errors="replace").read().splitlines()
+          want(f"commit {commit}" in bt, f"hazync-engine-build.txt does not name this commit ({commit[:12]})")
+          got = [l for l in bt if re.match(r"(image|cuda_arch|patch|lock) ", l)]
+          want(got == lines, "hazync-engine-build.txt's image / cuda_arch / patch / lock lines are not the tag's files: "
+               + "; ".join(sorted(set(got) ^ set(lines)))[:400])
+          if bad:
+              print("::error::not what the tag's tree builds: " + "; ".join(bad)); sys.exit(1)
+          print("every hzengine, key tarball, wasm module, glue, script and the build record match the tag's records")
           PY
           # THE MANIFEST NAMES WHAT IT IS FOR: the tag, the commit the tag points at, and that image. `sha256sum -c`
           # (and --strict) skips `#` lines, so checking downloads works as before; the signature now also covers the
