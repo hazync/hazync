@@ -5,6 +5,9 @@ version = "0.1.0"
 edition = "2021"
 
 [workspace]
+# the engine crates (hz-platform/, copied by engine/platform/copy_into.sh) and, for an ovm-xver build, the OpenVM trees sit
+# inside the guest so their paths are relative (engine.rs remap_flags); none is a member
+exclude = ["hz-platform", "openvm-src", "openvm-src-v2.0.2", "verify-v2.0.2"]
 
 [profile.release]
 # As the product's guest. (Fat LTO was off while the engine defined RISC Zero's sys_sha_compress next to OpenVM's std
@@ -50,15 +53,15 @@ heap-poison = ["libzync"]
 bench-noverify = ["risc0-zkvm/bench-noverify"]
 
 [dependencies]
-risc0-zkvm = { path = "@ENGINE@/platform/risc0-zkvm", package = "hazync-engine-platform" }
-risc0-crypto = { path = "@ENGINE@/platform/risc0-crypto", package = "hazync-engine-crypto" }
-sha2 = { path = "@ENGINE@/platform/sha2", package = "hazync-engine-sha2", features = ["compress"] }
+risc0-zkvm = { path = "hz-platform/risc0-zkvm", package = "hazync-engine-platform" }
+risc0-crypto = { path = "hz-platform/risc0-crypto", package = "hazync-engine-crypto" }
+sha2 = { path = "hz-platform/sha2", package = "hazync-engine-sha2", features = ["compress"] }
 serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
 openvm = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0", features = ["std"] }
 openvm-algebra-guest = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0" }
 openvm-ecc-guest = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0" }
 k256 = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0", package = "k256" }
-hazync-engine-verify = { path = "@ENGINE@/verify-core", optional = true }
+hazync-engine-verify = { path = "hz-platform/verify-core", optional = true }
 
 [build-dependencies]
 cc = "1"

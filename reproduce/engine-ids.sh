@@ -12,17 +12,13 @@
 # The keys are made here by `hzengine keygen` with HZ_GUEST_MEM_BITS=29 (the production VM config, the build box's
 # keys-rt29); the vm commitment depends only on them. The guests build with their pinned locks (reproduce/engine-locks,
 # OPENVM_BUILD_LOCKED=1: cargo --locked), never re-resolved.
-# ⛔ /root/engine-kit is part of the id: the guests' platform crates are path dependencies there, and cargo hashes a path
-# dependency's location into its -C metadata (symbol names), which --remap-path-prefix does not touch. Measured on the
-# build box 27.11.2026 (engine/results/reproduce_engine): the same source with the kit at /root/r41/src/engine gave exe
-# 56d9b208..., at /root/engine-kit/engine 0ddcb255... (keys-ch's). The box's reference images were built from a kit at
-# /root/engine-kit, so this stage is that path.
-# ⛔ A zAPP guest's location reaches its id too: engine.rs remap_flags maps guest/../../.. as "the tree", the assembled
-# tree's root for the core guest (asm/prover/methods/guest) but, for a zAPP guest (one directory), the directory two above
-# it. Measured 27.11.2026: zeroconf assembled under /root/engine/zg/ gives exe b16bc53d... (keys-z-zeroconf3's, built at
-# /root/engine/zg/zeroconf3; the leaf name does not matter), under /root/r41/deep/a/b/ 2c7ab404..., at /hz/zc 4bc80f6d....
-# So it is assembled under /root/engine/zg/ here, as the reference was. To fix before the freeze (4.1/4.2): a remap
-# that does not depend on the layout, which moves every zAPP id once.
+# Where the kit and the guests are does NOT reach an id (ROADMAP 4.1, 30.11.2026; it did until then: on 27.11.2026 the
+# kit at /root/r41/src/engine gave the core exe 56d9b208..., at /root/engine-kit/engine 0ddcb255...; zeroconf under
+# /root/engine/zg/ b16bc53d..., under /root/r41/deep/a/b/ 2c7ab404..., at /hz/zc 4bc80f6d...). The engine crates are
+# copied into each guest (engine/platform/copy_into.sh), so cargo hashes their paths relative to the guest, and
+# engine.rs remap_flags maps each guest's own tree (the core guest's assembled root, a zAPP's own directory).
+# LAYOUT=alt builds at another layout (every path and depth different) for that check: the same lines must come out
+# (engine/results/reproduce_engine). The reference layout above is kept as the default.
 # Needs docker and the network (crates, OpenVM, Core, libsecp).
 # Each line also carries the image's KEY PIN ("... vmexe <SHA-256 of guest.vmexe> pin <SHA-256 of vk.bin>"): vk.bin is
 # what `hzengine key` makes from the image's agg.vk + baseline.json (the bytes `pack --key` writes, what every reader
@@ -53,10 +49,15 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
     [ -f /etc/hazync-engine-build-container ] || { echo "$0: not the build container" >&2; exit 1; }
     for v in $(compgen -e | grep "^HAZYNC_\|^HZ_"); do [ "$v" = HAZYNC_ENGINE_IN_CONTAINER ] || unset "$v"; done
     t0=$(date +%s); say(){ echo "[$(( $(date +%s)-t0 )) s] $*"; }
-    K=/root/engine-kit; rm -rf /hz $K /root/engine && mkdir -p /hz $K
+    # the reference layout, or (LAYOUT=alt) another one: every path different, every depth different, for the check
+    # that no id depends on where the kit and the guests are (ROADMAP 4.1, 30.11.2026); the ids must be the same
+    K=/root/engine-kit; ASM=/hz/asm; ZG=/root/engine/zg; HDR=/root/engine/hdr/guest29; HV=/root/engine/hv/w
+    [ "${LAYOUT:-}" != alt ] || { K=/opt/alt/kit/x/y; ASM=/srv/a/asm; ZG=/hz/z; HDR=/opt/h; HV=/srv/hv/q/r/s; }
+    rm -rf /hz $K /root/engine $ASM $ZG $HDR $HV && mkdir -p /hz $K
     tar -x -f /in/src.tar -C $K
     commit=$COMMIT
     say "commit $commit (git archive); rustc $(rustc --version | cut -d' ' -f2), guest $(rustc +nightly-2026-02-28 --version | cut -d' ' -f2-4)"
+    say "layout ${LAYOUT:-reference}: kit $K, core $ASM, zAPPs $ZG, headers $HDR, handover verifier $HV"
     if [ -f /in/hzengine ]; then
         E=/root/hzengine-given; install -m 0755 /in/hzengine $E
         say "hzengine given (HZENGINE_BIN): $(sha256sum $E | cut -c1-16)"
@@ -70,14 +71,15 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
     say "keygen: $(grep -a '^keygen:' /hz/keygen.log); sdk.pk $(sha256sum /hz/keys/sdk.pk | cut -c1-16) agg.vk $(sha256sum /hz/keys/agg.vk | cut -c1-16) openvm.toml $(sha256sum /hz/keys/openvm.toml | cut -c1-16)"
     mkdir -p /out
     # name:guest dir:lock:guest features. The guest dirs are the build box's reference layout (see the header).
-    ALL="core:/hz/asm/prover/methods/guest:core: core-signet:/hz/asm/prover/methods/guest:core:signet
-         zeroconf:/root/engine/zg/zeroconf:zeroconf: hints:/root/engine/zg/hints:hints: utreexo:/root/engine/zg/utreexo:utreexo:
-         utreexo-tip:/root/engine/zg/utreexo-tip:utreexo-tip: headers:/root/engine/hdr/guest29:headers:
-         handover-verifier:/root/engine/hv/w/guest:handover-verifier:
-         core-meter:/hz/asm/prover/methods/guest:core:bench-noverify
-         core-regtest-meter:/hz/asm/prover/methods/guest:core:regtest,bench-noverify
-         core-signet-meter:/hz/asm/prover/methods/guest:core:signet,bench-noverify
-         core-selftest:/hz/asm/prover/methods/guest:core:selftest"
+    C=$ASM/prover/methods/guest
+    ALL="core:$C:core: core-signet:$C:core:signet
+         zeroconf:$ZG/zeroconf:zeroconf: hints:$ZG/hints:hints: utreexo:$ZG/utreexo:utreexo:
+         utreexo-tip:$ZG/utreexo-tip:utreexo-tip: headers:$HDR:headers:
+         handover-verifier:$HV/guest:handover-verifier:
+         core-meter:$C:core:bench-noverify
+         core-regtest-meter:$C:core:regtest,bench-noverify
+         core-signet-meter:$C:core:signet,bench-noverify
+         core-selftest:$C:core:selftest"
     for spec in $ALL; do
         IFS=: read -r n g lock feats <<< "$spec"
         case " ${IMAGES:-core zeroconf} " in *" $n "*) ;; *) continue;; esac
@@ -85,7 +87,7 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
         st=; case ",$feats," in *,selftest,*) st=1;; esac
         case $n in *-selftest) [ -n "$st" ];; *) [ -z "$st" ];; esac || { echo "$n: the selftest feature and the image name disagree" >&2; exit 1; }
         case $n in
-            core|core-*) [ -d /hz/asm ] || { $K/engine/guest/assemble.sh /hz/asm > /hz/asm.log 2>&1 || { tail -5 /hz/asm.log; exit 1; }; } ;;
+            core|core-*) [ -d $ASM ] || { $K/engine/guest/assemble.sh $ASM > /hz/asm.log 2>&1 || { tail -5 /hz/asm.log; exit 1; }; } ;;
             headers) $K/engine/zapps/headers/assemble.sh "$g" > /hz/$n-asm.log 2>&1 || { tail -5 /hz/$n-asm.log; exit 1; } ;;
             handover-verifier) $K/engine/handover/assemble.sh "${g%/guest}" > /hz/$n-asm.log 2>&1 || { tail -5 /hz/$n-asm.log; exit 1; } ;;
             *) $K/engine/zapps/assemble_guest.sh "$n" "$g" > /hz/$n-asm.log 2>&1 || { tail -5 /hz/$n-asm.log; exit 1; } ;;
@@ -148,7 +150,7 @@ docker image inspect "$TAG" > /dev/null 2>&1 || docker build -t "$TAG" -f "$IN/r
 VOL=hazync-engine-cargo
 [ "${HAZYNC_ENGINE_FRESH:-0}" = 1 ] && { docker volume rm -f "$VOL" > /dev/null; }
 rm -rf "$OUT" && mkdir -p "$OUT"
-docker run --rm -e HAZYNC_ENGINE_IN_CONTAINER=1 -e KEEP_VMEXE="${KEEP_VMEXE:-}" -e EXPORT_KEYS="${EXPORT_KEYS:-}" -e KEEP_KEYS="${KEEP_KEYS:-}" -e COMMIT="$COMMIT" -e IMAGES="${IMAGES:-core zeroconf}" -e OUT_UID="$(id -u)" -e OUT_GID="$(id -g)" \
+docker run --rm -e HAZYNC_ENGINE_IN_CONTAINER=1 -e KEEP_VMEXE="${KEEP_VMEXE:-}" -e EXPORT_KEYS="${EXPORT_KEYS:-}" -e KEEP_KEYS="${KEEP_KEYS:-}" -e LAYOUT="${LAYOUT:-}" -e COMMIT="$COMMIT" -e IMAGES="${IMAGES:-core zeroconf}" -e OUT_UID="$(id -u)" -e OUT_GID="$(id -g)" \
     ${DOCKER_CPUS:+--cpus "$DOCKER_CPUS"} -v "$REPO":/src:ro -v "$IN":/in:ro -v "$OUT":/out -v "$VOL":/root/.cargo/registry \
     "$TAG" bash /in/engine-ids.sh
 cat "$OUT/ENGINE_IDS"

@@ -14,7 +14,9 @@ cp -r "$R/prover/methods/guest" "$G"; rm -rf "$G/target" "$G/Cargo.lock" "$G/ope
 cp -r "$R/libzync/src" "$OUT/libzync/src"; cp -r "$R/coinbase-smt/src" "$OUT/coinbase-smt/src"
 cp "$K/batch_ecdsa_ovm.rs" "$K/msm_ovm.rs" "$G/src/"
 python3 "$K/edits.py" "$G/src/main.rs" "$OUT/libzync/src/coinlog.rs"
-sed "s|@ENGINE@|$E|g" "$K/Cargo.toml.in" > "$G/Cargo.toml"
+cp "$K/Cargo.toml.in" "$G/Cargo.toml"
+# the engine crates inside the guest, named by relative paths (the id must not depend on where this is assembled)
+"$E/platform/copy_into.sh" "$G" platform/risc0-zkvm platform/risc0-crypto platform/sha2 verify-core
 cp "$K/build.rs" "$G/build.rs"
 # HZ_TEST_LINEAGE=<file>: the test variant's lineage (guest feature test-lineage: lineage/test.rs, never a published
 # image) replaced in the ASSEMBLED copy, e.g. to pin an engine predecessor for a handover rehearsal. The checkout's
@@ -58,7 +60,7 @@ if [ -n "${HZ_OVM_XVER_KEYS:-}" ]; then
         done
         echo "];"
     } > "$G/src/xver_keys.rs"
-    OVM=$OUT/openvm-src
+    OVM=$G/openvm-src   # inside the guest: a relative path for cargo (engine.rs remap_flags)
     (cd "$R" && engine/scripts/openvm_src.sh "$OVM" engine/wasm-verify/openvm-abi-stable.patch engine/handover/openvm-verify-nozstd.patch \
         engine/handover/stark-sdk-nologging.patch > /dev/null)
     { echo; echo '[patch."https://github.com/openvm-org/openvm.git"]'
@@ -72,12 +74,12 @@ if [ -n "${HZ_OVM_XVER_KEYS:-}" ]; then
     # a v2.0.2 predecessor: its own verifier, from the pinned v2.0.2 tree (path dependencies, links renamed: a second
     # OpenVM in the graph), as hazync-engine-verify-v2-0-2 (engine/handover/v2.0.2/make_verify.sh)
     if ls "$HZ_OVM_XVER_KEYS"/v2.0.2/*.vk > /dev/null 2>&1; then
-        V2=$OUT/openvm-src-v2.0.2; HV=$R/engine/handover/v2.0.2
+        V2=$G/openvm-src-v2.0.2; HV=$R/engine/handover/v2.0.2
         (cd "$R" && OVM_VERSION=v2.0.2 OVM_SBK_PATHS=1 engine/scripts/openvm_src.sh "$V2" engine/wasm-verify/openvm-abi-stable.patch \
             "$HV/openvm-v2.0.2-verify-nozstd.patch" "$HV/openvm-v2.0.2-links.patch" engine/handover/stark-sdk-nologging.patch \
             "$HV/stark-v2.0.1-links.patch" > /dev/null)
-        "$HV/make_verify.sh" "$V2" "$OUT/verify-v2.0.2" > /dev/null
-        python3 - "$G/Cargo.toml" "$OUT/verify-v2.0.2" <<'PY'
+        "$HV/make_verify.sh" "$V2" "$G/verify-v2.0.2" > /dev/null
+        python3 - "$G/Cargo.toml" "$G/verify-v2.0.2" <<'PY'
 import sys
 if sys.flags.optimize: sys.exit("assemble.sh: refuses to run under python -O / PYTHONOPTIMIZE (its checks must run; review R4-4 L-2)")
 p, v = sys.argv[1], sys.argv[2]; s = open(p).read()
