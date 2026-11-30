@@ -18,3 +18,12 @@ cutover. Under forged hints some Core-valid cases fail (liveness only, never a f
 09:00 to 10:00, about 13-18 minutes a shard. The earlier run on the old binary (each execute ~55 s: 108 cases in 15 h)
 was stopped: the C8.5 change (one VM instance per process) makes each execute ~0.2 s.
 Logs: hazync-coord /root/vfull/shard<n>.log.
+
+## Every case on the self-test image core-selftest (hazync#793, 30.11.2026)
+
+A release core image refuses mode 10 since hazync#793, so Core's vectors run on core-selftest (f66533d7..., the core
+guest of 578c8efa with the test feature selftest). scripts/libzync/ci/vectors.sh as on the branch, SAMPLE=1, all 8
+shards one after another on hazync-coord (`taskset -c 4-7`), host and hzengine built natively from 578c8efa, cases
+from Core 28's tree (22,666; 1,420 base). **Every shard ALL PASSED; 48 of 48 runs 0 differ:** libsecp 22,666 and
+honest hints 22,666 (679 agreements each by a guest abort where Core catches a throw); each of the four forged-hint
+variants 1,420 (68 by abort). Logs: hazync-coord /root/793-agent/vout-s<n>.log.
