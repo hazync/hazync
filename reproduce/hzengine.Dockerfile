@@ -41,7 +41,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # fetch as an error, and retries update + install as a whole up to 10 times (the .debs already fetched stay cached).
 # None of it changes a fetched byte (as reproduce/verifiers.Dockerfile).
 RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "120";\nAcquire::https::Timeout "120";\nAcquire::Queue-Mode "access";\n' > /etc/apt/apt.conf.d/80-retries \
- && apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+ && ok=0 && for i in 1 2 3 4 5 6 7 8 9 10; do \
+      apt-get update && apt-get install -y --no-install-recommends ca-certificates && { ok=1; break; }; \
+      echo "apt (ca-certificates) try $i failed; again in 60 s"; sleep 60; \
+    done && [ "$ok" = 1 ] \
  && printf 'deb https://snapshot.ubuntu.com/ubuntu/%s/ jammy main universe\ndeb https://snapshot.ubuntu.com/ubuntu/%s/ jammy-updates main universe\ndeb https://snapshot.ubuntu.com/ubuntu/%s/ jammy-security main universe\n' \
       "$APT_SNAPSHOT" "$APT_SNAPSHOT" "$APT_SNAPSHOT" > /etc/apt/sources.list \
  && rm -f /etc/apt/sources.list.d/* \

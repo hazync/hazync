@@ -38,7 +38,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "120";\nAcquire::https::Timeout "120";\nAcquire::Queue-Mode "access";\n' > /etc/apt/apt.conf.d/80-retries \
  && S=/etc/apt/sources.list.d/ubuntu.sources \
  && printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu/\nSuites: noble\nComponents: main\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' > $S \
- && apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+ && ok=0 && for i in 1 2 3 4 5 6 7 8 9 10; do \
+      apt-get update && apt-get install -y --no-install-recommends ca-certificates && { ok=1; break; }; \
+      echo "apt (ca-certificates) try $i failed; again in 60 s"; sleep 60; \
+    done && [ "$ok" = 1 ] \
  && printf 'Types: deb\nURIs: https://snapshot.ubuntu.com/ubuntu/%s/\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "$APT_SNAPSHOT" > $S \
  && ok=0 && for i in 1 2 3 4 5 6 7 8 9 10; do \
       apt-get update --error-on=any \
