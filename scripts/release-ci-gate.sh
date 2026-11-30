@@ -7,10 +7,15 @@
 #
 # Now: every job named in REQUIRED must have a check run on <sha> whose LATEST attempt completed with `success`.
 # Missing, queued, running, cancelled, failed: refused, each named. An unreadable answer is refused too; the only way
-# past it is RELEASE_CI_UNREADABLE_OK=1, typed by the operator, and the release log says so.
+# past it is RELEASE_CI_UNREADABLE_OK=1, typed by the operator, and the release log says so (release-sign.yml clears it).
+#
+# Fable f3 #7 (30.11.2026): only GitHub Actions' own check runs count (any GitHub App with checks: write can post a
+# check run of any name); every page of check runs is read (one page of 100 was); and a job in FULL_REQUIRED counts only
+# from a run of a FULL event (its push run is a sample).
 #
 #   scripts/release-ci-gate.sh <sha> [owner/repo]     exit 0 = green, 1 = not green, 2 = could not read
-#   CI_GATE_JSON=<file>                               read the check runs from a file (tests), not the API
+#   CI_GATE_JSON=<file>                               read {"check_runs": [...], "workflow_runs": [{"check_suite_id",
+#                                                     "event"}...]} from a file (tests), not the API
 set -uo pipefail
 SHA="${1:?usage: release-ci-gate.sh <sha> [owner/repo]}"
 REPO="${2:-hazync/hazync}"
@@ -18,36 +23,68 @@ REPO="${2:-hazync/hazync}"
 # matches nothing is refused as missing, never skipped. name[n] is a matrix job of n shards: GitHub names its runs
 # "name (0)" .. "name (n-1)", and every one of them is required (review round 5: a bare "libzync-rig" matched no run
 # once the rig became a matrix, and every release would have been refused).
-REQUIRED="reproducible-image-id soundness-suite libzync-hosts hzengine-reproducible libzync-chain libzync-rig[2] libzync-vectors[8] libzync-signet libzync-blocks libzync-tests accumulator-tests dependency-audit"
+# Fable f3 #7: zapps (every zAPP's tests and wasm pins), engine-tests (hzengine's unit tests, the batched signature
+# check, MSM) and utreexo-follower test what the engine release ships, and were not required.
+REQUIRED="reproducible-image-id soundness-suite libzync-hosts hzengine-reproducible libzync-chain libzync-rig[2] libzync-vectors[8] libzync-signet libzync-blocks libzync-tests zapps engine-tests utreexo-follower accumulator-tests dependency-audit"
+# The jobs whose push run is a SAMPLE: adversarial.yml's libzync-vectors runs every 4th Core vector on a push or pull
+# request and every case on the nightly schedule or a manual run. For these only a check run whose workflow run's event
+# is in FULL_EVENTS counts (the newest such attempt). Release a commit the nightly run has covered, or dispatch
+# adversarial on main at that commit.
+FULL_REQUIRED="libzync-vectors[8]"
+FULL_EVENTS="schedule workflow_dispatch"
 
+TMPD=$(mktemp -d) || exit 2
+trap 'rm -rf "$TMPD"' EXIT
+# Through FILES, not argv or the environment: a real commit's check runs (148 on main's HEAD, 30.11.2026, 440 KB) are
+# past the kernel's argument limit, and the old `python3 - "$json"` died with "Argument list too long" and then read
+# as "CI not green" with no reason.
 if [ -n "${CI_GATE_JSON:-}" ]; then
-    json=$(cat "$CI_GATE_JSON" 2>/dev/null) || json=""
+    cp "$CI_GATE_JSON" "$TMPD/in.json" 2>/dev/null || : > "$TMPD/in.json"
 else
     # REST, not `gh pr checks --json` / `gh run list`: the installed gh may predate those flags, and an error must
-    # not read as an empty list.
-    json=$(gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100" 2>/dev/null) || json=""
+    # not read as an empty list. Every page, one JSON object per line, joined below; any failed call is unreadable.
+    : > "$TMPD/in.json"
+    if gh api --paginate "repos/$REPO/commits/$SHA/check-runs?per_page=100" --jq '.check_runs[]' \
+           > "$TMPD/cr.ndjson" 2>/dev/null \
+       && gh api --paginate "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100" \
+              --jq '.workflow_runs[] | {check_suite_id, event}' > "$TMPD/wr.ndjson" 2>/dev/null; then
+        python3 - "$TMPD" <<'PY' 2>/dev/null || : > "$TMPD/in.json"
+import json, sys
+d = sys.argv[1]
+rows = lambda p: [json.loads(l) for l in open(p) if l.strip()]
+json.dump({"check_runs": rows(f"{d}/cr.ndjson"), "workflow_runs": rows(f"{d}/wr.ndjson")}, open(f"{d}/in.json", "w"))
+PY
+    fi
 fi
-out=$(REQUIRED="$REQUIRED" python3 - "$json" <<'PY'
-import json, os, sys
+out=$(REQUIRED="$REQUIRED" FULL_REQUIRED="$FULL_REQUIRED" FULL_EVENTS="$FULL_EVENTS" python3 - "$TMPD/in.json" <<'PY'
+import json, os, re, sys
 try:
-    runs = json.loads(sys.argv[1])["check_runs"]
+    d = json.load(open(sys.argv[1]))
+    runs = d["check_runs"]
+    events = {w["check_suite_id"]: w.get("event") for w in d.get("workflow_runs") or []}
 except Exception:
     print("UNREADABLE"); sys.exit(0)
-latest = {}
-for r in runs:   # a re-run adds a check run with the same name: the newest attempt is the one that counts
-    k = r.get("name")
-    if k not in latest or (r.get("id") or 0) > (latest[k].get("id") or 0):
-        latest[k] = r
+runs = [r for r in runs if isinstance(r, dict) and (r.get("app") or {}).get("slug") == "github-actions"]
+def newest(rs):   # a re-run adds a check run with the same name: the newest attempt is the one that counts
+    latest = {}
+    for r in rs:
+        k = r.get("name")
+        if k not in latest or (r.get("id") or 0) > (latest[k].get("id") or 0):
+            latest[k] = r
+    return latest
 def expand(req):
-    import re
     for n in req.split():
         m = re.fullmatch(r"([A-Za-z0-9_-]+)\[([1-9][0-9]*)\]", n)
         yield from ([f"{m.group(1)} ({i})" for i in range(int(m.group(2)))] if m else [n])
+full_events = set(os.environ["FULL_EVENTS"].split())
+full = set(expand(os.environ["FULL_REQUIRED"]))
+latest = newest(runs)
+latest_full = newest([r for r in runs if events.get((r.get("check_suite") or {}).get("id")) in full_events])
 bad = []
 for name in expand(os.environ["REQUIRED"]):
-    r = latest.get(name)
+    r = (latest_full if name in full else latest).get(name)
     if r is None:
-        bad.append(f"{name}: no run on this commit")
+        bad.append(f"{name}: no {'full (' + '/'.join(sorted(full_events)) + ') ' if name in full else ''}run on this commit")
     elif r.get("status") != "completed":
         bad.append(f"{name}: {r.get('status')}")
     elif r.get("conclusion") != "success":
