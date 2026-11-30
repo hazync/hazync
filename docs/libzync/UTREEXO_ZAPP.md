@@ -549,9 +549,10 @@ second, independent source to compare against; nothing here prevents it.
   the proof; the follower records the forest's heap after each step (`forest-heap`) and warns above
   `FOREST_HEAP_WARN_BYTES` (half the unit's `MemoryMax`). F5: the counts in a saved file are bounded by its length before
   anything is allocated. F7: `hazync-check-utreexo-follow` (through `hazync-run-check`) fails when the published block
-  is below min(node tip − 6, core height) and nothing was published for 6 h since the later of the last publish and
-  the core receipt's last change (so the first advance after an idle spine does not page), or the forest heap passes the warning
-  line. Units `hazync-utreexo-follow.service` / `.timer`, `hazync-check-utreexo-follow.service` / `.timer` and the exact
+  is below min(node tip − 6, core height) and has not moved for 6 h since the check first saw it behind (kept in a
+  state file; the start is the later of the last publish and the core receipt's last change, so the first advance after
+  an idle spine does not page, and a core proof that keeps moving does not restart it: Fable f2 #7), or the forest heap
+  passes the warning line. Units `hazync-utreexo-follow.service` / `.timer`, `hazync-check-utreexo-follow.service` / `.timer` and the exact
   install procedure: coordinator/deploy/utreexo/README.md (NOT EXECUTED; nothing is deployed; install only from `main`,
   the box's drift check compares with `origin/main`).
 
@@ -600,7 +601,7 @@ GB) in one step, holding both tables while it rehashes (ESTIMATE ~14 GB for the 
 
 | file | what |
 |---|---|
-| `latest.json` | `network`, `height` H, `block_hash`, `leaves`, `roots` (hex, an Empty root as "empty"), `core_height` T, `mode` ("tip" or "base"), `steps`, `base_height`, `receipt` (file name), `sha256`, `bytes`, `verdict_here` (the follower's own check: ok or demo), `proved_at`, `prove_seconds`. Written last (rename) |
+| `latest.json` | `network`, `height` H, `block_hash`, `leaves`, `roots` (hex, an Empty root as "empty"), `core_height` T, `mode` ("tip" or "base"), `steps`, `base_height`, `receipt` (file name), `sha256`, `bytes`, `verdict_here` (the follower's own check: current, behind or demo; "ok" for current or behind before Fable f2 #6), `proved_at`, `prove_seconds`. Written last (rename) |
 | `latest.rcpt` | the newest receipt (the stable name to poll) |
 | `utreexo-<H>.rcpt` | the same receipt under an immutable name; the last 3 kept |
 

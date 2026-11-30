@@ -68,10 +68,22 @@ node_tip () {  # the node's tip height, digits only (a garbage answer is an erro
 # verify_as <verdicts> <height> <hash> <proof>... : POSITIVE check: the proofs verify to block <height> <hash> of the
 # node's chain, the claim carrying the node's tip height read now (h:hash@t), and the verdict line is one of <verdicts>
 # (CURRENT exits 0, BEHIND 3: each only with its own line).
+# The claim is read NOW, after the run was proved, never when it started: the node's tip height AND its hash at <height>,
+# which must still be <hash>. A reorg of block <height> while the run was proved (the unit allows two hours) is refused
+# here, so nothing is published for a block no longer on the node's chain (Fable f2 #4). The tip height is read before
+# and after the hash and must agree (else read again), so the claim h:hash@t is one view of the node's chain.
 verify_as () {
-  local want=$1 h=$2 x=$3 t out tok rc=0; shift 3
-  t=$(node_tip) || return 1
-  [ "$t" -ge "$h" ] || { log "the node's tip $t is below block $h"; return 1; }
+  local want=$1 h=$2 x=$3 t t2 nx out tok rc=0 i; shift 3
+  for i in 1 2 3; do
+    t=$(node_tip) || return 1
+    [ "$t" -ge "$h" ] || { log "the node's tip $t is below block $h"; return 1; }
+    nx=$(cli getblockhash "$h") || { log "the node did not answer getblockhash $h"; return 1; }
+    t2=$(node_tip) || return 1
+    [ "$t" = "$t2" ] && break
+    [ "$i" = 3 ] && { log "the node's tip kept moving ($t, $t2) while block $h was read"; return 1; }
+  done
+  [[ "$nx" =~ ^[0-9a-f]{64}$ ]] || { log "getblockhash $h: '$nx'"; return 1; }
+  [ "$nx" = "$x" ] || { log "REORG: the node's block $h is now $nx, not $x (the proof's): not verified, not published"; return 1; }
   # --own-image: HDR_IMAGE is this operator's own build (the keys it proves with), not a published image; without it
   # the reader caps the verdict at DEMO (decided 29.11.2026) and nothing would ever publish
   out=$("$VERIFY" --image "$HDR_IMAGE" --vk "$HDR_VK" --vk-sha256 "$HDR_VK_PIN" --own-image --expect "$h:$x@$t" "$@" 2>&1) || rc=$?
@@ -86,8 +98,16 @@ if [ "${1:-}" = "--set-base" ]; then
   [ "$(cli getblockhash "$H")" = "$X" ] || die "the node's hash at $H is not $X"
   # a base is below the node's tip once the tip has moved on: CURRENT or BEHIND (block H on the node's chain)
   verify_as 'CURRENT|BEHIND' "$H" "$X" "$R" || die "the base does not verify as genesis..$H $X"
-  cp "$R" "$D/base.hze.new" && printf '%s %s\n' "$H" "$X" > "$D/base.meta.new"
-  mv "$D/base.hze.new" "$D/base.hze" && mv "$D/base.meta.new" "$D/base.meta"
+  # each step checked on its own: under `set -e` a failure on the left of && does not stop the script, so a failed
+  # cp once went on to rename a stale base.hze.new from an earlier attempt into place (Fable f2, notes). A stop between
+  # the two renames leaves base and meta disagreeing: the reader then refuses every run (fails closed) until this is run
+  # again
+  rm -f "$D/base.hze.new" "$D/base.meta.new"
+  cp "$R" "$D/base.hze.new" || die "cp $R"
+  cmp -s "$R" "$D/base.hze.new" || die "the copy of $R is not the file"
+  printf '%s %s\n' "$H" "$X" > "$D/base.meta.new" || die "base.meta.new"
+  mv "$D/base.hze.new" "$D/base.hze" || die "mv base.hze"
+  mv "$D/base.meta.new" "$D/base.meta" || die "mv base.meta"
   rm -f "$D/published"
   log "base installed: genesis..$H $X"
   exit 0
@@ -96,8 +116,9 @@ fi
 [ -s "$D/base.hze" ] && [ -s "$D/base.meta" ] || die "no base: run --set-base first"
 read -r B BX < "$D/base.meta"
 
-T=$(cli getblockcount)
-TX=$(cli getblockhash "$T")
+T=$(node_tip) || die "the node did not answer getblockcount"
+TX=$(cli getblockhash "$T") || die "the node did not answer getblockhash $T"
+[[ "$TX" =~ ^[0-9a-f]{64}$ ]] || die "getblockhash $T: '$TX'"
 [ "$T" -gt "$B" ] || { log "tip $T is not above the base $B"; exit 0; }
 # The base must still be on the node's chain; a reorg deeper than the base needs a new base.
 [ "$(cli getblockhash "$B")" = "$BX" ] || die "the base tip $B $BX is no longer on the node's chain"
@@ -134,7 +155,8 @@ $HDRTOOL stream-after "$D/base.hze" "$HDRS" "$W.bin" > "$D/work/prove.log" 2>&1 
 "$HZENGINE" prove --dir "$HDR_KEYS" --input "$W.bin" --out "$W" >> "$D/work/prove.log" 2>&1 || { tail -5 "$D/work/prove.log"; die "prove failed"; }
 "$HZENGINE" pack --dir "$HDR_KEYS" --proof "$W" --out "$D/work/$RUN" >> "$D/work/prove.log" 2>&1 || { tail -5 "$D/work/prove.log"; die "pack failed"; }
 SECS=$(( $(date +%s) - S ))
-# CURRENT, or BEHIND when the node's tip moved while the run was proved: block T on the node's chain either way
+# CURRENT, or BEHIND when the node's tip moved while the run was proved: block T on the node's chain either way (its
+# hash read again now: a reorg of T during the run is refused, Fable f2 #4)
 NT=$(node_tip) || die "the node did not answer getblockcount"
 verify_as 'CURRENT|BEHIND' "$T" "$TX" "$D/base.hze" "$D/work/$RUN" || die "the new run does not verify to the node's block $T $TX"
 [ "$NT" = "$T" ] || log "the node's tip moved from $T to $NT while the run was proved: published to $T (BEHIND $((NT - T))); the next run proves to $NT"
@@ -159,7 +181,9 @@ rm -f "$HDRS" "$W".*
 
 if [ -n "$PUBLISH" ]; then
   # --delay-updates: every file lands at once at the end; --delete-after: old runs go only after the new ones are in.
-  rsync -rt --delay-updates --delete-after -e "ssh -i $PUBLISH_KEY -o BatchMode=yes" "$P/" "$PUBLISH" \
+  # --checksum: rsync's quick check (size + mtime to the second) skipped a runs.json of the same size written in the
+  # same second as the last one, leaving the target on the old run (seen as a flaky test_follow.sh; the files are small)
+  rsync -rt --checksum --delay-updates --delete-after -e "ssh -i $PUBLISH_KEY -o BatchMode=yes" "$P/" "$PUBLISH" \
     || die "publish to $PUBLISH failed"
 fi
 echo "$T $TX" > "$D/published"

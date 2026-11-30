@@ -119,6 +119,20 @@ def read_remote(url, tries=3, pause=2.0):
 # chainwork (and the image's pinned checkpoint) its verdict is DEMO, "a valid chain from genesis ... not shown to be
 # the network's chain": the tip and work are compared with Bitcoin by this check, below, which is what DEMO asks for.
 LIBZYNC = os.environ.get("HAZYNC_LIBZYNC") == "1"
+# The ENGINE board (coordinator/deploy/engine, OpenVM): its spine is an engine proof file (HZE1), read by this tree's
+# swiftsync-verify only under a PINNED key: HAZYNC_ENGINE_VK (the key file) and HAZYNC_ENGINE_VK_PIN (its SHA-256), the
+# names the engine coordinator's board.env gives them, and the image id HAZYNC_METHOD_ID (--method-id). It prints
+# "[ok] engine proof verifies against image <id> ... under the pinned key <pin>" where a RISC Zero verifier printed
+# "receipt verifies against image <id>". The image is the operator's own build until one is published, so --own-image
+# is passed (else the verdict is capped at DEMO, decided 29.11.2026); the id is still compared with the canonical one
+# below. No tip source is given (this check compares the tip with Bitcoin itself), so a valid chain past the minimum
+# work exits 4, TIP UNCHECKED (Fable f2 #8).
+ENGINE_VK = os.environ.get("HAZYNC_ENGINE_VK", "")
+ENGINE_VK_PIN = os.environ.get("HAZYNC_ENGINE_VK_PIN", "")
+# the libzync verifier's exit codes that are not a rejection (engine/VERIFIER.md "Verdicts"): 0 CURRENT (OK before
+# 28.11.2026), 2 DEMO, 3 BEHIND, 4 TIP UNCHECKED. Its parsed verdict, anchor and image decide, below. 1 FAIL and 5 NOT ON
+# YOUR CHAIN are rejections
+LIBZYNC_EXITS = (0, 2, 3, 4)
 
 
 def swiftsync_fields(text):
@@ -128,8 +142,9 @@ def swiftsync_fields(text):
     verdict = next((l for l in lines if l.startswith("SWIFTSYNC_VERIFY_")), None)
     if verdict is None:
         return None
-    m_img = next((re.search(r"\[ok\] receipt verifies against image ([0-9a-f]{64})", l) for l in lines
-                  if "receipt verifies against image" in l), None)
+    # a RISC Zero receipt, or an engine proof under the pinned key (ENGINE_VK above)
+    m_img = next((re.search(r"\[ok\] (?:receipt|engine proof) verifies against image ([0-9a-f]{64})", l) for l in lines
+                  if "verifies against image" in l), None)
     m_tip = next((re.search(r"chain: tip ([0-9a-f]{64}) at height (\d+), cum_work 0x([0-9a-f]+)", l) for l in lines
                   if l.strip().startswith("chain: tip")), None)
     failed = any(l.strip().startswith("[FAIL]") for l in lines)
@@ -148,12 +163,14 @@ def swiftsync_fields(text):
     }
 
 
-def run_verify(verify, data):
+def run_verify(verify, data, method_id=None):
     """(exit code, parsed output or None, output lines). Raises OSError or TimeoutExpired if it cannot run."""
     with tempfile.NamedTemporaryFile(suffix=".hzk") as f:
         f.write(data)
         f.flush()
         argv = [verify, "--product", f.name] if LIBZYNC else [verify, "--json", f.name]
+        if LIBZYNC and ENGINE_VK:
+            argv[1:1] = ["--image", method_id or "", "--vk", ENGINE_VK, "--vk-sha256", ENGINE_VK_PIN, "--own-image"]
         # After a handover (docs/HANDOVER.md §7) the spine is the NEW image's, with a lineage the verifier's built-in
         # table may not list yet: HAZYNC_HANDOVER="<predecessor id>:<height>[:<verifier digest>],..." (oldest first)
         # names it, and the image is HAZYNC_METHOD_ID. Unset: the built-in image, as before.
@@ -259,14 +276,19 @@ def main(argv=None):
         rep.fail(f"the proof's bytes do not hash to its head record after 3 reads: {got_sha[:12]}… against "
                  f"{str(head.get('sha256'))[:12]}…")
 
+    if LIBZYNC and ENGINE_VK and not (ENGINE_VK_PIN and a.method_id):
+        rep.cannot_check("the engine proof: HAZYNC_ENGINE_VK is set, so HAZYNC_ENGINE_VK_PIN (its SHA-256) and "
+                         "HAZYNC_METHOD_ID / --method-id (the board's image) are needed too")
+        return rep.finish()
     try:
-        rc, v, lines = run_verify(a.verify, data)
+        rc, v, lines = run_verify(a.verify, data, a.method_id)
     except (OSError, subprocess.TimeoutExpired) as e:
         rep.cannot_check(f"hazync-verify could not run ({a.verify}): {e}")
         return rep.finish()
-    # the libzync verifier exits 0 OK, 2 DEMO (a valid chain from genesis below Core's pinned work, the verdict of an early
-    # spine), 1 FAIL: 2 is not a rejection -- its parsed verdict, anchor and image decide, below
-    if rc not in ((0, 2) if LIBZYNC else (0,)) or not isinstance(v, dict):
+    # the libzync verifier: 0 CURRENT, 2 DEMO (a valid chain from genesis below Core's pinned work, the verdict of an
+    # early spine), 3 BEHIND, 4 TIP UNCHECKED (no tip source is given: the verdict of a valid spine past the minimum
+    # work; before Fable f2 #8 it read as a rejection), 1 FAIL, 5 NOT ON YOUR CHAIN
+    if rc not in (LIBZYNC_EXITS if LIBZYNC else (0,)) or not isinstance(v, dict):
         rep.fail(f"hazync-verify rejected the proof (exit {rc}): {' | '.join(lines[:3])[:300]}")
         return rep.finish()
     if v.get("verified") is True and v.get("genesis_anchored") is True:

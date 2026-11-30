@@ -281,6 +281,82 @@ check(rc == 1 and "chainwork" in out, "libzync: cumulative work that is not the 
 rc, out = spine_lz(env={"FAKE_VERIFY_OUT": lz_verify_out(height=4)})
 check(rc == 1 and "head record says 3" in out, "libzync: a proof whose height is not the head record's FAILS", out)
 
+# ── check-spine.py on the ENGINE board (HAZYNC_LIBZYNC=1 + HAZYNC_ENGINE_VK): this tree's swiftsync-verify ─────────
+# Fable f2 #8: the engine verifier's image line, its exit codes (4 TIP UNCHECKED with no tip source, past the minimum
+# work) and its pinned key. Before, a valid engine spine past the minimum work could not pass (exit 4 a rejection, the
+# image line not matched, no key given).
+ENG_PIN = "5e" * 32
+ENG_VK = os.path.join(T, "engine-vk.bin")
+with open(ENG_VK, "wb") as f:
+    f.write(b"engine key")
+
+
+def eng_verify_out(image=LZ_MID, verdict="SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at "
+                   "height 3; whether block 3 is your chain's current tip is NOT checked: no tip source was given"):
+    """The engine verifier's output, in its lines' format (swiftsync-verify/src/lib.rs engine_front, main.rs)."""
+    text = "\n".join([
+        f"  image id given on the command line: {image}",
+        f"  verifying key {ENG_VK} matches the pin you gave ({ENG_PIN})",
+        f"  [ok] engine proof verifies against image {image} (mainnet) under the pinned key {ENG_PIN}",
+        "  [ok] journal is a ChainState v2 committed by this image (kind, version, self_id)",
+        "  [ok] anchor_id is genesis",
+        f"  chain: tip {TIP} at height 3, cum_work 0x{WORK:064x}",
+        verdict])
+    fd, p = tempfile.mkstemp(prefix="engverify-", suffix=".txt", dir=T)
+    os.close(fd)
+    with open(p, "w") as f:
+        f.write(text)
+    return p
+
+
+ARGV = os.path.join(T, "verify-argv.json")
+FAKE_VERIFY_ENG = script("fake-verify-engine", """#!/usr/bin/env python3
+import json, os, sys
+json.dump(sys.argv[1:], open(os.environ["FAKE_VERIFY_ARGV"], "w"))
+print(open(os.environ["FAKE_VERIFY_OUT"]).read())
+sys.exit(int(os.environ.get("FAKE_VERIFY_EXIT", "0")))
+""")
+
+
+def spine_eng(env=None, mid=LZ_MID):
+    sd, _ = spine_fixture(out_tip="aa" * 32)
+    db, _ = db_fixture()
+    e = {"HAZYNC_LIBZYNC": "1", "HAZYNC_ENGINE_VK": ENG_VK, "HAZYNC_ENGINE_VK_PIN": ENG_PIN, "FAKE_VERIFY_ARGV": ARGV,
+         "FAKE_VERIFY_OUT": eng_verify_out(), "FAKE_CHAIN": chain_fixture(), "FAKE_VERIFY_EXIT": "4"}
+    e.update(env or {})
+    return run([sys.executable, SPINE, "--spine-dir", sd, "--db", db, "--verify", FAKE_VERIFY_ENG, "--bitcoin-cli",
+                FAKE_CLI] + (["--method-id", mid] if mid else []), e)
+
+
+print("== check-spine.py on the engine board ==")
+rc, out = spine_eng()
+check(rc == 0 and "holds" in out and "built by the canonical guest" in out,
+      "engine: a valid spine past the minimum work (TIP UNCHECKED, exit 4) passes, tip and work held to the node "
+      "(Fable f2 #8)", out)
+argv = json.load(open(ARGV))
+check(argv[:8] == ["--image", LZ_MID, "--vk", ENG_VK, "--vk-sha256", ENG_PIN, "--own-image", "--product"]
+      and len(argv) == 9, f"engine: the verifier is given the image, the key file, its pin and --own-image ({argv})")
+rc, out = spine_eng(env={"FAKE_VERIFY_EXIT": "2", "FAKE_VERIFY_OUT": eng_verify_out(
+    verdict="SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum "
+            "chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain")})
+check(rc == 0 and "holds" in out, "engine: an early spine (DEMO below the minimum work, exit 2) passes", out)
+rc, out = spine_eng(env={"FAKE_VERIFY_EXIT": "2", "FAKE_VERIFY_OUT": eng_verify_out(
+    verdict="SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain at height 3, but the core image is one "
+            "you named, not a published one")})
+check(rc == 1, "engine: a DEMO capped for a caller-named image (not from genesis) FAILS", out)
+rc, out = spine_eng(env={"FAKE_VERIFY_EXIT": "5", "FAKE_VERIFY_OUT": eng_verify_out(
+    verdict="SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: valid blocks to height 3, but its tip is NOT in your source's chain")})
+check(rc == 1 and "rejected" in out, "engine: NOT ON YOUR CHAIN (exit 5) FAILS", out)
+rc, out = spine_eng(env={"FAKE_VERIFY_OUT": eng_verify_out(image="37987b85" + "0" * 56)})
+check(rc == 1 and "not the canonical" in out, "engine: a proof of another image FAILS", out)
+rc, out = spine_eng(env={"HAZYNC_ENGINE_VK_PIN": ""})
+check(rc == 2 and "HAZYNC_ENGINE_VK_PIN" in out, "engine: a key without its pin is COULD NOT CHECK, never a pass", out)
+rc, out = spine_eng(mid=None, env={"HAZYNC_METHOD_ID": ""})
+check(rc == 2 and "HAZYNC_METHOD_ID" in out, "engine: no image id is COULD NOT CHECK, never a pass", out)
+rc, out = spine_lz(env={"FAKE_VERIFY_EXIT": "4", "FAKE_VERIFY_OUT": lz_verify_out(
+    verdict="SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height 3")})
+check(rc == 0 and "holds" in out, "libzync: TIP UNCHECKED (exit 4, no tip source given) passes too", out)
+
 # Stall: old head AND a proof waiting at hi+1 fails; old head with nothing waiting does not.
 old = time.time() - 3 * 3600
 sd, _ = spine_fixture(ts=old)

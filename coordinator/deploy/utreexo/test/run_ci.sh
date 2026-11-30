@@ -1,7 +1,8 @@
 #!/bin/bash
 # The follower's fast tests as CI runs them (adversarial.yml, job utreexo-follower): no proofs, no mainnet block files.
-#   1. test_check.sh and its two controls (the check without its stall comparison must miss a stall; measuring from the
-#      last publish alone must page on the first advance after an idle spine)
+#   1. test_check.sh and its three controls (the check without its stall comparison must miss a stall; measuring from the
+#      last publish alone must page on the first advance after an idle spine; recomputing the time behind every run
+#      must miss a dead follower while the core proof keeps moving, Fable f2 #7)
 #   2. test_follow_logic.sh on header-only block files made from headers_1_500.txt (mainnet 1..500)
 #   3. CONTROLS: the same logic test against copies of the follower with one guard each taken out, FAIL_FAST=1. Each must
 #      fail, and its FIRST failing check must be the one written for that guard (so a control that fails for an unrelated
@@ -12,7 +13,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 bad=0
 bash "$HERE/test_check.sh" > "$W/check.log" 2>&1 || { cat "$W/check.log"; echo "::error::test_check.sh failed"; bad=1; }
-for c in --control --control-core-age; do
+for c in --control --control-core-age --control-state; do
   bash "$HERE/test_check.sh" "$c" > "$W/check_ctl.log" 2>&1 || { cat "$W/check_ctl.log"; echo "::error::test_check.sh $c failed"; bad=1; }
 done
 python3 -I "$HERE/mkblocks.py" "$HERE/headers_1_500.txt" "$W/blocks" || { echo "::error::mkblocks.py failed"; exit 1; }
