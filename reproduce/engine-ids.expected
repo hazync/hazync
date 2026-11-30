@@ -24,7 +24,8 @@
 # core-selftest, built only when named, never recorded here); the engine crates are copied into each guest and engine.rs
 # remap_flags maps the guest's own tree, so no id depends on where the kit or a guest is assembled. Two container builds
 # of commit 578c8efa on hazync-coord, the reference layout and LAYOUT=alt (every path and depth different): all eight
-# lines identical, pins included (engine/results/reproduce_engine). A second machine's build is still to come.
+# lines identical, pins included; a third, of the rebased 8494ff75 (the apt-retrying engine.Dockerfile, image
+# 70c2263c...), reference layout: the same lines (engine/results/reproduce_engine). A second machine is still to come.
 core badae14403734d238e983d3f710818c60f295cf0441f7e1642a569fd419043f7 exe dbff9a4375a13e5e1a167b2276dc5438e7330347cec504653c5bdd47ba4eaa53 vm 00e00077450a5a5657b99e459ec4ec4fa56ca81d6becbb26bec94a0b9f97c64c vmexe 8237f53b9c8cda2a7438cdbb8376587409a40c7df6d3c761d068031d37b4248d pin c1adad710d26fd457011b499260a87d0ae46b93d5bffd023a6ada36f3e0ea5fd
 core-signet 44da6c596c458a32e5495274c4659d77efb776b92fee901b2fe7ae36f5b18661 exe afb0ad644d1a354d72678508b77dba2bdff8ff501454c273df75d01decb09552 vm 00e00077450a5a5657b99e459ec4ec4fa56ca81d6becbb26bec94a0b9f97c64c vmexe 82a4a59e015a15fb770ea94bb84d7c9d54e87787563a17f1ca2adaa3b6beda34 pin ed673bc4f102f7857dcf38927b12f6d3bb18fba6d3e3a2c2c48c3492e516001e
 zeroconf 60f49da31f457d42bda6764a7964c25bc818ff6019d6c855afdc558c271970b6 exe fdb13f395399ef67e3c73454eaf1a341c1bbdc505196930154f1c91347018f64 vm 00e00077450a5a5657b99e459ec4ec4fa56ca81d6becbb26bec94a0b9f97c64c vmexe 5563dcbbabb2dc500cad272cd6e170eb596a745688fb1e2e3d01ab22946b43c8 pin 800604f393f1879a9f207baaac510ebea4c24195f12b101648521dcad4dadb15

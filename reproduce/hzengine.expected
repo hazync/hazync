@@ -31,5 +31,10 @@
 # an HZENGINE_BUILD equal to the one above line for line (image f7429704..., the patches, lock 97f895f8...); the build's
 # own checks passed. Image build ~22 min, the cargo CUDA build 788 s, the job 37 min. CPU 2f7f2656...: CI's
 # hzengine-reproducible on libzync-hosts' build (runs 46310606741, 46326491770, 46335650130 among others).
-hazync-engine-x86_64-linux-gnu 2f7f2656b2c25467f528a744abef416106c81e58baa5a3e1382db6ee24f9c9d0
-hazync-engine-x86_64-linux-gnu-cuda eb96f2e99cf2f3848716ddeb474a6041e5a416dbb52afcf34bd4ee6ac7d284b3
+# Re-measured 30.11.2026 at 8494ff75 (engine.rs remap_flags, the layout-independent guest ids; and the apt-retrying
+# hzengine.Dockerfile, image 1b4216033a75cb9c...): two fresh builds on hazync-coord (DOCKER_CPUS=4, CARGO_BUILD_JOBS=4),
+# SHA256SUMS and HZENGINE_BUILD equal (cmp); CPU 254,111,296 B, CUDA 290,707,400 B; GLIBC_2.34 at most; gpu_code_archs:
+# every module holds 61,70,75,80,86,89,90,120, no system-scope atomics. One machine: CI's hzengine-reproducible and
+# hzengine-cuda-reproducible are the second. Before them: CPU 2f7f2656..., CUDA eb96f2e9....
+hazync-engine-x86_64-linux-gnu 83be7c442e5b7b29ced5ab88c7da5ff28447469200d725584874fd2dec2b02e9
+hazync-engine-x86_64-linux-gnu-cuda 5c055f5839f99fdace651b3873c443595dc3f8bbeb6b71e68ca456cc9d1ff211

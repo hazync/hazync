@@ -319,4 +319,9 @@ difference, 56d9b208 vs 0ddcb255, was measured on an older guest). After it, no 
 | handover-verifier | 0559de2b2695d8d94d19d0ac5b484c3b125df50c7787bead5cd83a64801ce92c | d84f320dcaed9b419ef5576f83c1c033236ccc3a09c2a02b3d236d44f3717344 |
 | core-selftest (TEST image, not recorded) | f66533d730b0dbf973016161411826c753cb4369be0e5158373a72bf91d7de61 | - |
 
-vm 00e00077... unchanged (the keys). One machine (two layouts); a second machine's build is still to come.
+vm 00e00077... unchanged (the keys). Build A2, after rebasing onto engine/openvm 1bf8fddd (the apt-retrying
+engine.Dockerfile, image 70c2263c..., built on the box), commit 8494ff75, reference layout: all nine lines (core-selftest
+included) identical to A's. One machine (two layouts, two Dockerfiles); a second machine's build is still to come.
+
+The release hzengine moves with engine.rs: two fresh reproduce/hzengine-release.sh builds of 8494ff75 on hazync-coord,
+equal: CPU 83be7c44... (254,111,296 B), CUDA 5c055f58... (290,707,400 B) (reproduce/hzengine.expected).
