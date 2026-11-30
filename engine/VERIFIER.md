@@ -72,7 +72,10 @@ Anything else is FAIL. Heights are canonical decimal, hashes 64 hex digits (disp
   `zapp_utreexo::place_and_judge`). When the core tip T = H and no `--expect-tip` is given it is the tip claim too:
   `--expect H:hash@t` places block H and gives CURRENT (t = H) or BEHIND t - H; a bare `--expect H:hash` places block
   H (identity_checked) but states no tip height, so the tip is TIP UNCHECKED; a bare block at another height is not
-  block H (FAIL, as a placement at another height is when T > H).
+  block H (FAIL, as a placement at another height is when T > H). When T > H, the `@t` of `--expect H:hash@t` is used
+  too (Fable f2 #9, 30.11.2026; it was dropped): t < T is NOT ON YOUR CHAIN (your chain ends below the core tip);
+  t >= T leaves the tip to `--expect-tip` (without one, TIP UNCHECKED, and the line says to give
+  `--expect-tip T:<hash>@t`); an `--expect-tip` that states another tip height is FAIL (the two disagree).
 - The followers pass the node's tip height: `hazync-utreexo-follow` gives `--expect-tip T:<getblockhash T>@<getblockcount>`
   (it publishes on CURRENT or BEHIND), `hazync-headers-follow` `--expect T:<hash>@<getblockcount>` read again when the
   run is verified (it publishes only on CURRENT: a tip that moved during the run is BEHIND, not published, and the next
@@ -90,15 +93,23 @@ CURRENT (`swiftsync_verify::FactStanding`, one implementation). A fact that does
 the verdict FAIL, as before). A fact that holds under any other verdict is `ok: false` with
 `holds_at` (the proof's height H: it held on the proven chain at H) and `behind` (n under BEHIND n, 0 under CURRENT,
 null when unknown), and its `what` starts "NOT CURRENT: holds at block H ...", so nothing is lost and a page gating on
-`ok` never takes a stale fact. Where it applies:
+`ok` never takes a stale fact.
+
+Each fact carries its own height (Fable f2 #1, #2, 30.11.2026). A coin fact or journey whose `at` is below H, and a
+liveness question `@at` below H, held at block `at`, not necessarily at H (a coin unspent at `at` may have been spent
+in the blocks to H). Before, such a fact was `{"ok": true, "holds_at": H, "behind": 0}` under CURRENT. Now it is
+`ok: false` under EVERY verdict, CURRENT included, with `holds_at: at` and `behind: (H - at) + n` (H - at under
+CURRENT, null when the tip was not placed), and its `what` starts "NOT CURRENT: holds as of block <at>"
+(`FactStanding::of_at`, `FactStanding::note_at`). A fact about the tip is as before. The C ABIs have no per-fact output, so
+they refuse such a fact: FAIL, with the reason in `msg`. Trie facts were already tip-only. Where it applies:
 
 | surface | the fact object |
 |---|---|
 | core WASM `verify_facts`, liveness WASM `verify_liveness` | each of `facts[]`: `{ok, what, holds_at, behind}` |
 | statement WASM | `statement`: `{ok, what, holds_at, behind, total, scripts}` |
 | hints WASM, utreexo WASM, `zapp-utreexo --json` | `statement`: `{ok, what, holds_at, behind}` (H the statement's block; `behind` counts from the core tip) |
-| CLIs (`swiftsync-verify --coin/--journey/--trie`, `zapp-liveness --liveness`, `zapp-statement`) | the fact's line is `[ok]` only under CURRENT, `[NOT CURRENT: holds at block H]` (`, n behind`) under any other verdict, `[FAIL]` when it does not hold |
-| C ABIs (`swiftsync_verify_facts`, `zapp_liveness_verify`, `swiftsync_verify_hints`, `swiftsync_verify_assume`) | no per-fact output: the return code is the gate; the facts are current only under CURRENT (0) |
+| CLIs (`swiftsync-verify --coin/--journey/--trie`, `zapp-liveness --liveness`, `zapp-statement`) | the fact's line is `[ok]` only under CURRENT, `[NOT CURRENT: holds at block H]` (`, n behind`) under any other verdict, `[FAIL]` when it does not hold; a fact about block at < H is `[NOT CURRENT: holds at block <at>, <(H - at) + n> behind]` under CURRENT and BEHIND too. The exit code stays the proof's verdict: read the line |
+| C ABIs (`swiftsync_verify_facts`, `zapp_liveness_verify`, `swiftsync_verify_hints`, `swiftsync_verify_assume`) | no per-fact output: the return code is the gate; the facts are current only under CURRENT (0); a coin fact, journey or liveness question below the proof's tip is FAIL |
 
 Left as they were (not `ok` fields; each says what BEHIND means for it): deposit's `accepted` (true under CURRENT and
 BEHIND: the deposit's block is only deeper in the caller's chain), headers' `included` (a block on a BEHIND chain stays
@@ -107,7 +118,9 @@ check-deployed-verifier); the release gate (`scripts/release_gpu_gate.py`) wants
 Tests: `swiftsync-verify/src/lib.rs` `tip_tests`, `tests/engine.rs` `tip_verdicts_on_the_real_proof` (every verdict on the
 real 1..200 proof under a zero-work image, DEMO / FAIL under the real record), `zapps/common` and `zapps/corecheck`
 (`every_verdict_on_a_zero_work_image`), and each zAPP's own; the facts' standing: `swiftsync-verify/src/lib.rs`
-`facts_are_ok_only_under_current`, the liveness and statement verdict tests, hints `every_verdict`.
+`facts_are_ok_only_under_current` and `a_fact_below_the_tip_is_never_ok`, `tests/engine.rs`
+`a_fact_below_the_tip_is_not_current` (the change output of block 170's transaction, unspent after 180, spent in 181),
+the liveness verdict tests (`a_question_below_the_tip_is_not_current`) and statement verdict tests, hints `every_verdict`.
 
 **Caller-named images** (decided 29.11.2026, review round 3 R3-4 M1, engine/reviews/round3/ASSESSMENT.md). A reader
 checks a proof against an image id; a PUBLISHED one is in the reader's built-in records (swiftsync-verify's `IMAGES`,
@@ -136,7 +149,7 @@ call (the core image and the zAPP's own: hints, headers, utreexo base / tip, zer
   library from before the bit refuses it (unknown network / format: FAIL), never ignores it;
 - the WASM frames: an optional LAST chunk, the own-image chunk (`swiftsync_verify::own_image_chunk`: `[u32 1][1]`; absent,
   empty or `[u32 1][0]` is no statement, anything else is refused), after every optional chunk (the core's lineage, the
-  headers include JSON, the utreexo base image id: given empty to reach it); the glue's `ownImage: true`; the JSON's
+  headers include JSON, the utreexo base image id: given empty to reach it); the glue's `ownImage: true` (only the boolean: `"false"`, `"0"`, a number or an object throws, Fable f2 #10); the JSON's
   `image_capped` (the statement module says it in `demo_because`).
 
 In the library the statement is the core image's `own_build` (`Image::as_own_build`, `zapp_corecheck::image_for_own`),
@@ -190,6 +203,16 @@ describes, so a forged `mvk` (a trivial circuit outputting the expected values) 
 file** (agg.vk + baseline, bitcode), checked before the key is decoded (verify-core `verify_full_bytes`, code 7). The
 key may then travel with the proof or be shipped beside the verifier: either way only the pinned bytes pass. (In the
 guest, child proofs go through the VM's own deferral circuit, which the image itself fixes: not affected.)
+
+A published record's key is the only key its id takes (Fable f2 #3, 30.11.2026). The caller-image cap looks at the id
+alone, so before this a caller could name a published id with `--vk forged.bin --vk-sha256 <its own hash>` and get
+CURRENT for a key the reader cannot vouch for. Now an image whose record carries its own key refuses a caller key
+under any other pin (FAIL: "image <id> has its own verifying key (pin ...): a key with another pin ... is refused");
+the record's own pin is taken (the same bytes). Every surface goes through it: `Image::with_pinned_engine_key` (the
+CLI, the C ABI, the core WASM) and `zapp_corecheck::with_key` (every zAPP), both calling `Image::check_caller_pin`.
+`Image::with_method_id` no longer carries a record's key to another id. No record carries a key until the Stage 4
+freeze, so today nothing changes for a caller; the tests stub a record with `with_engine_key_unchecked`
+(`swiftsync-verify/src/lib.rs` `record_key_tests`, `zapps/corecheck` `with_key_on_a_record_with_a_key`).
 
 ## The proof file
 

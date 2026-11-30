@@ -264,3 +264,23 @@ hazync-coord (a fresh clone): **equal, byte for byte**.
 | statement | dfd6238832d5900c7b8ed8e9845158b19fb60da056626ffd99c9681108b64760 | 1,691,696 |
 | utreexo | f0e2c55e0675d3210e6072ee8e9b6be2d7b1459c4640f5739c53468f1c4eb7fb | 310,068 |
 | zeroconf | fe246916044a04b310a2f2c19f85d6dbb23d725034066729a39c288bc16921f0 | 341,572 |
+
+## The nine wasm modules after the Fable f2 reader fixes (30.11.2026)
+
+fable/readers 9dd9b732 (a fact below the tip is never ok; a published record's key takes only its own pin; hints and
+utreexo use a placement's @t and decode whole words first): each module's ./build.sh in the published image, clean +
+published required, **on the laptop only**. One machine's build: the second machine's check (hazync-coord, a fresh
+clone) is PENDING. hints and utreexo were built at 9dd9b732, the other seven at 1bc03829 (no input of theirs changed
+between the two). headers' bytes did not change.
+
+| module | sha256 | bytes |
+|---|---|---|
+| swiftsync-verify-wasm (core) | 325db44e0f334d4d9989efd801e02877665cf731ee0db783c3141de2e27675b3 | 432,305 |
+| assume | 3eb234114b707e295e8d1e366d09dac27ca184674661d60a7a8e91b3168b3b79 | 357,982 |
+| deposit | 93ff5668e6e422fc31e3090f8f8f6352327bad02fa00a31e7d5ea0c7126a39bf | 399,343 |
+| headers | 75685d6171babd6fd8bba3f1b3d2f16b3bf816daf560cd9929e6ce4284eda4cd | 337,765 |
+| hints | 452b5cf070138ac04e3ab164482798dac8a9e3d8bdbea911ce2f71ea4832f712 | 299,215 |
+| liveness | cf8b2a8ddabb49e5f20839be3d436c81ea7f9e596abe62e1eb6e8f87aa1a47a3 | 392,094 |
+| statement | df8161ce3c0a6c6825ded874d1f8fdc50043009b0f82012a27fe3d1aca966479 | 1,693,208 |
+| utreexo | 22e7ac7755a00b1cb40a1a3238c1f8af9e02496c6a32ee3875cdac5995932c6b | 312,113 |
+| zeroconf | 94607e1a6d57b0a396a860f15d7783fa49edcb84d8ee6f7c67cbfbc9033978bb | 341,739 |
