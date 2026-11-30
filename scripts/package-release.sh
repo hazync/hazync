@@ -1,15 +1,14 @@
 #!/bin/bash
-# Assemble the release artifacts that do NOT need the fixed-path container.
-#
-# `prover/build-release.sh {cpu|cuda}` builds the host binaries inside ubuntu:22.04 with HOME=/root,
-# because the guest image id absorbs $HOME/.cargo paths and a host-built binary would carry a
-# non-canonical id. Neither artifact here contains a guest, so neither has that constraint:
+# Assemble the release artifacts other than the product host (scripts/release.sh builds that) and the two CI-built
+# `sign` assets (release-sign.yml), each in its pinned container where it has one. (Fable f3 #15: this header used to
+# say "the artifacts that do NOT need the fixed-path container"; since the engine release it runs both container
+# builds, below.)
 #
 #   hazync-worker       the Proof Party contributor CLI (hint -> prove -> submit; #37 removed claims)
 #   hazync-verify.wasm  the browser verifier (swiftsync-verify-wasm, the libzync verifier)
 #   hazync-verify.js    the JavaScript glue a page needs to load that module (raw ABI, no wasm-bindgen)
 #
-# Both belong on the release and in the signed SHA256SUMS. The worker especially: it holds the
+# Each belongs on the release and in the signed SHA256SUMS. The worker especially: it holds the
 # contributor's ed25519 signing key and decides what is submitted under their name, so shipping it
 # unsigned — or, as before, not shipping it at all and telling people to clone — is the worst option
 # on the list.
@@ -32,8 +31,26 @@
 #                                         its bytes reproduce/hzengine.expected
 # Anything this machine cannot make is SKIPPED with a line on stderr naming what is missing; scripts/release.sh's
 # exact-set check then refuses the release, so a skip can never ship a short set.
+#
+# ⛔ NOTHING INHERITED FROM THE OPERATOR'S SHELL CHANGES WHAT IS BUILT (Fable f3 #4, #9, #10, 30.11.2026). Each build
+# below honours development knobs from the environment, and a release used to inherit them unseen:
+#   IMAGE, HAZYNC_VERIFIER_TOOLCHAIN           build-linux-verifier.sh's base image and Rust (IMAGE is also the
+#                                              documented knob of prover/build-release.sh, which release.sh forwards)
+#   HZENGINE_BIN, KEEP_KEYS, KEEP_VMEXE        reproduce/engine-ids.sh: HZENGINE_BIN builds the keys with ANY hzengine
+#   HAZYNC_WASM_WRITE_LOCK, _DRY_RUN,          the wasm build.sh files: WRITE_LOCK and DRY_RUN exit 0 WITHOUT building,
+#   _IN_CONTAINER, _TOOLCHAIN, _WITH_C         so the copy below took whatever an earlier build left in target/;
+#                                              IN_CONTAINER builds with the host's own toolchain
+# Each build runs with them removed, and every staged wasm module must be the one its README pins
+# (wasm_sha_is_the_readmes, scripts/zapp-checks.sh), as CI requires of its own build.
+# HAZYNC_WASM_ALLOW_LOCAL_IMAGE=1 stays the one explicit override (a locally built wasm image); the pin check holds
+# either way.
+NO_DEV_ENV=(env -u IMAGE -u HAZYNC_VERIFIER_TOOLCHAIN -u HZENGINE_BIN -u KEEP_KEYS -u KEEP_VMEXE
+            -u HAZYNC_WASM_WRITE_LOCK -u HAZYNC_WASM_DRY_RUN -u HAZYNC_WASM_IN_CONTAINER -u HAZYNC_WASM_TOOLCHAIN
+            -u HAZYNC_WASM_WITH_C)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+# shellcheck source=zapp-checks.sh
+. scripts/zapp-checks.sh
 OUT="${OUT:-$PWD/dist}"
 mkdir -p "$OUT"
 
@@ -105,8 +122,10 @@ cp swiftsync-verify-wasm/swiftsync-verify.js "$OUT/hazync-verify.js"
 if command -v docker >/dev/null && command -v cargo >/dev/null && command -v python3 >/dev/null && command -v git >/dev/null; then
     # a release builds from the committed sources in the PUBLISHED build image only (reproduce/wasm-image.digests);
     # HAZYNC_WASM_ALLOW_LOCAL_IMAGE=1 in the environment is the explicit override for a locally built image
-    HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1 ./swiftsync-verify-wasm/build.sh >/dev/null
+    "${NO_DEV_ENV[@]}" HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1 ./swiftsync-verify-wasm/build.sh >/dev/null
     cp swiftsync-verify-wasm/target/wasm32-unknown-unknown/release/swiftsync_verify_wasm.wasm "$OUT/hazync-verify.wasm"
+    wasm_sha_is_the_readmes "$OUT/hazync-verify.wasm" swiftsync-verify-wasm/README.md >/dev/null \
+        || { rm -f "$OUT/hazync-verify.wasm"; echo "::error::the staged hazync-verify.wasm is not the module swiftsync-verify-wasm/README.md pins" >&2; exit 1; }
 else
     echo "! skipping hazync-verify.wasm — swiftsync-verify-wasm/build.sh needs docker, cargo, python3 and git on this machine" >&2
 fi
@@ -129,7 +148,7 @@ while IFS=: read -r name crate bin wdir wfile glue; do
     if [ "${HAZYNC_SKIP_CLIS:-0}" = 1 ]; then
         skip "hazync-zapp-$name-x86_64-linux-gnu" "HAZYNC_SKIP_CLIS=1"
     elif command -v docker >/dev/null; then
-        ./scripts/build-linux-verifier.sh x86_64 "$OUT/hazync-zapp-$name-x86_64-linux-gnu" "$crate" "$bin" >/dev/null \
+        "${NO_DEV_ENV[@]}" ./scripts/build-linux-verifier.sh x86_64 "$OUT/hazync-zapp-$name-x86_64-linux-gnu" "$crate" "$bin" >/dev/null \
             || { echo "::error::the $name zAPP CLI did not build" >&2; exit 1; }
         # it must run: every zAPP CLI answers no arguments with its usage and exit 1 (a FAIL), never a crash (101, a
         # signal) or a missing loader (126/127)
@@ -144,9 +163,11 @@ while IFS=: read -r name crate bin wdir wfile glue; do
     fi
     cp "$wdir/$glue" "$OUT/hazync-zapp-$name.js"
     if [ "$HAVE_WASM_TOOLS" = 1 ]; then
-        HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1 "./$wdir/build.sh" >/dev/null \
+        "${NO_DEV_ENV[@]}" HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1 "./$wdir/build.sh" >/dev/null \
             || { echo "::error::the $name zAPP wasm module did not build" >&2; exit 1; }
         cp "$wdir/target/wasm32-unknown-unknown/release/$wfile" "$OUT/hazync-zapp-$name.wasm"
+        wasm_sha_is_the_readmes "$OUT/hazync-zapp-$name.wasm" "$wdir/README.md" >/dev/null \
+            || { rm -f "$OUT/hazync-zapp-$name.wasm"; echo "::error::the staged hazync-zapp-$name.wasm is not the module $wdir/README.md pins" >&2; exit 1; }
     else
         skip "hazync-zapp-$name.wasm" "its build.sh needs docker, cargo, python3 and git on this machine"
     fi
@@ -166,7 +187,7 @@ else
         KR="$OUT/.engine-keys"
         names=$(awk '$1 !~ /^#/ && NF {print $1}' "$REC" | tr '\n' ' ')
         # a fresh cargo volume: a kept one's extracted sources are reused without re-hashing (review round 5)
-        HAZYNC_ENGINE_FRESH=1 IMAGES="$names" EXPORT_KEYS=1 ./reproduce/engine-ids.sh --out "$KR" >/dev/null \
+        "${NO_DEV_ENV[@]}" HAZYNC_ENGINE_FRESH=1 IMAGES="$names" EXPORT_KEYS=1 ./reproduce/engine-ids.sh --out "$KR" >/dev/null \
             || { echo "::error::reproduce/engine-ids.sh did not build the images' keys ($names)" >&2; exit 1; }
     fi
     while read -r name _net id pin; do
