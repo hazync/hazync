@@ -22,6 +22,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import winconsole as _wc  # noqa: E402
 _wc.fix()   # ⛔ BEFORE anything prints: a ✅ on a cp1252 console raises, not degrades
 
+import hashlib
 import json
 import time
 import shutil
@@ -33,7 +34,8 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import nethttp
+import appupdate  # noqa: E402
+import nethttp  # noqa: E402
 import supervisor  # noqa: E402
 
 REPO = "hazync/hazync"
@@ -179,11 +181,25 @@ def latest_release_tag(timeout=20):
     return d.get("tag_name") or ""
 
 
-def fetch_worker(dest_dir=None, tag=None, timeout=120):
-    """Download `hazync-worker` from the public release. (ok, path_or_message)
+MAX_WORKER = 16 * 1024 * 1024      # the worker is one Python file of a few hundred KB
 
-    ⚠ Verified by RUNNING it, not by its size: a GitHub error page is a perfectly valid file.
+
+def fetch_worker(dest_dir=None, tag=None, timeout=120, get=None, key_packet=None):
+    """Download `hazync-worker` from the public release, VERIFIED. (ok, path_or_message)
+
+    ⛔ (Fable f3 #3, 30.11.2026) Nothing is written or run unless all of this holds, the same chain
+    appupdate.py uses for the installer:
+      1. SHA256SUMS.txt.asc is a good signature over SHA256SUMS.txt by the pinned maintainer key;
+      2. the manifest's signed first line names THIS tag (no replay of an older manifest);
+      3. the worker's sha256 is the one that manifest gives for hazync-worker.
+    It used to check only that the file started with "#!" and contained "def main", so a release
+    asset replaced after signing ran on every PC that pressed "Download it".
+
+    ⚠ Also verified by RUNNING it afterwards: a signed worker that does not start here is still no
+    worker. `get` (nethttp.get) and `key_packet` are for the tests.
     """
+    get = get or nethttp.get
+    key_packet = key_packet or appupdate.MAINTAINER_KEY_PACKET
     dest_dir = Path(dest_dir or hazync_home())
     try:
         tag = tag or latest_release_tag()
@@ -192,21 +208,46 @@ def fetch_worker(dest_dir=None, tag=None, timeout=120):
         return False, f"could not ask GitHub for the latest release: {e}"
     if not tag:
         return False, "GitHub did not name a latest release"
-    url = f"https://github.com/{REPO}/releases/download/{tag}/{WORKER_ASSET}"
-    dest = dest_dir / WORKER_ASSET
+    if not appupdate.TAG_RE.fullmatch(tag):
+        return False, f"GitHub named {tag!r} as the latest release, which is not a release tag"
+    url = appupdate.asset_url(tag, WORKER_ASSET)
     try:
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        data = nethttp.get(url, timeout=timeout)
-    except (nethttp.NetError, urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as e:
-        return False, f"could not download {url}: {e}"
+        manifest = get(appupdate.asset_url(tag, appupdate.MANIFEST), timeout=60,
+                       max_bytes=appupdate.MAX_SMALL)
+        asc = get(appupdate.asset_url(tag, appupdate.MANIFEST + ".asc"), timeout=60,
+                  max_bytes=appupdate.MAX_SMALL)
+        data = get(url, timeout=timeout, max_bytes=MAX_WORKER)
+    except Exception as e:     # noqa: BLE001 - nethttp.NetError, TooLarge, URLError: say it, run nothing
+        return False, f"could not download {tag}'s worker and its signed manifest: {e}"
+    if len(manifest) > appupdate.MAX_SMALL or len(asc) > appupdate.MAX_SMALL or len(data) > MAX_WORKER:
+        return False, f"a download of {tag} is larger than any release file should be; not saved"
+    ok, why = appupdate.check_manifest(tag, manifest, asc, key_packet=key_packet)
+    if not ok:
+        return False, f"{tag}'s SHA256SUMS.txt did not verify, so the worker was not saved: {why}"
+    want = appupdate.manifest_hash(manifest.decode("utf-8", "replace"), WORKER_ASSET)
+    if not want:
+        return False, f"the signed manifest of {tag} lists no {WORKER_ASSET}; not saved"
+    got = hashlib.sha256(data).hexdigest()
+    if got != want:
+        return False, (f"{WORKER_ASSET} from {url} has sha256 {got[:16]}..., the signed manifest "
+                       f"says {want[:16]}...; not saved")
     if not data.startswith(b"#!") or b"def main" not in data:
         return False, (f"what came back from {url} is not the worker "
                        f"({len(data):,} bytes, starts {data[:24]!r})")
+    dest = dest_dir / WORKER_ASSET
+    tmp = dest_dir / (WORKER_ASSET + ".download")
     try:
-        dest.write_bytes(data)
-        dest.chmod(0o755)
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        tmp.write_bytes(data)
+        tmp.chmod(0o755)
+        os.replace(tmp, dest)     # a refused or broken download never leaves a half file at `dest`
     except OSError as e:
-        return False, f"downloaded it but could not save to {dest}: {e}"
+        return False, f"verified, but could not save it to {dest}: {e}"
+    try:
+        if hashlib.sha256(dest.read_bytes()).hexdigest() != want:
+            return False, f"{dest} changed after it was verified; not run"
+    except OSError as e:
+        return False, f"verified and saved, but could not read {dest} back: {e}"
     chk = supervisor.check_worker(dest)
     if not chk.ok:
         return False, f"saved to {dest} but it does not run: {chk.detail}"
