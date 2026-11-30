@@ -61,14 +61,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.src.outputs.ref }}
+          # no token left in .git/config for the steps after this one (Fable f3 #12); the tag fetch below is anonymous
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12.7'
 
-      - name: Build tools, pinned
+      - name: Build tools, hash-pinned with every dependency
+        # Fable f3 #12 (30.11.2026): pyinstaller and cryptography were pinned by version only, and their eight
+        # dependencies not at all. requirements-build.txt holds all ten wheels by sha256 (where the hashes come from is
+        # in the file). Not pinned: pip itself (setup-python upgrades it to the image's, 26.3 on 30.11.2026).
         run: |
-          python -m pip install --disable-pip-version-check pyinstaller==6.11.1 cryptography==44.0.0
+          python -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r tools/win-gui/installer/requirements-build.txt
           python -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r tools/win-gui/installer/requirements-certifi.txt
 
       - name: The frozen-interpreter dispatch (unit test)
@@ -177,13 +182,15 @@ jobs:
             # prover\ = host.exe (the driver) + hzengine.exe + cudart64_12.dll + keys\ (the layout the app finds:
             # supervisor.engine_sidecar)
             unzip_to "$DRIVER" prover; unzip_to "$ENGINE_ZIP" prover
-            mkdir -p prover/keys && tar -xzf "$KEYS" -C prover/keys
+            # the key tarball's members are checked BEFORE anything is written (release-sign.yml's rules: the seven key
+            # files, plain names, regular files, each once), and the files are written by the script, not by tar
+            python ../tools/win-gui/installer/extract_keys.py "$KEYS" prover/keys
             [ -f prover/host.exe ] && [ -f prover/hzengine.exe ] && [ -f prover/keys/image.json ] \
               || { echo "::error::the engine layout is incomplete (host.exe, hzengine.exe, keys/image.json)"; ls -laR prover; exit 1; }
             ls -la prover prover/keys
             if [ -f "${ECPU:-}" ]; then
               unzip_to "$DRIVER" prover-cpu; unzip_to "$ECPU" prover-cpu
-              mkdir -p prover-cpu/keys && tar -xzf "$KEYS" -C prover-cpu/keys
+              python ../tools/win-gui/installer/extract_keys.py "$KEYS" prover-cpu/keys
               ls -la prover-cpu; echo "CPU_PROVER=1" >> "$GITHUB_ENV"
             fi
           else
@@ -221,6 +228,32 @@ jobs:
             done
           done
 
+      - name: The copied Visual C++ runtime is Microsoft-signed, and recorded
+        # ⚠ NOT PINNED, and it cannot be from here (Fable f3 #12): these DLLs are the windows-2022 image's, whatever
+        # Visual Studio 2022 redist it carries that week (14.44.35112 on 30.11.2026), and Microsoft publishes no
+        # versioned, hash-stable download of the app-local files. What this step does instead: refuses a DLL whose
+        # Authenticode signature is not valid and Microsoft's, and prints each one's version and sha256, so the run log
+        # says exactly what went into the installer.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $n = 0
+          foreach ($d in @('rel/prover', 'rel/prover-cpu')) {
+            if (-not (Test-Path $d)) { continue }
+            foreach ($f in Get-ChildItem -Path $d -Filter '*.dll' -File) {
+              if ($f.Name -notmatch '^(vcruntime|msvcp|concrt|vccorlib|vcomp)') { continue }
+              $sig = Get-AuthenticodeSignature -FilePath $f.FullName
+              $who = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '' }
+              if ($sig.Status -ne 'Valid' -or $who -notmatch 'O=Microsoft Corporation') {
+                Write-Host "::error::$d/$($f.Name): signature $($sig.Status) by '$who', not a valid Microsoft one"; exit 1
+              }
+              $h = (Get-FileHash -Algorithm SHA256 -Path $f.FullName).Hash.ToLower()
+              Write-Host "$d/$($f.Name) $($f.VersionInfo.FileVersion) $h (Microsoft-signed)"
+              $n++
+            }
+          }
+          Write-Host "$n Visual C++ runtime DLL(s) checked"
+
       - name: Build the app (PyInstaller, one folder)
         working-directory: tools/win-gui
         run: |
@@ -233,11 +266,28 @@ jobs:
           out=$(./dist/Hazync/Hazync.exe -c "import cryptography, concurrent.futures, secrets, socket, urllib.request, os, certifi; assert os.path.isfile(certifi.where()); print('frozen-ok', cryptography.__version__)")
           echo "$out"; [[ "$out" == frozen-ok* ]] || { echo "::error::Hazync.exe -c did not run as an interpreter"; exit 1; }
 
-      - name: Pack Hazync-Setup.exe (Inno Setup)
+      - name: Pack Hazync-Setup.exe (Inno Setup 6.7.1, pinned by sha256)
         run: |
-          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          # Fable f3 #12 (30.11.2026): the compiler was whichever Inno Setup the image carried, or a choco install by
+          # version. Now always 6.7.1 (the version windows-2022 carried on 30.11.2026, image 20261123.376.1), the
+          # upstream installer from jrsoftware/issrc's release is-6_7_1, checked against the sha256 below (downloaded
+          # and hashed 30.11.2026; it equals the digest GitHub's API records for that asset), installed into a folder of
+          # this run's own, so the image's copy is never used.
+          INNO_URL=https://github.com/jrsoftware/issrc/releases/download/is-6_7_1/innosetup-6.7.1.exe
+          INNO_SHA=4d11e8050b6185e0d49bd9e8cc661a7a59f44959a621d31d11033124c4e8a7b0
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/innosetup.exe" "$INNO_URL"
+          got=$(sha256sum < "$RUNNER_TEMP/innosetup.exe" | cut -d' ' -f1)
+          [ "$got" = "$INNO_SHA" ] || { echo "::error::Inno Setup installer sha256 $got, want $INNO_SHA"; exit 1; }
+          INNO_DIR="$RUNNER_TEMP/inno-6.7.1"
+          "$RUNNER_TEMP/innosetup.exe" //VERYSILENT //SUPPRESSMSGBOXES //NORESTART //SP- //CURRENTUSER //NOICONS \
+            "//DIR=$(cygpath -w "$INNO_DIR")" "//LOG=$(cygpath -w "$RUNNER_TEMP/innosetup-install.log")"
+          ISCC="$INNO_DIR/ISCC.exe"
+          [ -x "$ISCC" ] || { echo "::error::no ISCC.exe in $INNO_DIR after the install"; cat "$RUNNER_TEMP/innosetup-install.log" || true; exit 1; }
+          # positive check: the compiler that runs is 6.7.1 (the version resource of the ISCC.exe this step calls)
+          isv=$(ISCC_W="$(cygpath -w "$ISCC")" pwsh -NoProfile -Command '(Get-Item -LiteralPath $env:ISCC_W).VersionInfo.ProductVersion' | tr -d '\r')
+          echo "ISCC.exe: $isv ($(sha256sum < "$ISCC" | cut -d' ' -f1))"
+          [[ "$isv" == 6.7.1* ]] || { echo "::error::ISCC.exe reports '$isv', not 6.7.1"; exit 1; }
           # -D/-O, not /D//O: Git bash rewrites an argument starting with "/" into a Windows path
-          [ -x "$ISCC" ] || { choco install innosetup -y --no-progress --version=6.4.3 >/dev/null && ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"; }
           cpu=(); [ "${CPU_PROVER:-}" != 1 ] || cpu=("-DProverCpuDir=$(cygpath -w "$PWD/rel/prover-cpu")")
           "$ISCC" -Q "-DAppVersion=$VERSION" "-DAppDir=$(cygpath -w "$PWD/tools/win-gui/dist/Hazync")" \
                   "-DProverDir=$(cygpath -w "$PWD/rel/prover")" "-DWorker=$(cygpath -w "$PWD/rel/hazync-worker")" "${cpu[@]}" \
@@ -261,18 +311,32 @@ jobs:
           [ "${CPU_PROVER:-}" != 1 ] || python scripts/pe_imports.py "$APP/prover-cpu/host.exe" --beside
           git fetch -q --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
           sha() { python -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$1"; }
+          # ⭐ EVERY PART THE INSTALLER PACKS IS THE ONE THIS RUN CHECKED, BYTE FOR BYTE (Fable f3 #12: the worker and the
+          # DLLs were not compared). The sign job cannot look inside a compressed installer, so this is what ties the
+          # installed files to the release's assets (checked against its SHA256SUMS above) and to the VC runtime the
+          # step before signed off. Per prover folder: host.exe, hzengine.exe if the release has one, every *.dll
+          # (cudart64_12.dll and the VC runtime) and every key file; and no installed DLL that the folder did not have.
+          same() { [ -f "$APP/$1" ] || { echo "::error::$1 not installed"; exit 1; }
+                   [ "$(sha "$APP/$1")" = "$(sha "rel/$1")" ] || { echo "::error::the installed $1 is not the one packed"; exit 1; }
+                   echo "installed $1 = the one packed"; }
+          same hazync-worker
+          for d in prover $([ "${CPU_PROVER:-}" != 1 ] || echo prover-cpu); do
+            for f in host.exe $( (cd "rel/$d" && { [ ! -f hzengine.exe ] || echo hzengine.exe; find . -maxdepth 1 -type f -iname '*.dll' | sort; [ ! -d keys ] || find keys -type f | sort; }) | sed 's|^\./||'); do
+              same "$d/$f"
+            done
+            for f in $(cd "$APP/$d" && find . -maxdepth 1 -type f -iname '*.dll' | sed 's|^\./||' | sort); do
+              [ -f "rel/$d/$f" ] || { echo "::error::$d/$f is installed but was not packed from rel/$d"; exit 1; }
+            done
+          done
           if [ "${ENGINE:-}" = 1 ]; then
-            # ⭐ THE ENGINE LAYOUT: each installed part is the release's, byte for byte (the sign job cannot look inside
-            # a compressed installer), and the installed host, asked in the engine's environment, names the core image
+            # ⭐ THE ENGINE LAYOUT: each installed part is the release's, byte for byte (compared above), and the
+            # installed host, asked in the engine's environment, names the core image
             # the tag publishes (reproduce/engine-release.tsv). method-id reads keys\image.json and runs no prover, so a
             # GPU-less runner can ask it.
             ID=$(git show "$TAG:reproduce/engine-release.tsv" | awk '$1=="core" && $2=="mainnet" {print $3}')
             [[ "$ID" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::no core mainnet record in $TAG's reproduce/engine-release.tsv"; exit 1; }
             for d in prover $([ "${CPU_PROVER:-}" != 1 ] || echo prover-cpu); do
-              for f in host.exe hzengine.exe $(cd "rel/$d" && find keys -type f | sort); do
-                [ -f "$APP/$d/$f" ] || { echo "::error::$d/$f not installed"; exit 1; }
-                [ "$(sha "$APP/$d/$f")" = "$(sha "rel/$d/$f")" ] || { echo "::error::the installed $d/$f is not the release's"; exit 1; }
-              done
+              [ -f "$APP/$d/hzengine.exe" ] || { echo "::error::$d/hzengine.exe not installed"; exit 1; }
               python scripts/pe_imports.py "$APP/$d/hzengine.exe" --beside
               got=$(HAZYNC_ENGINE="$(cygpath -w "$APP/$d/hzengine.exe")" HAZYNC_ENGINE_KEYS="$(cygpath -w "$APP/$d/keys")" \
                     "$APP/$d/host.exe" method-id | grep -oE '[0-9a-f]{64}' | head -1)
