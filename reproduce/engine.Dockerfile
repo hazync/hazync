@@ -31,13 +31,23 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # A transient mirror error (snapshot.ubuntu.com once gave a 503 on the build box, 27.11.2026) retries rather than
 # failing the build: apt and every curl download retry 5 times. Retries change no fetched byte (each file is pinned by
 # the snapshot date or a SHA-256 check).
-RUN printf 'Acquire::Retries "5";\n' > /etc/apt/apt.conf.d/80-retries \
+# 30.11.2026: snapshot.ubuntu.com answered 500/503 all day and refused bursts of parallel downloads, failing CI five
+# times: apt now fetches one file at a time, gives up on a stalled connection after 120 s, treats an index it could not
+# fetch as an error, and retries update + install as a whole up to 10 times (the .debs already fetched stay cached).
+# None of it changes a fetched byte (as reproduce/verifiers.Dockerfile).
+RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "120";\nAcquire::https::Timeout "120";\nAcquire::Queue-Mode "access";\n' > /etc/apt/apt.conf.d/80-retries \
  && S=/etc/apt/sources.list.d/ubuntu.sources \
  && printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu/\nSuites: noble\nComponents: main\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' > $S \
- && apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+ && ok=0 && for i in 1 2 3 4 5 6 7 8 9 10; do \
+      apt-get update && apt-get install -y --no-install-recommends ca-certificates && { ok=1; break; }; \
+      echo "apt (ca-certificates) try $i failed; again in 60 s"; sleep 60; \
+    done && [ "$ok" = 1 ] \
  && printf 'Types: deb\nURIs: https://snapshot.ubuntu.com/ubuntu/%s/\nSuites: noble noble-updates noble-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "$APT_SNAPSHOT" > $S \
- && apt-get update \
- && apt-get install -y --no-install-recommends gcc g++ libc6-dev make pkg-config git python3 curl xz-utils patch \
+ && ok=0 && for i in 1 2 3 4 5 6 7 8 9 10; do \
+      apt-get update --error-on=any \
+      && apt-get install -y --no-install-recommends gcc g++ libc6-dev make pkg-config git python3 curl xz-utils patch \
+      && { ok=1; break; }; echo "apt try $i failed; again in 60 s"; sleep 60; \
+    done && [ "$ok" = 1 ] \
  && rm -rf /var/lib/apt/lists/* \
  && curl --retry 5 --retry-all-errors -sSfo /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/x86_64-unknown-linux-gnu/rustup-init" \
  && echo "$RUSTUP_SHA256  /tmp/rustup-init" | sha256sum -c - \
