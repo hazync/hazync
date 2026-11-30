@@ -2420,13 +2420,18 @@ fn main() {
     // 2 chain_step, 3 multi_check, 6 prove_range, 7 fold_range, 12 stages) neither run the SwiftSync
     // accounting nor the signet check, and their per-input caches assume the bump allocator; a receipt
     // from them under this image id would attest something the libzync design never checked
-    // (review 2026-10-30). 8/9/10 are self-tests that commit nothing a chain proof consumes. 18 joins two adjacent chain
+    // (review 2026-10-30). 8/9/10 are self-tests (Core's lock check, the merkle root, Core's vectors): only an image built
+    // with the TEST feature `selftest` has them (hazync#793), never a release image, so a release image commits only
+    // tagged journals (KIND_CHUNK, KIND_CHAIN, KIND_TRIE*) and the signet check's bool (16, below). Mode 9's journal
+    // starts with a root the caller chooses, so its first word could equal any tag. 18 joins two adjacent chain
     // proofs of this image (ROADMAP H-B). 17 is the trie update (E2),
     // whose journal starts with KIND_TRIE and is consumed only by the aggregate, which checks that tag. 19 / 20 are the
     // same update split (a part, a combine; ttree's KIND_TRIE_PART / KIND_TRIE_SPLIT): a part is consumed only by a
     // combine, a combine only by the aggregate, each checking its tag.
-    #[cfg(feature = "libzync")]
-    assert!(matches!(mode, 4 | 5 | 8 | 9 | 10 | 16 | 17 | 18 | 19 | 20), "libzync image: mode {mode} is not available (chunks + trie + aggregate + join only)");
+    #[cfg(all(feature = "libzync", not(feature = "selftest")))]
+    assert!(matches!(mode, 4 | 5 | 16 | 17 | 18 | 19 | 20), "libzync image: mode {mode} is not available (chunks + trie + aggregate + join only)");
+    #[cfg(all(feature = "libzync", feature = "selftest"))]
+    assert!(matches!(mode, 4 | 5 | 8 | 9 | 10 | 16 | 17 | 18 | 19 | 20), "libzync selftest image: mode {mode} is not available (chunks + trie + aggregate + join + self-tests only)");
     match mode {
         1 => block_proof(),
         2 => chain_step(),
@@ -2435,8 +2440,11 @@ fn main() {
         5 => aggregate(),
         6 => prove_range(),
         7 => fold_range(),
+        #[cfg(feature = "selftest")]
         8 => test_locks(),
+        #[cfg(feature = "selftest")]
         9 => test_merkle(),
+        #[cfg(feature = "selftest")]
         10 => test_core_vectors(),
         #[cfg(feature = "libzync")]
         18 => join(),
@@ -2588,7 +2596,9 @@ fn join() {
 /// input's VerifyScript, script_tests.json; 1: CheckTransaction + every input, tx_valid / tx_invalid), the transaction,
 /// its spent outputs (Core's Vec<CTxOut>), the input index (kind 0), the flags, and the signature mode (0 libsecp, 1
 /// collect, 2 hinted + the batch check). Commits each case's code: 1 valid, -(ScriptError) - 1, -1000
-/// (CheckTransaction), or -2000 (the batch check failed). Commits nothing a chain proof consumes.
+/// (CheckTransaction), or -2000 (the batch check failed). Commits nothing a chain proof consumes. Test images only
+/// (feature `selftest`, hazync#793).
+#[cfg(feature = "selftest")]
 fn test_core_vectors() {
     let n: u32 = env::read();
     let mut out: Vec<i32> = Vec::with_capacity(n as usize);
@@ -2620,6 +2630,8 @@ fn test_core_vectors() {
     env::commit(&out);
 }
 
+/// Mode 8 (self-test): Core's maturity / BIP68 check on one input. Test images only (feature `selftest`, hazync#793).
+#[cfg(feature = "selftest")]
 fn test_locks() {
     let tx: Vec<u8> = env::read();
     let input_idx: u32 = env::read();
@@ -2637,7 +2649,9 @@ fn test_locks() {
 
 // Mode 9: isolated exerciser for the merkle-root computation incl. the CVE-2012-2459 mutation flag
 // (COV-2). Reads a flat list of n*32-byte txids; commits (root, mutated) exactly as the real Core
-// ComputeMerkleRoot reports them — so a duplicate-txid malleation is caught (mutated==1).
+// ComputeMerkleRoot reports them — so a duplicate-txid malleation is caught (mutated==1). Test images only (feature
+// `selftest`, hazync#793): its journal starts with a root the caller chooses.
+#[cfg(feature = "selftest")]
 fn test_merkle() {
     let flat: Vec<u8> = env::read();
     let n = (flat.len() / 32) as u32;

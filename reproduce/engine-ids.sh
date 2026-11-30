@@ -37,6 +37,10 @@
 # The METERING images (core-meter, core-regtest-meter, core-signet-meter: the core guest with the feature bench-noverify,
 # env::verify accepts a child without a proof; marked BENCH_NOVERIFY, never a reader's image) are built only when named:
 # CI's soundness jobs run the host's engine dev mode (HAZYNC_ENGINE_DEV=1) on them. They are not reproducibility records.
+# The SELF-TEST image (core-selftest: the core guest with the test feature selftest, guest modes 8, 9 and 10, which a
+# release image refuses: hazync#793) is built only when named, for the tests that run those modes (Core's vectors, the
+# BIP68 lock matrix, scripts/libzync/ci/selftest_modes.sh). Its key directory is marked SELFTEST, its line says
+# "pin -" (no reader key) and EXPORT_KEYS refuses it: never a reproducibility record or a release image.
 # KEEP_KEYS=1 also writes each image's whole key directory to DIR/<image>/keys/ (for tests: hzengine execute --dir).
 # HZENGINE_BIN=<file>: build the keys and images with that hzengine instead of building one here (CI's hosts job passes
 # the release CPU build, reproduce/hzengine-release.sh); never for the reproducibility check, which builds its own.
@@ -72,10 +76,14 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
          handover-verifier:/root/engine/hv/w/guest:handover-verifier:
          core-meter:/hz/asm/prover/methods/guest:core:bench-noverify
          core-regtest-meter:/hz/asm/prover/methods/guest:core:regtest,bench-noverify
-         core-signet-meter:/hz/asm/prover/methods/guest:core:signet,bench-noverify"
+         core-signet-meter:/hz/asm/prover/methods/guest:core:signet,bench-noverify
+         core-selftest:/hz/asm/prover/methods/guest:core:selftest"
     for spec in $ALL; do
         IFS=: read -r n g lock feats <<< "$spec"
         case " ${IMAGES:-core zeroconf} " in *" $n "*) ;; *) continue;; esac
+        # the test feature selftest exactly in the images named *-selftest (hazync#793): a release name never carries it
+        st=; case ",$feats," in *,selftest,*) st=1;; esac
+        case $n in *-selftest) [ -n "$st" ];; *) [ -z "$st" ];; esac || { echo "$n: the selftest feature and the image name disagree" >&2; exit 1; }
         case $n in
             core|core-*) [ -d /hz/asm ] || { $K/engine/guest/assemble.sh /hz/asm > /hz/asm.log 2>&1 || { tail -5 /hz/asm.log; exit 1; }; } ;;
             headers) $K/engine/zapps/headers/assemble.sh "$g" > /hz/$n-asm.log 2>&1 || { tail -5 /hz/$n-asm.log; exit 1; } ;;
@@ -89,6 +97,7 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
         net=; case ",$feats," in *,signet,*) net=signet;; *,regtest,*) net=regtest;; esac
         HAZYNC_NETWORK=$net HZ_GUEST_FEATURES=$feats OPENVM_BUILD_LOCKED=1 HZ_BASE=/hz/base $E build --dir $k --guest "$g" > /hz/$n.build.log 2>&1 \
             || { echo "$n: build failed; the log's last 60 lines:"; sed 's/\x1b\[[0-9;]*m//g' /hz/$n.build.log | tail -60; exit 1; }
+        [ -z "$st" ] || echo "self-test image (guest feature selftest, modes 8, 9, 10; hazync#793): never a reader's image" > $k/SELFTEST
         id=$(python3 -c "import json,hashlib;i=json.load(open('$k/image.json'));print(hashlib.sha256(bytes.fromhex(i['exe']+i['vm'])).hexdigest())")
         exe=$(python3 -c "import json;print(json.load(open('$k/image.json'))['exe'])"); vm=$(python3 -c "import json;print(json.load(open('$k/image.json'))['vm'])")
         mkdir -p /out/$n && cp $k/image.json $k/baseline.json /out/$n/ && echo "$id" > /out/$n/image_id
@@ -98,9 +107,10 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
         # KEEP_KEYS=1: the whole key directory (a test's HAZYNC_ENGINE_KEYS)
         [ -z "${KEEP_KEYS:-}" ] || cp -r $k /out/$n/keys
         # the key pin (SHA-256 of vk.bin, the key file `hzengine key` writes and every reader pins), for every reader
-        # image; a metering image (BENCH_NOVERIFY) has none: `hzengine key` refuses it, and its line says "pin -"
+        # image; a metering image (BENCH_NOVERIFY) has none: `hzengine key` refuses it, and its line says "pin -"; nor
+        # has a self-test image (SELFTEST): no reader may pin one
         pin=-
-        if [ ! -e $k/BENCH_NOVERIFY ]; then
+        if [ ! -e $k/BENCH_NOVERIFY ] && [ ! -e $k/SELFTEST ]; then
             $E key --dir $k --out $k/vk.bin > /hz/$n.key.log 2>&1 || { cat /hz/$n.key.log; exit 1; }
             pin=$(sha256sum $k/vk.bin | cut -d' ' -f1)
             grep -q "^image $id\$" /hz/$n.key.log && grep -q "^key_pin $pin " /hz/$n.key.log \
@@ -108,7 +118,7 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
         fi
         printf '%s %s exe %s vm %s vmexe %s pin %s\n' "$n" "$id" "$exe" "$vm" "$(cat /out/$n/guest.vmexe.sha256)" "$pin" | tee -a /out/ENGINE_IDS
         if [ -n "${EXPORT_KEYS:-}" ]; then
-            [ "$pin" != - ] || { echo "$n: a metering image has no reader key: never exported" >&2; exit 1; }
+            [ "$pin" != - ] || { echo "$n: a metering or self-test image has no reader key: never exported" >&2; exit 1; }
             cp $k/sdk.pk $k/agg.vk $k/openvm.toml $k/guest.vmexe $k/vk.bin /out/$n/
             $K/scripts/pack-keys.sh /out/$n /out/hazync-keys-$n.tar.gz
             echo "$n ${net:-mainnet} $id $pin" >> /out/ENGINE_KEYS

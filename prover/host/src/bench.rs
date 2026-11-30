@@ -76,6 +76,22 @@ pub(crate) fn core_vectors_cmd(args: &[String]) {
     crate::engine_backend::require();
     let work = std::env::var("HAZYNC_CV_WORK").unwrap_or_else(|_| "cv-work".into());
     println!("core-vectors on the ENGINE: {} with keys {}", std::env::var("HAZYNC_ENGINE").unwrap(), std::env::var("HAZYNC_ENGINE_KEYS").unwrap_or_default());
+    // Mode 10 exists only in a self-test image (guest feature selftest, hazync#793); a release image refuses it. Every
+    // batch would then fail like a guest abort, and the forged-hint check counts an abort as a rejection: "0 differ" on
+    // an image that ran nothing. So an empty mode-10 run must commit an empty list first, or nothing is reported.
+    {
+        let mut st = Stream::default();
+        st.write(&10u32);
+        st.write(&0u32);
+        match crate::engine_backend::with(&work, |e| e.try_execute("cv-probe", &st.0)) {
+            Ok(x) if x.journal.as_deref().is_some_and(|j| crate::engine_backend::decode_words::<Vec<i32>>(j).is_empty()) => {}
+            Ok(x) => { eprintln!("core-vectors: the image's mode 10 ended without an empty journal (exit {:?})", x.exit); std::process::exit(2) }
+            Err(e) => {
+                eprintln!("core-vectors: the image does not run mode 10 (a release image? build the self-test image, reproduce/engine-ids.sh core-selftest): {e}");
+                std::process::exit(2)
+            }
+        }
+    }
     // One guest execution of mode 10: (codes, cycles, the guest's log). The engine reports no cycles (0).
     let exec = |chunk: &[Case], mode: u32, hints: &[Vec<u8>]| -> Option<(Vec<i32>, u64, String)> {
         {
