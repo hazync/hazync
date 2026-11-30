@@ -74,11 +74,13 @@ unsafe fn word(base: *mut u8, i: usize) -> *mut usize {
 
 #[no_mangle]
 pub unsafe extern "C" fn malloc(size: usize) -> *mut u8 {
-    if size == 0 {
-        return core::ptr::null_mut();
-    }
-    // C's malloc fails on a size it cannot represent (review 11-14: `size + HDR` wrapped to a tiny block)
-    let Some(total) = size.checked_add(HDR) else { return core::ptr::null_mut() };
+    // NEVER NULL (Fable f1 L8, 30.11.2026). On OpenVM address 0 is ordinary memory (the stack's unused bottom: the
+    // VM only bounds an address by pointer_max_bits), so a caller that missed a NULL check would compute on it instead
+    // of faulting as on RISC Zero. A size we cannot serve stops the guest (no proof, a refusal); size 0 gets a real
+    // minimal block, which C allows (a unique pointer that may be passed to free).
+    let size = size.max(1);
+    // C's malloc fails on a size it cannot represent (review 11-14: `size + HDR` wrapped to a tiny block): stop.
+    let Some(total) = size.checked_add(HDR) else { panic!("C heap: malloc({size}) overflows") };
     let (c, cap) = class_of(total);
     let free = &mut *core::ptr::addr_of_mut!(FREE);
     if c != UNPOOLED && !free[c].is_null() {
@@ -89,11 +91,9 @@ pub unsafe extern "C" fn malloc(size: usize) -> *mut u8 {
         core::ptr::write_bytes(base.add(HDR), 0x5a, cap - HDR);
         return base.add(HDR);
     }
-    let Ok(layout) = Layout::from_size_align(cap, HDR) else { return core::ptr::null_mut() };
+    let Ok(layout) = Layout::from_size_align(cap, HDR) else { panic!("C heap: malloc({size}) too large") };
     let base = ralloc(layout);
-    if base.is_null() {
-        return base;
-    }
+    assert!(!base.is_null(), "C heap: out of memory at malloc({size})");
     *word(base, 0) = c;
     *word(base, 1) = cap;
     *word(base, 3) = LIVE_MARK;
@@ -126,11 +126,9 @@ pub unsafe extern "C" fn free(ptr: *mut u8) {
 #[no_mangle]
 pub unsafe extern "C" fn calloc(n: usize, sz: usize) -> *mut u8 {
     // C's calloc fails on overflow instead of returning a short block (review 11-03).
-    let Some(total) = n.checked_mul(sz) else { return core::ptr::null_mut() };
-    let p = malloc(total);
-    if !p.is_null() {
-        core::ptr::write_bytes(p, 0, total);
-    }
+    let Some(total) = n.checked_mul(sz) else { panic!("C heap: calloc({n}, {sz}) overflows") };
+    let p = malloc(total); // never NULL
+    core::ptr::write_bytes(p, 0, total);
     p
 }
 
@@ -145,11 +143,9 @@ pub unsafe extern "C" fn realloc(ptr: *mut u8, size: usize) -> *mut u8 {
     if size != 0 && size <= room {
         return ptr; // still fits its block
     }
-    let np = malloc(size);
-    if !np.is_null() {
-        core::ptr::copy_nonoverlapping(ptr, np, core::cmp::min(room, size));
-        free(ptr);
-    }
+    let np = malloc(size); // never NULL; realloc(p, 0) frees p and returns a minimal block
+    core::ptr::copy_nonoverlapping(ptr, np, core::cmp::min(room, size));
+    free(ptr);
     np
 }
 

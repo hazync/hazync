@@ -13,6 +13,8 @@ assembly unless, for every lineage file whose last handover crosses OpenVM versi
     each file hashes to its name);
   * a record marked "test" (a rehearsal's predecessor, never released) is accepted only for lineage/test.rs, the
     test-lineage variant that is never a published image.
+A non-test record must also carry "deferral_fold": true (Fable f1 L6): the image folds its child DAG commitment in the
+guest (review round 4's fix, R4-1), so its own recursion was not forgeable.
 It also refuses an ovm-xver assembly in which no lineage file crosses versions (keys embedded for nothing), and any
 records dir holding a NON-test record built on OpenVM below v2.1.0 (review R4-2 F3, 28.11.2026: v2.0.x transpiled
 `unimp` to a no-op, ignored a std main's error status and left ProgramAir's height unbound, so an image built on it
@@ -51,6 +53,13 @@ if os.path.isdir(rec_dir):
             if not r.get("test") and (ver is None or ver < MIN_OPENVM):
                 die(f"record {f}: a non-test record built on OpenVM {r.get('openvm')!r}: a released predecessor must be "
                     f"v{'.'.join(map(str, MIN_OPENVM))} or later (v2.0.x: unimp a no-op, a std main's error ignored)")
+            # Fable f1 L6 (30.11.2026): an engine image built before review round 4's fix (R4-1: the guest folds the
+            # child DAG commitment itself, engine/platform child_dag.rs, from 53c03bf8) has forgeable recursion, and a
+            # successor that hands over from it inherits whatever its chain state says. A released record must say the
+            # image was built with the fold.
+            if not r.get("test") and r.get("deferral_fold") is not True:
+                die(f"record {f}: a non-test record must carry \"deferral_fold\": true (the image folds its child DAG "
+                    f"commitment in the guest, R4-1; an image without it cannot be a predecessor)")
             records[r["image"].lower()] = r
 crossing = 0
 for f in sorted(os.listdir(lin_dir)):

@@ -4,6 +4,8 @@
 // prover/methods/guest/build.rs. SHA-256 (Core via core-0201, libsecp via secp-0202) calls OpenVM's
 // zkvm_sha256_impl in its native state layout; there is no sys_sha_compress.
 use std::process::Command;
+// REVIEWED_CATCHES, reachable_catches, return_type_check: shared with prover/methods/guest/build.rs (Fable f1 L9).
+include!(concat!(env!("CARGO_MANIFEST_DIR"), "/build_guards.rs"));
 fn lib_dir(gcc: &str, q: &str) -> String {
     let o = Command::new(gcc).args(["-march=rv32im", "-mabi=ilp32", q]).output().unwrap();
     std::path::PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()).parent().unwrap().to_string_lossy().into_owned()
@@ -55,8 +57,11 @@ fn main() {
         .flag("-fexceptions").flag("-fno-rtti").opt_level(3).warnings(false).flag("-fno-strict-aliasing")
         .flag("-ffunction-sections").flag("-fdata-sections")
         .include(&shim).include(&core).include(format!("{secp}/include"));
-    // Hazync's Core-side levers, as the libzync profile sets them (this driver calls
-    // verify_inputs_batch directly). Each is "a cheaper way to compute the same bytes" (patches/libzync/0101).
+    // Hazync's Core-side levers (this driver calls verify_inputs_batch directly). Each is "a cheaper way to compute the
+    // same bytes" (patches/libzync/0101). The libzync profile's list (libzync/src/profile.rs LIBZYNC_LEVERS) plus
+    // HAZYNC_HASHWRITER_BUF, which the product's libzync image does not set (Fable f1 L7, 30.11.2026): on the engine
+    // HashWriter's 512-byte staging path runs under every sighash and tagged hash, so what covers it is the engine's own
+    // runs (Core's vectors, engine/results/core_vectors, and the block differentials), not the product's review.
     for d in ["HAZYNC_SHA_FASTPATH", "HAZYNC_SHA_D64_ACCEL", "HAZYNC_SHA_STREAM", "HAZYNC_HASHWRITER_BUF",
               "HAZYNC_LAZY_TXID", "HAZYNC_H160_MEMO", "HAZYNC_LEGACY_SIGHASH", "HAZYNC_D64_STREAM",
               "HAZYNC_RAW_TXID", "HAZYNC_PUBKEY_MEMO", "HAZYNC_LEAF_ONEBUF", "HAZYNC_TXDATA_LAZY", "HAZYNC_AGG_LITE", "HAZYNC_TX_ONCE"] { b.define(d, "1"); }
@@ -109,6 +114,38 @@ fn main() {
     }
     std::fs::write(format!("{out_dir}/core_extract.inc"), inc).unwrap();
     b.include(&out_dir).file(format!("{hzc}/core_block_rules.cpp"));
+    // The product build's two guards, on what THIS build compiles (Fable f1 L9, 30.11.2026).
+    // I1: the C++ catch sites the guest can reach are exactly the reviewed ones (a caught exception turns a refusal
+    // into "script false", so a new one must be reviewed first).
+    {
+        let mut roots: Vec<String> = tus.iter().map(|tu| format!("{core}/{tu}")).collect();
+        roots.push(format!("{core}/signet.cpp"));
+        for f in ["verify_input.cpp", "core_tx_rules.cpp", "core_block_rules.cpp"] { roots.push(format!("{hzc}/{f}")); }
+        let dirs = vec![shim.clone(), core.clone(), format!("{secp}/include"), out_dir.clone()];
+        let found = reachable_catches(&roots, &dirs);
+        let want: Vec<(String, String)> = REVIEWED_CATCHES.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+        assert!(found == want, "the C++ catch sites the engine guest can reach changed (a Core bump, a new source, an \
+            engine patch?). The guest has no unwinding: each must be reviewed and listed in REVIEWED_CATCHES \
+            (prover/methods/guest/build_guards.rs).\nfound: {found:#?}\nreviewed: {want:#?}");
+    }
+    // -Werror=return-type on our own C/C++, with the defines the real build used (the HAZYNC_* levers included).
+    {
+        let defs: Vec<String> = b.get_compiler().args().iter().map(|a| a.to_string_lossy().into_owned())
+            .filter(|a| a.starts_with("-D")).collect();
+        let mut args: Vec<String> = ["-I", &shim, "-I", &core, "-I", &format!("{secp}/include"), "-I", &secp,
+            "-I", &format!("{secp}/src"), "-I", &out_dir].iter().map(|x| x.to_string()).collect();
+        args.extend(["-DECMULT_WINDOW_SIZE=15", "-DECMULT_GEN_KB=22", "-DENABLE_MODULE_SCHNORRSIG=1",
+            "-DENABLE_MODULE_EXTRAKEYS=1", "-DUSE_EXTERNAL_DEFAULT_CALLBACKS=1", "-DHAZYNC_LIFTX_OVM=1", "-DHAZYNC_SHA_OVM=1"]
+            .iter().map(|x| x.to_string()));
+        args.extend(defs);
+        let cxx = &["-std=c++20", "-fexceptions", "-fno-rtti"][..];
+        for f in ["verify_input.cpp", "core_tx_rules.cpp", "core_block_rules.cpp"] {
+            return_type_check(&gpp, &format!("{hzc}/{f}"), cxx, &args, &out_dir);
+        }
+        let mut cargs = args.clone();
+        if feat("BATCH_ECDSA") { cargs.push("-DHAZYNC_BATCH_ECDSA=1".into()); }
+        return_type_check(&gcc, &format!("{hzc}/cshims.c"), &[], &cargs, &out_dir);
+    }
     b.compile("core");
     let sd = lib_dir(&gcc, "-print-file-name=libstdc++.a"); let cd = lib_dir(&gcc, "-print-file-name=libc.a");
     let gd = lib_dir(&gcc, "-print-libgcc-file-name");

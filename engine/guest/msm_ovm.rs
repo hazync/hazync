@@ -102,7 +102,9 @@ fn digits(s: &[u8], b: usize, c: usize, mut out: impl FnMut(usize, i32)) {
         }
         out(w, d);
     }
-    debug_assert!(carry == 0);
+    // A real assert, as the product's (batch_ecdsa.rs): unreachable by the window arithmetic, but a release guest must
+    // not drop a top digit silently if that ever changes (Fable f1 L1, 30.11.2026).
+    assert!(carry == 0, "MSM: a carry past the top window");
 }
 
 /// Up to this many points: Straus (interleaved windows, a table of multiples per point, all on the stack).

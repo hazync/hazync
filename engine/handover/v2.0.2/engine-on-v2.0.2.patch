@@ -54,15 +54,6 @@
          app_vk_commit: agg.leaf_prover.get_vk_commit(false),
 --- a/engine/verify-core/src/lib.rs
 +++ b/engine/verify-core/src/lib.rs
-@@ -115,7 +115,7 @@
- /// proof does not decode.
- pub fn verify_stark_bytes(vk: &[u8], proof: &[u8]) -> u32 {
-     let Ok(vk) = decode_vk(vk) else { return 2 };
--    let Ok(p) = VmStarkProof::decode_from_bytes_using_vk(&vk.mvk, &vk.baseline, proof) else { return 3 };
-+    let Ok(p) = (<VmStarkProof as openvm_stark_sdk::openvm_stark_backend::codec::Decode>::decode(&mut &proof[..])) else { return 3 };
-     verify_vm_stark_proof_decoded(&vk, &p).is_ok() as u32
- }
- 
 @@ -146,7 +146,7 @@
  /// (exe, vm) as the guest sees them, from the baseline alone: engine.rs `image_of`.
  pub fn image_of(vk: &VmStarkVerifyingKey) -> (Vec<u8>, Vec<u8>) {

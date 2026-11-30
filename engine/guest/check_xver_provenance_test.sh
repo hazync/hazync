@@ -30,21 +30,23 @@ case_() { # <name> <expect 0|1>
     w=accepted; [ "$2" = 0 ] || w=refused
     [ "$v" = "$w" ] && echo "ok    $1: $v" || { echo "WRONG $1: $v (want $w) :: $out"; fail=1; }
 }
-lineage main.rs; record ', "openvm": "v2.1.0"' false;  case_ "a released v2.1.0 predecessor"                    0
+lineage main.rs; record ', "openvm": "v2.1.0", "deferral_fold": true' false;  case_ "a released v2.1.0 predecessor"  0
+lineage main.rs; record ', "openvm": "v2.1.0"' false;  case_ "a released record without deferral_fold (Fable L6)" 1
+lineage main.rs; record ', "openvm": "v2.1.0", "deferral_fold": false' false;  case_ "deferral_fold false (Fable L6)" 1
 lineage main.rs; record ', "openvm": "v2.0.2"' false;  case_ "a NON-test v2.0.2 record (R4-2 F3)"               1
 lineage main.rs; record ', "openvm": "v2.0.0"' false;  case_ "a NON-test v2.0.0 record"                         1
 lineage main.rs; record '' false;                      case_ "a NON-test record without an openvm version"      1
 lineage main.rs; record ', "openvm": "2.1"' false;     case_ "a NON-test record with an unparseable version"    1
 keyat v2.0.2
 lineage test.rs; record ', "openvm": "v2.0.2"' true;   case_ "a test v2.0.2 record, used by lineage/test.rs"    0
-lineage main.rs; record ', "openvm": "v2.1.0"' false;  case_ "a v2.1.0 record whose key sits under v2.0.2/ (R5)" 1
+lineage main.rs; record ', "openvm": "v2.1.0", "deferral_fold": true' false;  case_ "a v2.1.0 record whose key sits under v2.0.2/ (R5)" 1
 keyat ""
 lineage test.rs; record ', "openvm": "v2.0.2"' true;   case_ "a v2.0.2 record whose key sits at the top (R5)"   1
 keyat both
-lineage main.rs; record ', "openvm": "v2.1.0"' false;  case_ "the key in both places (R5)"                      1
+lineage main.rs; record ', "openvm": "v2.1.0", "deferral_fold": true' false;  case_ "the key in both places (R5)"                      1
 keyat ""
 lineage main.rs; record ', "openvm": "v2.0.2"' true;   case_ "a test record used by a published lineage"        1
-lineage main.rs; record ', "openvm": "v3.0.0"' false;  case_ "a released v3.0.0 predecessor"                    0
+lineage main.rs; record ', "openvm": "v3.0.0", "deferral_fold": true' false;  case_ "a released v3.0.0 predecessor"  0
 # under -O the script refuses to run at all (review R4-4 L-2)
 lineage main.rs; record ', "openvm": "v2.1.0"' false
 PYTHONOPTIMIZE=1 python3 "$S" "$T/lin" "$T/keys" "$T/rec" > /dev/null 2>&1 && { echo "WRONG under PYTHONOPTIMIZE=1: ran"; fail=1; } || echo "ok    under PYTHONOPTIMIZE=1: refused to run"

@@ -28,6 +28,8 @@ static mut FALLBACK: u32 = 0;
 static mut DEFERRED: Vec<Deferred> = Vec::new();
 
 pub fn install(collect: bool, hints: Vec<u8>) {
+    // A second install before finish() would drop pending checks that already told Core "valid" (Fable f1 L3).
+    assert!(unsafe { (*core::ptr::addr_of!(DEFERRED)).is_empty() }, "batch ECDSA: install() with checks still pending");
     unsafe { DEFERRED = Vec::with_capacity(hints.len() / HINT_BYTES); COLLECT = collect; HINTS = hints; NEXT = 0; FALLBACK = 0; }
 }
 // The guest is little-endian (riscv32): 8 little-endian limbs ARE their 32 little-endian bytes.

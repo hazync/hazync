@@ -14,7 +14,11 @@ s = open(sys.argv[1]).read()
 parts = re.split(r'(?m)^(?=--- a/)', s)
 print("".join(p.replace("a/engine/verify-core/", "a/").replace("b/engine/verify-core/", "b/") for p in parts if p.startswith("--- a/engine/verify-core/")), end="")
 PY
-(cd "$OUT" && patch -p1 -s --batch --forward < port.patch) && rm "$OUT/port.patch"
+# Every hunk must apply: under set -e a failure inside `a && b` does not stop the script (Fable f1 L2, 30.11.2026: a
+# stale hunk for the removed verify_stark_bytes failed and the build carried on with the rest).
+if ! (cd "$OUT" && patch -p1 -s --batch --forward < port.patch); then echo "make_verify.sh: the port patch did not apply cleanly" >&2; exit 1; fi
+rm "$OUT/port.patch"
+if find "$OUT" -name '*.rej' -o -name '*.orig' | grep -q .; then echo "make_verify.sh: patch left .rej/.orig files" >&2; exit 1; fi
 python3 - "$OUT/Cargo.toml" "$T" <<'PY'
 import sys, re
 p, t = sys.argv[1], sys.argv[2]
