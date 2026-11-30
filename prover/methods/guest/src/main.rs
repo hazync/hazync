@@ -2420,16 +2420,16 @@ fn main() {
     // 2 chain_step, 3 multi_check, 6 prove_range, 7 fold_range, 12 stages) neither run the SwiftSync
     // accounting nor the signet check, and their per-input caches assume the bump allocator; a receipt
     // from them under this image id would attest something the libzync design never checked
-    // (review 2026-10-30). 8/9/10 are self-tests (Core's lock check, the merkle root, Core's vectors): only an image built
-    // with the TEST feature `selftest` has them (hazync#793), never a release image, so a release image commits only
-    // tagged journals (KIND_CHUNK, KIND_CHAIN, KIND_TRIE*) and the signet check's bool (16, below). Mode 9's journal
-    // starts with a root the caller chooses, so its first word could equal any tag. 18 joins two adjacent chain
+    // (review 2026-10-30). 8/9/10/16 are self-tests (Core's lock check, the merkle root, Core's vectors, the signet
+    // block-solution check alone): only an image built with the TEST feature `selftest` has them (hazync#793), never a
+    // release image, so a release image commits only tagged journals (KIND_CHUNK_LITE, KIND_CHAIN, KIND_TRIE*). Mode 9's
+    // journal starts with a root the caller chooses, so its first word could equal any tag; 8, 10 and 16 are untagged. 18 joins two adjacent chain
     // proofs of this image (ROADMAP H-B). 17 is the trie update (E2),
     // whose journal starts with KIND_TRIE and is consumed only by the aggregate, which checks that tag. 19 / 20 are the
     // same update split (a part, a combine; ttree's KIND_TRIE_PART / KIND_TRIE_SPLIT): a part is consumed only by a
     // combine, a combine only by the aggregate, each checking its tag.
     #[cfg(all(feature = "libzync", not(feature = "selftest")))]
-    assert!(matches!(mode, 4 | 5 | 16 | 17 | 18 | 19 | 20), "libzync image: mode {mode} is not available (chunks + trie + aggregate + join only)");
+    assert!(matches!(mode, 4 | 5 | 17 | 18 | 19 | 20), "libzync image: mode {mode} is not available (chunks + trie + aggregate + join only)");
     #[cfg(all(feature = "libzync", feature = "selftest"))]
     assert!(matches!(mode, 4 | 5 | 8 | 9 | 10 | 16 | 17 | 18 | 19 | 20), "libzync selftest image: mode {mode} is not available (chunks + trie + aggregate + join + self-tests only)");
     match mode {
@@ -2456,8 +2456,9 @@ fn main() {
         #[cfg(feature = "trie")]
         20 => trie_combine(),
         // Mode 16 (signet): Core's CheckSignetBlockSolution on (header, coinbase, other txids) ALONE, with no
-        // merkle or PoW check in front of it, so a test can show the signature check itself rejects.
-        #[cfg(feature = "signet")]
+        // merkle or PoW check in front of it, so a test can show the signature check itself rejects. Test images only
+        // (feature `selftest`, hazync#793): its journal is an untagged bool.
+        #[cfg(all(feature = "signet", feature = "selftest"))]
         16 => {
             let header: Vec<u8> = env::read();
             let cb: Vec<u8> = env::read();

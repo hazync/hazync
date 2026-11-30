@@ -152,8 +152,8 @@ Paths: `agg_lite.rs`, `main.rs`, `script_flags.rs`, `batch_ecdsa.rs` are in `pro
 and commits it (). The aggregate requires it (`agg_lite.rs`), gathers its own flags (`main.rs`) and asserts
 them all (`main.rs`). A failed assert means no receipt. Every chunk result is tied to the block by height, block
 hash, MTP and time (`agg_lite.rs`), and to the block's transactions by the merkle root and witness commitment.
-A release libzync image accepts only modes 4, 5, 16, 17, 18, 19 and 20 (`main.rs`): chunk, aggregate, the signet check,
-the trie update (whole, part, combine) and the join; the self-test modes 8, 9 and 10 exist only in a test image (guest
+A release libzync image accepts only modes 4, 5, 17, 18, 19 and 20 (`main.rs`): chunk, aggregate, the trie update
+(whole, part, combine) and the join; the self-test modes 8, 9, 10 and 16 exist only in a test image (guest
 feature `selftest`, hazync#793; [`LIBZYNC.md`](LIBZYNC.md) "Guest modes"). So a `ChainState` can come only from the
 aggregate (or a join of two of them). The older transcriptions still in `verify_input.cpp` and `main.rs` (`is_final_tx`, `check_input_locks`,
 `tx_full_sigops`, `check_witness_commitment`, `check_bip34`, `validate_block`) cannot produce one.

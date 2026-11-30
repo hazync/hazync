@@ -17,7 +17,8 @@ One guest image, one VM config, one SDK. Modes, as in the product guest:
 | block | aggregate: coin log, block rules, live-coin hash, BIP30, block forest | every chunk + trie proof of the block, and the previous block proof (or none at an anchor) | sha256(ChainState) |
 | join | two adjacent chain proofs -> one | both | sha256(ChainState) |
 
-The self-test modes (8 lock check, 9 merkle root, 10 Core's vectors) are only in the test image `core-selftest` (guest
+The self-test modes (8 lock check, 9 merkle root, 10 Core's vectors, 16 signet's block-solution check alone) are only in
+the test images `core-selftest` / `core-signet-selftest` (guest
 feature `selftest`); a release image refuses them, so every journal it commits starts with a kind tag
 (docs/libzync/LIBZYNC.md "Guest modes and the tag invariant", hazync#793).
 

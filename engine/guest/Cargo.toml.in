@@ -43,9 +43,10 @@ xver-v3_0_5 = []
 xver-v3_1_0 = []
 # ENGINE: a handover from an engine predecessor of another OpenVM version (xver_ovm.rs; assemble.sh with HZ_OVM_XVER_KEYS)
 ovm-xver = ["dep:hazync-engine-verify"]
-# TEST ONLY (hazync#793): the self-test modes 8 (Core's lock check), 9 (the merkle root) and 10 (Core's script and
-# transaction vectors). Never in a release or reproducible image: a release image refuses them, so every journal it
-# commits carries a kind tag. The test image (reproduce/engine-ids.sh core-selftest) has it. Moves the image.
+# TEST ONLY (hazync#793): the self-test modes 8 (Core's lock check), 9 (the merkle root), 10 (Core's script and
+# transaction vectors) and, with signet, 16 (the block-solution check alone). Never in a release or reproducible image:
+# a release image refuses them, so every journal it commits carries a kind tag. The test images (reproduce/engine-ids.sh
+# core-selftest, core-signet-selftest) have it. Moves the image.
 selftest = []
 # TEST ONLY (hazync#794, as the product's): poison C-heap blocks on free and on reuse (src/c_heap.rs). Moves the image.
 heap-poison = ["libzync"]

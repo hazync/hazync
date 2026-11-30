@@ -33,9 +33,10 @@
 # The METERING images (core-meter, core-regtest-meter, core-signet-meter: the core guest with the feature bench-noverify,
 # env::verify accepts a child without a proof; marked BENCH_NOVERIFY, never a reader's image) are built only when named:
 # CI's soundness jobs run the host's engine dev mode (HAZYNC_ENGINE_DEV=1) on them. They are not reproducibility records.
-# The SELF-TEST image (core-selftest: the core guest with the test feature selftest, guest modes 8, 9 and 10, which a
-# release image refuses: hazync#793) is built only when named, for the tests that run those modes (Core's vectors, the
-# BIP68 lock matrix, scripts/libzync/ci/selftest_modes.sh). Its key directory is marked SELFTEST, its line says
+# The SELF-TEST images (core-selftest: the core guest with the test feature selftest, guest modes 8, 9 and 10;
+# core-signet-selftest: the same on signet, with mode 16 too; a release image refuses them: hazync#793) are built only
+# when named, for the tests that run those modes (Core's vectors, the BIP68 lock matrix, host signet-check-test,
+# scripts/libzync/ci/selftest_modes.sh). Each key directory is marked SELFTEST, its line says
 # "pin -" (no reader key) and EXPORT_KEYS refuses it: never a reproducibility record or a release image.
 # KEEP_KEYS=1 also writes each image's whole key directory to DIR/<image>/keys/ (for tests: hzengine execute --dir).
 # HZENGINE_BIN=<file>: build the keys and images with that hzengine instead of building one here (CI's hosts job passes
@@ -79,7 +80,8 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
          core-meter:$C:core:bench-noverify
          core-regtest-meter:$C:core:regtest,bench-noverify
          core-signet-meter:$C:core:signet,bench-noverify
-         core-selftest:$C:core:selftest"
+         core-selftest:$C:core:selftest
+         core-signet-selftest:$C:core:signet,selftest"
     for spec in $ALL; do
         IFS=: read -r n g lock feats <<< "$spec"
         case " ${IMAGES:-core zeroconf} " in *" $n "*) ;; *) continue;; esac
@@ -99,7 +101,7 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
         net=; case ",$feats," in *,signet,*) net=signet;; *,regtest,*) net=regtest;; esac
         HAZYNC_NETWORK=$net HZ_GUEST_FEATURES=$feats OPENVM_BUILD_LOCKED=1 HZ_BASE=/hz/base $E build --dir $k --guest "$g" > /hz/$n.build.log 2>&1 \
             || { echo "$n: build failed; the log's last 60 lines:"; sed 's/\x1b\[[0-9;]*m//g' /hz/$n.build.log | tail -60; exit 1; }
-        [ -z "$st" ] || echo "self-test image (guest feature selftest, modes 8, 9, 10; hazync#793): never a reader's image" > $k/SELFTEST
+        [ -z "$st" ] || echo "self-test image (guest feature selftest, modes 8, 9, 10, and 16 on signet; hazync#793): never a reader's image" > $k/SELFTEST
         id=$(python3 -c "import json,hashlib;i=json.load(open('$k/image.json'));print(hashlib.sha256(bytes.fromhex(i['exe']+i['vm'])).hexdigest())")
         exe=$(python3 -c "import json;print(json.load(open('$k/image.json'))['exe'])"); vm=$(python3 -c "import json;print(json.load(open('$k/image.json'))['vm'])")
         mkdir -p /out/$n && cp $k/image.json $k/baseline.json /out/$n/ && echo "$id" > /out/$n/image_id
