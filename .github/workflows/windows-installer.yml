@@ -133,10 +133,14 @@ jobs:
             gh release download "$tag" -R hazync/hazync -p "$DRIVER" -p "$KEYS" -p 'hazync-worker' \
               || { echo "::error::$tag carries $ENGINE_ZIP but not $DRIVER, $KEYS and hazync-worker (all three needed)"; exit 1; }
             files="$ENGINE_ZIP $DRIVER $KEYS hazync-worker"
-            # The engine's CPU build (a machine with no NVIDIA card): PENDING, engine-windows.yml's cpu artifact has no
-            # release step yet. Packed into prover-cpu\ when the release has it.
+            # The engine's CPU build (a machine with no NVIDIA card), packed into prover-cpu\. A release asset since
+            # 30.11.2026 (scripts/release-assets.txt): REQUIRED when the source being built lists it and this is the
+            # release itself; otherwise packed when the release has it (a PR builds around the latest release, which
+            # may predate it).
             ECPU=hazync-engine-x86_64-windows-cpu.zip
             if gh release download "$tag" -R hazync/hazync -p "$ECPU" 2>/dev/null; then files="$files $ECPU"
+            elif [ "$IN_RELEASE" = true ] && grep -q "^release $ECPU\$" ../scripts/release-assets.txt; then
+              echo "::error::$tag lists $ECPU in scripts/release-assets.txt but the release does not carry it"; exit 1
             else echo "::warning::$tag has no $ECPU: this installer carries the CUDA engine prover only"; fi
             echo "ENGINE=1" >> "$GITHUB_ENV"
           else
