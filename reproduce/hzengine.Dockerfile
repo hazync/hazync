@@ -36,13 +36,20 @@ ENV DEBIAN_FRONTEND=noninteractive \
     RUSTUP_HOME=/root/.rustup \
     PATH=/root/.cargo/bin:/usr/local/cuda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # apt and every download retry (a transient mirror error, as engine.Dockerfile); retries change no fetched byte.
-RUN printf 'Acquire::Retries "5";\n' > /etc/apt/apt.conf.d/80-retries \
+# 30.11.2026: snapshot.ubuntu.com answered 500/503 all day and refused bursts of parallel downloads, failing CI five
+# times: apt now fetches one file at a time, gives up on a stalled connection after 120 s, treats an index it could not
+# fetch as an error, and retries update + install as a whole up to 10 times (the .debs already fetched stay cached).
+# None of it changes a fetched byte (as reproduce/verifiers.Dockerfile).
+RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "120";\nAcquire::https::Timeout "120";\nAcquire::Queue-Mode "access";\n' > /etc/apt/apt.conf.d/80-retries \
  && apt-get update && apt-get install -y --no-install-recommends ca-certificates \
  && printf 'deb https://snapshot.ubuntu.com/ubuntu/%s/ jammy main universe\ndeb https://snapshot.ubuntu.com/ubuntu/%s/ jammy-updates main universe\ndeb https://snapshot.ubuntu.com/ubuntu/%s/ jammy-security main universe\n' \
       "$APT_SNAPSHOT" "$APT_SNAPSHOT" "$APT_SNAPSHOT" > /etc/apt/sources.list \
  && rm -f /etc/apt/sources.list.d/* \
- && apt-get update \
- && apt-get install -y --no-install-recommends gcc g++ libc6-dev make pkg-config git python3 curl xz-utils patch binutils \
+ && ok=0 && for i in 1 2 3 4 5 6 7 8 9 10; do \
+      apt-get update --error-on=any \
+      && apt-get install -y --no-install-recommends gcc g++ libc6-dev make pkg-config git python3 curl xz-utils patch binutils \
+      && { ok=1; break; }; echo "apt try $i failed; again in 60 s"; sleep 60; \
+    done && [ "$ok" = 1 ] \
  && rm -rf /var/lib/apt/lists/* \
  && curl --retry 5 --retry-all-errors -sSfo /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/x86_64-unknown-linux-gnu/rustup-init" \
  && echo "$RUSTUP_SHA256  /tmp/rustup-init" | sha256sum -c - \
