@@ -1,0 +1,31 @@
+== a.log
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image /root/a1-agent/keys-signet-meter): executions only, nothing is proved
+  undo: block 325998 inputs 60 hash 023bb45d5c7c9706e726ddd217d80a0f9288bffd187e3aff47a5066f93d83b6b (guest == host)
+  engine: b325998_c00 EXECUTED (dev mode: no proof)
+  engine: b325998_trie EXECUTED (dev mode: no proof)
+  engine: b325998_agg EXECUTED (dev mode: no proof)
+  block 325998: 1 chunks, proved in 71.8 s (base on anchor), forest 157342757 live_set 1  [72 s total]
+LZ_PROVE_RANGE_DONE 325998..=325998 in 72 s; final proof a/block_325998.ovm (ENGINE DEV MODE: executions, not proofs)
+== b.log
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image /root/a1-agent/keys-signet-meter): executions only, nothing is proved
+  undo: block 325999 inputs 614 hash 966a5c27171c19272d36b1080695a2b2de38479b4c347f4ae50b2b37ac74aeba (guest == host)
+  engine: b325999_c00 EXECUTED (dev mode: no proof)
+  engine: b325999_trie EXECUTED (dev mode: no proof)
+  engine: b325999_agg EXECUTED (dev mode: no proof)
+  block 325999: 1 chunks, proved in 101.7 s (verifies prev), forest 157344003 live_set 1  [102 s total]
+LZ_PROVE_RANGE_DONE 325999..=325999 in 102 s; final proof b/block_325999.ovm (ENGINE DEV MODE: executions, not proofs)
+== neg1.log
+thread 'main' (3115280) panicked at host/src/lz.rs:890:9:
+HAZYNC_LEAF_PREV: /root/a1-agent/dev/a/block_325998.ovm is a state at 325998, not the chain before block 326000
+== neg2.log
+thread 'main' (3115284) panicked at host/src/lz.rs:891:9:
+HAZYNC_LEAF_PREV: /root/a1-agent/dev/negp/p's state at 325998 is not the bundle's S(325998) (tip 3c19f358bff0e24b9f1f1301cb8495007b394403483b9dff4ff245c905000000 vs 3c19f358bff0e24b9f1f1301cb8495007b394403483b9dff4ff245c905000000): not the chain prep cut the witnesses on
+== run.out
+ANCHORED 325998 rc=0 71 s
+CHAINED 325999 rc=0 102 s
+NEG1 gap rc=101
+NEG2 altered prev rc=101
+DEV_DONE
+== a/times.tsv b/times.tsv
+325998	1	66.2	1.1	3.9	71.8	base	47
+325999	1	94.5	1.2	5.1	101.7	recursive	47
