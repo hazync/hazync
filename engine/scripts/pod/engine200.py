@@ -72,7 +72,7 @@ echo LAUNCHED
 """
 
 
-def pod_sh(height, stream):
+def make_pod_sh(height, stream):
     """The pod script: the boot checks, then the chain 1..height (the product host), or one stream (--stream)."""
     head, _, _ = POD_SH.partition('setsid -f bash -c "s=')
     if stream:
@@ -138,7 +138,7 @@ def main():
     inputs = make_inputs(a.rundir, a.blocks)
     pod_sh = os.path.join(a.rundir, "e200_pod.sh")
     with open(pod_sh, "w") as f:
-        f.write(pod_sh(a.height, a.stream))
+        f.write(make_pod_sh(a.height, a.stream))
     hsha, xsha, isha = sha256_file(a.engine_bin), sha256_file(a.host), sha256_file(inputs)
     log(f"checks passed: image {src.image[:16]}, key pin {src.pin[:16]}, hzengine {hsha[:16]}, host {xsha[:16]}, "
         f"1..{a.height}, {len(os.listdir(a.blocks))} block files; card {a.card}, budget ${a.budget_usd}, {a.minutes} min")
