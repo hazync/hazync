@@ -24,7 +24,9 @@ The checklist below merges the open issues, engine/ROADMAP.md, this plan's open 
 - The fuzz harnesses and their CI step (branch freeze/fuzz).
 - At the freeze: the Windows app's CANONICAL_ENGINE_VK_PIN; the engine200 fixture re-made by the published core image;
   the verifiers' built-in records; reproduce/engine-release.tsv; roadmap 4.4's security parameters on the frozen images.
-- The release box: qemu-aarch64 and libc6-arm64-cross (release.sh step 1).
+- The release box: qemu-aarch64 and libc6-arm64-cross (release.sh step 1). Installed on hazync-coord 01.12.2026 (qemu-user
+  8.2.2, libc6-arm64-cross, and libgcc-s1-arm64-cross, which the verifier also needs: step 1 now checks it); a built
+  aarch64 verifier runs there under qemu.
 
 **During the beta**
 - A targeted review of the code written after the review rounds (release driver, build scripts, #793, the remap), and
