@@ -1,5 +1,5 @@
 /* test_hints.c: the C ABI's swiftsync_verify_hints on the engine's hints proof for H = 200 (tests/data/engine:
- * keys-z-hints over keys-ch's core proof of mainnet 1..200) and refusals.
+ * the freeze hints image 4b871b42 over the freeze core b65280b6's proof of mainnet 1..200, both published) and refusals.
  *   cc -O2 -Iinclude test_hints.c target/release/libzapp_hints_ffi.a -lpthread -ldl -lm -o test_hints
  *   ./test_hints <tests/data/engine> <hash of block 200> <core image id> */
 #include <stdio.h>
@@ -89,8 +89,14 @@ int main(int argc, char** argv) {
     printf("%s another pin: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
     rc = CALL(r, rn, f, fn, u, un, id, id, pin, exp);
     printf("%s another core image: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
+    /* the published images (01.12.2026): NULL image id = the published hints image (the fixture's), NULL core id = the
+       published core, NULL key = the built-in one: DEMO (low work); another id with no key is refused */
     rc = CALL(r, rn, f, fn, u, un, NULL, core, pin, exp);
-    printf("%s no image id: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
+    printf("%s no image id (the published hints image): rc %d (%.90s)\n", rc == 2 ? "PASS" : "WRONG", rc, msg); bad += rc != 2;
+    rc = swiftsync_verify_hints(r, rn, f, fn, u, un, NULL, NULL, NULL, 0, NULL, net, fmt, now, exp, &out, msg, sizeof msg);
+    printf("%s no image id, core id or key (all published): rc %d (%.90s)\n", rc == 2 ? "PASS" : "WRONG", rc, msg); bad += rc != 2;
+    rc = swiftsync_verify_hints(r, rn, f, fn, u, un, "abababababababababababababababababababababababababababababababab", NULL, NULL, 0, NULL, net, fmt, now, exp, &out, msg, sizeof msg);
+    printf("%s another image id with no key: rc %d (%.90s)\n", rc == 1 ? "PASS" : "WRONG", rc, msg); bad += rc != 1;
     printf("HINTS_C_ABI %s\n", bad ? "FAIL" : "OK");
     return bad != 0;
 }

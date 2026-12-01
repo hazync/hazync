@@ -25,10 +25,12 @@ extern "C" {
    CURRENT (0); under another code it was proven for block H only (engine/VERIFIER.md "Facts under a verdict").
    `network` (NUL-terminated "mainnet" or "signet"; NULL: mainnet) is YOUR node's network, compared with the proof's;
    `format` the hints format your node reads (1: bip, 2: crate; 0: not compared, and the verdict is at most DEMO), ORed
-   with ZAPP_HINTS_OWN_IMAGE (0x80) when you built both images you name (image_hex, core_image_hex) yourself: no hints
-   image is published yet, so without it the code is at most DEMO (CURRENT, BEHIND, TIP UNCHECKED become DEMO; FAIL and
-   NOT ON YOUR CHAIN stay; msg says why; decided 29.11.2026). A library before the bit refuses it (FAIL).
-   Pointers that are optional (undo, expect, network) are absent when NULL; undo with undo_len 0 is absent too. */
+   with ZAPP_HINTS_OWN_IMAGE (0x80) when you built the images you name (image_hex, core_image_hex) yourself: without
+   it an image you name that is not a published one caps the code at DEMO (CURRENT, BEHIND, TIP UNCHECKED become DEMO;
+   FAIL and NOT ON YOUR CHAIN stay; msg says why; decided 29.11.2026); a published image is never capped. A library
+   before the bit refuses it (FAIL).
+   Pointers that are optional (undo, expect, network, image_hex, core_image_hex, vk) are absent when NULL; undo with
+   undo_len 0 is absent too. */
 typedef struct {
     uint32_t height;
     uint8_t block_hash[32];   /* internal byte order */
@@ -36,10 +38,11 @@ typedef struct {
     uint64_t n_unspent;
     uint64_t unspent_value;
 } SwiftsyncHints;
-/* receipt: an engine (OpenVM) proof file of the hints image image_hex (64 hex digits), resting on the engine core image
- * core_image_hex; vk/vk_len: the hints image's verifying key file and vk_pin its 32-byte SHA-256, which you hold as the
- * image's published pin (or your own build's); a key whose SHA-256 is not vk_pin is FAIL. Engine proofs only since
- * 27.11.2026; no engine image is published yet, so every one of these is required. */
+/* receipt: an engine (OpenVM) proof file of the hints image image_hex (64 hex digits; NULL: the published hints image,
+ * its key built into this library since the Stage 4 freeze, 01.12.2026), resting on the engine core image
+ * core_image_hex (NULL: the network's published core image); vk/vk_len: for an image you rebuilt, its verifying key
+ * file and vk_pin its 32-byte SHA-256, your own build's pin (NULL vk: the published image's built-in key); a key whose
+ * SHA-256 is not vk_pin is FAIL, and the published hints id takes only its own key. Engine proofs only since 27.11.2026. */
 int swiftsync_verify_hints(const uint8_t* receipt, size_t receipt_len, const uint8_t* file, size_t file_len,
                            const uint8_t* undo, size_t undo_len, const char* image_hex, const char* core_image_hex,
                            const uint8_t* vk, size_t vk_len, const uint8_t* vk_pin, const char* network, uint32_t format,

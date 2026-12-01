@@ -8,8 +8,9 @@
 //                             network: 'mainnet', format: 'bip' });
 // `network` (default 'mainnet') is YOUR node's, compared with the proof's; `format` ('bip' or 'crate') the hints format
 // your node reads, compared with the file's: without it the verdict is at most demo.
-// Engine proofs only (27.11.2026): no engine image is published yet, so imageHex, coreImageHex, vk (the hints image's key
-// file) and pin (its 32-byte SHA-256, a constant the page is published with) are all required.
+// Engine proofs only (27.11.2026). With no imageHex, coreImageHex, vk or pin, the proof is checked against the PUBLISHED
+// hints image, its key built in, over the network's published core image (since the Stage 4 freeze, 01.12.2026). For
+// an image you rebuilt: imageHex, coreImageHex, vk (its key file) and pin (its 32-byte SHA-256, your own build's).
 // `expectTip`: your tip source for the core tip T ('<T>:<hash>@<tip height>' your block T and your tip's height,
 // '@<tip height>' a chain ending below T, a bare '<T>:<hash>' your block T with no tip height: at most 'tip-unchecked');
 // with T = H and no expectTip, `expect` is the tip claim (bare: block H placed, the tip 'tip-unchecked').
@@ -17,8 +18,9 @@
 //   engine/VERIFIER.md "Verdicts", no 'ok' since 28.11.2026), s.height, s.hash, s.format, s.unspent
 //   s.statement: { ok, what, holds_at, behind }: ok ONLY when the file is proven and s.verdict is 'current'; under any
 //   other verdict a proven file is ok: false, holds_at: H, behind: n | null (engine/VERIFIER.md "Facts under a verdict")
-//   ownImage: true when you built both images you name yourself. No hints image is published yet, so without it the
-//   verdict is at most 'demo' (s.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
+//   ownImage: true when you built the images you name yourself. Without it an image you name that is not a published
+//   one caps the verdict at 'demo' (s.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026; a published image
+//   is never capped.
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);

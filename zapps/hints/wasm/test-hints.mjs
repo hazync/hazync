@@ -1,5 +1,5 @@
 // node test-hints.mjs <tests/data/engine> <hash of block 200> <core image id>: the WASM hints verifier on the engine's
-// real hints proof for H = 200 (over the engine chain's core proof of mainnet 1..200): the proven file is DEMO (a
+// real hints proof for H = 200 (the published hints image over the published core's proof of mainnet 1..200): the proven file is DEMO (a
 // 200-block chain is below minimum work), tampered inputs FAIL. Engine proofs only since the cutover (27.11.2026).
 import fs from 'node:fs';
 import { loadHints } from './zapp-hints.js';
@@ -23,7 +23,11 @@ const cases = [
   ['a 9-byte file claiming H = 2^32 - 1', { ...id, receipt, file: new Uint8Array([0x55, 0x54, 0x58, 0x4f, 0, 0xff, 0xff, 0xff, 0xff]), expect: `200:${h}` }, 'fail'],
   ['a proof of another image', { ...id, receipt, file, imageHex: 'ab'.repeat(32) }, 'fail'],
   ['a key that is not the pinned one', { ...id, receipt, file, vk: (() => { const k = vk.slice(); k[100] ^= 1; return k; })() }, 'fail'],
-  ['no key (no engine image is published yet)', { receipt, file, imageHex, coreImageHex: core }, 'fail'],
+  // the published images (01.12.2026): the fixture's are; with no key the published hints image's built-in one, with
+  // nothing named both published images; another image id with no key has nothing to check against
+  ['no key: the published hints image, its key built in', { receipt, file, imageHex, coreImageHex: core, expect: `200:${h}` }, 'demo'],
+  ['no image id, core id or key: both published', { receipt, file, expect: `200:${h}` }, 'demo'],
+  ['another image id with no key', { receipt, file, imageHex: 'ab'.repeat(32), coreImageHex: core }, 'fail'],
   // review R3-4 L1, L2: the node's network and format are the caller's
   ['a signet node', { ...id, receipt, file, expect: `200:${h}`, network: 'signet' }, 'fail'],
   ['an unknown network', { ...id, receipt, file, expect: `200:${h}`, network: 'testnet3' }, 'fail'],
@@ -65,6 +69,16 @@ for (const [n, bytes, want, why] of [['the frame as the glue writes it', frame, 
   bad += !ok;
   cases.push([n]);
   console.log(`${ok ? 'PASS' : 'WRONG'} ${n}: ${r.verdict}${why ? ' (' + (r.checks.find((c) => !c.ok) || {}).what + ')' : ''}`);
+}
+// hints_image_id: the published hints image id (01.12.2026), the fixture's
+{
+  const r = ex.hints_image_id();
+  const n = new DataView(ex.memory.buffer).getUint32(r, true);
+  const got = new TextDecoder().decode(new Uint8Array(ex.memory.buffer, r + 4, n));
+  const ok = got === imageHex;
+  bad += !ok;
+  cases.push(['hints_image_id']);
+  console.log(`${ok ? 'PASS' : 'WRONG'} hints_image_id: ${got}`);
 }
 // Fable f2 #10: ownImage is true or absent; "false", "0", 1 or an object is refused by the glue (by truthiness it
 // lifted the DEMO cap); true, false and null are taken

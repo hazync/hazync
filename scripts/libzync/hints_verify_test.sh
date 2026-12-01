@@ -1,7 +1,7 @@
 #!/bin/bash
 # The hints reader's refusals (docs/libzync/HINTS_ZAPP.md §8) on a REAL engine hints proof, through the CLI a node runs
 # (zapp-hints, zapps/hints). The RISC Zero version drove `zyncapp hints-verify` and a RISC Zero receipt; CUTOVER C8
-# removed both. Defaults: the repo's fixture (zapps/hints/tests/data/engine: H = 200 over the freeze core b65280b6's proof of
+# removed both. Defaults: the repo's fixture (zapps/hints/tests/data/engine: the published hints image's proof for H = 200 over the published core b65280b6's proof of
 # mainnet 1..200, DEMO: below minimum work), another H's file made here by hints_ref.py from the repo's mainnet blocks,
 # and the core chain's own proof as "a proof of another image".
 # usage: hints_verify_test.sh <zapp-hints> [fixture dir] [out dir]
@@ -49,5 +49,9 @@ no "a proof of another image (the core chain's own proof)" --expect "$H:$X" "$OT
 e=$("$SV" --image "$(cat "$V/image_id")" --vk "$V/vk.bin" --vk-sha256 "$(sha256sum "$V/vk.bin" | cut -c1-64)" \
       --core-image "$(printf 'ab%.0s' {1..32})" --expect "$H:$X" "$R" "$F" > "$O/last.log" 2>&1; echo $?)
 [ "$e" = 1 ] && grep -q '^SWIFTSYNC_VERIFY_FAIL' "$O/last.log" && { echo "PASS refused: an untrusted core image"; P=$((P+1)); } || { echo "FAIL an untrusted core image (exit $e)"; N=$((N+1)); }
+# the published images (01.12.2026): no image, key or core image named = the built-in records (the fixture's images)
+e=$("$SV" --expect "$H:$X" --undo "$U" "$R" "$F" > "$O/last.log" 2>&1; echo $?)
+[ "$e" = 2 ] && grep -q '^SWIFTSYNC_VERIFY_DEMO' "$O/last.log" && grep -q 'is the published one, built into this checker' "$O/last.log" \
+  && { echo "PASS the published images, nothing named (exit $e)"; P=$((P+1)); } || { echo "FAIL the published images, nothing named (exit $e)"; N=$((N+1)); }
 echo "HINTS_VERIFY_TEST $P passed, $N failed"
 [ $N = 0 ]
