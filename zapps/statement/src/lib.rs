@@ -515,7 +515,7 @@ mod tests {
         let id = String::from_utf8(vector("mainnet_1_200_engine.image_id")).unwrap();
         let image = Image::by_network("mainnet").unwrap().with_method_id(id.trim()).unwrap().with_engine_key_unchecked(vector("mainnet_1_200_engine.vk"));
         let rep = verify(&Inputs { receipt: &r, image, anchor: None, now: 1_800_000_000 });
-        assert_eq!(rep.verdict, Verdict::Demo, "1..200 is a real proof below the minimum work");
+        assert_eq!(rep.verdict, Verdict::FromGenesis(200), "1..200 is a real proof below the minimum work");
         (rep.state.unwrap(), rep.undo_from)
     }
 

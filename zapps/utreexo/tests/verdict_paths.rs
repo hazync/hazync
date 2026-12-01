@@ -164,13 +164,13 @@ fn minimum_work_and_the_checkpoint_each_cap_at_demo() {
         let mut z = good(net);
         assert_ne!(z.cum_work[0], 0);
         z.cum_work[0] -= 1;
-        assert_eq!(v(net, z, None), Verdict::Demo, "{net}: below minimum work");
+        assert_eq!(v(net, z, None), Verdict::FromGenesis(good(net).core_height), "{net}: below minimum work");
         // one block below the checkpoint, enough work
         let mut z = good(net);
         z.height -= 1;
         z.to -= 1;
         z.core_height -= 1;
-        assert_eq!(v(net, z, None), Verdict::Demo, "{net}: below the checkpoint");
+        assert_eq!(v(net, z, None), Verdict::FromGenesis(good(net).core_height - 1), "{net}: below the checkpoint");
         // above both
         let mut z = good(net);
         z.height += 1;
@@ -228,7 +228,7 @@ fn block_h_and_the_core_tip() {
     // under DEMO (below the minimum work) a placed tip leaves DEMO, one not on your chain is FAIL
     let mut d = t.clone();
     d.cum_work[0] -= 1;
-    assert_eq!(vs("mainnet", d.clone(), Some(format!("{tt}:{th}@{}", tt + 7))), Verdict::Demo);
+    assert_eq!(vs("mainnet", d.clone(), Some(format!("{tt}:{th}@{}", tt + 7))), Verdict::FromGenesis(970005));
     assert_eq!(v("mainnet", d, Some((tt, disp(&[0x23; 32])))), Verdict::Fail);
 }
 
@@ -248,10 +248,10 @@ fn the_caller_names_the_network() {
     let (f, vk) = base100();
     let key = swiftsync_verify::EngineKey { bytes: &vk, pin: hex32(BASE_PIN).unwrap() };
     let m = verify_utreexo_on("mainnet", &f, BASE_ID, &key, CORE_ID, NOW, Some(&format!("100:{H100}")), Some(&format!("200:{H200}")));
-    assert_eq!(m.verdict, Verdict::Demo, "{:?}", m.checks);
+    assert_eq!(m.verdict, Verdict::FromGenesis(200), "{:?}", m.checks);
     assert_eq!(m.network, "mainnet");
     // the default is mainnet
-    assert_eq!(verify_utreexo(&f, BASE_ID, &key, CORE_ID, NOW, Some(&format!("100:{H100}")), Some(&format!("200:{H200}"))).verdict, Verdict::Demo);
+    assert_eq!(verify_utreexo(&f, BASE_ID, &key, CORE_ID, NOW, Some(&format!("100:{H100}")), Some(&format!("200:{H200}"))).verdict, Verdict::FromGenesis(200));
     // a mainnet proof checked as signet, or as a network without an image: FAIL
     let s = verify_utreexo_on("signet", &f, BASE_ID, &key, CORE_ID, NOW, Some(&format!("100:{H100}")), None);
     assert_eq!(s.verdict, Verdict::Fail);
@@ -265,7 +265,7 @@ fn the_caller_names_the_network() {
 fn a_proof_with_trailing_bytes_fails() {
     let (mut f, vk) = base100();
     let key = swiftsync_verify::EngineKey { bytes: &vk, pin: hex32(BASE_PIN).unwrap() };
-    assert_eq!(verify_utreexo(&f, BASE_ID, &key, CORE_ID, NOW, None, None).verdict, Verdict::Demo);
+    assert_eq!(verify_utreexo(&f, BASE_ID, &key, CORE_ID, NOW, None, None).verdict, Verdict::FromGenesis(200));
     f.push(0);
     let r = verify_utreexo(&f, BASE_ID, &key, CORE_ID, NOW, None, None);
     assert!(r.verdict == Verdict::Fail && r.statement.is_none());

@@ -76,7 +76,7 @@ fn refused(b: &DepositBundle, a: &DepositAsk, why: &str) {
 fn core_only_block_170_is_demo_and_says_what_it_shows() {
     let a = DepositAsk { vout: Some(0), amount: Some(1_000_000_000), script: unhex(HAL_SPK), min_depth: 31, ..ask(id(T170)) };
     let r = run(&b_core(&id(T170)), &a);
-    assert_eq!(r.verdict, Verdict::Demo, "a 0..200 chain is below Core's minimum chain work");
+    assert_eq!(r.verdict, Verdict::FromGenesis(200), "a 0..200 chain is below Core's minimum chain work");
     let s = r.statement.unwrap();
     assert_eq!((s.height, disp(&s.block_hash).as_str()), (170, "00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee"));
     assert_eq!((s.confirmations, s.validated_confirmations, s.validated_through, s.block_fully_validated), (31, 31, 200, true));
@@ -96,7 +96,7 @@ fn a_coinbase_deposit_needs_maturity() {
     let tip = make_bundle("mainnet", CORE, &[HDR.to_vec()], Some(HIST), &block_170(), 170, &cb, &lines(PATH_200), None).unwrap();
     let a = DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0, TIP.1)), ..ask(cb) };
     let r = run(&tip, &a);
-    assert_eq!(r.verdict, Verdict::Demo, "{:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
+    assert_eq!(r.verdict, Verdict::FromGenesis(4031), "{:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
     assert!(r.checks.iter().any(|c| c.0 && c.1.starts_with("coinbase maturity") && c.1.contains("3862 as of tip")), "{:?}", r.checks);
     refused(&b_core(&cb), &ask(cb), "coinbase not mature");
     let t = run(&b_core(&id(T170)), &ask(id(T170)));
@@ -107,7 +107,7 @@ fn a_coinbase_deposit_needs_maturity() {
 fn bound_to_the_header_chain_splits_the_depth() {
     let a = DepositAsk { vout: Some(0), amount: Some(1_000_000_000), min_depth: 6, expect_tip: Some(format!("{}:{}", TIP.0, TIP.1)), ..ask(id(T170)) };
     let r = run(&b_tip(), &a);
-    assert_eq!(r.verdict, Verdict::Demo, "4,032 headers are below Core's minimum work: {:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
+    assert_eq!(r.verdict, Verdict::FromGenesis(4031), "4,032 headers are below Core's minimum work: {:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
     assert!(r.checks.iter().any(|c| c.0 && c.1.starts_with("BINDING")));
     let s = r.statement.unwrap();
     assert_eq!((s.tip_height, disp(&s.tip_hash).as_str()), TIP);
@@ -115,13 +115,13 @@ fn bound_to_the_header_chain_splits_the_depth() {
     assert_eq!(s.headers_image.as_deref(), Some(HDR_ID.trim()));
     // the depth asked counts every confirmation; the validated depth only those at or below the core tip
     refused(&b_tip(), &DepositAsk { min_depth: 3863, ..a.clone() }, "depth: 3862 confirmation(s)");
-    assert_eq!(run(&b_tip(), &DepositAsk { min_validated_depth: 31, ..a.clone() }).verdict, Verdict::Demo);
+    assert_eq!(run(&b_tip(), &DepositAsk { min_validated_depth: 31, ..a.clone() }).verdict, Verdict::FromGenesis(4031));
     refused(&b_tip(), &DepositAsk { min_validated_depth: 32, ..a.clone() }, "validated depth: 31");
     // header runs without a key: the published headers image's (the fixture's is it, 01.12.2026), by its id or by none:
     // the same statement; another id without its key is refused
     for hid in [HDR_ID.trim(), ""] {
         let r = verify_deposit(&b_tip(), &a, "mainnet", core_img(), hid, None, now());
-        assert_eq!(r.verdict, Verdict::Demo, "{hid:?}: {:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
+        assert_eq!(r.verdict, Verdict::FromGenesis(4031), "{hid:?}: {:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
         assert!(r.checks.iter().any(|c| c.0 && c.1.contains("headers: the headers image") && c.1.contains("is the published one")), "{:?}", r.checks);
     }
     let r = verify_deposit(&b_tip(), &a, "mainnet", core_img(), &"ab".repeat(32), None, now());
@@ -237,14 +237,14 @@ fn network_identity_and_freshness() {
     // UNCHECKED, 29.11.2026): it leaves DEMO
     refused(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0, "00".repeat(32))), ..a.clone() }, "NOT ON YOUR CHAIN");
     refused(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}@4040", TIP.0, "00".repeat(32))), ..a.clone() }, "NOT ON YOUR CHAIN");
-    assert_eq!(run(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0 - 1, TIP.1)), ..a.clone() }).verdict, Verdict::Demo);
+    assert_eq!(run(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0 - 1, TIP.1)), ..a.clone() }).verdict, Verdict::FromGenesis(4031));
     refused(&b_tip(), &DepositAsk { expect_tip: Some("@4000".into()), ..a.clone() }, "NOT ON YOUR CHAIN");
     refused(&b_tip(), &DepositAsk { expect_tip: Some("4031".into()), ..a.clone() }, "tip source");
     // a tip in the source's chain leaves DEMO
-    assert_eq!(run(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}@4040", TIP.0, TIP.1)), ..a.clone() }).verdict, Verdict::Demo);
+    assert_eq!(run(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}@4040", TIP.0, TIP.1)), ..a.clone() }).verdict, Verdict::FromGenesis(4031));
     // the tip's block time (4,031: 2009) against this clock
     refused(&b_tip(), &DepositAsk { max_tip_age: Some(60), ..a.clone() }, "is within 60 s");
-    assert_eq!(run(&b_tip(), &DepositAsk { max_tip_age: Some(100 * 365 * 86_400), ..a.clone() }).verdict, Verdict::Demo);
+    assert_eq!(run(&b_tip(), &DepositAsk { max_tip_age: Some(100 * 365 * 86_400), ..a.clone() }).verdict, Verdict::FromGenesis(4031));
 }
 
 /// Review (11-15): a DEMO chain is a cheap difficulty-1 fork, so its statement is withheld unless asked for and is never
@@ -299,10 +299,10 @@ fn the_verdict_gates_and_accepted() {
     // DEMO, withheld
     let a = DepositAsk { expect_tip: Some(format!("{h200}@200")), ..base.clone() };
     let r = run(&b_core(&id(T170)), &a);
-    assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (Verdict::Demo, false, true, false));
+    assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (Verdict::FromGenesis(200), false, true, false));
     // allow_demo shows it, still not accepted
     let r = run(&b_core(&id(T170)), &DepositAsk { allow_demo: true, ..a.clone() });
-    assert_eq!((r.verdict, r.accepted, r.statement.is_some()), (Verdict::Demo, false, true));
+    assert_eq!((r.verdict, r.accepted, r.statement.is_some()), (Verdict::FromGenesis(200), false, true));
     // a failed check: nothing, whatever the flags
     let r = run_on(&b_core(&id(T170)), &DepositAsk { allow_demo: true, require_identity: false, min_depth: 32, ..base.clone() }, z);
     assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (Verdict::Fail, false, false, false));
@@ -328,7 +328,7 @@ fn a_witness_serialised_transaction_in_a_fully_validated_block() {
     b.block.tx = hex(&w);
     let a = DepositAsk { vout: Some(0), amount: Some(1_000_000_000), ..ask(id(T170)) };
     let r = run(&b, &a);
-    assert_eq!(r.verdict, Verdict::Demo, "{:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
+    assert_eq!(r.verdict, Verdict::FromGenesis(200), "{:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
     assert_eq!(r.statement, run(&good, &a).statement, "the same statement as the block's own serialisation");
     let mut x = w.clone(); x.push(0);
     let mut b2 = good.clone(); b2.block.tx = hex(&x);
@@ -360,7 +360,7 @@ fn identity_and_validated_depth_lines_only_where_they_apply() {
     let note = |r: &DepositReport| r.checks.iter().any(|c| c.1.starts_with("chain identity NOT checked"));
     assert!(note(&run_on(&b_core(&id(T170)), &base, z)));
     let r = run(&b_core(&id(T170)), &base);
-    assert_eq!(r.verdict, Verdict::Demo);
+    assert_eq!(r.verdict, Verdict::FromGenesis(200));
     assert!(!note(&r), "{:?}", r.checks);
     assert!(!note(&run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: Some(format!("200:{H200}@200")), ..base.clone() }, z)));
     // a bare h:hash names a block, not the tip height (29.11.2026): the identity is not checked, and the line says so

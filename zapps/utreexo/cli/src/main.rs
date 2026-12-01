@@ -202,7 +202,7 @@ fn main() {
             };
             // the roots are for block H of a chain placed in yours: CURRENT, or BEHIND (block H stands while it stays in your chain)
             let placed = matches!(rep.verdict, Verdict::Current | Verdict::Behind(_));
-            let shown = placed || (o.allow_demo && matches!(rep.verdict, Verdict::TipUnchecked | Verdict::Demo));
+            let shown = placed || (o.allow_demo && matches!(rep.verdict, Verdict::TipUnchecked | Verdict::FromGenesis(_) | Verdict::Demo));
             if machine && shown {
                 if o.json {
                     let mut j = serde_json::json!({"verdict": rep.verdict.json(), "behind": rep.verdict.behind(), "proven_to": rep.verdict.proven_to(), "network": rep.network, "identity_checked": rep.identity_checked,

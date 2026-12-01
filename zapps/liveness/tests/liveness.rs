@@ -46,7 +46,7 @@ fn verified(file: &str) -> Report {
 
 fn state() -> (ChainState, u32) {
     let r = verified("mainnet_1_200_engine.hze");
-    assert_eq!(r.verdict, Verdict::Demo, "below minimum work: DEMO");
+    assert_eq!(r.verdict, Verdict::FromGenesis(200), "below minimum work: DEMO");
     (r.state.unwrap(), r.undo_from)
 }
 
