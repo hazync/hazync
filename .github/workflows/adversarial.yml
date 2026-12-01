@@ -1950,6 +1950,31 @@ jobs:
           ./scripts/check-verifiers-expected.sh "$RUNNER_TEMP"/v/hazync-*
           echo "VERIFIERS_REPRODUCIBLE_OK $(wc -l < built.txt) binaries"
 
+  host-reproducible:
+    # The Linux product host (hazync-host-x86_64-linux-gnu, prover/host: the engine's driver), rebuilt from scratch by
+    # reproduce/host-release.sh (`git archive` of this commit, the pinned reproduce/host.Dockerfile, an empty cargo home
+    # and target, the smoke test in a container with no network, the glibc floor), must be byte for byte the one this
+    # tree records (reproduce/host.expected; 30.11.2026). A change that moves the binary without its record, or that
+    # breaks the build's determinism, fails here. The runner's own Rust is not used. Runs on every event: the host reads
+    # prover/, libzync, accumulator, coinbase-smt, engine/verify-core and engine/journal, more than one `changes` class.
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the product host in the reproducible container (reproduce/host-release.sh)
+        run: reproduce/host-release.sh --out "$RUNNER_TEMP/h"
+      - name: The rebuilt host == reproduce/host.expected's, the same set
+        run: |
+          grep -v '^#' reproduce/host.expected | awk NF | sort > recorded.txt
+          (cd "$RUNNER_TEMP/h" && awk '{print $2, $1}' SHA256SUMS) | sort > built.txt
+          echo "built:"; cat built.txt; cat "$RUNNER_TEMP/h/HOST_BUILD"
+          if [ ! -s built.txt ] || ! diff recorded.txt built.txt; then
+            echo "::error::the product host built here is not reproduce/host.expected's: the build is not reproducible, or an input of its build changed without its record"
+            exit 1
+          fi
+          ./scripts/check-host-expected.sh "$RUNNER_TEMP/h/hazync-host-x86_64-linux-gnu"
+          echo "HOST_REPRODUCIBLE_OK $(cut -c1-16 "$RUNNER_TEMP/h/SHA256SUMS")"
+
   libzync-chain:
     # mainnet from genesis in the engine's dev mode vs the reference implementations; leaf bundles; a join tree and its
     # negatives; prep re-stamped under another image and its crash rule (scripts/libzync/ci/chain.sh). The coordinator

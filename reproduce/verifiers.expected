@@ -13,6 +13,9 @@
 #   image reproduce/verifiers.Dockerfile f140803d0eba25c74642e41d5f09702b17ca6debe8659fa847abd442c1e278b6
 #   rustc 1.99.0 (b940084d7 2026-09-28); gcc-11 11.4.0-1ubuntu1~22.04.3, gcc-11-aarch64-linux-gnu
 #   11.4.0-1ubuntu1~22.04.3cross1, libc6-dev 2.35-0ubuntu3.15, libc6-dev-arm64-cross 2.35-0ubuntu1cross3
+# Later on 30.11.2026 (freeze/host-repro) verifiers.Dockerfile's first apt step (ca-certificates from the plain archive)
+# got the same retry loop as the snapshot step: the image hash above moves; the snapshot packages, the toolchain and so
+# these binaries should not. Not rebuilt on the box for that change: CI's verifiers-reproducible checks it.
 # ONE machine: a second machine's build is PENDING (CI's verifiers-reproducible job, on a GitHub runner, is the first).
 # Before this route (scripts/build-linux-verifier.sh at 71327426, the live tree at /src, the shared docker volumes), two
 # clones on the same box gave the same verifier bytes too (x86_64 40cd2eaf..., aarch64 f009abab...): the old build was

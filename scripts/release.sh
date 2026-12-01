@@ -24,7 +24,7 @@
 # (written at the Stage 4 freeze: until then step 1 refuses). The steps:
 #   1   preflight: clean tree, HEAD = origin/main, the tag free, the release CI gate, tools, disk, the maintainer key in
 #       this keyring, the published core record and a fixture proof by that image
-#   2   the Linux product host (the engine's driver): prover/build-release.sh cpu, from an empty target
+#   2   the Linux product host (the engine's driver): reproduce/host-release.sh, its bytes reproduce/host.expected's
 #   2b  the Windows zips, fetched from CI for THIS commit: the driver host (windows-prove RELEASE BUILD,
 #       scripts/windows-host.sh) and hzengine.exe (engine-windows with the release inputs, scripts/windows-engine.sh)
 #   3   everything else: scripts/package-release.sh (hzengine, the verifier and zAPP CLIs, every wasm module and glue,
@@ -99,7 +99,6 @@ ENGINE_RECORDS=reproduce/engine-release.tsv
 ENGINE_CANON=$(awk '$1=="core" && $2=="mainnet" {print $3}' "$ENGINE_RECORDS" 2>/dev/null)
 ENGINE_PIN=$(awk '$1=="core" && $2=="mainnet" {print $4}' "$ENGINE_RECORDS" 2>/dev/null)
 HEAD_SHA=$(git rev-parse HEAD)
-SRC_REV="$HEAD_SHA"
 echo "releasing $TAG at ${HEAD_SHA:0:12}, core image ${ENGINE_CANON:-NONE}"
 [ "$DRY" = 1 ] && echo "(DRY RUN — steps 1-4b for real; nothing is tagged or published)"
 
@@ -176,30 +175,32 @@ fi
 
 # ---- 2. the Linux product host -------------------------------------------------------------------
 # The engine's driver (prep, engine-export, the board's commands); no guest, no prover since CUTOVER C8.
-step "2. the Linux product host (the engine driver; prover/build-release.sh cpu, an empty target)"
+step "2. the Linux product host (the engine driver; reproduce/host-release.sh, the recorded build)"
 mkdir -p "$DIST"
 
-# Built from THIS commit (.built-from: a host release can change everything but the image id, v0.18.0) and in an EMPTY
-# target (.clean-build, "<commit> <sha256>": prover/build-release.sh writes it only then, so a binary swapped or rebuilt
-# from a warm target afterwards no longer matches; v0.26.1 / v0.27.0 shipped a host linked from a warm target).
-host_is_current() {  # $1 = path; $2 = asset name
-    [ -f "$1" ] || return 1
-    [ -n "$SRC_REV" ] || return 1
-    [ "$(cat "$DIST/.built-from-$2" 2>/dev/null)" = "$SRC_REV" ] || return 1
-    [ "$(cat "$DIST/.clean-build-$2" 2>/dev/null)" = "$SRC_REV $(sha256sum "$1" | cut -c1-64)" ] || return 1
-}
+# Built by reproduce/host-release.sh (30.11.2026): `git archive` of this commit at fixed paths in the pinned
+# reproduce/host.Dockerfile, an empty cargo home and target, the smoke test with no network, the glibc floor. Its bytes
+# must be this commit's reproduce/host.expected (CI's host-reproducible rebuilds and compares). That record replaces the
+# old provenance stamps (.built-from, .clean-build): a staged host that is the record's bytes is what this commit
+# builds, whatever built it; any other is rebuilt.
 asset=hazync-host-x86_64-linux-gnu
-if host_is_current "$DIST/$asset" "$asset"; then
-    ok "$asset already built from this commit in an empty target — skipping rebuild"
+rm -f "$DIST/.built-from-$asset" "$DIST/.clean-build-$asset"
+if [ -f "$DIST/$asset" ] && ./scripts/check-host-expected.sh "$DIST/$asset" >/dev/null 2>&1; then
+    ok "$asset is already reproduce/host.expected's bytes: skipping rebuild"
 else
-    echo "  building the product host (CPU) in the pinned ubuntu:22.04 container…"
-    # HAZYNC_REUSE_TARGET=0: every object from source, whatever the operator's shell exports. -u IMAGE: the script's
-    # pinned image, never a base image from the shell (Fable f3 #4).
-    if env -u IMAGE OUT="$(realpath -m "$DIST")" HAZYNC_REUSE_TARGET=0 ./prover/build-release.sh cpu; then
-        echo "$SRC_REV" > "$DIST/.built-from-$asset"
-        host_is_current "$DIST/$asset" "$asset" && ok "$asset built" || refuse "$asset: the build wrote no clean-build stamp for this binary"
+    echo "  building the product host (CPU) in reproduce/host.Dockerfile…"
+    HB="$DIST/.host"
+    if ./reproduce/host-release.sh --out "$HB" >/dev/null \
+       && [ "$(sed -n 's/^commit //p' "$HB/HOST_BUILD" 2>/dev/null)" = "$HEAD_SHA" ] \
+       && (cd "$HB" && sha256sum -c --quiet SHA256SUMS); then
+        if ./scripts/check-host-expected.sh "$HB/$asset"; then
+            install -m 0755 "$HB/$asset" "$DIST/.$asset.tmp.$$" && mv -f "$DIST/.$asset.tmp.$$" "$DIST/$asset"
+            ok "$asset built: reproduce/host.expected's bytes"
+        else
+            refuse "$asset: the build is not reproduce/host.expected's (not reproducible, or the record is stale)"
+        fi
     else
-        refuse "the product host build failed"
+        refuse "the product host build failed (reproduce/host-release.sh: the build, its smoke test or the glibc floor)"
     fi
 fi
 [ ! -f "$DIST/$asset" ] || ./scripts/check-glibc-floor.sh "$DIST/$asset" >/dev/null || refuse "$asset needs a newer glibc than 2.34"

@@ -40,7 +40,8 @@
 # below honours development knobs from the environment, and a release used to inherit them unseen:
 #   IMAGE, HAZYNC_VERIFIER_TOOLCHAIN           the old build-linux-verifier.sh's base image and Rust (gone: the CLIs
 #                                              come from reproduce/verifiers-release.sh, which has no such knob; still
-#                                              removed, as IMAGE is prover/build-release.sh's knob)
+#                                              removed: IMAGE was prover/build-release.sh's knob too, until it became
+#                                              reproduce/host-release.sh plus staging, 30.11.2026)
 #   HZENGINE_BIN, KEEP_KEYS, KEEP_VMEXE        reproduce/engine-ids.sh: HZENGINE_BIN builds the keys with ANY hzengine
 #   HAZYNC_WASM_WRITE_LOCK, _DRY_RUN,          the wasm build.sh files: WRITE_LOCK and DRY_RUN exit 0 WITHOUT building,
 #   _IN_CONTAINER, _TOOLCHAIN, _WITH_C         so the copy below took whatever an earlier build left in target/;

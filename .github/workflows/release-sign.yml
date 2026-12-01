@@ -447,6 +447,7 @@ jobs:
             reproduce/engine-ids.expected
             reproduce/hzengine.expected
             reproduce/verifiers.expected
+            reproduce/host.expected
             reproduce/hzengine.Dockerfile
             reproduce/hzengine-nvcc.sh
             reproduce/hzengine-release.sh
@@ -573,8 +574,8 @@ jobs:
           # must BE that record: the image id from its image.json (SHA-256(exe || vm)) and its vk.bin's SHA-256 = the pin.
           # The core verifiers must carry the core image id and the core key pin (each as 64-hex text or the raw 32 bytes)
           # at least once. hzengine
-          # carries no image (the keys do), so the provers are checked by name and, for Windows, that the zip holds
-          # exactly one hzengine.exe. What each zAPP verifier embeds is fixed at the freeze: checked then (PENDING).
+          # carries no image (the keys do), so the provers are checked by name and, for Windows, that each engine zip
+          # (CUDA, CPU) holds exactly one hzengine.exe. What each zAPP verifier embeds is fixed at the freeze: checked then (PENDING).
           REC=../tagtree/reproduce/engine-release.tsv
           [ -s "$REC" ] || { echo "::error::the tag has no reproduce/engine-release.tsv: no engine image is published at this tag"; exit 1; }
           DUP=$(awk '$1 !~ /^#/ && NF {print $1}' "$REC" | sort | uniq -d | head -1)
@@ -637,9 +638,10 @@ jobs:
               print(f"{name}: core image {idh[:8]} {n}x"); bad += [] if n >= 1 else [f"{name} does not carry the core image"]
               n = b.count(phx) + b.count(praw)
               print(f"{name}: core key pin {pinh[:8]} {n}x"); bad += [] if n >= 1 else [f"{name} does not carry the core key pin"]
-          with zipfile.ZipFile("hazync-engine-x86_64-windows-cuda.zip") as z:
-              n = sum(1 for x in z.namelist() if x.replace("\\", "/").split("/")[-1].lower() == "hzengine.exe")
-          print(f"hazync-engine-x86_64-windows-cuda.zip: {n} hzengine.exe"); bad += [] if n == 1 else ["the Windows zip does not hold exactly one hzengine.exe"]
+          for zn in ("hazync-engine-x86_64-windows-cuda.zip", "hazync-engine-x86_64-windows-cpu.zip"):
+              with zipfile.ZipFile(zn) as z:
+                  n = sum(1 for x in z.namelist() if x.replace("\\", "/").split("/")[-1].lower() == "hzengine.exe")
+              print(f"{zn}: {n} hzengine.exe"); bad += [] if n == 1 else [f"the Windows zip {zn} does not hold exactly one hzengine.exe"]
           # The installer is compressed, so nothing can be seen in it. windows-installer.yml (build-installer above)
           # installed it and checked the installed prover is the zip's byte for byte; here, only that it is one.
           b = open("hazync-setup-x86_64-windows.exe", "rb").read()
@@ -657,6 +659,7 @@ jobs:
           #   hzengine (CPU, CUDA)        = reproduce/hzengine.expected
           #   each verifier CLI (x86_64, aarch64) and zAPP CLI = reproduce/verifiers.expected (Fable f3 #4: every line of
           #                                 the record names a release asset, and each must be on the release)
+          #   the Linux product host      = reproduce/host.expected (30.11.2026; the same two-way rule)
           #   each engine-release.tsv record = its reproduce/engine-ids.expected line (image id and key pin), and its key
           #                                 tarball's guest.vmexe = that line's vmexe
           #   each .wasm                  = the pin in its README (`sha256 (this commit, ./build.sh)`, as zapp-checks.sh)
@@ -704,6 +707,20 @@ jobs:
               got = sha(open(a, "rb").read())
               print(f"{a}: {got[:16]} (reproduce/verifiers.expected {vexp[a][:16]})")
               want(vexp[a] == got, f"{a} is not reproduce/verifiers.expected's")
+          # the Linux product host (reproduce/host-release.sh's build): the same rule as the CLIs
+          hexp = {}
+          for l in (rd(T + "reproduce/host.expected") or b"").decode().splitlines():
+              p = l.split()
+              if len(p) == 2 and not p[0].startswith("#") and re.fullmatch(r"[0-9a-f]{64}", p[1]):
+                  hexp[p[0]] = p[1]
+          want(bool(hexp), "the tag has no reproduce/host.expected (the product host's recorded build)")
+          hosts = set(glob.glob("hazync-host-x86_64-linux-gnu"))
+          bad += [f"{a} has no line in reproduce/host.expected" for a in sorted(hosts - set(hexp))]
+          bad += [f"reproduce/host.expected records {a}, which is not on the release" for a in sorted(set(hexp) - hosts)]
+          for a in sorted(hosts & set(hexp)):
+              got = sha(open(a, "rb").read())
+              print(f"{a}: {got[:16]} (reproduce/host.expected {hexp[a][:16]})")
+              want(hexp[a] == got, f"{a} is not reproduce/host.expected's")
           # engine-release.tsv against engine-ids.expected, and each tarball's guest.vmexe
           ids = {}
           for l in (rd(T + "reproduce/engine-ids.expected") or b"").decode().splitlines():
@@ -764,7 +781,7 @@ jobs:
                + "; ".join(sorted(set(got) ^ set(lines)))[:400])
           if bad:
               print("::error::not what the tag's tree builds: " + "; ".join(bad)); sys.exit(1)
-          print("every hzengine, verifier CLI, zAPP CLI, key tarball, wasm module, glue, script and the build record match the tag's records")
+          print("every hzengine, verifier CLI, zAPP CLI, the Linux host, key tarball, wasm module, glue, script and the build record match the tag's records")
           PY
           # THE MANIFEST NAMES WHAT IT IS FOR: the tag, the commit the tag points at, and that image. `sha256sum -c`
           # (and --strict) skips `#` lines, so checking downloads works as before; the signature now also covers the

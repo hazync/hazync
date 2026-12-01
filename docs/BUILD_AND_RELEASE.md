@@ -20,7 +20,8 @@ proves). What exists on the branch ([`../engine/RELEASE_TOOLING.md`](../engine/R
   Nothing is published before the Stage 4 freeze, which writes `reproduce/engine-release.tsv` (name, network, image
   id, key pin per image). Every release check reads that file and refuses without it.
 - **Assets.** `scripts/release-assets.txt` holds the engine list, a proposal: the product host (CPU, Linux and
-  Windows) as the driver, `hzengine` (Linux CPU and CUDA, the Windows CUDA zip), the key tarballs
+  Windows) as the driver, `hzengine` (Linux CPU and CUDA, the Windows CUDA zip and, since 30.11.2026, the Windows
+  CPU zip `hazync-engine-x86_64-windows-cpu.zip`), the key tarballs
   `hazync-keys-<image>.tar.gz`, the core verifier (CLI, wasm, glue), every zAPP's CLI and browser module, the worker,
   coordinator and launcher. Lines marked PENDING there have no build route yet. `scripts/package-release.sh` dry run
   (laptop, 28.11.2026): exit 0 in 35 min 11 s, 27 files staged, the rest skipped each with its reason.
@@ -41,8 +42,8 @@ stopping at the first; `--verify-only` resumes at step 6.
 | step | what it does |
 |---|---|
 | 1 | preflight: clean tree, `HEAD` = `origin/main`, the tag free, `release-ci-gate.sh`, docker / node / gpg / qemu-aarch64 and the aarch64 loader, 25 GB free, the maintainer key in the keyring, the core mainnet record, and the engine200 fixture made by that image |
-| 2 | the Linux product host (the engine's driver): `prover/build-release.sh cpu` from an empty target, unless the staged one carries this commit's clean-build stamp |
-| 2b | the Windows zips from CI runs of this commit: the driver host from a windows-prove RELEASE BUILD (`scripts/windows-host.sh`), `hzengine.exe` from an engine-windows run with the release inputs, its files checked against the artifact's BUILD-INFO.txt (`scripts/windows-engine.sh`); both through `gh api`, each download checked against the digest GitHub recorded |
+| 2 | the Linux product host (the engine's driver): `reproduce/host-release.sh` (the pinned container, `git archive` of the commit, the smoke test, the glibc floor), staged only as the bytes `reproduce/host.expected` records; a staged host that already is those bytes is not rebuilt |
+| 2b | the Windows zips from CI runs of this commit: the driver host from a windows-prove RELEASE BUILD (`scripts/windows-host.sh`), `hzengine.exe` (the CUDA zip and the CPU zip) from an engine-windows run with the release inputs, its files checked against the artifact's BUILD-INFO.txt (`scripts/windows-engine.sh`); all through `gh api`, each download checked against the digest GitHub recorded |
 | 3 | everything else: `scripts/package-release.sh`; a skipped asset is a refusal |
 | 4 | `dist/` holds exactly the release set; every staged asset is its record (`scripts/release_records.py`; an asset with no rule is refused); the staged verifiers on the real proof and tampered copies (`check-release-verifiers.sh`), and the CLI against the PUBLISHED image and key with nothing given (`--published`) |
 | 4b | the real-GPU gate's markers for exactly these files |
@@ -57,6 +58,23 @@ A tag is never moved: the sign job reads the tag's files and refuses a tag that 
 (the message at step 6 says how); a wrong release is a new version. What can be tested without publishing is
 (`scripts/test-release-driver.sh`, and `--control`): the signature check on throwaway keys, the CI run selection on
 fake API answers, the Windows engine zip end to end, every record rule on synthetic records, and the script's shape.
+
+**The Linux product host's recorded build (30.11.2026).** Until this date `hazync-host-x86_64-linux-gnu` was the one
+Linux release binary checked by how it was built (a clean-build stamp: this commit, an empty target) and not by its
+bytes. Now it is built as the verifier CLIs are: `reproduce/host-release.sh` builds `prover/host` from `git archive` of
+the commit at fixed paths, in `reproduce/host.Dockerfile` (`ubuntu:22.04` by digest, apt from the snapshot
+20261101T000000Z with the verifiers' retry loop, Rust 1.99.1's component archives by SHA-256, no rustup), with an empty
+cargo home and target and `--locked` (a run that changes `prover/Cargo.lock` is refused). It then runs the smoke test
+`prover/build-release.sh` ran, in a second container with no network (the genesis tip, `method-id` with and without
+the board key, prep 1..200, `verify-any --check-end` of the engine200 proof, two forgeries refused) and the glibc floor.
+No environment variable changes the image or the compiler (the old `IMAGE` and `HAZYNC_REUSE_TARGET` are gone);
+`prover/build-release.sh cpu` is now this script plus staging. The bytes are recorded in `reproduce/host.expected`, a
+file of its own rather than a line of `verifiers.expected`: the host has another toolchain (1.99.1, the verifiers
+1.99.0), another image and other inputs, and CI's `verifiers-reproducible` compares its whole record with one build.
+`release.sh` (step 2), `scripts/release_records.py` and release-sign.yml (`sign`, from the tag's tree) refuse a host
+that is not the record; CI's `host-reproducible` job rebuilds it from scratch on every event and compares, and
+`scripts/release-ci-gate.sh` requires it. How the record was measured is in the file. Before this, the old route was
+already repeatable on one box: two clones built the same bytes (also in the file); nothing recorded or compared it.
 
 ⚠ **Hazync v1 (CORE) was retired from the active tree on 2026-11-09** ([`../history/README.md`](../history/README.md)).
 The v1 verifiers (`verifier/`, `verifier-ffi/`, `verifier-wasm/`), the SNARK fixtures (`prover/testdata/snark/`)
@@ -700,6 +718,9 @@ until the next release replaces them.
 #### Why a release build is clean (`prover/build-release.sh`)
 
 > RISC Zero record: `vendor/sppark` and the vendored RISC Zero crates left the workspace with C8 step 4f.
+> Since 30.11.2026 the host is built by `reproduce/host-release.sh` in an empty cargo home and target every time, and
+> its bytes are compared with `reproduce/host.expected` ("The Linux product host's recorded build" above): the
+> clean-build stamp, `HAZYNC_REUSE_TARGET` and the `flock` described below are gone. Kept as the record of why.
 
 v0.26.1's and v0.27.0's crash was a **warm target**: #727 changed `vendor/sppark/sppark/util/gpu_t.cuh` (`stream_t`
 gained members) and `all_gpus.cpp`, and the release box reused `prover/target`. Vendored, sppark's `build.rs` watched

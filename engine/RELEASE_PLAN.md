@@ -56,6 +56,7 @@ Both need Gate 4: a release publishes image ids, and nothing on the soundness pa
 | hazync-verify-x86_64-linux-gnu, hazync-verify.wasm, .js | the libzync verifier (RISC Zero) | engine only (C2-C5); the wasm 1,241,166 -> 423,774 bytes |
 | (new) the zAPP CLIs and wasm modules | built from source | to decide: ship them, or keep "build from source" |
 | hazync-host-x86_64-windows-cuda/-cpu.zip, the installer | Windows | needs 2.9 (Windows on the engine; parked by the user): left out, or shipped as before for the old chain? |
+| (new) hazync-engine-x86_64-windows-cuda.zip, -cpu.zip | - | hzengine.exe for Windows, CUDA and CPU only (the CPU zip approved 30.11.2026), from engine-windows.yml, fetched by scripts/windows-engine.sh |
 | hazync-worker, coordinator, run-workers | proof party | engine-aware worker (3.2) |
 | hazync-verify-aarch64 (sign job) | built in CI | engine verifier for aarch64 (CI minutes: ask) |
 

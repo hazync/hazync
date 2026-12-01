@@ -18,15 +18,15 @@ records are COMMIT's files (`git show COMMIT:<path>`), not the working tree's:
   hazync-keys-<n>.tar.gz                  its reproduce/engine-release.tsv record (image.json's id, vk.bin's pin), that
                                           record = reproduce/engine-ids.expected's line (id, pin, guest.vmexe), and
                                           exactly the seven key files, plain names (release-sign.yml's rules)
-  hazync-engine-x86_64-windows-*.zip      the BUILD-INFO.txt of the engine-windows run it was fetched from, for COMMIT
-                                          with the release inputs (scripts/windows-engine.sh check)
+  hazync-engine-x86_64-windows-cuda.zip,  the BUILD-INFO.txt of the engine-windows run it was fetched from, for COMMIT
+  hazync-engine-x86_64-windows-cpu.zip    with the release inputs (scripts/windows-engine.sh check)
   hazync-host-x86_64-windows-cpu.zip      host.exe of the windows-prove RELEASE BUILD of COMMIT it was fetched from
                                           (scripts/windows-host.sh check)   [no tree record: provenance only]
-  hazync-host-x86_64-linux-gnu            prover/build-release.sh's stamp: built from COMMIT in an empty target, this
-                                          exact binary   [no tree record: provenance only]
+  hazync-host-x86_64-linux-gnu            reproduce/host.expected (the bytes CI rebuilds: reproduce/host-release.sh;
+                                          until 30.11.2026 a provenance stamp of prover/build-release.sh)
 
-The two marked "provenance only" have no hash in the tree that a second build reproduces; they are checked against
-how they were made. Exit 0 only when every asset passes; each line says what it was checked against.
+The one marked "provenance only" has no hash in the tree that a second build reproduces; it is checked against how it
+was made. Exit 0 only when every asset passes; each line says what it was checked against.
 """
 import argparse
 import hashlib
@@ -95,6 +95,7 @@ def main():
 
     hz = table(t.get("reproduce/hzengine.expected"))
     ver = table(t.get("reproduce/verifiers.expected"))
+    hst = table(t.get("reproduce/host.expected"))
     ids = {}
     for line in (t.get("reproduce/engine-ids.expected") or b"").decode().splitlines():
         p = line.split()
@@ -189,11 +190,8 @@ def main():
             ok, out = run_script(["bash", "scripts/windows-host.sh", "check", os.path.join(os.path.abspath(D), n), a.commit])
             return "its windows-prove RELEASE BUILD (provenance only)", [] if ok else out[-3:]
         if n == "hazync-host-x86_64-linux-gnu":
-            want = f"{a.commit} {sha(rd(n))}"
-            stamp = lambda s: (open(os.path.join(D, s)).read().strip() if os.path.exists(os.path.join(D, s)) else None)
-            bad = [] if stamp(f".clean-build-{n}") == want else ["no clean-build stamp for COMMIT and this binary (prover/build-release.sh)"]
-            bad += [] if stamp(f".built-from-{n}") == a.commit else ["not built from COMMIT (.built-from)"]
-            return "prover/build-release.sh's clean-build stamp (provenance only)", bad
+            w = hst.get(n)
+            return "reproduce/host.expected", [] if w and sha(rd(n)) == w else [f"not reproduce/host.expected's {str(w)[:16]}"]
         return None
 
     for n in assets:
