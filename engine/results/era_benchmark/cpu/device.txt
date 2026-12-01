@@ -1,0 +1,5 @@
+AMD EPYC 9645 96-Core Processor
+cpus_allowed 8 (8-15)
+mem_total_kib 65838604
+hzengine 2f7f2656b2c25467f528a744abef416106c81e58baa5a3e1382db6ee24f9c9d0
+load_at_start 2.08 12.40 14.61

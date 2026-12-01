@@ -72,6 +72,26 @@ These are **floors**: no queueing, retries, idle pods or the board's own overhea
 listings were 40-60% lower on the day, but their hosts often fail to start). The range is the two runs. One proof per
 block, each proved on its own (no multi-block proofs: decided 30.11.2026).
 
+## CPU only (hazync-coord, 01.12.2026)
+
+Three of the 54 blocks proved on CPU alone: 8 cores of an AMD EPYC 9645 (taskset 8-15, nice 10, 62.8 GiB), the
+release CPU hzengine (2f7f2656), `engine/bench/era/cpu.sh` with its 6 h cap per block. Files: `cpu/`.
+
+| block | result | wall | leaves | aggregate | peak RSS |
+|---|---|---|---|---|---|
+| 91,880 | proved, verified | 455 s | 194 s | 233 s | 8.4 GiB |
+| 500,000 | proved, verified | 14,883 s (4.1 h) | 11,820 s (4 chunks + trie) | 3,032 s | 25.9 GiB |
+| 364,292 | **not proved: hit the 6 h cap** (rc 124) | > 21,600 s | - | - | 24.3 GiB at the cap |
+
+Every chunk and trie journal is identical to RISC Zero's; the aggregates differ only where they must (self id).
+364,292 is the heavy block left out of the estimate's fit; on CPU it does not fit in 6 hours. Its work directory was
+removed by the script at the cap, so how far it got is not known.
+
+**Not a clean machine.** The box is shared and the times are upper bounds: the signet prep (tip following, light)
+ran on cores 12-15 until 05:47, i.e. through all of 91,880 and the first hour of 500,000; my WASM pin builds ran on
+8-15 for about 4 minutes (14:26-14:30) during 364,292. A CPU prover is for small blocks and testing, not the board's
+tip: 500,000 takes 4.1 h here against minutes on any card in the table above.
+
 ## Files
 
 | file | what |
