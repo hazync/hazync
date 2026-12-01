@@ -648,7 +648,7 @@ changed since: an unspent coin may have been spent, a balance moved): "),
             Verdict::TipUnchecked => format!("NOT CURRENT: holds at block {h}, but the proof's tip was not placed at your tip (pass \
 expect {h}:<hash>@<your tip height>): "),
             Verdict::NotOnYourChain => format!("NOT CURRENT: holds at block {h} of this chain, but its tip is NOT in your source's chain: "),
-            Verdict::FromGenesis(_) => format!("NOT CURRENT: holds at block {h} of a chain proven from genesis to block {h}, which has not yet \
+            Verdict::FromGenesis(g) => format!("NOT CURRENT: holds at block {h} of a chain proven from genesis to block {g}, which has not yet \
 reached Core's minimum chainwork and the checkpoint, so it is not yet compared with your chain: "),
             Verdict::Demo | Verdict::Fail => format!("NOT CURRENT: holds at block {h} of this chain, but the chain is not shown to be the \
 network's: "),
@@ -1116,11 +1116,11 @@ fn statement_checks(inp: &Inputs, m: &[u8; 32], journal: &Journal, mut rep: Repo
     let enough_work = work_at_least(&cs.cum_work, inp.image.min_work_hex);
     rep.checks.push((true, format!("cum_work 0x{} {} Core's nMinimumChainWork 0x{}{}", work_be_hex(&cs.cum_work),
         if enough_work { ">=" } else { "<" }, inp.image.min_work_hex,
-        if enough_work { "" } else { " -- a valid chain, but NOT shown to be the network's: verdict at best DEMO" })));
+        if enough_work { "" } else { " -- a valid chain, but NOT shown to be the network's: verdict at best PROVEN FROM GENESIS (DEMO from an anchor or under an image you named)" })));
     let past_checkpoint = cs.height >= inp.image.checkpoint_height;
     rep.checks.push((true, format!("height {} {} the image's checkpoint height {}{}", cs.height,
         if past_checkpoint { ">=" } else { "<" }, inp.image.checkpoint_height,
-        if past_checkpoint { ": the chain contains the pinned checkpoint block" } else { " -- the pinned checkpoint is not reached: verdict at best DEMO" })));
+        if past_checkpoint { ": the chain contains the pinned checkpoint block" } else { " -- the pinned checkpoint is not reached: verdict at best PROVEN FROM GENESIS (DEMO from an anchor or under an image you named)" })));
     let enough_work = enough_work && past_checkpoint;
     rep.low_work = !enough_work;
     // The tip is not compared here: no source is given to `verify`. A valid chain is TIP UNCHECKED until a reader
@@ -2742,6 +2742,10 @@ mod tip_tests {
             assert_eq!(Verdict::judge(false, true, &t).or_genesis(Some(7)), Verdict::FromGenesis(7), "{t:?}");
         }
         assert_eq!(Verdict::Demo.proven_to(), None);
+        // a fact about block 180 of a chain proven to 200 says the chain's height, 200 (the fact's own is holds_at)
+        let n = FactStanding::note_at(Verdict::FromGenesis(200), 200, 180);
+        assert!(n.contains("holds at block 180 of a chain proven from genesis to block 200"), "{n}");
+        assert!(FactStanding::note(Verdict::FromGenesis(200), 200).contains("holds at block 200 of a chain proven from genesis to block 200"));
         // the four DEMO cases of the core CLI: only from genesis, published, low work is PROVEN FROM GENESIS
         assert_eq!(genesis_shortfall(false, false, true, 200), Some(200), "from genesis, published, below the work/checkpoint");
         assert_eq!(genesis_shortfall(false, true, true, 200), None, "a caller-named image: DEMO");
