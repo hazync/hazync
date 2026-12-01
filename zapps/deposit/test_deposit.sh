@@ -106,7 +106,9 @@ run 4 $V $GK --txid $T --min-depth 6 --expect 975279:${GTIP#*:} $W/whole.json
 run 5 $V $GK --txid $T --min-depth 6 --expect 975278:${GTIP: -64:63}4 $W/whole.json
 run 5 $V $GK --txid $T --min-depth 6 --expect @975000 $W/whole.json
 run 1 $V $GK --txid $T --min-depth 6 --expect $GTIP@975000 $W/whole.json
-run 1 $V $HK --txid $T --min-depth 6 --expect $GTIP $W/whole.json
+# the whole-chain bundle under another image as its header-chain image (the core's id and key: since 01.12.2026 both
+# header fixtures are the freeze headers image's, so engine4031's key is no longer another image's)
+run 1 $V --headers-image $(cat $X/mainnet_1_200_engine.image_id) --headers-vk $X/mainnet_1_200_engine.vk --headers-vk-sha256 $(pin $X/mainnet_1_200_engine.vk) --txid $T --min-depth 6 --expect $GTIP $W/whole.json
 run 4 $V $GK --txid $T --min-depth 6 --no-require-identity $W/whole.json   # documented: TIP UNCHECKED, accepted
 run 1 $MK $GK0 --txid $T --headers $G/proof.hze --tip-path $H/mmr_path_200_tip4031.txt -o $W/none.json
 run 2 $V $GK0 --txid $T --vout 0 --amount 1000000000 --min-depth 975109 --min-validated-depth 31 --expect $GTIP@975278 $W/whole.json
