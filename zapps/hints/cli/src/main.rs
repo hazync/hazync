@@ -8,7 +8,7 @@ use zapp_common::{Identity, IDENTITY_USAGE};
 
 fn usage() -> ! {
     println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: zapp-hints --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--own-image] [--network mainnet|signet] [--format bip|crate] {IDENTITY_USAGE} [--expect-tip <T>:<hash>[@<tip height>]] [--undo <file>] [--now <unix seconds>] <proof.hze> <hints file>");
+    eprintln!("usage: zapp-hints [--image <hex> --vk <key file> --vk-sha256 <hex>] [--core-image <hex>] [--own-image] [--network mainnet|signet] [--format bip|crate] {IDENTITY_USAGE} [--expect-tip <T>:<hash>[@<tip height>]] [--undo <file>] [--now <unix seconds>] <proof.hze> <hints file>");
     exit(1);
 }
 
@@ -32,7 +32,7 @@ fn main() {
     run(std::env::args().skip(1).collect());
 }
 
-/// `zapp-hints --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--own-image] [--expect <H>:<hash>] [--expect-tip <T>:<hash>[@<tip height>]]
+/// `zapp-hints [--image <hex> --vk <key file> --vk-sha256 <hex>] [--core-image <hex>] [--own-image] [--expect <H>:<hash>] [--expect-tip <T>:<hash>[@<tip height>]]
 /// [--undo <file>] [--now <unix seconds>] <proof.hze> <hints file>`: the SwiftSync hints zyncAPP (docs/libzync/HINTS_ZAPP.md).
 /// `--expect` is block H from YOUR node's header chain; `--expect-tip` your tip source for the core tip T
 /// (swiftsync_verify::TipClaim's grammar: `T:hash@<tip height>` your block T and your tip's height, `@<tip height>` a
@@ -46,11 +46,13 @@ fn main() {
 /// not placed in your chain, or no tip height stated), 5 NOT ON YOUR CHAIN (block H or the core tip not in your chain), 2 DEMO (below minimum
 /// work or the checkpoint, or the format not compared), 1 FAIL. The proof is an ENGINE (OpenVM) proof file; `--vk` is the key file
 /// of the hints image that proved it, from your own build of that image: its SHA-256 is the pin (engine/VERIFIER.md).
-/// No engine image is published yet, so `--image`, `--vk` and `--core-image` are all required. `--network` (default
+/// Without `--image` the proof is checked against the PUBLISHED hints image, its key built in, and without
+/// `--core-image` against the network's published core image (reproduce/engine-release.tsv, since the Stage 4 freeze,
+/// 01.12.2026); `--image` names another image you rebuilt, with its `--vk` and `--vk-sha256`. `--network` (default
 /// mainnet) is YOUR node's network, compared with the proof's; `--format` (bip or crate) the hints format your node reads,
-/// compared with the file's: without it the verdict is at most DEMO (review R3-4 L1, L2). `--own-image`: you built both
-/// images you name yourself; without it (none is published yet) the verdict is at most DEMO (decided 29.11.2026; FAIL and
-/// NOT ON YOUR CHAIN stay).
+/// compared with the file's: without it the verdict is at most DEMO (review R3-4 L1, L2). `--own-image`: you built the
+/// images you name yourself; without it an image you name that is not a published one caps the verdict at DEMO (decided
+/// 29.11.2026; FAIL and NOT ON YOUR CHAIN stay). A published image is never capped.
 fn run(a: Vec<String>) -> ! {
     let (mut image, mut core, mut id, mut expect_tip, mut undo, mut now, mut files) =
         (String::new(), None, Identity::default(), None, None, None, Vec::new());
@@ -58,7 +60,7 @@ fn run(a: Vec<String>) -> ! {
     let mut vk_pin: Option<String> = None;
     let mut network = "mainnet".to_string();
     let mut format: Option<u32> = None;
-    // you built both images you name (--image, --core-image) yourself: else (none is published yet) at most DEMO
+    // you built the images you name (--image, --core-image) yourself: else one that is not published caps at DEMO
     let mut own_image = false;
     let mut it = a.into_iter();
     // each flag once, as zapp-common's identity flags and zapp-statement's: a repeat would silently keep whichever came
@@ -94,13 +96,24 @@ fn run(a: Vec<String>) -> ! {
     let rd = |f: &str| std::fs::read(f).unwrap_or_else(|e| fail(&format!("{}: {e}", esc(f))));
     let (r, f) = (rd(&files[0]), rd(&files[1]));
     let u = undo.as_deref().map(rd);
-    // the key file, pinned by the CALLER (--vk-sha256; review R1-6 #1): never pinned to itself
-    if image.is_empty() || vk_path.is_none() || core.is_none() {
-        fail("no engine hints image is published yet: give --image, --vk and --core-image (the images you rebuilt)");
+    // the hints image: the published one (its key built in) unless --image names another; the core image: the
+    // network's published one unless --core-image names another (since the Stage 4 freeze, 01.12.2026)
+    if image.is_empty() {
+        if vk_path.is_some() || vk_pin.is_some() { fail("--vk needs --image: the id of the image you rebuilt, whose key it is") }
+        image = zapp_hints::published().id_hex.to_string();
     }
-    let core = core.unwrap();
-    let vk = swiftsync_verify::read_pinned_key(vk_path.as_deref().unwrap(), vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(&esc(&e)));
-    let key = swiftsync_verify::EngineKey { bytes: &vk, pin: swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default() };
+    let core = core.unwrap_or_default();
+    // the key file, pinned by the CALLER (--vk-sha256; review R1-6 #1): never pinned to itself. For the published image
+    // with no --vk: its built-in key
+    let vk;
+    let key = match vk_path.as_deref() {
+        Some(p) => {
+            vk = swiftsync_verify::read_pinned_key(p, vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(&esc(&e)));
+            swiftsync_verify::EngineKey { bytes: &vk, pin: swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default() }
+        }
+        None if zapp_hints::is_published_hints(&image) => zapp_hints::published_key().unwrap_or_else(|| fail("the built-in hints key is not the published one")),
+        None => fail("--image needs --vk and --vk-sha256: the verifying key from that image's build (it is not the published hints image)"),
+    };
     // chain identity (zapp-common): --mempool / --bitcoin-cli are asked for block H (placement) and for the core tip T
     // (freshness: their block T and tip height), which the receipt names; --expect must agree with their block H,
     // --expect-tip with their block T, and the node's chainwork at T is compared with the proven one
@@ -129,10 +142,10 @@ fn run(a: Vec<String>) -> ! {
             let what = format!("{} is the {network} hints file (format {}, {}) for block {} {h}: {} outputs indexed, {} unspent ({} sat){}",
                                esc(&files[1]), zapp_hints::format_name(z.format), z.format, z.height, z.n_counted, z.n_unspent, z.unspent_value,
                                if u.is_some() { "" } else { "; undo hashes not checked (no --undo)" });
-            // every hints image is one the caller named until the Stage 4 freeze (review R3-4 M1): without --own-image the
-            // verdict is at most DEMO, so CURRENT / BEHIND / TIP UNCHECKED come only with it (29.11.2026)
+            // an image the caller named that is not published caps at DEMO without --own-image (review R3-4 M1,
+            // 29.11.2026): CURRENT / BEHIND / TIP UNCHECKED under one come only with it, and the line says so
             let tok = v.token();
-            let images = " (under images you built yourself: --own-image)";
+            let images = if rep.checks.iter().any(|(ok, l)| *ok && l.contains("is an image you built yourself (--own-image)")) { " (under images you built yourself: --own-image)" } else { "" };
             match v {
                 Verdict::Current => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images}; the core tip is your current tip"),
                 Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images}; the core proof is {n} block(s) behind your tip: the file for block {} stands while block {} stays in your chain", z.height, z.height),

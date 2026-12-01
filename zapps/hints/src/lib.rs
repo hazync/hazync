@@ -13,9 +13,27 @@ use swiftsync_verify::{hex, hex32, judge_tip, work_at_least, EngineKey, Image, J
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
-// No built-in hints image id: the engine image is published at the Stage 4 freeze (engine/CUTOVER.md C3); until then a
-// reader gives the id and key of the image they rebuilt, and the core image it rests on. (11c72c44 was the RISC Zero
-// image; v0.27.1 checks it.)
+/// The published hints image's verifying key, built in (reproduce/engine-release.tsv, the Stage 4 freeze, 01.12.2026):
+/// checked against the published pin by [`published_key`] and the unit test. A reader who rebuilt another hints image
+/// gives its id and key. (11c72c44 was the RISC Zero image; v0.27.1 checks it.)
+pub const HINTS_VK: &[u8] = include_bytes!("../keys/hints.vk");
+
+/// The published hints image's record (swiftsync_verify::ZAPP_IMAGES).
+pub fn published() -> &'static swiftsync_verify::ZappImage {
+    swiftsync_verify::ZappImage::by_name("hints", "mainnet").expect("the hints image is published")
+}
+
+/// The published hints image's key ([`HINTS_VK`]) under its published pin; None (never in a correct build: the unit
+/// test) if the embedded bytes are not that key.
+pub fn published_key() -> Option<EngineKey<'static>> {
+    let k = published().key(HINTS_VK)?;
+    Some(EngineKey { bytes: k.bytes, pin: hex32(k.pin_hex)? })
+}
+
+/// Is `image_hex` the published hints image?
+pub fn is_published_hints(image_hex: &str) -> bool {
+    published().id_hex.eq_ignore_ascii_case(image_hex.trim())
+}
 
 /// The guest's statement, field for field and in order (the guests' word encoding, hazync-journal).
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -49,8 +67,7 @@ pub struct HintsReport {
     pub identity_checked: bool,
     /// What the caller's tip source said about the core tip T (with the placement of block H: [`place_and_judge`])
     pub tip: TipStatus,
-    /// An image named on this call (the hints image: none is built in until the Stage 4 freeze; or the core image) is not
-    /// a published one, and the call did not state the caller built it ([`HintsAsk::own_image`]): the verdict is capped
+    /// An image named on this call (the hints image or the core image) is not a published one, and the call did not state the caller built it ([`HintsAsk::own_image`]): the verdict is capped
     /// at DEMO (decided 29.11.2026).
     pub caller_image: bool,
     /// The verdict is DEMO ONLY because of that cap (uncapped it would be CURRENT, BEHIND or TIP UNCHECKED).
@@ -76,8 +93,8 @@ pub struct HintsAsk<'a> {
     pub format: Option<u32>,
     /// The caller built the images it names on this call (the hints image and the core image) itself (`--own-image`, the
     /// C ABI's format bit 0x80, the WASM frame's own-image chunk): the verdicts of a published image. Without it an
-    /// image that is not a published one (none is until the Stage 4 freeze) caps the verdict at DEMO; FAIL and NOT ON
-    /// YOUR CHAIN stay (decided 29.11.2026).
+    /// image that is not a published one caps the verdict at DEMO; FAIL and NOT ON YOUR CHAIN stay (decided 29.11.2026).
+    /// No effect on a published image.
     pub own_image: bool,
 }
 
@@ -103,7 +120,8 @@ fn disp(b: &[u8; 32]) -> String {
 
 /// Verifies a hints proof and the file (and optionally the undo-hash file) it is for. `receipt`: an ENGINE (OpenVM)
 /// proof file of the hints image `image_hex`, verified under its pinned `key` (engine/VERIFIER.md: the key, not the image
-/// id, authenticates it); `core_image_hex`: the engine core image it rests on (node format 2: an engine zAPP proof can
+/// id, authenticates it; the published hints image takes only its own key: [`published_key`]); `core_image_hex`: the
+/// engine core image it rests on, empty for the network's published core image (node format 2: an engine zAPP proof can
 /// only rest on an engine core proof, its child verified in the same VM); `now`: the verifier's clock; `expect`: "H:hash"
 /// (as `getblockhash` prints it) from the node's own header chain; `expect_tip`: the caller's tip source for the core tip
 /// T (swiftsync_verify::TipClaim's grammar), judged whenever given (also when T = H); [`place_and_judge`] says how the
@@ -118,13 +136,24 @@ pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex:
         rep.check(false, format!("the hints image id is 32 bytes of hex ({image_hex})"));
         return rep;
     };
+    // the published hints image takes only its own key (Fable f2 #3: a published id never vouches for a caller's key)
+    let published = is_published_hints(image_hex);
+    if published && hex(&key.pin) != self::published().pin_hex {
+        rep.check(false, format!("the hints image {image_hex} is the published one: only its own key (pin {}) is taken, not one pinned {}",
+                                 self::published().pin_hex, hex(&key.pin)));
+        return rep;
+    }
     let journal = match engine_run(receipt, key, &id) {
         Ok(j) => {
             rep.check(true, format!("the engine proof verifies against the hints image {image_hex} under the pinned key {}", hex(&key.pin)));
-            // no hints image is built in until the Stage 4 freeze: every one is the caller's (review R3-4 M1), capped at
-            // DEMO unless the call states the caller built it (29.11.2026)
-            rep.checks.push((true, swiftsync_verify::image_note("hints image", image_hex, ask.own_image)));
-            rep.caller_image = !ask.own_image;
+            // the published image is never capped; any other is the caller's (review R3-4 M1), capped at DEMO unless the
+            // call states the caller built it (29.11.2026)
+            if published {
+                rep.checks.push((true, swiftsync_verify::published_image_note("hints image", image_hex)));
+            } else {
+                rep.checks.push((true, swiftsync_verify::image_note("hints image", image_hex, ask.own_image)));
+                rep.caller_image = !ask.own_image;
+            }
             j
         }
         Err(e) => { rep.check(false, format!("the engine proof verifies against the hints image {image_hex}: {e}")); return rep; }
@@ -163,7 +192,9 @@ pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex:
     if !rep.check(net == ask.network, format!("the proof's core chain is {net}; your node is on {}", ask.network)) {
         return rep;
     }
-    let Some(img) = Image::by_network(net).and_then(|i| i.with_method_id(&core_image_hex.to_lowercase())) else {
+    let core_hex = core_image_hex.trim().to_lowercase();
+    let img = Image::by_network(net).and_then(|i| if core_hex.is_empty() { Some(i) } else { i.with_method_id(&core_hex) });
+    let Some(img) = img else {
         rep.check(false, format!("the core image id is 64 hex digits ({core_image_hex})"));
         return rep;
     };
@@ -189,6 +220,8 @@ pub fn judge_chain(rep: &mut HintsReport, z: &HintsStatement, img: &Image, now: 
     rep.check(swiftsync_verify::words(&img.method_id()) == z.core_id, format!("rests on the trusted {net} core image {}", img.method_id_hex));
     if !img.is_published() {
         rep.checks.push((true, swiftsync_verify::image_note("core image", img.method_id_hex, img.own_build)));
+    } else {
+        rep.checks.push((true, swiftsync_verify::published_image_note("core image", img.method_id_hex)));
     }
     rep.caller_image |= img.caps_verdict();
     // the whole profile, as the core verifier compares it (review H5): network, scripts checked, coin log, trie, live hash
@@ -313,6 +346,15 @@ fn engine_run(file: &[u8], key: &EngineKey, id: &[u8; 32]) -> Result<Journal, St
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The embedded key is the published hints image's (its SHA-256 is the published pin), and the id is the record's.
+    #[test]
+    fn the_built_in_key_is_the_published_one() {
+        let k = published_key().expect("keys/hints.vk is the published hints image's key");
+        assert_eq!(hex(&k.pin), published().pin_hex);
+        assert!(is_published_hints(published().id_hex) && is_published_hints(&published().id_hex.to_uppercase()));
+        assert!(!is_published_hints(&"ab".repeat(32)));
+    }
+
     /// The genesis anchors the hints guest pins are the core's table (review H2, H4).
     #[test]
     fn the_guests_genesis_anchors_are_the_cores() {

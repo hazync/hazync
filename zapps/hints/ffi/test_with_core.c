@@ -11,8 +11,8 @@ int main(void) {
     char msg[256]; SwiftsyncHints out; memset(&out, 0, sizeof out);
     unsigned char tiny[9] = {0x55, 0x54, 0x58, 0x4f, 0, 0xff, 0xff, 0xff, 0xff};
     int rc = swiftsync_verify_hints(tiny, sizeof tiny, tiny, sizeof tiny, NULL, 0, NULL, NULL, NULL, 0, NULL, NULL, 0, 0, NULL, &out, msg, sizeof msg);
-    /* no engine image is published yet: the core's id is NULL until one is */
-    int ok = (id == NULL || strlen(id) == 64) && rc == 1;
+    /* the core's published image id (since the Stage 4 freeze, 01.12.2026); junk under the published hints image: FAIL */
+    int ok = id != NULL && strlen(id) == 64 && rc == 1;
     printf("%s core image id %.8s..., zAPP refuses junk: rc %d (%.60s)\n", ok ? "PASS" : "WRONG", id ? id : "(null)", rc, msg);
     printf("CORE_AND_ZAPP_IN_ONE_BINARY %s\n", ok ? "OK" : "FAIL");
     return !ok;
