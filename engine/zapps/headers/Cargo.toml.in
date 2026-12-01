@@ -6,14 +6,15 @@ version = "0.1.0"
 edition = "2021"
 
 [workspace]
+exclude = ["hz-platform"]   # the engine crates, copied in (engine/platform/copy_into.sh): relative paths
 
 [profile.release]
 lto = "fat"
 codegen-units = 1
 
 [dependencies]
-risc0-zkvm = { path = "@ENGINE@/platform/risc0-zkvm", package = "hazync-engine-platform" }
-sha2 = { path = "@ENGINE@/platform/sha2", package = "hazync-engine-sha2", features = ["compress"] }
+risc0-zkvm = { path = "hz-platform/risc0-zkvm", package = "hazync-engine-platform" }
+sha2 = { path = "hz-platform/sha2", package = "hazync-engine-sha2", features = ["compress"] }
 serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
 crypto-bigint = { version = "0.5", default-features = false }
 openvm = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0", features = ["std"] }

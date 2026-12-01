@@ -11,7 +11,8 @@ OUT=$(readlink -m "$1"); HERE=$(cd "$(dirname "$0")" && pwd); ENGINE=$(cd "$HERE
 SRC=$REPO/prover/zyncapps/methods/headers
 rm -rf "$OUT"; mkdir -p "$OUT/src"
 cp "$SRC/src/main.rs" "$SRC/src/mmr.rs" "$OUT/src/"
-sed "s|@ENGINE@|$ENGINE|g" "$HERE/Cargo.toml.in" > "$OUT/Cargo.toml"
+cp "$HERE/Cargo.toml.in" "$OUT/Cargo.toml"
+"$ENGINE/platform/copy_into.sh" "$OUT" platform/risc0-zkvm platform/sha2   # relative paths (engine.rs remap_flags)
 python3 - "$OUT/src/main.rs" <<'PY'
 import sys
 if sys.flags.optimize: sys.exit("headers/assemble.sh: refuses to run under python -O / PYTHONOPTIMIZE (its checks must run; review R4-4 L-2)")

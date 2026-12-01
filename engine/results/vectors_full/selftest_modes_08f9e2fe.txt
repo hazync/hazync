@@ -1,0 +1,35 @@
+
+=== 0. the two images
+PASS: release core image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2
+PASS: self-test image fc438eaa0cecf70df211b6e5df849784417c578a396eee0f808d385fcabf9412
+PASS: the images differ
+PASS: release core-signet image 4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c
+PASS: signet self-test image 49ea620b811aade6c23194d6fe8f127b23e681c0776f0c52a04f07af50d88da0
+
+=== 1. the release image refuses modes 8, 9 and 10
+PASS: release: mode 8 (test-locks) refused by the guest
+PASS: release: mode 8 committed nothing
+PASS: release: mode 9 (test-merkle) refused by the guest
+PASS: release: mode 9 committed nothing
+PASS: release: mode 10 (core-vectors) refused by the guest
+PASS: release: core-vectors stops (exit 2) instead of counting refusals as rejections
+PASS: release: no vector total reported
+
+=== 2. control: the self-test image runs them
+PASS: self-test: mode 8 answers (a final input: VALID)
+PASS: self-test: mode 8 answers (a 200-block lock after 100 blocks: height-lock unmet)
+PASS: self-test: mode 9 answers
+PASS: self-test: mode 9 flags the CVE-2012-2459 duplicate
+PASS: self-test: mode 9 the colliding roots
+PASS: self-test: mode 10 runs Core's vectors (40 base cases, libsecp)
+PASS: self-test: mode 10 batched path (forged hints, 40 base cases)
+
+=== 3. signet: the release core-signet image refuses mode 16; the signet self-test image runs it
+PASS: release core-signet: mode 16 (signet-check-test) refused by the guest
+PASS: release core-signet: mode 16 committed nothing
+PASS: signet self-test: the real block's solution passes
+PASS: signet self-test: one changed txid fails it
+PASS: signet self-test: mode 16 answers
+
+selftest modes: ALL PASSED
+EXIT 0

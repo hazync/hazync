@@ -24,6 +24,7 @@
 # which is BELOW that gate — so the time-based branch never ran and BOTH cases returned VALID, including
 # the one the script announced as "expect REJECT". It printed the contradiction and exited 0 because it
 # asserted nothing. Pass the real heights, and assert.
+# Mode 8 exists only in the self-test image (reproduce/engine-ids.sh core-selftest; hazync#793): a release image refuses it.
 set -uo pipefail
 H=${HAZYNC_HOST:-./target/release/host}
 fail=0

@@ -284,3 +284,58 @@ between the two). headers' bytes did not change.
 | statement | df8161ce3c0a6c6825ded874d1f8fdc50043009b0f82012a27fe3d1aca966479 | 1,693,208 |
 | utreexo | 22e7ac7755a00b1cb40a1a3238c1f8af9e02496c6a32ee3875cdac5995932c6b | 312,113 |
 | zeroconf | 94607e1a6d57b0a396a860f15d7783fa49edcb84d8ee6f7c67cbfbc9033978bb | 341,739 |
+
+## hazync#793 and the layout-independent remap: every id moves once (30.11.2026)
+
+Two changes in one move (branch fix/793-selftest-modes, commit 578c8efa):
+
+- hazync#793: the core guest's self-test modes 8, 9 and 10 only under the test feature `selftest` (the image
+  core-selftest, never recorded); a release image accepts modes 4, 5, 16, 17, 18, 19, 20.
+- ROADMAP 4.1's remap: the engine crates are copied into each guest (engine/platform/copy_into.sh) and named by
+  relative paths, as are the handover verifier's patched OpenVM trees; engine.rs remap_flags maps the guest's own tree
+  (the core guest's assembled root, any other guest's own directory) and refuses a path dependency outside it.
+
+Builds on hazync-coord, the pinned container (hazync-engine-repro:1407daf57dc161c0, cached), 4 CPUs (docker --cpus 4):
+
+| build | commit | layout | images | result |
+|---|---|---|---|---|
+| A | 578c8efa | reference (/root/engine-kit, /hz/asm, /root/engine/zg, /root/engine/hdr/guest29, /root/engine/hv/w) | the eight + core-selftest | the lines below |
+| B | 578c8efa | LAYOUT=alt (/opt/alt/kit/x/y, /srv/a/asm, /hz/z, /opt/h, /srv/hv/q/r/s) | the eight | all eight lines byte-identical to A's (id, exe, vm, vmexe, pin) |
+| C (control) | engine/openvm 71327426 + this engine-ids.sh | LAYOUT=alt | core, zeroconf | core bc8ee16a... (= the recorded reference-layout id); zeroconf 4128faee... (reference layout: 79626375...) |
+
+So, before the change, the zAPP's layout reached its id and the core's did not (for this pair of layouts: the old
+code already gave the core the same id with the kit at /opt/alt/kit/x/y and at /root/engine-kit; the 27.11.2026
+difference, 56d9b208 vs 0ddcb255, was measured on an older guest). After it, no image's id depends on the layout.
+
+| image | id | key pin |
+|---|---|---|
+| core | badae14403734d238e983d3f710818c60f295cf0441f7e1642a569fd419043f7 | c1adad710d26fd457011b499260a87d0ae46b93d5bffd023a6ada36f3e0ea5fd |
+| core-signet | 44da6c596c458a32e5495274c4659d77efb776b92fee901b2fe7ae36f5b18661 | ed673bc4f102f7857dcf38927b12f6d3bb18fba6d3e3a2c2c48c3492e516001e |
+| zeroconf | 60f49da31f457d42bda6764a7964c25bc818ff6019d6c855afdc558c271970b6 | 800604f393f1879a9f207baaac510ebea4c24195f12b101648521dcad4dadb15 |
+| hints | 4b871b42b6319aef5dcf23bf59c1f7d066a824f9c504dd3779f2d5d069136585 | 66ef9c748930270fae313d46e17a07dba11b2f26b299225746c8103d618c29a9 |
+| utreexo | c43609d556968a5bddcc0fa5d54f609b4179320b2bc4c954a68a59d59fce0543 | 5cb55df3bc44ee547cf9c15d84f8718e88aca563faf09a5f58a4b8f8bb966fe8 |
+| utreexo-tip | 15b04231f3691f4258f6def4fc8f6492e75b191223784ae5b70aaff7192b92b3 | 255e13c9ef87f3e827bfecf31dd80cc93f2eb0c759c66dd8ab62b3d6e0092e73 |
+| headers | 77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe | 856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb |
+| handover-verifier | 0559de2b2695d8d94d19d0ac5b484c3b125df50c7787bead5cd83a64801ce92c | d84f320dcaed9b419ef5576f83c1c033236ccc3a09c2a02b3d236d44f3717344 |
+| core-selftest (TEST image, not recorded) | f66533d730b0dbf973016161411826c753cb4369be0e5158373a72bf91d7de61 | - |
+
+vm 00e00077... unchanged (the keys). Build A2, after rebasing onto engine/openvm 1bf8fddd (the apt-retrying
+engine.Dockerfile, image 70c2263c..., built on the box), commit 8494ff75, reference layout: all nine lines (core-selftest
+included) identical to A's. One machine (two layouts, two Dockerfiles); a second machine's build is still to come.
+
+The release hzengine moves with engine.rs: two fresh reproduce/hzengine-release.sh builds of 8494ff75 on hazync-coord,
+equal: CPU 83be7c44... (254,111,296 B), CUDA 5c055f58... (290,707,400 B) (reproduce/hzengine.expected).
+
+**01.12.2026, after 08f9e2fe** (hazync#793 follow-up: signet's mode 16 is a self-test mode too, now only under the
+guest feature selftest). Builds S1 (reference layout, with the two test images) and S2 (LAYOUT=alt) of 08f9e2fe on
+hazync-coord: the eight release lines byte-identical between the two (id, exe, vm, vmexe, pin). core and core-signet
+moved; the six others are as above.
+
+| image | id | key pin |
+|---|---|---|
+| core | b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 | 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 |
+| core-signet | 4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c | b85307ad21a9f8270b880b3818102b0500c42c6e841c167d4bd4de5ce9f28956 |
+| core-selftest (TEST image, not recorded) | fc438eaa0cecf70df211b6e5df849784417c578a396eee0f808d385fcabf9412 | - |
+| core-signet-selftest (TEST image, not recorded) | 49ea620b811aade6c23194d6fe8f127b23e681c0776f0c52a04f07af50d88da0 | - |
+
+One machine (two layouts); a second machine's build is still to come.

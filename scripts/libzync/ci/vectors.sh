@@ -1,21 +1,23 @@
 #!/bin/bash
 # libzync CI: Core 28's script_tests / tx_valid / tx_invalid (cases made by core_vectors.py from the Core tree the guest
-# is built from), one shard of them, on the ENGINE core image (`host core-vectors` with HAZYNC_ENGINE, 818d978b: the
-# guest's mode 10 through `hzengine serve`, the same comparison with Core's expectation as before CUTOVER C8):
+# is built from), one shard of them, on the ENGINE core guest's SELF-TEST image (core-selftest: the release image refuses
+# mode 10, hazync#793) (`host core-vectors` with HAZYNC_ENGINE, 818d978b: the guest's mode 10 through `hzengine serve`,
+# the same comparison with Core's expectation as before CUTOVER C8):
 #   - every case, the libsecp path and the batched path with honest hints: each agrees with Core
 #   - the base cases, four forged-hint variants (all valid, opposite parity, x = r + n, mixed): nothing Core rejects passes
 # Shard s of k takes cases s, s+k, s+2k, ... of each file, so the k shards cover every case once. Each run must report
 # exactly its shard's count, so a shard that ran short cannot pass.
 # SAMPLE=m (default 1, every case) first keeps every m-th case of each file (CI's sample; the scheduled / manual run
 # takes all of them): the shard is then of the sample.
-# usage: vectors.sh <host> <hzengine> <core image keys dir> <core_vectors.json> <core_vectors_base.json> <out dir> <shard> <of>
+# usage: vectors.sh <host> <hzengine> <core-selftest keys dir> <core_vectors.json> <core_vectors_base.json> <out dir> <shard> <of>
 . "$(dirname "$0")/lib.sh"
-H=$(readlink -f "${1:?mainnet host}"); E=$(readlink -f "${2:?hzengine}"); KEYS=$(readlink -f "${3:?core keys dir}")
+H=$(readlink -f "${1:?mainnet host}"); E=$(readlink -f "${2:?hzengine}"); KEYS=$(readlink -f "${3:?core-selftest keys dir}")
 CV=$(readlink -f "${4:?vectors}"); CVB=$(readlink -f "${5:?base vectors}")
 O=${6:?out dir}; S=${7:?shard}; K=${8:?of}; M=${SAMPLE:-1}; mkdir -p "$O"; O=$(readlink -f "$O")
 for v in $(compgen -e | grep '^HAZYNC_'); do unset "$v"; done
 export HAZYNC_ENGINE=$E HAZYNC_ENGINE_KEYS=$KEYS
-[ ! -e "$KEYS/BENCH_NOVERIFY" ] || { echo "vectors.sh: $KEYS is a metering image; Core's vectors run on the core image"; exit 1; }
+[ ! -e "$KEYS/BENCH_NOVERIFY" ] || { echo "vectors.sh: $KEYS is a metering image; Core's vectors run on the core-selftest image"; exit 1; }
+[ -e "$KEYS/SELFTEST" ] || { echo "vectors.sh: $KEYS is not the self-test image (no SELFTEST marker): a release image refuses mode 10"; exit 1; }
 echo "engine image $(python3 -c "import json,hashlib,sys;i=json.load(open(sys.argv[1]));print(hashlib.sha256(bytes.fromhex(i['exe']+i['vm'])).hexdigest())" "$KEYS/image.json")"
 
 step "0. shard $S of $K (every ${M}th case)"

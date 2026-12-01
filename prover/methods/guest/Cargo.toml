@@ -59,6 +59,11 @@ bigint2-ecdsa = ["dep:risc0-crypto"]
 agg-readslice = []
 # libzync: log per-transaction cycles (TXCYC) in chunks, for fitting the host packer. Measurement only.
 tx-cycles = []
+# TEST ONLY (hazync#793): the self-test modes 8 (Core's lock check), 9 (the merkle root), 10 (Core's script and
+# transaction vectors) and, with signet, 16 (the block-solution check alone). Never in a release or reproducible image:
+# a release image refuses them, so every journal it commits carries a kind tag. The test images (reproduce/engine-ids.sh
+# core-selftest, core-signet-selftest) have it. Moves the image.
+selftest = []
 # TEST ONLY (HAZYNC_HEAP_POISON=1, hazync#794): poison C-heap blocks on free and on reuse (src/c_heap.rs). Moves METHOD_ID.
 heap-poison = ["libzync"]
 # libsecp field backend on the coprocessor. Canonical 8x32 limbs, no conversion. patches/0012.

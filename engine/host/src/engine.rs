@@ -649,19 +649,37 @@ pub struct ChildCall {
 
 /// Reproducible ids (engine/FEASIBILITY.md Q15): two builds of the same source on different paths gave different exe
 /// commitments, because file paths reach the program (panic locations, std's sources). Map every machine-specific root
-/// to a fixed name: CARGO_HOME, RUSTUP_HOME, the assembled tree (guest/../../..) and the engine kit the guest's
-/// Cargo.toml points its platform crates at. (The C/C++ half is in engine/guest/build.rs.)
+/// to a fixed name: CARGO_HOME, RUSTUP_HOME and the guest's TREE, everything it reads by path. The core guest
+/// (<tree>/prover/methods/guest) #[path]-includes libzync and coinbase-smt from beside it, so its tree is the directory
+/// three above it; any other guest (a zAPP, the headers zAPP, the handover verifier) is its own tree, at any depth.
+/// (Until 30.11.2026 every guest's tree was guest/../../..: for a zAPP that was a directory above it, so where it was
+/// assembled reached its id. The C/C++ half maps its own, engine/guest/build.rs: the core guest only.)
+/// Cargo also hashes a path dependency's location into its -C metadata (symbol names), which --remap-path-prefix does
+/// not touch: relative to the workspace root for a dependency inside it, the absolute path for one outside (cargo's
+/// SourceId::stable_hash). So the engine crates are copied INTO the guest (hz-platform/, engine/platform/copy_into.sh),
+/// as are the OpenVM trees a guest patches in, and a path dependency outside the guest's tree is refused here: the id
+/// would depend on where it sits (measured 27.11.2026: the engine kit's path moved the core exe; ROADMAP 4.1).
 fn remap_flags(guest: &Path) -> Result<Vec<String>> {
     let home = std::env::var("HOME").unwrap_or_default();
     let canon = |p: String| std::fs::canonicalize(&p).map(|c| c.to_string_lossy().into_owned()).unwrap_or(p);
     let cargo = canon(std::env::var("CARGO_HOME").unwrap_or(format!("{home}/.cargo")));
     let rustup = canon(std::env::var("RUSTUP_HOME").unwrap_or(format!("{home}/.rustup")));
-    let tree = canon(guest.join("../../..").to_string_lossy().into_owned());
+    let guest = std::fs::canonicalize(guest).wrap_err_with(|| format!("guest dir {}", guest.display()))?;
+    let tree = canon(guest_tree(&guest).to_string_lossy().into_owned());
     let toml = std::fs::read_to_string(guest.join("Cargo.toml"))?;
-    let engine = toml.lines().find_map(|l| l.split("path = \"").nth(1).and_then(|r| r.split("/platform/").next()).filter(|p| p.starts_with('/')))
-        .map(|p| canon(p.to_string())).ok_or_else(|| eyre!("guest Cargo.toml: no platform path"))?;
-    Ok([(cargo, "/hz-cargo"), (rustup, "/hz-rustup"), (tree, "/hz-tree"), (engine, "/hz-engine")]
+    let outside: Vec<String> = toml.lines().filter(|l| !l.trim_start().starts_with('#'))
+        .filter_map(|l| l.split("path = \"").nth(1).and_then(|r| r.split('"').next()))
+        .filter(|p| !canon(guest.join(p).to_string_lossy().into_owned()).starts_with(&format!("{tree}/")))
+        .map(str::to_string).collect();
+    ensure!(outside.is_empty(), "guest Cargo.toml: path dependencies outside the guest's tree {tree} (their location would reach the image id; \
+                                 copy them into the guest): {}", outside.join(", "));
+    Ok([(cargo, "/hz-cargo"), (rustup, "/hz-rustup"), (tree, "/hz-tree")]
         .iter().map(|(from, to)| format!("--remap-path-prefix={from}={to}")).collect())
+}
+
+/// The directory a guest's sources are remapped from (remap_flags): three above the core guest, else the guest itself.
+fn guest_tree(guest: &Path) -> std::path::PathBuf {
+    if guest.ends_with("prover/methods/guest") { guest.join("../../..") } else { guest.to_path_buf() }
 }
 
 pub fn build(dir: &Path, guest: &Path) -> Result<()> {

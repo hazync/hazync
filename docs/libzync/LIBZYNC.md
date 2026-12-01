@@ -112,6 +112,41 @@ work). A wrong host state can only fail a join, never forge. N blocks need N−1
 parallel. Prep writes a per-block leaf bundle (the state before the block and every witness its proof needs),
 and the coordinator serves them as work items (ROADMAP H-B 8, e).
 
+### Guest modes and the tag invariant (hazync#793, 30.11.2026)
+
+The first word of a guest stream picks the mode (`main.rs` `main`). A release image (core, core-signet) accepts only:
+
+| mode | what | journal |
+|---|---|---|
+| 4 | chunk | starts with `KIND_CHUNK_LITE` |
+| 5 | aggregate | `ChainState`, starts with `KIND_CHAIN` |
+| 17 | trie update, whole | starts with `KIND_TRIE` |
+| 19 | trie update, one part | starts with `KIND_TRIE_PART` |
+| 20 | trie update, combine | starts with `KIND_TRIE_SPLIT` |
+| 18 | join | `ChainState`, starts with `KIND_CHAIN` |
+
+Every journal one guest verifies inside another starts with its kind tag, and every consumer checks the tag before it
+decodes: the aggregate takes chunks (`KIND_CHUNK_LITE`), a trie journal (`KIND_TRIE`, `KIND_TRIE_SPLIT`) and the previous
+`ChainState` (`KIND_CHAIN`); a combine takes parts (`KIND_TRIE_PART`); a join takes two `ChainState`s. That is the
+invariant: under a release image id, no mode commits a journal whose first word the caller chooses.
+
+The self-test modes commit untagged journals:
+
+| mode | what | journal |
+|---|---|---|
+| 8 | Core's BIP68 / maturity check on one input | the check's code |
+| 9 | Core's merkle root and its mutation flag over caller-supplied txids | (root, mutated): its first word is a root the caller chooses, so it could equal any tag |
+| 10 | Core's script and transaction test vectors, with the batch-signature path | each case's code |
+| 16 | signet only: Core's block-solution check alone, no merkle or PoW check in front | one bool |
+
+They exist only in a build with the TEST feature `selftest`: the self-test images `core-selftest` and
+`core-signet-selftest` (`reproduce/engine-ids.sh`), each marked `SELFTEST` in its key directory, with no key pin, never
+exported and never in `reproduce/engine-ids.expected`. Core's vectors, the BIP68 lock checks and `host test-locks` /
+`test-merkle` / `core-vectors` / `signet-check-test` run on them. CI's soundness suite checks that the release core and
+core-signet images refuse them with the guest's own refusal and that the self-test images run them
+(`scripts/libzync/ci/selftest_modes.sh`); `host core-vectors` stops on an image that does not run mode 10, so a release
+image cannot pass the vectors by refusing every case.
+
 ### zyncAPPs — [`ZYNCAPPS.md`](ZYNCAPPS.md)
 
 Separate small guests that verify a core receipt inside the zkVM (the core image id is an input, so they survive
