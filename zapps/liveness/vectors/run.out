@@ -4,6 +4,7 @@ ok   first payment to Hal: unspent at the tip (rc 2)
 ok   first payment change: spent at 181 (rc 2)
 ok   first payment change: unspent after 170 (rc 2)
 ok   question without a claim (the CLI states it) (rc 2)
+ok   a question about block 169 is marked as holding at 169
 ok   spent coin, question claims unspent (rc 1): the question claims unspent, the proof shows spent:170:1:0: coin 0437cd7f8525ceed2324359c2d0ba26006d92d856a9
 ok   unspent coin, question claims spent (rc 1): the question claims spent, the proof shows unspent: coin f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338
 ok   wrong amount asked (rc 1): the coin holds 1000000000 sat, not the amount asked
@@ -24,10 +25,10 @@ ok   tampered witness (block path) (rc 1): liveness proof for 0437cd7f8525ceed23
 ok   a byte appended (rc 1): liveness proof: bytes after the end of the proof
 ok   no --image / --vk (rc 1)
 ok   another core image id (rc 1)  [FAIL] engine proof verifies against image abababababababababababababababababababababababababababababababab 
-ok   a key that is not the image's (rc 1)  [FAIL] engine proof verifies against image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 
+ok   a key that is not the image's (rc 1)  [FAIL] engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 
 ok   the key without --vk-sha256 (review R1-6 #1) (rc 1)
 ok   the key with another pin (rc 1)
-ok   a proof with one bit flipped (rc 1)  [FAIL] engine proof verifies against image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 
+ok   a proof with one bit flipped (rc 1)  [FAIL] engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 
 ok   your node agrees (hash and chainwork) (rc 2)
 ok   your node is 12 blocks on (BEHIND, under DEMO) (rc 2)
 ok   your node's chain ends at 199 (rc 1)  [FAIL] NOT ON YOUR CHAIN: your source's chain ends at block 199; the proof's tip is block 200 000000008f1a70
@@ -38,4 +39,4 @@ ok   --own-image, your node's chain ends at 199 (rc 1)  [FAIL] NOT ON YOUR CHAIN
 ok   the caller-named image line, and --own-image's
 ok   zapp-liveness prove reproduces b9_0_at200.hex
 ok   zapp-liveness prove refuses an output that does not exist
-LIVENESS_CLI: 40 passed, 0 failed
+LIVENESS_CLI: 41 passed, 0 failed
