@@ -154,6 +154,9 @@ for t in docker node git curl gpg qemu-aarch64; do
 done
 [ -e /usr/aarch64-linux-gnu/lib/ld-linux-aarch64.so.1 ] \
     || refuse "no aarch64 loader at /usr/aarch64-linux-gnu (apt install libc6-arm64-cross): step 7b runs the aarch64 verifier under qemu"
+# the verifier also links libgcc_s (found 01.12.2026 on hazync-coord: "libgcc_s.so.1: cannot open shared object file")
+[ -e /usr/aarch64-linux-gnu/lib/libgcc_s.so.1 ] \
+    || refuse "no aarch64 libgcc_s at /usr/aarch64-linux-gnu (apt install libgcc-s1-arm64-cross): the aarch64 verifier links it"
 # Step 7 is fatal unless the manifest is a GOOD signature by this key; without the key here it could check nothing.
 if gpg --batch --with-colons --list-keys "$MAINTAINER_FPR" 2>/dev/null | grep -q "^fpr:.*:$MAINTAINER_FPR:"; then
     ok "the maintainer key $MAINTAINER_FPR is in this keyring"

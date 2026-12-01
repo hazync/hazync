@@ -41,7 +41,7 @@ stopping at the first; `--verify-only` resumes at step 6.
 
 | step | what it does |
 |---|---|
-| 1 | preflight: clean tree, `HEAD` = `origin/main`, the tag free, `release-ci-gate.sh`, docker / node / gpg / qemu-aarch64 and the aarch64 loader, 25 GB free, the maintainer key in the keyring, the core mainnet record, and the engine200 fixture made by that image |
+| 1 | preflight: clean tree, `HEAD` = `origin/main`, the tag free, `release-ci-gate.sh`, docker / node / gpg / qemu-aarch64, the aarch64 loader and libgcc_s, 25 GB free, the maintainer key in the keyring, the core mainnet record, and the engine200 fixture made by that image |
 | 2 | the Linux product host (the engine's driver): `reproduce/host-release.sh` (the pinned container, `git archive` of the commit, the smoke test, the glibc floor), staged only as the bytes `reproduce/host.expected` records; a staged host that already is those bytes is not rebuilt |
 | 2b | the Windows zips from CI runs of this commit: the driver host from a windows-prove RELEASE BUILD (`scripts/windows-host.sh`), `hzengine.exe` (the CUDA zip and the CPU zip) from an engine-windows run with the release inputs, its files checked against the artifact's BUILD-INFO.txt (`scripts/windows-engine.sh`); all through `gh api`, each download checked against the digest GitHub recorded |
 | 3 | everything else: `scripts/package-release.sh`; a skipped asset is a refusal |
