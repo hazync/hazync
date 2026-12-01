@@ -22,10 +22,16 @@ deposit, headers, hints, liveness, statement, utreexo, zeroconf). One type imple
 |---|---|---|---|---|
 | CURRENT | 0 | `_CURRENT` | `current` | valid from genesis, past the checkpoint and the minimum work, and its tip IS the source's current tip (a source that states its tip height: `h:hash@h`, a node, an explorer; never a bare `h:hash`) |
 | FAIL | 1 | `_FAIL` | `fail` | a check failed, bad input, a source that failed, or two sources that disagree (unchanged) |
-| DEMO | 2 | `_DEMO` | `demo` | a valid chain from a supplied anchor, or below the minimum work or the checkpoint (unchanged) |
+| PROVEN FROM GENESIS TO h | 2 | `_FROM_GENESIS` | `from-genesis` (+ `proven_to`: h) | (decided 01.12.2026) a valid chain from genesis to block h under a PUBLISHED image (or one you built, `--own-image`), every check passed, that has not yet reached Core's minimum chainwork and the image's checkpoint (block 970,000 mainnet, 325,000 signet): what the public re-prove from genesis reads as until it passes them. Its tip is not compared with your chain; a tip NOT on your chain is FAIL, as under DEMO |
+| DEMO | 2 | `_DEMO` | `demo` | a valid chain from a supplied anchor, or under an image you named that is not a published one, or below the minimum work for a reason of a reader's own as well (a hints file whose format was not compared, an unpinned built-in zAPP image, an unchallenged statement) |
 | BEHIND n | 3 | `_BEHIND` | `behind` (+ `behind`: n) | valid and past the checkpoint, and its tip is in the source's chain, n blocks below the source's tip: a stale proof, which still proves the chain to its own tip |
 | TIP UNCHECKED | 4 | `_TIP_UNCHECKED` | `tip-unchecked` | valid and past the checkpoint, but no source placed its tip at the source's tip (none given, or a bare `h:hash`, which names a block but not the source's tip height); the line says how to check it. What "OK" was without a source |
 | NOT ON YOUR CHAIN | 5 | `_NOT_ON_YOUR_CHAIN` | `not-on-your-chain` | valid blocks, but the proof's tip is not in the source's chain (a fork, privately mined blocks, or a source still syncing below it): a failure for anything that depends on the tip |
+
+PROVEN FROM GENESIS replaced DEMO on 01.12.2026 for its one honest case, so a reader of the public re-prove sees how far
+the chain is proven rather than a bare DEMO. It exits 2 like DEMO, so a script that branched on the exit code is
+unchanged; one that matched the `_DEMO` token must accept `_FROM_GENESIS` (coordinator/check-spine.py does).
+`swiftsync_verify::Verdict::or_genesis` makes it, applied after the caller-image cap, so a cap's DEMO stays DEMO.
 
 Only CURRENT exits 0. A script that took exit 0 as "valid" now gets 4 for a valid chain checked against no source:
 give it a source, or accept 3 and 4 as it needs. Under DEMO the tip is still reported (on the DEMO line), and a tip not on
@@ -135,6 +141,7 @@ which code a caller-named id stands for, so a valid chain under it is not shown 
 | verdict without a caller-named image | with one, no opt-in | with one and the opt-in |
 |---|---|---|
 | CURRENT, BEHIND n, TIP UNCHECKED | DEMO | unchanged |
+| PROVEN FROM GENESIS TO h (01.12.2026) | DEMO | PROVEN FROM GENESIS TO h |
 | DEMO (anchor, low work, the format not compared, an unpinned built-in zAPP image) | DEMO | DEMO |
 | NOT ON YOUR CHAIN | NOT ON YOUR CHAIN (already a failure for anything that depends on the tip: the more severe of the two is kept) | NOT ON YOUR CHAIN |
 | FAIL | FAIL | FAIL |

@@ -89,6 +89,7 @@ at the tip only (@{} or @tip; its result cannot say a claim held at an earlier b
         Verdict::TipUnchecked => write_msg(msg, msg_len, &format!("TIP UNCHECKED: the liveness claims hold on the proven chain, but {} (pass expect \"h:hash@<your tip height>\")", swiftsync_verify::TIP_UNPLACED)),
         Verdict::NotOnYourChain => write_msg(msg, msg_len, &format!("the liveness claims hold on valid blocks whose tip is not in expect's chain: {}",
             o.report.checks.last().map(|c| c.1.as_str()).unwrap_or("NOT ON YOUR CHAIN"))),
+        Verdict::FromGenesis(g) => write_msg(msg, msg_len, &format!("PROVEN FROM GENESIS TO {g}: the liveness claims hold on a chain proven from genesis to block {g}; the proof has not yet reached Core's minimum chainwork and the checkpoint, so it is not yet compared with your chain")),
         Verdict::Demo if o.report.image_capped => write_msg(msg, msg_len, &format!("DEMO: the liveness claims hold on a valid chain, {}", swiftsync_verify::capped_reason())),
         Verdict::Demo => write_msg(msg, msg_len, "the liveness claims hold, but the chain is not shown to be the network's (below minimum work or the checkpoint, or from an anchor)"),
         Verdict::Fail => return fail(o.report.checks.iter().filter(|(ok, _)| !ok).map(|(_, w)| w.as_str())

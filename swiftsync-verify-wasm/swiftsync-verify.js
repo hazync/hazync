@@ -14,7 +14,7 @@
 //              // coin fact or journey about block at below the proof's tip H is ok: false under every verdict,
 //              // holds_at: at, behind: (H - at) + n | null (it held at that block, not necessarily now). CURRENT says
 //              // the facts hold, not that they answer your question: compare a fact's script, txid, vout with yours
-//   r.verdict  // 'current' | 'behind' (r.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail'
+//   r.verdict  // 'current' | 'behind' (r.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'from-genesis' (.proven_to: the chain proven from genesis to that block, below Core's minimum work or the checkpoint) | 'demo' | 'fail'
 //   (engine/VERIFIER.md "Verdicts": without expect a valid chain is 'tip-unchecked'; there is no 'ok' since 28.11.2026)
 //   (the header-chain zyncAPP's verifyHeaders is its own module since 15.11.2026: ../zapps/headers/wasm/zapp-headers.js)
 

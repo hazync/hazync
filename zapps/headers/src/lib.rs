@@ -260,6 +260,9 @@ with another pin ({}) is refused; give that pin, or no key", published_image().p
     let v = Verdict::judge(failed, !enough, &status);
     rep.image_capped = rep.caller_image && v.is_valid();
     rep.verdict = v.cap_caller_image(rep.caller_image);
+    // PROVEN FROM GENESIS TO h (decided 01.12.2026): a header chain always runs from genesis (its first run starts from
+    // the empty state); below Core's minimum work is its only DEMO reason, on an image not named by the caller
+    rep.verdict = rep.verdict.or_genesis(u32::try_from(s.height).ok().filter(|_| !enough && !rep.caller_image));
     if rep.verdict == Verdict::Fail { rep.included = None; }
     rep.state = Some(s);
     rep

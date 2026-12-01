@@ -8,7 +8,7 @@
 //    your block T and your tip's height, '@<tip height>' a chain ending below T, a bare '<T>:<hash>' your block T with no
 //    tip height: at most 'tip-unchecked'; with T = H and no expectTip, expectAt is the tip claim: bare, block H placed
 //    and the tip 'tip-unchecked'; '<H>:<hash>@<tip height>' for 'current' or 'behind')
-//   r.verdict ('current' | 'behind' (r.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
+//   r.verdict ('current' | 'behind' (r.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'from-genesis' (.proven_to: the chain proven from genesis to that block, below Core's minimum work or the checkpoint) | 'demo' | 'fail';
 //   engine/VERIFIER.md "Verdicts", no 'ok' since 28.11.2026), r.network, r.height, r.block_hash, r.leaves, r.roots, r.image_pinned
 //   r.statement: { ok, what, holds_at, behind }: ok ONLY when the roots are proven and r.verdict is 'current'; under
 //   any other verdict proven roots are ok: false, holds_at: H, behind: n | null (engine/VERIFIER.md "Facts under a verdict")

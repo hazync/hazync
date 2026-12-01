@@ -9,7 +9,8 @@ cd swiftsync-verify-ffi && cc -O2 -Iinclude test.c target/release/libswiftsync_v
 ```
 
 The return code is the verdict (engine/VERIFIER.md "Verdicts", 28.11.2026; the CLI's exit codes):
-`SWIFTSYNC_VERIFY_CURRENT` 0, `_FAIL` 1, `_DEMO` 2, `_BEHIND` 3, `_TIP_UNCHECKED` 4, `_NOT_ON_YOUR_CHAIN` 5 (there is no
+`SWIFTSYNC_VERIFY_CURRENT` 0, `_FAIL` 1, `_DEMO` 2 (also PROVEN FROM GENESIS TO h since 01.12.2026: `msg` says which),
+`_BEHIND` 3, `_TIP_UNCHECKED` 4, `_NOT_ON_YOUR_CHAIN` 5 (there is no
 `_OK` any more). A valid chain is CURRENT, BEHIND or NOT ON YOUR CHAIN by what `expect`, your tip source, says
 (`<height>:<hash>@<tip height>` your block at the proof's height and your tip's height, `@<tip height>` a chain that
 ends below it), and TIP UNCHECKED without one. A bare `<height>:<hash>` names a block of your chain, not your tip

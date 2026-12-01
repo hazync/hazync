@@ -150,6 +150,7 @@ fn run(a: Vec<String>) -> ! {
                 Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: {what}; chain identity NOT checked: whether its tip is on your chain is not known (give --expect <height>:<hash>@<your tip height>, --mempool or --bitcoin-cli: a source you trust; a bare <height>:<hash> names a block, not your tip height)"),
                 Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: {what}; but its tip is NOT in your source's chain (a fork, privately mined headers, or a source still syncing){}",
                     if rep.included.is_some() { ": the inclusion is on THIS chain, not yours" } else { "" }),
+                Verdict::FromGenesis(g) => println!("SWIFTSYNC_VERIFY_FROM_GENESIS: {what}; PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain"),
                 Verdict::Demo if rep.image_capped => println!("SWIFTSYNC_VERIFY_DEMO: {what}; {}", swiftsync_verify::capped_reason()),
                 _ => {
                     let note = match rep.tip {

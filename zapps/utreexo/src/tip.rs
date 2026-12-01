@@ -200,6 +200,9 @@ pub fn judge_tip_statement(z: TipStatement, id: &[u8; 32], base: &[u8; 32], img:
     let v = Verdict::judge(failed, !enough || !pinned, &rep.tip);
     rep.verdict = v.cap_caller_image(caller);
     rep.image_capped = rep.verdict != v;
+    // PROVEN FROM GENESIS TO h (decided 01.12.2026): a DEMO whose only reason is the core chain from genesis below the
+    // work or the checkpoint, on images not named by the caller
+    rep.verdict = rep.verdict.or_genesis((!enough && pinned && !caller).then_some(z.core_height));
     rep.statement = Some(z.as_value());
     TipReport { report: rep, tip: Some(z) }
 }

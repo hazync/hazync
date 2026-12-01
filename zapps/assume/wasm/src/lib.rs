@@ -133,7 +133,7 @@ pub extern "C" fn verify_assume(ptr: *mut u8, len: usize) -> *const u8 {
     }
     ret(serde_json::json!({
         "verdict": rep.verdict.json(),
-        "behind": rep.verdict.behind(),
+        "behind": rep.verdict.behind(), "proven_to": rep.verdict.proven_to(),
         // DEMO only because the core image is one the page named, not a published one, without the own-image chunk
         "image_capped": rep.image_capped && rep.verdict == Verdict::Demo,
         // the image the receipt verified against: the one given, or (none given) the earlier built-in image it names

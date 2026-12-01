@@ -177,7 +177,7 @@ wrap, so no trusted setup: nodes verify with our library, CLI, WASM or C ABI). S
   28.11.2026).
 - WASM `verify_hints` / JS `verifyHints({receipt, file, undo, imageHex, coreImageHex, vk, pin, expect, expectTip, network, format})`
   (`receipt`: the proof file's bytes; the file is hashed on the device; `network`, `format`, `expect`, `expectTip` as
-  the CLI's; `verdict` "current", "behind" with `behind`, "tip-unchecked", "not-on-your-chain", "demo" or "fail"); C ABI
+  the CLI's; `verdict` "current", "behind" with `behind`, "tip-unchecked", "not-on-your-chain", "from-genesis" (with `proven_to`), "demo" or "fail"); C ABI
   `swiftsync_verify_hints` (zapps/hints/ffi, include/zapp_hints.h; returns the CLI's exit codes; its `expect` is block H,
   the tip claim when T = H, and it takes no separate tip source, so a core tip above H is TIP UNCHECKED there) for a node
   patch to call before `-utxohints`. One implementation,

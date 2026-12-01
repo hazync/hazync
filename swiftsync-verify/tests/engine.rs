@@ -49,9 +49,10 @@ fn engine_chain_block_200() {
     for (ok, s) in &r.checks {
         eprintln!("  [{}] {s}", if *ok { "ok" } else { "FAIL" });
     }
-    // every check passes; the verdict is Demo only because 200 blocks are far below the minimum chain work
+    // every check passes; 200 blocks from genesis on the published image, far below the minimum chain work and the
+    // checkpoint: PROVEN FROM GENESIS TO 200 (01.12.2026; DEMO before)
     assert!(failed(&r).is_empty(), "failed: {:?}", failed(&r));
-    assert_eq!(r.verdict, Verdict::Demo);
+    assert_eq!(r.verdict, Verdict::FromGenesis(200));
     assert!(r.low_work);
     let cs = r.state.as_ref().unwrap();
     assert_eq!((cs.height, cs.profile), (200, 0xf1));
@@ -100,7 +101,7 @@ fn engine_negatives() {
     // proof's checks pass (DEMO: below the minimum work); a RISC Zero receipt's bytes are refused, with the reason
     assert!(is_engine_proof(&file));
     let r = verify(&Inputs { receipt: &file, image: Image::by_network("mainnet").unwrap(), anchor: None, now: 1_800_000_000 });
-    assert!(failed(&r).is_empty() && r.verdict == Verdict::Demo && r.low_work, "{:?}", r.checks);
+    assert!(failed(&r).is_empty() && r.verdict == Verdict::FromGenesis(200) && r.low_work, "{:?}", r.checks);
     let r = verify(&Inputs { receipt: &[1, 0, 0, 0, 7, 7, 7, 7], image: img.with_engine_key_unchecked(vk.clone()), anchor: None, now: 1_800_000_000 });
     fails(&r, "v0.27.1");
 }
@@ -146,7 +147,7 @@ fn engine_key_in_the_record() {
     assert_eq!(img.engine_key.unwrap().pin_hex, hex(&pin()), "the record's pin is the key file's SHA-256");
     let r = verify(&Inputs { receipt: &file, image: img, anchor: None, now: 1_800_000_000 });
     assert!(failed(&r).is_empty(), "failed: {:?}", failed(&r));
-    assert_eq!(r.verdict, Verdict::Demo);
+    assert_eq!(r.verdict, Verdict::FromGenesis(200));
     // a record without a key: refused with the reason
     let r = verify(&Inputs { receipt: &file, image: image(), anchor: None, now: 1_800_000_000 });
     assert_eq!(r.verdict, Verdict::Fail);
@@ -319,7 +320,8 @@ fn the_pinned_constructor_refuses_another_key() {
 
 /// The tip verdicts on the real proof (28.11.2026): under an image with no minimum work and no checkpoint the chain
 /// 1..200 is valid, so `verify` gives TIP UNCHECKED and a source's claim moves it to each verdict; on the real mainnet
-/// record (below the minimum work) every claim leaves DEMO, and one not on the chain is FAIL.
+/// record (below the minimum work) every claim leaves PROVEN FROM GENESIS TO 200 (DEMO before 01.12.2026), and one not on
+/// the chain is FAIL.
 #[test]
 fn tip_verdicts_on_the_real_proof() {
     const H200: &str = "000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320";
@@ -348,17 +350,17 @@ fn tip_verdicts_on_the_real_proof() {
     // (claim, under --own-image, the same published id without it (the same verdict: never capped), on the real mainnet record)
     use Verdict::*;
     let cases: Vec<(Option<String>, Verdict, Verdict, Verdict)> = vec![
-        (None, TipUnchecked, TipUnchecked, Demo),
+        (None, TipUnchecked, TipUnchecked, FromGenesis(200)),
         // a bare h:hash names a block of your chain, not your tip height (29.11.2026): never CURRENT
-        (Some(format!("200:{H200}")), TipUnchecked, TipUnchecked, Demo),
-        (Some(format!("200:{H200}@200")), Current, Current, Demo),
-        (Some(format!("200:{H200}@212")), Behind(12), Behind(12), Demo),
-        (Some(format!("201:{other}")), TipUnchecked, TipUnchecked, Demo),
-        // under a statement DEMO (low work) NOT ON YOUR CHAIN is FAIL, as before
+        (Some(format!("200:{H200}")), TipUnchecked, TipUnchecked, FromGenesis(200)),
+        (Some(format!("200:{H200}@200")), Current, Current, FromGenesis(200)),
+        (Some(format!("200:{H200}@212")), Behind(12), Behind(12), FromGenesis(200)),
+        (Some(format!("201:{other}")), TipUnchecked, TipUnchecked, FromGenesis(200)),
+        // under a low-work chain (PROVEN FROM GENESIS, a DEMO before) NOT ON YOUR CHAIN is FAIL, as before
         (Some(format!("200:{other}")), NotOnYourChain, NotOnYourChain, Fail),
         (Some(format!("200:{other}@212")), NotOnYourChain, NotOnYourChain, Fail),
         (Some("@199".into()), NotOnYourChain, NotOnYourChain, Fail),
-        (Some(format!("199:{H200}")), TipUnchecked, TipUnchecked, Demo),
+        (Some(format!("199:{H200}")), TipUnchecked, TipUnchecked, FromGenesis(200)),
         (Some("200:nothex".into()), Fail, Fail, Fail),
     ];
     for (c, want_own, want_named, want_main) in cases {
@@ -368,7 +370,7 @@ fn tip_verdicts_on_the_real_proof() {
         assert_eq!(r.verdict, want_named, "{c:?} under the published id without --own-image: {:?}", r.checks.last());
         assert!(!r.image_capped, "{c:?}: a published image is never capped");
         assert_eq!(judged(m, c.as_deref()).verdict, want_main, "{c:?} on the mainnet record");
-        assert_eq!(judged(m.as_own_build(), c.as_deref()).verdict, want_main, "{c:?}: --own-image does not lift a low-work DEMO");
+        assert_eq!(judged(m.as_own_build(), c.as_deref()).verdict, want_main, "{c:?}: --own-image does not lift a low-work chain");
     }
     // control: a broken proof is FAIL whatever the claim (no state: nothing to place)
     let mut bad = file.clone();

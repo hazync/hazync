@@ -173,7 +173,7 @@ pub extern "C" fn verify_deposit(ptr: *const u8, len: usize) -> *const u8 {
     let rep = zapp_deposit::verify_deposit(&b, &ask, &network, image, &himage, hkey.as_ref(), now);
     ret(serde_json::json!({
         "verdict": rep.verdict.json(),
-        "behind": rep.verdict.behind(),
+        "behind": rep.verdict.behind(), "proven_to": rep.verdict.proven_to(),
         "image_capped": rep.image_capped,
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
         "accepted": rep.accepted,

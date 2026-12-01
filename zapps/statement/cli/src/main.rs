@@ -293,6 +293,7 @@ fn check(a: Vec<String>) {
     let (mut rep, tip) = (core.report, core.tip);
     // the core's OWN DEMO (low work), not the caller-image cap, which statement_verdict applies last
     let core_demo = rep.statement_demo();
+    let core_genesis = rep.genesis_height();
     let mut failed = zapp_corecheck::zapp_failed(&rep, tip) || sources.iter().any(|c| !c.0);
     rep.checks.splice(0..0, sources);
     let mut challenged = false;
@@ -326,7 +327,7 @@ fn check(a: Vec<String>) {
         failed = true;
     }
     // the verdict (engine/VERIFIER.md "Verdicts"): a statement not compared with your challenge is DEMO, as low work is
-    let (v, why) = statement::statement_verdict(failed, core_demo, challenged, rep.caller_image, &tip);
+    let (v, why) = statement::statement_verdict(failed, core_demo, core_genesis, challenged, rep.caller_image, &tip);
     let h = st.height;
     for (i, (ok, what)) in rep.checks.iter().enumerate() {
         let mark = if stmt_line == Some(i) { swiftsync_verify::FactStanding::of(*ok, v, h).mark() }
@@ -343,6 +344,8 @@ fn check(a: Vec<String>) {
         Verdict::Behind(n) => println!("ZAPP_STATEMENT_BEHIND: {n} block(s): the statement holds at block {h}, {n} block(s) below your source's tip: the balances are as of block {h}, and the coins may have moved in the {n} block(s) since{age}"),
         Verdict::TipUnchecked => println!("ZAPP_STATEMENT_TIP_UNCHECKED: the statement holds at block {h}, but {}: whether block {h} is your current tip is not known ({}){age}", swiftsync_verify::TIP_UNPLACED, swiftsync_verify::TIP_HOW),
         Verdict::NotOnYourChain => println!("ZAPP_STATEMENT_NOT_ON_YOUR_CHAIN: the statement holds on valid blocks to {h}, but block {h} is NOT in your source's chain: the balances are not your chain's"),
+        Verdict::FromGenesis(g) => println!("ZAPP_STATEMENT_FROM_GENESIS: the statement holds at block {h} of a chain PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain{}{age}",
+            if why.is_empty() { String::new() } else { format!("; {}", statement::printable(&why.join("; "))) }),
         Verdict::Demo => println!("ZAPP_STATEMENT_DEMO: the statement holds, but {}{age}", statement::printable(&why.join("; "))),
     }
     exit(v.exit_code());

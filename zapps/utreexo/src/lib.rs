@@ -295,6 +295,9 @@ pub fn judge_verified_statement(z: UtreexoStatement, id: &[u8; 32], img: &Image,
     let v = Verdict::judge(failed, !enough || src == IMAGE_BUILTIN_UNPINNED, &rep.tip);
     rep.verdict = v.cap_caller_image(caller);
     rep.image_capped = rep.verdict != v;
+    // PROVEN FROM GENESIS TO h (decided 01.12.2026): a DEMO whose only reason is the core chain from genesis below the
+    // work or the checkpoint, on images not named by the caller
+    rep.verdict = rep.verdict.or_genesis((!enough && src != IMAGE_BUILTIN_UNPINNED && !caller).then_some(z.core_height));
     rep.statement = Some(z);
     rep
 }

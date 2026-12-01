@@ -86,7 +86,7 @@ codes are the core verifier's (engine/VERIFIER.md "Verdicts", 28.11.2026): 0 CUR
 source's chain, n blocks below its tip: an `unspent` answer is as of the proof's tip, and a spend in the n blocks since
 is NOT covered; a `spent` answer stays true); 4 TIP UNCHECKED (no source, or a bare `--expect h:hash`: a block, not your tip height); 5 NOT ON YOUR CHAIN (the tip is not in your
 source's chain: do not rely on the answers); 2 DEMO; 1 FAIL. The C ABI returns the same codes (`ZAPP_LIVENESS_*`),
-the WASM module the same names ("current", "behind" with `behind`, "tip-unchecked", "not-on-your-chain", "demo",
+the WASM module the same names ("current", "behind" with `behind`, "tip-unchecked", "not-on-your-chain", "from-genesis" (with `proven_to`), "demo",
 "fail"), and a fact is `ok` there only under "current" (29.11.2026): under any other verdict a fact that holds is
 `ok: false` with `holds_at` (the proof's height) and `behind` (engine/VERIFIER.md "Facts under a verdict"). A
 question `@h` below the proof's tip H held at block h only: `ok: false` under every verdict, `holds_at: h`, `behind:
@@ -96,7 +96,7 @@ Not proven, or left to the caller:
 
 - **Which chain.** As for the core proof, compare the tip with a source you trust (`--expect`, `--mempool`,
   `--bitcoin-cli`, or `expect` in the C and WASM calls). Without that the verdict is TIP UNCHECKED; below the minimum
-  chainwork it is DEMO. Every proof the board makes before block 970,000 is DEMO.
+  chainwork it is PROVEN FROM GENESIS TO h (DEMO before 01.12.2026). Every proof the board makes before block 970,000 reads that way.
 - **Anything after the tip.** A coin unspent at H may have been spent since. Freshness comes from proving the tip
   again; the verdict says how far behind your source's tip the proof is (BEHIND n).
 - **The producer is not trusted.** zync-path and zync-serve hold no secret. A wrong proof is refused.

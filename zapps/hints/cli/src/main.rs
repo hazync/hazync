@@ -151,6 +151,7 @@ fn run(a: Vec<String>) -> ! {
                 Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images}; the core proof is {n} block(s) behind your tip: the file for block {} stands while block {} stays in your chain", z.height, z.height),
                 Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images} -- but block H or the core tip was not placed at your tip (--expect H:hash@<your tip height>, --expect-tip T:hash@<your tip height>, --mempool or --bitcoin-cli; a bare h:hash names a block, not your tip height)"),
                 Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_{tok}: {what} -- but block H or the core tip is NOT in your chain (a fork, privately mined blocks, or a source still syncing): do not use this file"),
+                Verdict::FromGenesis(g) => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images} -- the core chain is PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain"),
                 _ => {
                     let why = if rep.image_capped { swiftsync_verify::CAPPED_REASON }
                               else if format.is_none() { "the format was not compared with your node's (--format bip|crate)" }

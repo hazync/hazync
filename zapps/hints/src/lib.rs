@@ -245,6 +245,9 @@ pub fn judge_chain(rep: &mut HintsReport, z: &HintsStatement, img: &Image, now: 
     let v = Verdict::judge(failed, !enough || !format_ok, &rep.tip);
     rep.verdict = v.cap_caller_image(rep.caller_image);
     rep.image_capped = rep.verdict != v;
+    // PROVEN FROM GENESIS TO h (decided 01.12.2026): a DEMO whose only reason is the core chain from genesis below the
+    // work or the checkpoint, on images not named by the caller
+    rep.verdict = rep.verdict.or_genesis((!enough && format_ok && !rep.caller_image).then_some(z.core_height));
 }
 
 /// Where a statement about block H (`height`, `block_hash`) over a core chain to T (`core_height`, `tip_hash`) sits in

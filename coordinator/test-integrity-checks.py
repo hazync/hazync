@@ -341,6 +341,11 @@ rc, out = spine_eng(env={"FAKE_VERIFY_EXIT": "2", "FAKE_VERIFY_OUT": eng_verify_
             "chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain")})
 check(rc == 0 and "holds" in out, "engine: an early spine (DEMO below the minimum work, exit 2) passes", out)
 rc, out = spine_eng(env={"FAKE_VERIFY_EXIT": "2", "FAKE_VERIFY_OUT": eng_verify_out(
+    verdict="SWIFTSYNC_VERIFY_FROM_GENESIS: the chain and its coin log: a valid chain from genesis to block 3; the proof has "
+            "not yet reached Core's minimum chainwork and the checkpoint (block 970000) for mainnet, so it is not yet "
+            "compared with your chain")})
+check(rc == 0 and "holds" in out, "engine: an early spine, PROVEN FROM GENESIS (01.12.2026, exit 2), passes", out)
+rc, out = spine_eng(env={"FAKE_VERIFY_EXIT": "2", "FAKE_VERIFY_OUT": eng_verify_out(
     verdict="SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain at height 3, but the core image is one "
             "you named, not a published one")})
 check(rc == 1, "engine: a DEMO capped for a caller-named image (not from genesis) FAILS", out)

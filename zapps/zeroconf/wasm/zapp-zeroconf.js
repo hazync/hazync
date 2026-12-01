@@ -12,7 +12,7 @@
 // tip it names. Consensus-valid for the next block, not
 // final and not relay policy. expectTip: '<height>:<hash>@<tip height>' your block at the proof's
 // height and your tip's height (BEHIND: the spends in the blocks since are NOT covered), '@<tip height>'; a bare '<height>:<hash>' names a block of your chain, not your tip height: at most 'tip-unchecked'.
-//   s.verdict ('current' | 'behind' (s.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
+//   s.verdict ('current' | 'behind' (s.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'from-genesis' (.proven_to: the chain proven from genesis to that block, below Core's minimum work or the checkpoint) | 'demo' | 'fail';
 //   engine/VERIFIER.md "Verdicts"), s.checks, s.txid, s.wtxid, s.next_block, s.tip, s.fee, s.weight, s.sigops
 //   ownImage: true when you built both images you name yourself. Without it an image you name that is not a published
 //   one caps the verdict at 'demo' (s.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.

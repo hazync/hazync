@@ -6,7 +6,7 @@
 //   const s = v.verifyStatement({ network: 'mainnet', receipt, statement, expect: '<height>:<hash>', purpose, nonce,
 //                                 maxAge: 6, tipHeight });   // tipHeight: the network's tip, fetched by the page
 //   s.verdict  // 'current' | 'behind' (s.behind blocks: the balances are as of block H) | 'tip-unchecked' |
-//              // 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
+//              // 'not-on-your-chain' | 'from-genesis' (.proven_to: the chain proven from genesis to that block, below Core's minimum work or the checkpoint) | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
 //   s.statement = {ok, what, holds_at, behind, total, scripts};  s.demo_because = [...]
 //   (ok ONLY when it holds and s.verdict is 'current'; under any other verdict a statement that holds is ok: false,
 //   holds_at: H, behind: n | null; engine/VERIFIER.md "Facts under a verdict")

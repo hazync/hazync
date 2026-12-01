@@ -197,6 +197,7 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
             Some(_) => format!("proven from genesis; {}", rep.checks.last().map(|c| c.1.as_str()).unwrap_or("TIP UNCHECKED")),
         }),
         Verdict::NotOnYourChain => write_msg(msg, msg_len, rep.checks.last().map(|c| c.1.as_str()).unwrap_or("NOT ON YOUR CHAIN")),
+        Verdict::FromGenesis(g) => write_msg(msg, msg_len, &format!("PROVEN FROM GENESIS TO {g}: a valid chain from genesis to block {g}; the proof has not yet reached Core's minimum chainwork and the checkpoint, so it is not yet compared with your chain"))),
         Verdict::Demo if rep.image_capped => write_msg(msg, msg_len, &format!("DEMO: a valid chain, {}", swiftsync_verify::capped_reason())),
         Verdict::Demo => write_msg(msg, msg_len, &format!("a valid chain, but from a given anchor, below minimum work, or below the checkpoint height: not shown to be the network's{}",
             match status { swiftsync_verify::TipStatus::Current => "; its tip is the one expect names", swiftsync_verify::TipStatus::Behind(_) => "; its tip is in the chain expect names", _ => "" })),

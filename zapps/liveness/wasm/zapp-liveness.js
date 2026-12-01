@@ -10,7 +10,7 @@
 //   '<height>:<hash>@<tip height>' your block at the proof's height and your tip's height, '@<tip height>' a chain
 //   ending below it; a bare '<height>:<hash>' names a block of your chain, not your tip: at most 'tip-unchecked')
 //   r.verdict  // 'current' | 'behind' (r.behind blocks: an 'unspent' is as of the proof's tip) | 'tip-unchecked' |
-//              // 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
+//              // 'not-on-your-chain' | 'from-genesis' (.proven_to: the chain proven from genesis to that block, below Core's minimum work or the checkpoint) | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
 //   r.facts: one {ok, what, holds_at, behind} per liveness proof: ok ONLY when it holds and r.verdict is 'current';
 //   one that holds under another verdict is ok: false, holds_at: the proof's height, behind: n | null; an ask about
 //   block at below the proof's tip H is ok: false under every verdict, holds_at: at, behind: (H - at) + n | null: it
