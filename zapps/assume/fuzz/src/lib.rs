@@ -35,7 +35,7 @@ pub fn state() -> &'static ChainState {
     static S: OnceLock<ChainState> = OnceLock::new();
     S.get_or_init(|| {
         let r = swiftsync_verify::verify(&Inputs { receipt: RCPT, image: image(), anchor: None, now: NOW });
-        assert_eq!(r.verdict, Verdict::Demo, "{:?}", r.checks);
+        assert_eq!(r.verdict, Verdict::FromGenesis(200), "{:?}", r.checks);
         r.state.unwrap()
     })
 }

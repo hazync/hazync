@@ -14,7 +14,7 @@
 // `expectTip`: your tip source for the core tip T ('<T>:<hash>@<tip height>' your block T and your tip's height,
 // '@<tip height>' a chain ending below T, a bare '<T>:<hash>' your block T with no tip height: at most 'tip-unchecked');
 // with T = H and no expectTip, `expect` is the tip claim (bare: block H placed, the tip 'tip-unchecked').
-//   s.verdict ('current' | 'behind' (s.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
+//   s.verdict ('current' | 'behind' (s.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'from-genesis' (.proven_to: the chain proven from genesis to that block, below Core's minimum work or the checkpoint) | 'demo' | 'fail';
 //   engine/VERIFIER.md "Verdicts", no 'ok' since 28.11.2026), s.height, s.hash, s.format, s.unspent
 //   s.statement: { ok, what, holds_at, behind }: ok ONLY when the file is proven and s.verdict is 'current'; under any
 //   other verdict a proven file is ok: false, holds_at: H, behind: n | null (engine/VERIFIER.md "Facts under a verdict")

@@ -366,12 +366,18 @@ pub fn check_statement(cs: &ChainState, undo_from: u32, st: &Statement, ch: &Cha
 /// the caller named, not a published one, without `--own-image` (the core report's `caller_image`): CURRENT, BEHIND and
 /// TIP UNCHECKED are then capped at DEMO, applied last so NOT ON YOUR CHAIN stays (decided 29.11.2026); `core_demo` must
 /// then be the core's OWN DEMO (`Report::statement_demo`), not the cap. Returns the verdict and, under DEMO, why.
-pub fn statement_verdict(failed: bool, core_demo: bool, challenged: bool, caller_image: bool, tip: &TipStatus) -> (Verdict, Vec<&'static str>) {
+pub fn statement_verdict(failed: bool, core_demo: bool, core_genesis: Option<u32>, challenged: bool, caller_image: bool, tip: &TipStatus) -> (Verdict, Vec<&'static str>) {
     let v0 = Verdict::judge(failed, core_demo || !challenged, tip);
-    let v = v0.cap_caller_image(caller_image);
+    let vc = v0.cap_caller_image(caller_image);
     let mut why = Vec::new();
-    if v != v0 {
+    if vc != v0 {
         why.push(swiftsync_verify::CAPPED_REASON);
+    }
+    // PROVEN FROM GENESIS TO h (decided 01.12.2026): the core report's own (`core_genesis`, Report::genesis_height),
+    // only when the statement adds no DEMO reason of its own (it was challenged) and no image is caller-named
+    let v = vc.or_genesis(core_genesis.filter(|_| challenged && !caller_image));
+    if matches!(v, Verdict::FromGenesis(_)) && *tip == TipStatus::Unchecked {
+        why.push("the tip was not placed at your tip by a source you trust (expect h:hash@<tip height>, --mempool, --bitcoin-cli; a bare h:hash names a block, not your tip)");
     }
     if v == Verdict::Demo {
         if core_demo { why.push("the chain is below Core's minimum chainwork or the pinned checkpoint"); }
@@ -509,7 +515,7 @@ mod tests {
         let id = String::from_utf8(vector("mainnet_1_200_engine.image_id")).unwrap();
         let image = Image::by_network("mainnet").unwrap().with_method_id(id.trim()).unwrap().with_engine_key_unchecked(vector("mainnet_1_200_engine.vk"));
         let rep = verify(&Inputs { receipt: &r, image, anchor: None, now: 1_800_000_000 });
-        assert_eq!(rep.verdict, Verdict::Demo, "1..200 is a real proof below the minimum work");
+        assert_eq!(rep.verdict, Verdict::FromGenesis(200), "1..200 is a real proof below the minimum work");
         (rep.state.unwrap(), rep.undo_from)
     }
 
@@ -581,24 +587,34 @@ mod tests {
             (Some("200".to_string()), Verdict::Fail),
         ] {
             let (t, _) = swiftsync_verify::judge_tip(cs.height, &cs.tip_hash, claim.as_deref());
-            assert_eq!(statement_verdict(false, false, c.challenged, false, &t).0, want, "{claim:?}");
-            assert_eq!(statement_verdict(true, false, c.challenged, false, &t).0, Verdict::Fail, "{claim:?}: a failed check");
+            assert_eq!(statement_verdict(false, false, None, c.challenged, false, &t).0, want, "{claim:?}");
+            assert_eq!(statement_verdict(true, false, None, c.challenged, false, &t).0, Verdict::Fail, "{claim:?}: a failed check");
             // a caller-named core image without --own-image (29.11.2026): CURRENT / BEHIND / TIP UNCHECKED cap at DEMO,
             // saying why; NOT ON YOUR CHAIN and FAIL stay
-            let (cv, cwhy) = statement_verdict(false, false, c.challenged, true, &t);
+            let (cv, cwhy) = statement_verdict(false, false, None, c.challenged, true, &t);
             assert_eq!(cv, if want.is_valid() { Verdict::Demo } else { want }, "{claim:?} under a caller-named image");
             assert_eq!(cwhy.iter().any(|w| w.contains("--own-image")), want.is_valid(), "{claim:?}: {cwhy:?}");
-            assert_eq!(statement_verdict(true, false, c.challenged, true, &t).0, Verdict::Fail, "{claim:?}: a failed check, capped");
-            let (d, why) = statement_verdict(false, false, false, false, &t);
+            assert_eq!(statement_verdict(true, false, None, c.challenged, true, &t).0, Verdict::Fail, "{claim:?}: a failed check, capped");
+            let (d, why) = statement_verdict(false, false, None, false, false, &t);
             assert_eq!(d, if matches!(want, Verdict::NotOnYourChain | Verdict::Fail) { Verdict::Fail } else { Verdict::Demo }, "{claim:?} unchallenged");
             assert!(d != Verdict::Demo || why.iter().any(|w| w.contains("challenge")));
-            assert_eq!(statement_verdict(false, true, true, false, &t).0, d, "{claim:?} low work");
-            assert_eq!(statement_verdict(false, false, false, true, &t).0, d, "{claim:?} unchallenged, capped: the more severe stays");
+            assert_eq!(statement_verdict(false, true, None, true, false, &t).0, d, "{claim:?} low work");
+            assert_eq!(statement_verdict(false, false, None, false, true, &t).0, d, "{claim:?} unchallenged, capped: the more severe stays");
             // the statement as the WASM module gives it: ok ONLY under CURRENT; otherwise ok false, holds_at 200, behind
             let f = swiftsync_verify::FactStanding::of(true, want, cs.height);
             assert_eq!((f.ok, f.holds_at), (want == Verdict::Current, Some(200)), "{claim:?}");
             assert_eq!(f.behind, match want { Verdict::Current => Some(0), Verdict::Behind(n) => Some(n), _ => None }, "{claim:?}");
         }
+        // PROVEN FROM GENESIS TO h (01.12.2026): the core's own, kept only for a challenged statement on images not named
+        // by the caller; a tip not on your chain is FAIL, as under DEMO
+        use TipStatus::*;
+        for t in [Current, Behind(3), Unchecked] {
+            assert_eq!(statement_verdict(false, true, Some(200), true, false, &t).0, Verdict::FromGenesis(200), "{t:?}");
+            assert_eq!(statement_verdict(false, true, Some(200), false, false, &t).0, Verdict::Demo, "{t:?} unchallenged");
+            assert_eq!(statement_verdict(false, true, Some(200), true, true, &t).0, Verdict::Demo, "{t:?} caller-named");
+            assert_eq!(statement_verdict(true, true, Some(200), true, false, &t).0, Verdict::Fail, "{t:?} failed");
+        }
+        assert_eq!(statement_verdict(false, true, Some(200), true, false, &NotOnYourChain).0, Verdict::Fail);
     }
 
     /// Fuzz round 11-17 (artifacts/statement_check/wrongok-uppercase-hex-in-fact-proof.json): a statement holds only in

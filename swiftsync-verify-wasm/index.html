@@ -19,7 +19,7 @@
   button { font: inherit; font-weight: 600; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--fg); background: var(--fg); color: var(--bg); cursor: pointer; justify-self: start; }
   #out { margin-top: 24px; }
   .verdict { font-weight: 700; font-size: 1.1rem; padding: 10px 12px; border-radius: 8px; border: 1px solid currentColor; }
-  .v-current { color: var(--ok); } .v-behind, .v-tip-unchecked, .v-demo { color: var(--demo); } .v-not-on-your-chain, .v-fail { color: var(--bad); }
+  .v-current { color: var(--ok); } .v-behind, .v-tip-unchecked, .v-from-genesis, .v-demo { color: var(--demo); } .v-not-on-your-chain, .v-fail { color: var(--bad); }
   ul.checks { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 4px; }
   ul.checks li { font-family: ui-monospace, monospace; font-size: .82rem; overflow-wrap: anywhere; }
   .ok { color: var(--ok); } .fail { color: var(--bad); }
@@ -85,7 +85,8 @@ $('f').addEventListener('submit', async (e) => {
   const words = { current: 'CURRENT: the chain below and its coin log are proven, to your current tip',
     behind: `BEHIND ${r.behind}: the chain below is proven, but your chain is ${r.behind} block(s) further on: a stale proof`,
     'tip-unchecked': 'TIP UNCHECKED: the chain below and its coin log are proven; whether its tip is on your chain is not checked (give your tip)',
-    'not-on-your-chain': 'NOT ON YOUR CHAIN: valid blocks, but the tip is not in your chain', demo: 'DEMO: a valid chain, but from the given anchor or below the minimum work: not shown to be the network\'s', fail: 'FAIL' };
+    'not-on-your-chain': 'NOT ON YOUR CHAIN: valid blocks, but the tip is not in your chain',
+    'from-genesis': `PROVEN FROM GENESIS TO ${r.proven_to}: a valid chain from genesis to block ${r.proven_to}; the proof has not yet reached Core's minimum chainwork and the checkpoint, so it is not yet compared with your chain`, demo: 'DEMO: a valid chain, but from the given anchor or below the minimum work: not shown to be the network\'s', fail: 'FAIL' };
   let html = `<div class="verdict v-${r.verdict}">${esc(words[r.verdict])}</div><ul class="checks">`;
   for (const c of r.checks) html += `<li class="${c.ok ? 'ok' : 'fail'}">[${c.ok ? 'ok' : 'FAIL'}] ${esc(c.what)}</li>`;
   html += '</ul>';

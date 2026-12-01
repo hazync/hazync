@@ -107,12 +107,13 @@ if tip:
 import os
 if os.path.exists(os.environ['W'] + '/vfail') and str(h) == open(os.environ['W'] + '/vfail').read().strip(): ok = False
 if not ok: print('ZAPP_UTREEXO_FAIL: stub'); sys.exit(1)
-# STUB_VERDICT: demo (the default: below the minimum work), current, behind (the real reader's lines and exit codes,
+# STUB_VERDICT: demo (the default: below the minimum work), genesis (the reader's PROVEN FROM GENESIS line since
+# 01.12.2026, exit 2 as DEMO), current, behind (the real reader's lines and exit codes,
 # zapps/utreexo/cli/src/main.rs), or liar (exit 0 with only a DEMO line). Without a tip claim the real reader is TIP
 # UNCHECKED (4) where it would be CURRENT or BEHIND. STUB_JSON_EXIT overrides the exit of the call with the tip claim
 # in JSON form (the follower's re-check of the published copy)
 v = os.environ.get('STUB_VERDICT', 'demo')
-rc = {'demo': 2, 'current': 0, 'behind': 3, 'liar': 0}[v]
+rc = {'demo': 2, 'genesis': 2, 'current': 0, 'behind': 3, 'liar': 0}[v]
 if not tip and v in ('current', 'behind'): rc = 4
 if '--json' in a:
     if tip and os.environ.get('STUB_JSON_EXIT'): rc = int(os.environ['STUB_JSON_EXIT'])
@@ -122,6 +123,7 @@ if '--json' in a:
 line = f"mainnet Utreexo accumulator (Floresta's) after block {h} {x} is leaves={h} roots= (tip mode: {steps} steps from the base at 3, the last from {h}; core tip {t})"
 if v == 'current': print(f"ZAPP_UTREEXO_CURRENT: {line} (under images you built yourself: --own-image)")
 elif v == 'behind': print(f"ZAPP_UTREEXO_BEHIND: {line} (under images you built yourself: --own-image) -- the core proof is 140 block(s) behind your tip: the roots for block {h} stand while block {h} stays in your chain")
+elif v == 'genesis': print(f"ZAPP_UTREEXO_FROM_GENESIS: {line} (under images you built yourself: --own-image) -- the core chain is PROVEN FROM GENESIS TO {t}, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain")
 else: print(f"ZAPP_UTREEXO_DEMO: {line} -- but the chain is not shown to be the network's (below minimum work or the checkpoint)")
 sys.exit(rc)
 EOF
@@ -414,6 +416,9 @@ t "  nothing installed or published" "$before" "$(snap)"
 ALLOW_DEMO=0 STUB_VERDICT=current STUB_JSON_EXIT=4 MAX_STEP=2 "$F" > "$W/65.log" 2>&1
 t "a published copy whose re-check is TIP UNCHECKED (4) is not published (Fable f2 notes)" "1 1 $((P6 + 6))" \
   "$? $(grep -c 'the published proof does not verify' "$W/65.log") $(jv | cut -d' ' -f1)"
+ALLOW_DEMO=1 STUB_VERDICT=genesis MAX_STEP=2 "$F" > "$W/66.log" 2>&1
+# (two steps on from the case above, whose step was installed but not published)
+t "a PROVEN FROM GENESIS step (exit 2, 01.12.2026) with ALLOW_DEMO=1 is published as demo" "0 $((P6 + 10)) demo" "$? $(jv)"
 
 # settings: a bad FOREST_KEEP or WITNESS_SOURCE is refused before anything runs
 FOREST_KEEP=0 "$F" > "$W/28.log" 2>&1; t "FOREST_KEEP=0 is refused" "1 1" "$? $(grep -c 'FOREST_KEEP must be' "$W/28.log")"

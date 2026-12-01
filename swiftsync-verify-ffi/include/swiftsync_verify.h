@@ -16,7 +16,10 @@ extern "C" {
 #define SWIFTSYNC_VERIFY_CURRENT           0  /* genesis-anchored, enough work, and the tip is the tip `expect` names: only
                                                  "h:hash@h" (a stated tip height) gives it, never a bare "h:hash" */
 #define SWIFTSYNC_VERIFY_FAIL              1
-#define SWIFTSYNC_VERIFY_DEMO              2  /* a valid chain, but from a supplied anchor or below the minimum work */
+#define SWIFTSYNC_VERIFY_DEMO              2  /* a valid chain, but from a supplied anchor or below the minimum work;
+                                                 also PROVEN FROM GENESIS TO h (01.12.2026): a chain from genesis under a
+                                                 published image, not yet at the minimum work and the checkpoint (msg says
+                                                 "PROVEN FROM GENESIS TO h") */
 #define SWIFTSYNC_VERIFY_BEHIND            3  /* as CURRENT, but the tip is in `expect`'s chain below its tip ("h:hash@t":
                                                  t - out->height blocks): a stale proof, it shows nothing after out->height */
 #define SWIFTSYNC_VERIFY_TIP_UNCHECKED     4  /* as CURRENT, but no `expect` stated where it stands: none, or a bare

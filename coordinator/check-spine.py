@@ -130,7 +130,7 @@ LIBZYNC = os.environ.get("HAZYNC_LIBZYNC") == "1"
 ENGINE_VK = os.environ.get("HAZYNC_ENGINE_VK", "")
 ENGINE_VK_PIN = os.environ.get("HAZYNC_ENGINE_VK_PIN", "")
 # the libzync verifier's exit codes that are not a rejection (engine/VERIFIER.md "Verdicts"): 0 CURRENT (OK before
-# 28.11.2026), 2 DEMO, 3 BEHIND, 4 TIP UNCHECKED. Its parsed verdict, anchor and image decide, below. 1 FAIL and 5 NOT ON
+# 28.11.2026), 2 PROVEN FROM GENESIS (DEMO before 01.12.2026), 3 BEHIND, 4 TIP UNCHECKED. Its parsed verdict, anchor and image decide, below. 1 FAIL and 5 NOT ON
 # YOUR CHAIN are rejections
 LIBZYNC_EXITS = (0, 2, 3, 4)
 
@@ -152,6 +152,8 @@ def swiftsync_fields(text):
     # (engine/VERIFIER.md "Verdicts"; this check compares the tip itself, below)
     ok_verdict = verdict.startswith(("SWIFTSYNC_VERIFY_OK", "SWIFTSYNC_VERIFY_CURRENT", "SWIFTSYNC_VERIFY_BEHIND",
                                      "SWIFTSYNC_VERIFY_TIP_UNCHECKED")) or (
+        # an early spine: PROVEN FROM GENESIS TO h since 01.12.2026 (exit 2), DEMO "a valid chain from genesis" before
+        verdict.startswith("SWIFTSYNC_VERIFY_FROM_GENESIS")) or (
         verdict.startswith("SWIFTSYNC_VERIFY_DEMO") and "a valid chain from genesis" in verdict)
     return {
         "verified": bool(ok_verdict and not failed and m_img),

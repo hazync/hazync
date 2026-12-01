@@ -141,7 +141,7 @@ pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
     };
     let mut j = serde_json::json!({
         "verdict": rep.verdict.json(),
-        "behind": rep.verdict.behind(),
+        "behind": rep.verdict.behind(), "proven_to": rep.verdict.proven_to(),
         "image": image.to_lowercase(),
         "image_source": rep.image_source,
         "image_capped": ok && rep.image_capped,

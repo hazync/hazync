@@ -25,7 +25,7 @@ fn engine_core_proof_with_expect() {
         eprintln!("  [{}] {s}", if *ok { "ok" } else { "FAIL" });
     }
     assert!(c.report.checks.iter().all(|(ok, _)| *ok));
-    assert_eq!(c.report.verdict, Verdict::Demo, "low work: at best demo");
+    assert_eq!(c.report.verdict, Verdict::FromGenesis(200), "low work: at best demo");
     assert_eq!(c.tip, TipStatus::Current, "the expected block was compared and matched");
     assert_eq!(c.image.method_id_hex, img.method_id_hex);
     // another block expected: FAIL, naming the proof's tip
@@ -34,7 +34,7 @@ fn engine_core_proof_with_expect() {
     assert_eq!(c.tip, TipStatus::NotOnYourChain);
     // the published id named alone: its key built in (since the freeze, 01.12.2026): DEMO (low work)
     let c = verify_core(&file, Image::by_network("mainnet").unwrap().with_method_id(img.method_id_hex).unwrap(), None, 1_800_000_000, None);
-    assert_eq!(c.report.verdict, Verdict::Demo, "{:?}", c.report.checks);
+    assert_eq!(c.report.verdict, Verdict::FromGenesis(200), "{:?}", c.report.checks);
     // an image id that is not a published one, without its key: FAIL with the reason
     let c = verify_core(&file, Image::by_network("mainnet").unwrap().with_method_id(&"ab".repeat(32)).unwrap(), None, 1_800_000_000, None);
     assert_eq!(c.report.verdict, Verdict::Fail);

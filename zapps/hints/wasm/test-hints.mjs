@@ -35,7 +35,7 @@ const cases = [
 ];
 // the file's own format, then a node that reads the other one
 const real = v.verifyHints({ ...id, receipt, file, expect: `200:${h}` }).format;
-cases.push(['the node reads the file\'s format (still demo: below minimum work)', { ...id, receipt, file, expect: `200:${h}`, network: 'mainnet', format: real === 1 ? 'bip' : 'crate' }, 'demo']);
+cases.push(['the node reads the file\'s format (from-genesis: the format compared, below minimum work its one reason)', { ...id, receipt, file, expect: `200:${h}`, network: 'mainnet', format: real === 1 ? 'bip' : 'crate' }, 'from-genesis']);
 cases.push(['a node that reads the other format', { ...id, receipt, file, expect: `200:${h}`, format: real === 1 ? 'crate' : 'bip' }, 'fail']);
 let bad = 0;
 for (const [n, a, want] of cases) {

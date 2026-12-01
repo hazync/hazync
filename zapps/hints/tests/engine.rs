@@ -92,7 +92,7 @@ fn engine_hints_review_r3() {
     assert!(has(&base, "was not compared with the one your node reads: at most DEMO"), "{:?}", base.checks);
     // the node's format: the same passes (DEMO only for low work), the other one FAILs
     let same = go(&HintsAsk { network: "mainnet", format: Some(fmt), own_image: false }, Some(&undo));
-    assert_eq!(same.verdict, Verdict::Demo, "{:?}", same.checks);
+    assert_eq!(same.verdict, Verdict::FromGenesis(200), "{:?}", same.checks);
     assert!(same.checks.iter().all(|(ok, _)| *ok));
     let other = if fmt == libzync::hints::FORMAT_BIP { libzync::hints::FORMAT_CRATE } else { libzync::hints::FORMAT_BIP };
     assert_eq!(go(&HintsAsk { network: "mainnet", format: Some(other), own_image: false }, Some(&undo)).verdict, Verdict::Fail);

@@ -146,7 +146,7 @@ fn main() {
             if json && v == Verdict::NotOnYourChain {
                 say("  (no --json output: the verdict is NOT ON YOUR CHAIN)");
             } else if json {
-                println!("{}", serde_json::json!({"verdict": v.json(), "behind": v.behind(), "image_capped": r.image_capped,
+                println!("{}", serde_json::json!({"verdict": v.json(), "behind": v.behind(), "proven_to": v.proven_to(), "image_capped": r.image_capped,
                     "network": img.network, "txid": z.txid_hex(), "wtxid": z.wtxid_hex(), "next_block": z.tip_height + 1, "tip": z.tip_hex(),
                     "fee": z.fee, "weight": z.weight, "sigops": z.sigops,
                     "tip_checked": matches!(r.tip, swiftsync_verify::TipStatus::Current | swiftsync_verify::TipStatus::Behind(_))}));
@@ -156,6 +156,7 @@ fn main() {
                 Verdict::Behind(n) => format!(" -- but your chain is {n} block(s) past that tip: T was valid for block {}, and the {n} block(s) since are NOT covered (one may already spend its coins, so T may conflict with a confirmed transaction): ask for a proof at your current tip", z.tip_height + 1),
                 Verdict::TipUnchecked => format!(" -- but {}: whether it is your chain's current tip is not known ({})", swiftsync_verify::TIP_UNPLACED, swiftsync_verify::TIP_HOW),
                 Verdict::NotOnYourChain => " -- but that tip is NOT in your chain (a fork, privately mined blocks, or your source is still syncing): the coins' state there says nothing about yours".to_string(),
+                Verdict::FromGenesis(g) => format!(" -- but the core chain is PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain"),
                 Verdict::Demo if r.image_capped => format!(" -- but {}", swiftsync_verify::CAPPED_REASON),
                 _ => " -- but the core chain is not shown to be the network's (a given anchor, below minimum work or the checkpoint)".to_string(),
             };

@@ -242,7 +242,10 @@ checker () {
     # the line of that verdict for block H: ZAPP_UTREEXO_OK is a reader before 28.11.2026 (exit 0 only)
     local pre=" $NETWORK Utreexo accumulator (Floresta's) after block $h $x "
     while IFS= read -r line; do
-      if [[ "$line" == "ZAPP_UTREEXO_$v:$pre"* ]] || { [ "$v" = CURRENT ] && [[ "$line" == "ZAPP_UTREEXO_OK:$pre"* ]]; }; then
+      # exit 2 (the follower's DEMO) is the reader's PROVEN FROM GENESIS line since 01.12.2026 for its own published
+      # chain below the minimum work (ZAPP_UTREEXO_FROM_GENESIS), its DEMO line before
+      if [[ "$line" == "ZAPP_UTREEXO_$v:$pre"* ]] || { [ "$v" = CURRENT ] && [[ "$line" == "ZAPP_UTREEXO_OK:$pre"* ]]; } \
+         || { [ "$v" = DEMO ] && [[ "$line" == "ZAPP_UTREEXO_FROM_GENESIS:$pre"* ]]; }; then
         echo "$v $t $tx"; return 0
       fi
     done <<< "$out"

@@ -20,14 +20,15 @@ swiftsync-verify/target/release/swiftsync-verify --network mainnet --image $(cat
 swiftsync-verify/target/release/swiftsync-verify --network mainnet --image <hex> --vk key.bin --vk-sha256 <the key file's pin> --mempool --trie fact.json proof.hze
 ```
 
-The first line is the engine chain's proof of mainnet 1..200: `SWIFTSYNC_VERIFY_DEMO`, exit 2 (a valid chain from
-genesis, below Core's minimum chainwork and the pinned checkpoint).
+The first line is the engine chain's proof of mainnet 1..200: `SWIFTSYNC_VERIFY_FROM_GENESIS`, exit 2 (PROVEN FROM
+GENESIS TO 200: a valid chain from genesis, not yet at Core's minimum chainwork and the pinned checkpoint).
 
 | verdict | exit | meaning |
 |---|---|---|
 | `SWIFTSYNC_VERIFY_CURRENT` | 0 | a genesis-anchored proof with enough work, and its tip is your source's current tip: the chain printed, and every fact given, hold |
 | `SWIFTSYNC_VERIFY_FAIL` | 1 | anything else, including unreadable input, a source that failed and two sources that disagree |
-| `SWIFTSYNC_VERIFY_DEMO` | 2 | every check passed, but from a state given with `--anchor`, or below the minimum work or the checkpoint |
+| `SWIFTSYNC_VERIFY_FROM_GENESIS` | 2 | PROVEN FROM GENESIS TO h (01.12.2026): every check passed on a chain from genesis to block h under a published image (or `--own-image`), not yet at the minimum work and the checkpoint; not yet compared with your chain |
+| `SWIFTSYNC_VERIFY_DEMO` | 2 | every check passed, but from a state given with `--anchor`, or under an image you named, below the minimum work or the checkpoint |
 | `SWIFTSYNC_VERIFY_BEHIND` | 3 | as CURRENT, but your source's chain is n blocks further on (the line says n): a stale proof, true to its own tip; a fact about the tip (an unspent coin, a balance) is as of that block |
 | `SWIFTSYNC_VERIFY_TIP_UNCHECKED` | 4 | as CURRENT, but no source placed the tip (none given, or `--expect` above it): the line says how to check it |
 | `SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN` | 5 | valid blocks, but the tip is not in your source's chain (a fork, privately mined blocks, a source still syncing) |

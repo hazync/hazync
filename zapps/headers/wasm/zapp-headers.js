@@ -8,7 +8,7 @@
 // Engine proofs only (27.11.2026). With no imageHex, vk or pin: the PUBLISHED headers image, its key built into the module
 // (since the Stage 4 freeze, 01.12.2026); its id alone does the same. For an image you rebuilt: imageHex, vk (its key
 // file) and pin (32 bytes: your own build's vk.sha256, never computed from the key).
-//   h.verdict ('current' | 'behind' (h.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
+//   h.verdict ('current' | 'behind' (h.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'from-genesis' (.proven_to: the chain proven from genesis to that block, below Core's minimum work or the checkpoint) | 'demo' | 'fail';
 //   engine/VERIFIER.md "Verdicts"), h.height, h.hash, h.chainwork, h.mmr_root
 //   expect: '<height>:<hash>@<tip height>' your block at the proof's height and your tip's height, '@<tip height>' a
 //   chain that ends below it; a bare '<height>:<hash>' names a block of your chain, not your tip height: at most

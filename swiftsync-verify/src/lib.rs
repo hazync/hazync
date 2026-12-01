@@ -441,7 +441,11 @@ pub fn block_path(hashes: &[BlockEntry], height: u32) -> Option<Vec<[u8; 32]>> {
 ///   answer: an `--expect` above the proof's height).
 /// - `NotOnYourChain`: valid blocks, but the proof's tip is not in the source's chain (a fork, privately mined blocks,
 ///   or a source still syncing below it). A failure for anything that depends on the tip.
-/// - `Demo`: a valid chain from a supplied anchor, or below the minimum work or the checkpoint.
+/// - `FromGenesis(h)`: a valid chain from genesis to block h on a PUBLISHED image, every check passed, that has not yet
+///   reached Core's minimum chainwork and the image's checkpoint (decided 01.12.2026: what the public re-prove from
+///   genesis reads as until it passes them). Not compared with a tip source: a tip NOT on the source's chain is FAIL.
+/// - `Demo`: a valid chain from a supplied anchor, or under an image the caller named, or below the minimum work or the
+///   checkpoint for any reason of a reader's own besides the core chain's.
 /// - `Fail`: anything else (a check failed, bad input, a source that failed or disagreed with another).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
@@ -449,18 +453,19 @@ pub enum Verdict {
     Behind(u32),
     TipUnchecked,
     NotOnYourChain,
+    FromGenesis(u32),
     Demo,
     Fail,
 }
 
 impl Verdict {
-    /// The documented exit codes (engine/VERIFIER.md "Verdicts"): CURRENT 0, FAIL 1, DEMO 2, BEHIND 3,
-    /// TIP UNCHECKED 4, NOT ON YOUR CHAIN 5. Only CURRENT is 0.
+    /// The documented exit codes (engine/VERIFIER.md "Verdicts"): CURRENT 0, FAIL 1, DEMO and PROVEN FROM GENESIS 2,
+    /// BEHIND 3, TIP UNCHECKED 4, NOT ON YOUR CHAIN 5. Only CURRENT is 0.
     pub fn exit_code(self) -> i32 {
         match self {
             Verdict::Current => 0,
             Verdict::Fail => 1,
-            Verdict::Demo => 2,
+            Verdict::Demo | Verdict::FromGenesis(_) => 2,
             Verdict::Behind(_) => 3,
             Verdict::TipUnchecked => 4,
             Verdict::NotOnYourChain => 5,
@@ -468,35 +473,40 @@ impl Verdict {
     }
 
     /// The suffix of a CLI's verdict line (`<PREFIX>_<token>: ...`): CURRENT, BEHIND, TIP_UNCHECKED, NOT_ON_YOUR_CHAIN,
-    /// DEMO, FAIL.
+    /// FROM_GENESIS, DEMO, FAIL.
     pub fn token(self) -> &'static str {
         match self {
             Verdict::Current => "CURRENT",
             Verdict::Behind(_) => "BEHIND",
             Verdict::TipUnchecked => "TIP_UNCHECKED",
             Verdict::NotOnYourChain => "NOT_ON_YOUR_CHAIN",
+            Verdict::FromGenesis(_) => "FROM_GENESIS",
             Verdict::Demo => "DEMO",
             Verdict::Fail => "FAIL",
         }
     }
 
     /// The verdict as a WASM module's JSON `verdict` names it: "current", "behind", "tip-unchecked",
-    /// "not-on-your-chain", "demo", "fail" (a BEHIND count is the JSON's `behind`, [`Verdict::behind`]).
+    /// "not-on-your-chain", "from-genesis", "demo", "fail" (a BEHIND count is the JSON's `behind`, [`Verdict::behind`]; a
+    /// FROM GENESIS height its `proven_to`, [`Verdict::proven_to`]).
     pub fn json(self) -> &'static str {
         match self {
             Verdict::Current => "current",
             Verdict::Behind(_) => "behind",
             Verdict::TipUnchecked => "tip-unchecked",
             Verdict::NotOnYourChain => "not-on-your-chain",
+            Verdict::FromGenesis(_) => "from-genesis",
             Verdict::Demo => "demo",
             Verdict::Fail => "fail",
         }
     }
 
-    /// As a person reads it: "CURRENT", "BEHIND 12", "TIP UNCHECKED", "NOT ON YOUR CHAIN", "DEMO", "FAIL".
+    /// As a person reads it: "CURRENT", "BEHIND 12", "TIP UNCHECKED", "NOT ON YOUR CHAIN", "PROVEN FROM GENESIS TO 812345",
+    /// "DEMO", "FAIL".
     pub fn name(self) -> String {
         match self {
             Verdict::Behind(n) => format!("BEHIND {n}"),
+            Verdict::FromGenesis(h) => format!("PROVEN FROM GENESIS TO {h}"),
             v => v.token().replace('_', " "),
         }
     }
@@ -506,6 +516,26 @@ impl Verdict {
         match self {
             Verdict::Behind(n) => Some(n),
             _ => None,
+        }
+    }
+
+    /// `Some(h)` for `FromGenesis(h)`, else None (the JSON's `proven_to`).
+    pub fn proven_to(self) -> Option<u32> {
+        match self {
+            Verdict::FromGenesis(h) => Some(h),
+            _ => None,
+        }
+    }
+
+    /// A DEMO whose only reason is a chain from genesis on a published image that has not yet reached Core's minimum
+    /// chainwork and the checkpoint becomes PROVEN FROM GENESIS TO h (decided 01.12.2026). `genesis` is `Some(h)` only
+    /// then: the caller passes None for an anchored start, a caller-named image (applied AFTER
+    /// [`Verdict::cap_caller_image`], so the cap's DEMO stays), or any DEMO reason of its own besides the chain's work.
+    /// Every other verdict is unchanged: FAIL (a tip not on your chain under a low-work chain included) stays FAIL.
+    pub fn or_genesis(self, genesis: Option<u32>) -> Verdict {
+        match (self, genesis) {
+            (Verdict::Demo, Some(h)) => Verdict::FromGenesis(h),
+            (v, _) => v,
         }
     }
 
@@ -522,7 +552,7 @@ impl Verdict {
     /// cap never turns NOT ON YOUR CHAIN into FAIL as a statement-level DEMO does.
     pub fn cap_caller_image(self, caller_image: bool) -> Verdict {
         match self {
-            Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked if caller_image => Verdict::Demo,
+            Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked | Verdict::FromGenesis(_) if caller_image => Verdict::Demo,
             v => v,
         }
     }
@@ -618,6 +648,8 @@ changed since: an unspent coin may have been spent, a balance moved): "),
             Verdict::TipUnchecked => format!("NOT CURRENT: holds at block {h}, but the proof's tip was not placed at your tip (pass \
 expect {h}:<hash>@<your tip height>): "),
             Verdict::NotOnYourChain => format!("NOT CURRENT: holds at block {h} of this chain, but its tip is NOT in your source's chain: "),
+            Verdict::FromGenesis(g) => format!("NOT CURRENT: holds at block {h} of a chain proven from genesis to block {g}, which has not yet \
+reached Core's minimum chainwork and the checkpoint, so it is not yet compared with your chain: "),
             Verdict::Demo | Verdict::Fail => format!("NOT CURRENT: holds at block {h} of this chain, but the chain is not shown to be the \
 network's: "),
         }
@@ -769,6 +801,8 @@ pub fn judge_report_tip(rep: &mut Report, claim: Option<&str>) -> TipStatus {
     let failed = rep.verdict == Verdict::Fail || rep.failed();
     // a DEMO of the statement's own (an anchor, low work), not the caller-image cap, which is applied after the tip
     let demo = rep.statement_demo();
+    // PROVEN FROM GENESIS TO h stays that when the tip leaves a DEMO (a tip not on your chain still makes it FAIL)
+    let genesis = rep.genesis_height();
     let Some(cs) = rep.state.as_ref() else {
         rep.set_verdict(Verdict::Fail);
         return TipStatus::Unchecked;
@@ -776,6 +810,7 @@ pub fn judge_report_tip(rep: &mut Report, claim: Option<&str>) -> TipStatus {
     let (status, line) = judge_tip(cs.height, &cs.tip_hash, claim);
     rep.checks.push(line);
     rep.set_verdict(Verdict::judge(failed, demo, &status));
+    rep.verdict = rep.verdict.or_genesis(genesis);
     status
 }
 
@@ -836,7 +871,12 @@ impl Report {
     /// DEMO for a reason of the statement's own (a supplied anchor, below the minimum work or the checkpoint), not the
     /// caller-image cap: what a reader that re-judges the verdict passes to [`Verdict::judge`] as `demo`.
     pub fn statement_demo(&self) -> bool {
-        self.verdict == Verdict::Demo && !self.image_capped
+        matches!(self.verdict, Verdict::Demo | Verdict::FromGenesis(_)) && !self.image_capped
+    }
+    /// `Some(h)` when the verdict is PROVEN FROM GENESIS TO h: what a reader that re-judges this report passes to
+    /// [`Verdict::or_genesis`] (None when it adds a DEMO reason of its own).
+    pub fn genesis_height(&self) -> Option<u32> {
+        self.verdict.proven_to()
     }
     fn check(&mut self, ok: bool, what: impl Into<String>) -> bool {
         self.checks.push((ok, what.into()));
@@ -1076,11 +1116,11 @@ fn statement_checks(inp: &Inputs, m: &[u8; 32], journal: &Journal, mut rep: Repo
     let enough_work = work_at_least(&cs.cum_work, inp.image.min_work_hex);
     rep.checks.push((true, format!("cum_work 0x{} {} Core's nMinimumChainWork 0x{}{}", work_be_hex(&cs.cum_work),
         if enough_work { ">=" } else { "<" }, inp.image.min_work_hex,
-        if enough_work { "" } else { " -- a valid chain, but NOT shown to be the network's: verdict at best DEMO" })));
+        if enough_work { "" } else { " -- a valid chain, but NOT shown to be the network's: verdict at best PROVEN FROM GENESIS (DEMO from an anchor or under a caller-named image)" })));
     let past_checkpoint = cs.height >= inp.image.checkpoint_height;
     rep.checks.push((true, format!("height {} {} the image's checkpoint height {}{}", cs.height,
         if past_checkpoint { ">=" } else { "<" }, inp.image.checkpoint_height,
-        if past_checkpoint { ": the chain contains the pinned checkpoint block" } else { " -- the pinned checkpoint is not reached: verdict at best DEMO" })));
+        if past_checkpoint { ": the chain contains the pinned checkpoint block" } else { " -- the pinned checkpoint is not reached: verdict at best PROVEN FROM GENESIS (DEMO from an anchor or under a caller-named image)" })));
     let enough_work = enough_work && past_checkpoint;
     rep.low_work = !enough_work;
     // The tip is not compared here: no source is given to `verify`. A valid chain is TIP UNCHECKED until a reader
@@ -1094,8 +1134,18 @@ fn statement_checks(inp: &Inputs, m: &[u8; 32], journal: &Journal, mut rep: Repo
     };
     // capped at DEMO under a caller-named image without --own-image (engine_front set caller_image)
     rep.set_verdict(v);
+    // from genesis on a published image, the work or the checkpoint its only shortfall: PROVEN FROM GENESIS TO H
+    rep.verdict = rep.verdict.or_genesis(genesis_shortfall(inp.anchor.is_some(), rep.caller_image, rep.low_work, cs.height));
     rep.state = Some(cs);
     rep
+}
+
+/// The core verdict's PROVEN FROM GENESIS case (decided 01.12.2026): `Some(height)` only for a chain from genesis (no
+/// supplied anchor), under an image that is not caller-named, whose one shortfall is the work or the checkpoint; what
+/// [`verify`] passes to [`Verdict::or_genesis`]. An anchored start, a caller-named image or enough work: None (DEMO,
+/// the cap's DEMO, or the tip's verdict, as before).
+pub fn genesis_shortfall(anchored: bool, caller_image: bool, low_work: bool, height: u32) -> Option<u32> {
+    (!anchored && !caller_image && low_work).then_some(height)
 }
 
 pub fn describe_profile(p: u32) -> String {
@@ -2676,6 +2726,33 @@ mod tip_tests {
         assert_eq!(all.map(|v| v.cap_caller_image(true)),
                    [Verdict::Demo, Verdict::Fail, Verdict::Demo, Verdict::Demo, Verdict::Demo, Verdict::NotOnYourChain]);
         assert_eq!(all.map(|v| v.cap_caller_image(false)), all, "no cap without a caller-named image");
+        // PROVEN FROM GENESIS TO h (01.12.2026): exit 2 like DEMO, its own token, JSON name and height; never "valid";
+        // a caller-named image's cap turns it into DEMO; or_genesis turns only a DEMO into it
+        let g = Verdict::FromGenesis(812_345);
+        assert_eq!((g.exit_code(), g.token(), g.json(), g.name(), g.proven_to(), g.is_valid(), g.behind()),
+                   (2, "FROM_GENESIS", "from-genesis", "PROVEN FROM GENESIS TO 812345".to_string(), Some(812_345), false, None));
+        assert_eq!((g.cap_caller_image(true), g.cap_caller_image(false)), (Verdict::Demo, g));
+        assert_eq!(all.map(|v| v.or_genesis(Some(7))),
+                   [Verdict::Current, Verdict::Fail, Verdict::FromGenesis(7), Verdict::Behind(1), Verdict::TipUnchecked, Verdict::NotOnYourChain]);
+        assert_eq!(all.map(|v| v.or_genesis(None)), all, "no genesis height: nothing changes");
+        // the order a reader uses: judge, cap, then or_genesis; a low-work chain whose tip is NOT on your chain is FAIL
+        assert_eq!(Verdict::judge(false, true, &NotOnYourChain).or_genesis(Some(7)), Verdict::Fail);
+        assert_eq!(Verdict::judge(true, true, &Current).or_genesis(Some(7)), Verdict::Fail, "a failed check stays FAIL");
+        for t in [Current, Behind(3), Unchecked] {
+            assert_eq!(Verdict::judge(false, true, &t).or_genesis(Some(7)), Verdict::FromGenesis(7), "{t:?}");
+        }
+        assert_eq!(Verdict::Demo.proven_to(), None);
+        // a fact about block 180 of a chain proven to 200 says the chain's height, 200 (the fact's own is holds_at)
+        let n = FactStanding::note_at(Verdict::FromGenesis(200), 200, 180);
+        assert!(n.contains("holds at block 180 of a chain proven from genesis to block 200"), "{n}");
+        assert!(FactStanding::note(Verdict::FromGenesis(200), 200).contains("holds at block 200 of a chain proven from genesis to block 200"));
+        // the four DEMO cases of the core CLI: only from genesis, published, low work is PROVEN FROM GENESIS
+        assert_eq!(genesis_shortfall(false, false, true, 200), Some(200), "from genesis, published, below the work/checkpoint");
+        assert_eq!(genesis_shortfall(false, true, true, 200), None, "a caller-named image: DEMO");
+        assert_eq!(genesis_shortfall(true, false, true, 200), None, "a supplied anchor, low work: DEMO");
+        assert_eq!(genesis_shortfall(true, false, false, 200), None, "a supplied anchor: DEMO");
+        assert_eq!(genesis_shortfall(false, false, false, 200), None, "enough work: the tip's verdict, not this");
+        assert_eq!(Verdict::Demo.or_genesis(genesis_shortfall(true, false, true, 200)), Verdict::Demo);
     }
 
     /// Which images cap (29.11.2026): a caller-named id without --own-image; not the same id stated as the caller's own

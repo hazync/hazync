@@ -135,14 +135,15 @@ const { loadVerifier } = await import(process.argv[2]);
 const v = await loadVerifier(fs.readFileSync(process.argv[3]));
 // the libzync module (v0.23.0 on): verify({network, image, receipt}) -> {verdict: ok|demo|fail, checks, height, ...};
 // since 28.11.2026 a valid chain is current|behind|tip-unchecked|not-on-your-chain, no tip given: tip-unchecked.
-// Below Core's pinned chainwork a genesis proof is "demo" (valid from genesis, not shown to be the network's chain);
+// Below Core's pinned chainwork a genesis proof is "from-genesis" since 01.12.2026 ("demo" before: valid from genesis,
+// not yet at the network's minimum work);
 // what this check needs is that it verifies and is anchored on genesis.
 const out = { method_id: v.imageId('mainnet') };
 for (const [k, p] of [['good', process.argv[4]], ['bitflip', process.argv[5]]]) {
     try {
         const r = v.verify({ network: 'mainnet', image: 'product', receipt: new Uint8Array(fs.readFileSync(p)) });
         const ok = (re) => (r.checks || []).some((c) => c.ok && re.test(String(c.what)));
-        out[k] = { status: ['ok', 'tip-unchecked', 'current', 'behind', 'demo'].includes(r.verdict) && ok(/^receipt verifies against image /) ? 'verified' : 'invalid',
+        out[k] = { status: ['ok', 'tip-unchecked', 'current', 'behind', 'from-genesis', 'demo'].includes(r.verdict) && ok(/^receipt verifies against image /) ? 'verified' : 'invalid',
                    genesis_anchored: ok(/^anchor_id is genesis/), height: r.height, verdict: r.verdict };
     }
     catch (e) { out[k] = { status: 'threw', error: String(e && e.message) }; }

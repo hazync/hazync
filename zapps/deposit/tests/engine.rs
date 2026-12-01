@@ -38,7 +38,7 @@ fn deposit_on_the_engine_chain() {
         eprintln!("  [{}] {}", if *ok { "ok" } else { "FAIL" }, &s[..s.len().min(150)]);
     }
     assert!(r.checks.iter().all(|(ok, _)| *ok), "every check");
-    assert_eq!(r.verdict, Verdict::Demo, "core proof below minimum work");
+    assert_eq!(r.verdict, Verdict::FromGenesis(200), "core proof below minimum work");
     assert!(r.statement.is_some(), "allow_demo: the statement is returned");
     // refusals: another amount; deeper than the chain; a bundle whose history is the RISC Zero (format 1) run's
     assert_eq!(verify_deposit(&b, &ask(Some(0), Some(1_000_000_001)), "mainnet", image(), "", None, 1_800_000_000).verdict, Verdict::Fail);
@@ -72,12 +72,12 @@ fn deposit_bound_to_engine_headers() {
         eprintln!("  [{}] {}", if *ok { "ok" } else { "FAIL" }, &s[..s.len().min(160)]);
     }
     assert!(r.checks.iter().all(|(ok, _)| *ok));
-    assert_eq!(r.verdict, Verdict::Demo);
+    assert_eq!(r.verdict, Verdict::FromGenesis(4031));
     // 170..4,031 = 3,862 confirmations: one more is refused; without a key the header run is checked under the
     // published headers image's built-in key (the fixture's image is it, 01.12.2026): the same DEMO; another id with no
     // key is refused
     let deeper = DepositAsk { min_depth: 3863, ..ask.clone() };
     assert_eq!(verify_deposit(&b, &deeper, "mainnet", image(), &hid, Some(&key), 1_800_000_000).verdict, Verdict::Fail);
-    assert_eq!(verify_deposit(&b, &ask, "mainnet", image(), &hid, None, 1_800_000_000).verdict, Verdict::Demo);
+    assert_eq!(verify_deposit(&b, &ask, "mainnet", image(), &hid, None, 1_800_000_000).verdict, Verdict::FromGenesis(4031));
     assert_eq!(verify_deposit(&b, &ask, "mainnet", image(), &"ab".repeat(32), None, 1_800_000_000).verdict, Verdict::Fail);
 }

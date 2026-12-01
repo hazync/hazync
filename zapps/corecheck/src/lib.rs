@@ -223,10 +223,10 @@ mod tests {
     fn verify_core_and_expect() {
         let r = rd("mainnet_1_200_engine.hze");
         let ok = verify_core(&r, img(), None, 1_800_000_000, Some(&format!("200:{H200}@200")));
-        assert_eq!((ok.report.verdict, ok.tip), (Verdict::Demo, TipStatus::Current), "{:?}", ok.report.checks);
+        assert_eq!((ok.report.verdict, ok.tip), (Verdict::FromGenesis(200), TipStatus::Current), "{:?}", ok.report.checks);
         // a bare h:hash names a block of the caller's chain, not its tip height (29.11.2026): the tip unplaced
         let bare = verify_core(&r, img(), None, 1_800_000_000, Some(&format!("200:{H200}")));
-        assert_eq!((bare.report.verdict, bare.tip), (Verdict::Demo, TipStatus::Unchecked), "{:?}", bare.report.checks);
+        assert_eq!((bare.report.verdict, bare.tip), (Verdict::FromGenesis(200), TipStatus::Unchecked), "{:?}", bare.report.checks);
         assert!(std::ptr::eq(ok.image, img()), "the image asked for, with its key (cached: the same Image)");
         let bad = verify_core(&r, img(), None, 1_800_000_000, Some(&format!("200:{}1", &H200[..63])));
         assert_eq!((bad.report.verdict, bad.tip), (Verdict::Fail, TipStatus::NotOnYourChain), "DEMO with a tip not on the chain: FAIL");
@@ -243,7 +243,7 @@ mod tests {
         // the network's record alone: the published image (since the freeze, 01.12.2026), its key built in: DEMO (low
         // work), never capped, the report naming it published
         let n = verify_core(&r, image_for("mainnet", "", false, false).unwrap(), None, 1_800_000_000, None);
-        assert_eq!(n.report.verdict, Verdict::Demo, "{:?}", n.report.checks);
+        assert_eq!(n.report.verdict, Verdict::FromGenesis(200), "{:?}", n.report.checks);
         assert!(!n.report.caller_image && n.report.checks.iter().any(|(ok, l)| *ok && l.contains("is the published one")), "{:?}", n.report.checks);
     }
 

@@ -20,16 +20,16 @@ const H3 = 'a51f51aea7cf42fc9f1ab491532de766675e983fde7166fa6273a6d6a6439d67';
 const tampered = snap.slice(); tampered[51] ^= 1;
 const otherKey = vk.slice(); otherKey[100] ^= 1;
 const cases = [
-  ['assumeutxo_200', { ...K, receipt, headers, snapshot: snap, expect: `200:${TIP}` }, 'demo', (r) => r.assume.assumeutxo.hash_serialized_3 === H3 && r.assume.assumeutxo.coins === 204],
-  ['assumevalid_tip', { ...K, receipt, assumevalid: 'tip' }, 'demo', (r) => r.assume.assumevalid.block === TIP],
-  ['assumevalid_170', { ...K, receipt, assumevalid: B170, headers }, 'demo', (r) => r.assume.assumevalid.height === 170],
+  ['assumeutxo_200', { ...K, receipt, headers, snapshot: snap, expect: `200:${TIP}` }, 'from-genesis', (r) => r.assume.assumeutxo.hash_serialized_3 === H3 && r.assume.assumeutxo.coins === 204],
+  ['assumevalid_tip', { ...K, receipt, assumevalid: 'tip' }, 'from-genesis', (r) => r.assume.assumevalid.block === TIP],
+  ['assumevalid_170', { ...K, receipt, assumevalid: B170, headers }, 'from-genesis', (r) => r.assume.assumevalid.height === 170],
   ['tampered_snapshot', { ...K, receipt, headers, snapshot: tampered }, 'fail'],
   ['snapshot_199', { ...K, receipt, headers, snapshot: rd('assume/utxo_199.dat') }, 'fail'],
   ['snapshot_1003', { ...K, receipt, headers, snapshot: rd('assume/utxo_1003.dat') }, 'fail', (r) => r.assume.checks.some((c) => c.what.includes('not the proven tip'))],
   ['no_headers', { ...K, receipt, snapshot: snap }, 'fail'],
   ['wrong_expect', { ...K, receipt, headers, snapshot: snap, expect: `200:${B170}` }, 'fail'],
   // the tip source's grammar (28.11.2026): a tip in the source's chain leaves demo, a chain ending below it is fail
-  ['expect_behind', { ...K, receipt, headers, snapshot: snap, expect: `200:${TIP}@209` }, 'demo', (r) => r.assume.assumeutxo.coins === 204],
+  ['expect_behind', { ...K, receipt, headers, snapshot: snap, expect: `200:${TIP}@209` }, 'from-genesis', (r) => r.assume.assumeutxo.coins === 204],
   ['expect_ends_below', { ...K, receipt, headers, snapshot: snap, expect: '@199' }, 'fail'],
   ['flipped_journal', { ...K, receipt: flipped, headers, snapshot: snap }, 'fail'],
   ['tracked_false', { ...K, receipt, headers, snapshot: snap, tracked: '0e3e2357e806b6cdb1f70b54c3a3a17b6714ee1f0e68bebb44a74b1efd512098:0' }, 'fail'],
@@ -38,10 +38,10 @@ const cases = [
   ['key_not_pinned', { ...K, receipt, assumevalid: 'tip', vk: otherKey }, 'fail'],
   // the published core image (since the freeze, 01.12.2026): no id or key, or its id alone, takes the built-in key;
   // another id with no key of its own is refused
-  ['published_default', { receipt, assumevalid: 'tip' }, 'demo'],
-  ['published_id_only', { receipt, assumevalid: 'tip', imageHex }, 'demo'],
+  ['published_default', { receipt, assumevalid: 'tip' }, 'from-genesis'],
+  ['published_id_only', { receipt, assumevalid: 'tip', imageHex }, 'from-genesis'],
   ['other_id_no_key', { receipt, assumevalid: 'tip', imageHex: 'ab'.repeat(32) }, 'fail'],
-  ['image_reported', { ...K, receipt, assumevalid: 'tip' }, 'demo', (r) => r.image === imageHex],
+  ['image_reported', { ...K, receipt, assumevalid: 'tip' }, 'from-genesis', (r) => r.image === imageHex],
 ];
 
 let bad = 0;
@@ -71,7 +71,7 @@ let o = 9;
 for (const p of parts) { dv.setUint32(o, p.length, true); fr.set(p, o + 4); o += 4 + p.length; }
 const trailing = new Uint8Array(fr.length + 1); trailing.set(fr);
 let nraw = 0;
-for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'demo', ''], ['frame: a byte past the end', trailing, 'fail', 'truncated'],
+for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'from-genesis', ''], ['frame: a byte past the end', trailing, 'fail', 'truncated'],
                                         ['frame: cut short', fr.slice(0, fr.length - 1), 'fail', 'truncated']]) {
   const r = raw(bytes);
   const ok = r.verdict === want && (!why || JSON.stringify(r).includes(why));

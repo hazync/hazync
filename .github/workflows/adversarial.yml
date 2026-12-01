@@ -153,7 +153,7 @@ jobs:
           # it prints exactly what a correct verifier prints for the real proof (swiftsync-verify/tests/data/engine200),
           # whatever it is given: the gate must still fail it, on the tampered cases
           D=swiftsync-verify/tests/data/engine200
-          printf '#!/bin/sh\necho "  [ok] engine proof verifies against image %s (mainnet) under the pinned key %s"\necho "  chain: tip %s at height 200, cum_work 0x0"\necho SWIFTSYNC_VERIFY_DEMO\nexit 2\n' \
+          printf '#!/bin/sh\necho "  [ok] engine proof verifies against image %s (mainnet) under the pinned key %s"\necho "  chain: tip %s at height 200, cum_work 0x0"\necho SWIFTSYNC_VERIFY_FROM_GENESIS\nexit 2\n' \
             "$(cat $D/image_id)" "$(cat $D/vk.sha256)" \
             000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 > bad/hazync-verify-x86_64-linux-gnu
           chmod +x bad/hazync-verify-x86_64-linux-gnu

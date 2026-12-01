@@ -10,7 +10,8 @@
 # An embedded id says which image a verifier is pinned to; it does not say the verifier works. This runs the
 # artifacts that are about to ship on a REAL engine (OpenVM) proof: the engine chain's proof of mainnet 1..200
 # (swiftsync-verify/tests/data/engine200: proof.hze, its image id, the key file and its pin). Block 200 is far below
-# Core's minimum chainwork, so the best verdict a correct verifier gives it is DEMO (exit 2) with every check passed;
+# Core's minimum chainwork, so the best verdict a correct verifier gives it is PROVEN FROM GENESIS TO 200 (exit 2; DEMO
+# before 01.12.2026) with every check passed;
 # anything else is a broken verifier. The fixture's image is the published core image (reproduce/engine-release.tsv,
 # since the freeze, 01.12.2026): the cases below still give its id, key and pin (and --own-image, which a published
 # image ignores), and the WASM case checks the module's built-in record too; --published runs the reader's way, with
@@ -18,12 +19,12 @@
 # and this one refuses them: the earlier gate's receipts are not checked here.
 #
 # What is run, against the staged files only:
-#   hazync-verify-x86_64-linux-gnu   real -> DEMO at height 200, the right tip, the given image under the pinned key;
+#   hazync-verify-x86_64-linux-gnu   real -> PROVEN FROM GENESIS TO 200, the right tip, the given image under the pinned key;
 #                                    one flipped byte in the proof, one in the journal, a wrong --expect tip and a key
 #                                    pin that is not the key's -> FAIL (exit 1)
-#   hazync-verify.wasm + .js         the same proof through the shipped glue under Node: real -> 'demo', tampered ->
+#   hazync-verify.wasm + .js         the same proof through the shipped glue under Node: real -> 'from-genesis', tampered ->
 #                                    'fail'; imageId('mainnet') is the fixture's image (the published one), and the
-#                                    real proof with no id or key given (its built-in key) is 'demo' too
+#                                    real proof with no id or key given (its built-in key) is 'from-genesis' too
 #   hazync-host-x86_64-linux-gnu*    each host that can execute here: `verify-any` under the pinned key (the board's
 #                                    HAZYNC_ENGINE_VK / _PIN) real -> RANGE-OK 1..200 by the image, tampered -> REJECT
 #
@@ -31,7 +32,7 @@
 #     the PUBLISHED core image, as a reader gets it: reproduce/engine-release.tsv's core mainnet record (image id and key
 #     pin) must be the fixture's (image_id, vk.sha256: the fixture is re-made from the published image at the freeze),
 #     and <binary> run with NO --image / --vk / --vk-sha256 / --own-image must verify the fixture against exactly that
-#     image under exactly that key (DEMO at height 200, no caller-named image note), refuse it with a flipped proof
+#     image under exactly that key (PROVEN FROM GENESIS TO 200, no caller-named image note), refuse it with a flipped proof
 #     byte, and carry the id and the pin in its bytes. release.sh runs it on the staged verifier, on the aarch64 one
 #     it downloads after signing and on what /latest/download/ serves; release-sign.yml on its aarch64 build. CLI_WRAP
 #     as for --cli.
@@ -55,12 +56,12 @@ if [ "${1:-}" = "--published" ]; then
     if [ "${n:-0}" -ge 1 ]; then echo "  ok   $(basename "$V") carries the core image ${ID:0:8} and its key pin ${PIN:0:8}"
     else echo "FAIL $(basename "$V") does not carry the core image ${ID:0:8} and its key pin ${PIN:0:8}"; pf=1; fi
     out=$("${WRAP[@]}" "$V" --network mainnet "$D/proof.hze" 2>&1); rc=$?
-    if [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q '^SWIFTSYNC_VERIFY_DEMO' \
+    if [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q '^SWIFTSYNC_VERIFY_FROM_GENESIS' \
        && printf '%s\n' "$out" | grep -qF "engine proof verifies against image $ID (mainnet) under the pinned key $PIN" \
        && ! printf '%s\n' "$out" | grep -q 'you named\|you built'; then
         echo "  ok   $(basename "$V") verifies the fixture against the published image ${ID:0:8} under its key ${PIN:0:8}, unprompted"
     else
-        echo "FAIL $(basename "$V") with no image given: exit $rc, want 2 with DEMO against the published image $ID under $PIN"
+        echo "FAIL $(basename "$V") with no image given: exit $rc, want 2 with FROM_GENESIS against the published image $ID under $PIN"
         printf '%s\n' "$out" | tail -4 | sed 's/^/       /'; pf=1
     fi
     T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -107,12 +108,12 @@ echo "verifiers in $DIST against $RCPT (mainnet from genesis to $RCPT_HEIGHT, im
 # ---- the CLI ----------------------------------------------------------------------------------
 if [ -x "$V" ]; then
     out=$("${WRAP[@]}" "$V" "${K[@]}" "$RCPT" 2>&1); rc=$?
-    if [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q '^SWIFTSYNC_VERIFY_DEMO' \
+    if [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q '^SWIFTSYNC_VERIFY_FROM_GENESIS' \
        && printf '%s\n' "$out" | grep -q "engine proof verifies against image $IMAGE (mainnet) under the pinned key $PIN" \
        && printf '%s\n' "$out" | grep -q "tip $RCPT_TIP at height $RCPT_HEIGHT,"; then
-        ok "CLI accepts the real proof: DEMO, image ${IMAGE:0:8} under key ${PIN:0:8}, tip of block $RCPT_HEIGHT"
+        ok "CLI accepts the real proof: PROVEN FROM GENESIS, image ${IMAGE:0:8} under key ${PIN:0:8}, tip of block $RCPT_HEIGHT"
     else
-        bad "CLI on the real proof: exit $rc, want 2 with DEMO, image $IMAGE under key $PIN and tip $RCPT_TIP"
+        bad "CLI on the real proof: exit $rc, want 2 with FROM_GENESIS, image $IMAGE under key $PIN and tip $RCPT_TIP"
         printf '%s\n' "$out" | tail -3 | sed 's/^/       /'
     fi
     cli_refuses() {  # <what> <args...>
@@ -156,11 +157,11 @@ console.log(`seal ${run(seal)}`);
 console.log(`tail ${run(tail)}`);
 JS
     out=$(node "$T/run.mjs" "$DIST/hazync-verify.wasm" "$RCPT" "$T/seal.hze" "$T/tail.hze" "$IMAGE" "$VK" "$PIN" 2>&1); rc=$?
-    want=$'image published\nreal demo\nbuiltin demo\nseal fail\ntail fail'
+    want=$'image published\nreal from-genesis\nbuiltin from-genesis\nseal fail\ntail fail'
     if [ "$rc" = 0 ] && [ "$out" = "$want" ]; then
-        ok "WASM (via hazync-verify.js): imageId is the published image, the real proof 'demo' (given and built-in key), both tampered 'fail'"
+        ok "WASM (via hazync-verify.js): imageId is the published image, the real proof 'from-genesis' (given and built-in key), both tampered 'fail'"
     else
-        bad "WASM did not give published / demo / demo / fail / fail (node exit $rc):"
+        bad "WASM did not give published / from-genesis / from-genesis / fail / fail (node exit $rc):"
         printf '%s\n' "$out" | tail -5 | sed 's/^/       /'
     fi
 else

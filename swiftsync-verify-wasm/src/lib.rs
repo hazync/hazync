@@ -21,7 +21,8 @@
 //! "not-on-your-chain" stay; a check says why), with it the verdicts are a published image's (decided 29.11.2026).
 //!
 //! The JSON always has `verdict` and `checks`: "current", "behind" (with `behind`: the block count), "tip-unchecked",
-//! "not-on-your-chain", "demo" or "fail", the CLI's 0 / 3 / 4 / 5 / 2 / 1 (engine/VERIFIER.md "Verdicts"). There is no
+//! "not-on-your-chain", "from-genesis" (with `proven_to`: the height a chain from genesis is proven to, below Core's
+//! minimum work and the checkpoint; 01.12.2026), "demo" or "fail", the CLI's 0 / 3 / 4 / 5 / 2 / 2 / 1 (engine/VERIFIER.md "Verdicts"). There is no
 //! lookup here (a browser module has no network): `verify_frame` takes no tip source, so a valid chain is
 //! "tip-unchecked" and the page shows the tip and work for the reader to compare; `verify_facts` takes the page's source
 //! (`expect`, in swiftsync_verify::TipClaim's grammar).
@@ -201,7 +202,7 @@ pub extern "C" fn verify_frame(ptr: *mut u8, len: usize) -> *const u8 {
             let st = rep.state.as_ref().filter(|_| rep.verdict != Verdict::Fail);
             ret(serde_json::json!({
                 "verdict": rep.verdict.json(),
-                "behind": rep.verdict.behind(),
+                "behind": rep.verdict.behind(), "proven_to": rep.verdict.proven_to(),
                 "image_capped": rep.image_capped,
                 "image": image.method_id_hex,
                 "network": image.network,
@@ -293,7 +294,7 @@ pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
             let facts = swiftsync_verify::FactStanding::json_all(&out, rep.verdict, h);
             ret(serde_json::json!({
                 "verdict": rep.verdict.json(),
-                "behind": rep.verdict.behind(),
+                "behind": rep.verdict.behind(), "proven_to": rep.verdict.proven_to(),
                 "image_capped": rep.image_capped,
                 "image": image.method_id_hex,
                 "network": image.network,
@@ -340,7 +341,7 @@ mod frame_tests {
             f
         };
         let line = |r: &swiftsync_verify::Report, s: &str| r.checks.iter().any(|(ok, l)| *ok && l.contains(s));
-        let published = |r: &swiftsync_verify::Report| r.verdict == swiftsync_verify::Verdict::Demo && !r.caller_image
+        let published = |r: &swiftsync_verify::Report| r.verdict == swiftsync_verify::Verdict::FromGenesis(200) && !r.caller_image
             && !r.image_capped && line(r, "is the published one, built into this checker");
         let (r, _) = super::run(&frame(&[])).unwrap();
         assert!(published(&r), "{:?}", r.checks);

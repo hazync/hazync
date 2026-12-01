@@ -289,6 +289,9 @@ pub fn check_statement(mut rep: ZeroconfReport, z: ZeroconfStatement, core: &Ima
     let v = Verdict::judge(failed, !enough || anchor.is_some(), &status);
     rep.verdict = v.cap_caller_image(rep.caller_image);
     rep.image_capped = rep.verdict != v;
+    // PROVEN FROM GENESIS TO h (decided 01.12.2026): a DEMO whose only reason is the core chain from genesis below the
+    // work or the checkpoint, on images not named by the caller
+    rep.verdict = rep.verdict.or_genesis((!enough && anchor.is_none() && !rep.caller_image).then_some(z.tip_height));
     if rep.verdict != Verdict::Fail {
         rep.statement = Some(z);
     }

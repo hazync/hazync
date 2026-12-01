@@ -16,8 +16,8 @@ node test-deposit.mjs ../target/release/zapp-deposit             # 32 cases on b
 
 | | |
 |---|---|
-| size | 691,881 bytes raw, 301,343 gzipped (engine only, the core verifier's two published keys and the published headers key built in; 397,061 / 157,410 before them; before the cutover 1,198,688 bytes raw, 343,603 gzipped) |
-| sha256 (this commit, `./build.sh`) | `f976fe2972d7ac9ea9dd8eefd46a2a8361cc9c6d4a4044e850f6f5911f3cc828` (pub/headers, 01.12.2026: the published core and header-chain images built in) |
+| size | 692,639 bytes raw, 301,659 gzipped (engine only, the core verifier's two published keys and the published headers key built in; 397,061 / 157,410 before them; before the cutover 1,198,688 bytes raw, 343,603 gzipped) |
+| sha256 (this commit, `./build.sh`) | `5a2e3a648ece544bc2f0c3d920da868bf8821aa5d67e7ab86879ed2fdd667344` (freeze/genesis-verdict 38345ba9, 01.12.2026: PROVEN FROM GENESIS TO h replaces DEMO for a chain from genesis on the published images; built in the published image, HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1, on the laptop and on hazync-coord (a fresh clone of freeze/genesis-verdict 512320a6, clean tree, published image), equal, 01.12.2026). Before it `8cc78f8c14343d376fc4d5b63ea456b698977d3b0d0ffa48620a341c01dc4338` (freeze/genesis-verdict b603ab65, 01.12.2026: PROVEN FROM GENESIS TO h replaces DEMO for a chain from genesis on the published images; built in the published image, HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1, on the laptop only: the second machine's check is PENDING). Before it `f976fe2972d7ac9ea9dd8eefd46a2a8361cc9c6d4a4044e850f6f5911f3cc828` (pub/headers, 01.12.2026: the published core and header-chain images built in) |
 | reproduces | only with the same Rust and at the default stage path, as the core's (swiftsync-verify-wasm/README.md) |
 | tests | `test-deposit.mjs` 24/24, run by `../test.sh` in CI's zapps job |
 

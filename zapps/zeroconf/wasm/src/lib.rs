@@ -151,7 +151,7 @@ pub extern "C" fn verify_zeroconf(ptr: *mut u8, len: usize) -> *const u8 {
     let z = rep.statement.as_ref().filter(|_| rep.verdict != Verdict::Fail);
     ret(serde_json::json!({
         "verdict": if z.is_some() { rep.verdict.json() } else { "fail" },
-        "behind": rep.verdict.behind(),
+        "behind": rep.verdict.behind(), "proven_to": rep.verdict.proven_to(),
         "image_capped": rep.image_capped && z.is_some(),
         "network": network,
         "image": image,

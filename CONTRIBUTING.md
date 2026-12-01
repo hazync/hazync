@@ -237,7 +237,7 @@ checks it on its own:
 ```
 ./hazync prove 1                                   # receipt: ~/.hazync/receipts/1.bin; nothing submitted
 ./hazync-verify-x86_64-linux-gnu --network mainnet --product --mempool ~/.hazync/receipts/1.bin
-                                                   # → SWIFTSYNC_VERIFY_DEMO (exit 2), tip = mempool.space's block 1
+                                                   # → SWIFTSYNC_VERIFY_FROM_GENESIS (exit 2), tip = mempool.space's block 1
 ./$HOSTBIN verify-any ~/.hazync/receipts/1.bin 1   # → RANGE-OK … anchored=1
 ```
 
@@ -389,8 +389,9 @@ The board's proofs are RISC Zero receipts, so take v0.27.1's verifier, the last 
 release's verifier reads engine proofs only.)
 
 The verifier has three answers. `SWIFTSYNC_VERIFY_OK` (exit 0): a proof from genesis with Bitcoin's minimum chain
-work. **`SWIFTSYNC_VERIFY_DEMO` (exit 2): every check passed, but the chain proved so far is below the minimum work
-— every early board proof answers this, and it is not a failure.** `SWIFTSYNC_VERIFY_FAIL` (exit 1): refused. Add
+work. **`SWIFTSYNC_VERIFY_FROM_GENESIS` (exit 2, "PROVEN FROM GENESIS TO h"; DEMO before 01.12.2026): every check
+passed, but the chain proved so far is below the minimum work — every early board proof answers this, and it is not a
+failure.** `SWIFTSYNC_VERIFY_FAIL` (exit 1): refused. Add
 `--mempool` or `--expect <height>:<hash>@<your tip height>` to compare the proven tip with the real chain; (the engine verifier, from the
 next release, replaces OK with CURRENT 0, BEHIND 3, TIP UNCHECKED 4 and NOT ON YOUR CHAIN 5 by what that source says:
 engine/VERIFIER.md "Verdicts");

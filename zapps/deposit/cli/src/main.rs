@@ -278,6 +278,7 @@ fn verify_main(a: Vec<String>) -> ! {
             Verdict::TipUnchecked => no_id,
             Verdict::NotOnYourChain => not_on,
             Verdict::Demo if rep.image_capped => swiftsync_verify::CAPPED_REASON,
+            Verdict::FromGenesis(_) => "the tip proof is a chain proven from genesis, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain",
             _ => "the chain is below Core's minimum chain work or the core proof's checkpoint: a cheap fork can show this",
         };
         println!("SWIFTSYNC_VERIFY_{}: deposit NOT accepted: valid checks, but {why}; the statement is withheld (--allow-demo shows it)", rep.verdict.token());
@@ -300,6 +301,7 @@ fn verify_main(a: Vec<String>) -> ! {
                 (Verdict::TipUnchecked, true) => println!("SWIFTSYNC_VERIFY_{t}: ACCEPTED (--no-require-identity): {what}; chain identity NOT checked: you compare the tip yourself"),
                 (Verdict::TipUnchecked, _) => println!("SWIFTSYNC_VERIFY_{t}: NOT accepted ({no_id}): {what}"),
                 (Verdict::NotOnYourChain, _) => println!("SWIFTSYNC_VERIFY_{t}: NOT accepted ({not_on}): {what}"),
+                (Verdict::FromGenesis(g), _) => println!("SWIFTSYNC_VERIFY_{t}: NOT accepted (the tip proof is a chain PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint): {what}"),
                 _ if rep.image_capped => println!("SWIFTSYNC_VERIFY_DEMO: NOT accepted ({}): {what}", swiftsync_verify::CAPPED_REASON),
                 _ => println!("SWIFTSYNC_VERIFY_DEMO: NOT accepted (below Core's minimum chain work or the checkpoint): {what}"),
             }

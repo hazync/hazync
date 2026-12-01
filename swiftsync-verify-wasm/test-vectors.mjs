@@ -18,7 +18,7 @@ function call(f) {
   return JSON.parse(Buffer.from(new Uint8Array(x.memory.buffer, r + 4, n)).toString());
 }
 const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json')));
-const code = { current: 0, fail: 1, demo: 2, behind: 3, 'tip-unchecked': 4, 'not-on-your-chain': 5 };
+const code = { current: 0, fail: 1, demo: 2, 'from-genesis': 2, behind: 3, 'tip-unchecked': 4, 'not-on-your-chain': 5 };
 let bad = 0;
 for (const c of m.cases.filter((c) => !c.cli_only)) {
   const a = { network: 'mainnet', files: [], now: Math.floor(Date.now() / 1000), image: '' };

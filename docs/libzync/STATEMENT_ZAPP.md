@@ -169,7 +169,7 @@ after H.
 your source's chain, n blocks below its tip), 4 `ZAPP_STATEMENT_TIP_UNCHECKED` (no source placed H), 5
 `ZAPP_STATEMENT_NOT_ON_YOUR_CHAIN`, 2 `ZAPP_STATEMENT_DEMO` (the statement holds, but the chain is below Core's minimum
 work or no purpose and nonce were given; the line says which), 1 `ZAPP_STATEMENT_FAIL`. The WASM module's `verdict`
-is the same set ("current", "behind" with `behind`: n, "tip-unchecked", "not-on-your-chain", "demo", "fail"). Every line it prints is escaped (line breaks and other control or
+is the same set ("current", "behind" with `behind`: n, "tip-unchecked", "not-on-your-chain", "from-genesis" (with `proven_to`), "demo", "fail"). Every line it prints is escaped (line breaks and other control or
 format characters as `\n`, `\u{2028}`, ...): text from the statement, or a library's error that echoes it, cannot print
 a line of its own, such as a forged verdict. Each flag is taken once; a repeat is refused. The checker is its own binary rather than a `swiftsync-verify`
 subcommand so that the core verifier carries no zAPP code; it verifies the core proof with the same library function.

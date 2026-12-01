@@ -27,7 +27,7 @@ fn engine_header_chain_0_4031() {
         eprintln!("  [{}] {}", if *ok { "ok" } else { "FAIL" }, &s[..s.len().min(160)]);
     }
     assert!(r.checks.iter().all(|(ok, _)| *ok));
-    assert_eq!(r.verdict, Verdict::Demo, "4,032 headers are below Core's minimum work");
+    assert_eq!(r.verdict, Verdict::FromGenesis(4031), "4,032 headers are below Core's minimum work");
     assert_eq!(r.tip, swiftsync_verify::TipStatus::Current);
     assert_eq!(r.state.as_ref().unwrap().height, 4031);
     // a bare h:hash names a block of the caller's chain, not its tip height (29.11.2026): the tip unplaced

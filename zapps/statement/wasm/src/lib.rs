@@ -102,6 +102,7 @@ fn run(input: &[u8]) -> Result<serde_json::Value, String> {
     let (mut rep, image, tip) = (core.report, core.image, core.tip);
     // the core's OWN DEMO (low work), not the caller-image cap, which statement_verdict applies last
     let core_demo = rep.statement_demo();
+    let core_genesis = rep.genesis_height();
     let core_failed = zapp_corecheck::zapp_failed(&rep, tip);
     let mut why: Vec<&str> = Vec::new();
     let mut age_checked = false;
@@ -132,7 +133,7 @@ fn run(input: &[u8]) -> Result<serde_json::Value, String> {
         }
     };
     // the verdict (engine/VERIFIER.md "Verdicts"): a statement not compared with the challenge is DEMO, as low work is
-    let (v, w) = zapp_statement::statement_verdict(core_failed || statement.is_err(), core_demo, challenged, rep.caller_image, &tip);
+    let (v, w) = zapp_statement::statement_verdict(core_failed || statement.is_err(), core_demo, core_genesis, challenged, rep.caller_image, &tip);
     rep.verdict = v;
     why.extend(w);
     let h = rep.state.as_ref().map_or(0, |c| c.height);
@@ -141,7 +142,7 @@ fn run(input: &[u8]) -> Result<serde_json::Value, String> {
     let stale = swiftsync_verify::FactStanding::note(rep.verdict, h);
     Ok(serde_json::json!({
         "verdict": rep.verdict.json(),
-        "behind": rep.verdict.behind(),
+        "behind": rep.verdict.behind(), "proven_to": rep.verdict.proven_to(),
         "image": image.method_id_hex,
         "network": image.network,
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),

@@ -45,7 +45,8 @@ const t = (name, [verdict, accepted, stmt], r) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${r.verdict} accepted=${r.accepted} statement=${r.statement != null}${ok ? '' : ' ' + JSON.stringify(r.checks.filter((c) => !c.ok)).slice(0, 200)}`);
   return r;
 };
-const FAIL = ['fail', false, false], DEMO = ['demo', false, false], SHOWN = ['demo', false, true];
+// DEMO / SHOWN: a valid deposit below the minimum work on the published images, PROVEN FROM GENESIS since 01.12.2026
+const FAIL = ['fail', false, false], DEMO = ['from-genesis', false, false], SHOWN = ['from-genesis', false, true];
 t('core 0..200 alone (DEMO: below minimum work): statement withheld', DEMO, v.verifyDeposit({ bundle: core, ask: { txid: T, vout: 0, amount: 1000000000, expect: '200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320' } }));
 const r = t('core 0..200 alone, allow_demo: the statement, still not accepted', SHOWN, v.verifyDeposit({ bundle: core, ask: { txid: T, vout: 0, amount: 1000000000, min_depth: 31, allow_demo: true } }));
 if (r.statement?.confirmations !== 31 || r.statement?.validated_through !== 200 || r.statement?.output?.amount !== 1000000000) { fails++; console.log('FAIL statement', r.statement); }

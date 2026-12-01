@@ -70,7 +70,8 @@ impl<'a> Frame<'a> {
 ///   transaction) is on the chain: Core's minimum work AND the tip placed in the source's chain (identity_checked; a
 ///   bare `expect` h:hash does not place it, 29.11.2026); a DEMO, "tip-unchecked" or "not-on-your-chain" chain never
 ///   gives true (a block on a BEHIND chain stays included: it is only deeper in the source's chain).
-///   `included_demo`: null when nothing was asked; true when the verdict is "demo" and the inclusion checks passed.
+///   `included_demo`: null when nothing was asked; true when the verdict is "demo" or "from-genesis" (or another
+///   verdict that does not place the tip at yours) and the inclusion checks passed.
 ///   `inclusion`: `{height, hash, txid}` of what was shown (txid null for a block alone), non-null only when no check
 ///   failed (read it with the verdict, as `included` / `included_demo` do).
 #[no_mangle]
@@ -119,7 +120,7 @@ pub extern "C" fn verify_headers(ptr: *const u8, len: usize) -> *const u8 {
     let s = rep.state.as_ref().filter(|_| ok);
     ret(serde_json::json!({
         "verdict": verdict.json(),
-        "behind": verdict.behind(),
+        "behind": verdict.behind(), "proven_to": verdict.proven_to(),
         "image_capped": rep.image_capped && verdict == Verdict::Demo,
         "image": image,
         "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),

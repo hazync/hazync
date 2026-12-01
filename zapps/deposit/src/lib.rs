@@ -452,6 +452,9 @@ pub fn verify_deposit(b: &DepositBundle, ask: &DepositAsk, network: &str, core_i
     let v = Verdict::judge(failed, !enough, &status);
     rep.verdict = v.cap_caller_image(caller_image);
     rep.image_capped = rep.verdict != v;
+    // PROVEN FROM GENESIS TO h (decided 01.12.2026): the tip proof (a header chain or a core chain, both from genesis)
+    // below the work or the checkpoint is the only DEMO reason here, on images not named by the caller
+    rep.verdict = rep.verdict.or_genesis(u32::try_from(tip_height).ok().filter(|_| !enough && !caller_image));
     if rep.image_capped {
         rep.checks.push((true, format!("{} capped at DEMO: {}", v.name(), swiftsync_verify::CAPPED_REASON)));
     }

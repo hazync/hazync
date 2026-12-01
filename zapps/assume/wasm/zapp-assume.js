@@ -9,7 +9,7 @@
 // the module (since the Stage 4 freeze, 01.12.2026). For a core image you rebuilt: imageHex, vk (its key file) and pin
 // (its 32-byte SHA-256, your own build's vk.sha256).
 //   a.verdict  // 'current' | 'behind' (a.behind blocks: the checks are about the chain to the proof's tip) |
-//              // 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
+//              // 'tip-unchecked' | 'not-on-your-chain' | 'from-genesis' (.proven_to: the chain proven from genesis to that block, below Core's minimum work or the checkpoint) | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
 //   a.assume.assumeutxo.hash_serialized_3
 // ownImage: true when you built the core image imageHex names yourself. Without it an image you name that is not a
 // published one caps the verdict at 'demo' (a.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.

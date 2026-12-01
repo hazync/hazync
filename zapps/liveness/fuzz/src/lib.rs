@@ -71,7 +71,7 @@ pub fn chains() -> &'static Vec<TrueChain> {
     C.get_or_init(|| {
         let image = Image::by_network("mainnet").unwrap().with_method_id(ID.trim()).unwrap().with_engine_key_unchecked(VK.to_vec());
         let r = swiftsync_verify::verify(&Inputs { receipt: RCPT, image, anchor: None, now: 1_800_000_000 });
-        assert_eq!(r.verdict, Verdict::Demo, "{:?}", r.checks);
+        assert_eq!(r.verdict, Verdict::FromGenesis(200), "{:?}", r.checks);
         let main = TrueChain {
             name: "mainnet", cs: r.state.unwrap(), undo_from: r.undo_from,
             proofs: MAINNET_PROOFS.iter().map(|f| { let b = file_proof(f); let q = question(&lv::decode(&b).unwrap()); (b, q) }).collect(),

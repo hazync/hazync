@@ -12,7 +12,7 @@
 //   r.accepted // THE field to gate on: verdict 'current' or 'behind' (the tip placed by expect; require_identity, on by
 //              // default: off, 'tip-unchecked' is accepted too)
 //   r.verdict  // 'current' | 'behind' (r.behind blocks: the deposit that much deeper in your chain) | 'tip-unchecked' |
-//              // 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"); r.statement (null unless
+//              // 'not-on-your-chain' | 'from-genesis' (.proven_to: the chain proven from genesis to that block, below Core's minimum work or the checkpoint) | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"); r.statement (null unless
 //              // accepted, or under any other verdict but 'fail' with ask.allow_demo)
 //   expect     // '<height>:<hash>@<tip height>' your block at the proof's tip height and your tip's height,
 //              // '@<tip height>' a chain that ends below it; a bare '<height>:<hash>' names a block of your chain,

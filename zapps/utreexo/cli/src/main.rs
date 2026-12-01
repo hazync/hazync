@@ -202,10 +202,10 @@ fn main() {
             };
             // the roots are for block H of a chain placed in yours: CURRENT, or BEHIND (block H stands while it stays in your chain)
             let placed = matches!(rep.verdict, Verdict::Current | Verdict::Behind(_));
-            let shown = placed || (o.allow_demo && matches!(rep.verdict, Verdict::TipUnchecked | Verdict::Demo));
+            let shown = placed || (o.allow_demo && matches!(rep.verdict, Verdict::TipUnchecked | Verdict::FromGenesis(_) | Verdict::Demo));
             if machine && shown {
                 if o.json {
-                    let mut j = serde_json::json!({"verdict": rep.verdict.json(), "behind": rep.verdict.behind(), "network": rep.network, "identity_checked": rep.identity_checked,
+                    let mut j = serde_json::json!({"verdict": rep.verdict.json(), "behind": rep.verdict.behind(), "proven_to": rep.verdict.proven_to(), "network": rep.network, "identity_checked": rep.identity_checked,
                                                        "height": z.height, "block_hash": z.block_hash_hex(), "leaves": z.leaves,
                                                        "roots": z.roots_hex(), "empty_root_encoding": "\"empty\" (32 zero bytes in the journal)",
                                                        "n_live": z.n_live, "runs": z.runs, "core_height": z.core_height, "image": image.to_lowercase(),
@@ -250,6 +250,7 @@ fn main() {
                 Verdict::Behind(n) => say(&format!("ZAPP_UTREEXO_{tok}: {line}{caller} -- the core proof is {n} block(s) behind your tip: the roots for block {} stand while block {} stays in your chain", z.height, z.height)),
                 Verdict::TipUnchecked => say(&format!("ZAPP_UTREEXO_{tok}: {line}{caller} -- but block H or the core tip was not placed at your tip (--expect H:hash@<your tip height>, --expect-tip T:hash@<your tip height>, --mempool or --bitcoin-cli; a bare h:hash names a block, not your tip height)")),
                 Verdict::NotOnYourChain => say(&format!("ZAPP_UTREEXO_{tok}: {line} -- but block H or the core tip is NOT in your chain (a fork, privately mined blocks, or a source still syncing): do not start from these roots")),
+                Verdict::FromGenesis(g) => say(&format!("ZAPP_UTREEXO_{tok}: {line}{caller} -- the core chain is PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain")),
                 _ if rep.image_capped => say(&format!("ZAPP_UTREEXO_{tok}: {line} -- but {}", swiftsync_verify::CAPPED_REASON)),
                 _ => say(&format!("ZAPP_UTREEXO_{tok}: {line} -- but {}", if rep.image_source != Some(IMAGE_BUILTIN_UNPINNED) { "the chain is not shown to be the network's (below minimum work or the checkpoint)" } else { "the utreexo image is the built-in one, not yet a pinned reproducible build (or the chain is not shown to be the network's)" })),
             }

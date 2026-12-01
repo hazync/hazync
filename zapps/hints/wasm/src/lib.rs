@@ -115,7 +115,7 @@ pub extern "C" fn verify_hints(ptr: *const u8, len: usize) -> *const u8 {
     };
     ret(serde_json::json!({
         "verdict": rep.verdict.json(),
-        "behind": rep.verdict.behind(),
+        "behind": rep.verdict.behind(), "proven_to": rep.verdict.proven_to(),
         "image_capped": rep.image_capped && z.is_some(),
         "image": image,
         "network": network,

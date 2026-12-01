@@ -90,15 +90,15 @@ fn verify_liveness_on_the_real_proof() {
     let now = 1_800_000_000;
     let good = [fact("b9_0_at200.hex", format!("{T9}:0@200=spent:170:1:0")), fact("b170_0_at200.hex", format!("{T170}:0@tip=unspent"))];
     let o = verify_liveness(&r, img, None, now, &good, None, true);
-    assert_eq!(o.report.verdict, Verdict::Demo, "{:?} {:?}", o.report.checks, o.facts);
+    assert_eq!(o.report.verdict, Verdict::FromGenesis(200), "{:?} {:?}", o.report.checks, o.facts);
     assert!(o.facts.len() == 2 && o.facts.iter().all(|f| f.is_ok()), "{:?}", o.facts);
     assert_eq!(o.tip, TipStatus::Unchecked);
     // the tip expected: still DEMO (low work), now with the tip placed (h:hash@h); a bare h:hash names a block of the
     // caller's chain, not its tip height: the tip unplaced (29.11.2026)
     let o = verify_liveness(&r, img, None, now, &good, Some(&format!("200:{H200}@200")), true);
-    assert_eq!((o.report.verdict, o.tip), (Verdict::Demo, TipStatus::Current), "{:?}", o.report.checks);
+    assert_eq!((o.report.verdict, o.tip), (Verdict::FromGenesis(200), TipStatus::Current), "{:?}", o.report.checks);
     let o = verify_liveness(&r, img, None, now, &good, Some(&format!("200:{H200}")), true);
-    assert_eq!((o.report.verdict, o.tip), (Verdict::Demo, TipStatus::Unchecked), "{:?}", o.report.checks);
+    assert_eq!((o.report.verdict, o.tip), (Verdict::FromGenesis(200), TipStatus::Unchecked), "{:?}", o.report.checks);
     // one false fact among true ones: FAIL, the false one an Err
     let bad = [good[0].clone(), fact("b170_0_at200.hex", format!("{T170}:0@tip=spent"))];
     let o = verify_liveness(&r, img, None, now, &bad, None, true);
@@ -120,7 +120,7 @@ fn verify_liveness_on_the_real_proof() {
     assert!(o.facts.iter().all(|f| f.is_err()), "{:?}", o.facts);
     // no facts: the core verdict as it is
     let o = verify_liveness(&r, img, None, now, &[], None, true);
-    assert!(o.report.verdict == Verdict::Demo && o.facts.is_empty());
+    assert!(o.report.verdict == Verdict::FromGenesis(200) && o.facts.is_empty());
 }
 
 /// The mainnet record with no minimum work and no checkpoint, with the 1..200 key: the chain is valid, so the verdicts

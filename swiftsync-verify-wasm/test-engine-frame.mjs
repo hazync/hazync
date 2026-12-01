@@ -22,7 +22,7 @@ const flip = (b, i) => { const c = Buffer.from(b); c[i] ^= 1; return c; };
 let ok = true;
 const t = performance.now(); const r = call(frame(0x40, proof, vk, pin, image)); const ms = (performance.now() - t).toFixed(0);
 console.log(`valid: verdict ${r.verdict} in ${ms} ms; failed checks ${r.checks.filter(c => !c.ok).length}; height ${r.height ?? r.state?.height}`);
-ok = ok && r.verdict === 'demo' && r.checks.every(c => c.ok);
+ok = ok && r.verdict === 'from-genesis' && r.proven_to === 200 && r.checks.every(c => c.ok);
 for (const [name, f, want] of [
   ['journal bit flipped', frame(0x40, flip(proof, proof.length - 40), vk, pin, image), 'public values'],
   ['key not the pinned one', frame(0x40, proof, flip(vk, vk.length - 1), pin, image), 'pinned key'],
@@ -34,11 +34,12 @@ for (const [name, f, want] of [
   const good = q.verdict === 'fail' && why.includes(want); ok = ok && good;
   console.log(`${good ? 'ok  ' : 'BAD '} ${name}: ${q.verdict}: ${why.slice(0, 140)}`);
 }
-// the published image (01.12.2026): no key in the frame, its built-in key: the real proof is DEMO (low work)
+// the published image (01.12.2026): no key in the frame, its built-in key: the real proof is PROVEN FROM GENESIS TO 200
+// (low work; DEMO before 01.12.2026)
 {
   const now = Buffer.alloc(8); now.writeBigUInt64LE(BigInt(Math.floor(Date.now() / 1000)));
   const q = call(Buffer.concat([Buffer.from([0]), now, chunk(proof), chunk(Buffer.alloc(0)), chunk(Buffer.from(image))]));
-  const good = q.verdict === 'demo' && q.checks.every(c => c.ok) && q.checks.some(c => c.what.includes('is the published one'));
+  const good = q.verdict === 'from-genesis' && q.proven_to === 200 && q.checks.every(c => c.ok) && q.checks.some(c => c.what.includes('is the published one'));
   ok = ok && good;
   console.log(`${good ? 'ok  ' : 'BAD '} the published image without bit 0x40 (its key built in): ${q.verdict}`);
 }

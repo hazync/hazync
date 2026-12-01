@@ -260,6 +260,9 @@ with another pin ({}) is refused; give that pin, or no key", published_image().p
     let v = Verdict::judge(failed, !enough, &status);
     rep.image_capped = rep.caller_image && v.is_valid();
     rep.verdict = v.cap_caller_image(rep.caller_image);
+    // PROVEN FROM GENESIS TO h (decided 01.12.2026): a header chain always runs from genesis (its first run starts from
+    // the empty state); below Core's minimum work is its only DEMO reason, on an image not named by the caller
+    rep.verdict = rep.verdict.or_genesis(u32::try_from(s.height).ok().filter(|_| !enough && !rep.caller_image));
     if rep.verdict == Verdict::Fail { rep.included = None; }
     rep.state = Some(s);
     rep
@@ -624,7 +627,7 @@ mod tests {
         let r = verify_headers(&[&f], id, &EngineKey { bytes: &forged, pin: fpin }, now(), None, None);
         assert!(r.verdict == Verdict::Fail && r.checks.iter().any(|c| !c.0 && c.1.contains("is the published headers image")), "{:?}", r.checks);
         let r = verify_headers(&[&f], id, &k, now(), None, None);
-        assert!(r.verdict == Verdict::Demo && !r.caller_image, "{:?}", r.checks);
+        assert!(r.verdict == Verdict::FromGenesis(4031) && !r.caller_image, "{:?}", r.checks);
     }
     /// The empty state's digest must equal what the guest computes over the same serde words: pinned here so a
     /// change to HeaderState's layout (which would break every chain of runs) fails a test.
@@ -911,7 +914,7 @@ mod tests {
         // passing (DEMO: 4,032 headers are below the minimum work, and `included` must be read with the verdict)
         let f = eng_file();
         let r = verify_eng(&[&f], None, Some(&include_200(H200)));
-        assert_eq!(r.verdict, Verdict::Demo, "{:?}", r.checks);
+        assert_eq!(r.verdict, Verdict::FromGenesis(4031), "{:?}", r.checks);
         assert_eq!(r.included.as_ref().map(|i| (i.height, i.hash_hex())), Some((200, H200.to_string())));
         let r = verify_eng(&[&f], None, Some(&include_200(&H200.replace('8', "9"))));
         assert_eq!((r.verdict, r.included.is_none()), (Verdict::Fail, true));
@@ -947,7 +950,7 @@ mod tests {
             }
         }
         // under mainnet's minimum work the same tip is DEMO, and one not on the source's chain FAIL
-        assert_eq!(verify_eng(&[&f], Some(&format!("4031:{TIP}@4040")), None).verdict, Verdict::Demo);
+        assert_eq!(verify_eng(&[&f], Some(&format!("4031:{TIP}@4040")), None).verdict, Verdict::FromGenesis(4031));
         assert_eq!(verify_eng(&[&f], Some("@4000"), None).verdict, Verdict::Fail);
     }
 
@@ -1009,7 +1012,7 @@ mod tests {
         assert!(rep.checks.iter().any(|c| !c.0 && c.1.contains("at most 4096 chained runs")));
         // the good chain verifies its one run
         let rep = verify_eng(&[&f], None, None);
-        assert_eq!((rep.verdict, verified(&rep)), (Verdict::Demo, 1));
+        assert_eq!((rep.verdict, verified(&rep)), (Verdict::FromGenesis(4031), 1));
     }
 
     /// Review 11-18: the include JSON and the /tx answer take only their documented keys, each once. Before, every
