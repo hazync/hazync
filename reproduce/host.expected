@@ -24,4 +24,10 @@
 # /hazync-zkvm), two clones on the same box gave the same bytes too (a1b4ec3f4fb8f6f5..., 23,155,264 bytes, 179 s and
 # 169 s): the old build was repeatable there (it mounted every clone at the same path), but nothing recorded or
 # compared it, its apt packages came from the live archive, and the shell's IMAGE could change it.
-hazync-host-x86_64-linux-gnu 5d34c480063fd821b8915e32dec61bcdd7ce32c3aaba8317f0b2ba89cc54e0f4
+# 01.12.2026, the merge round (engine/openvm ce09fb04: hazync#793's images, the signet tip's HAZYNC_LEAF_PREV in
+# prover/host/src/lz.rs, the freeze branches): two builds on hazync-coord (DOCKER_CPUS=6, cores 8-15), one from the box's
+# working checkout and one from a fresh clone at another path (/root/hostrec/p/q/clone), the binaries equal (cmp,
+# 23,007,784 bytes) and both HOST_BUILD records equal but for the commit line (image 5fff9a7e..., rustc 1.99.1, the same
+# apt packages and lock; smoke OK). Image cache reused (the Dockerfile is unchanged since the --no-cache build above).
+# CI's host-reproducible job, on a GitHub runner, is the second machine.
+hazync-host-x86_64-linux-gnu e16e828965f2fd36a602c3dedf3bbb9ffec718cd7e2952884bf1e9c8b498dfc0
