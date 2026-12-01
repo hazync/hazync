@@ -41,6 +41,32 @@ fn core() -> &'static Image {
     }))
 }
 
+/// The published zeroconf image (01.12.2026): its built-in key is the record's (pin), the fixture's proof is of it, and
+/// the report names it published. A key under another pin is refused before the proof is read (Fable f2 #3), and the
+/// built-in key does not vouch for another id.
+#[test]
+fn published_key_is_the_record() {
+    let p = published();
+    assert_eq!((p.id_hex, p.pin_hex), (ZC_ID, "800604f393f1879a9f207baaac510ebea4c24195f12b101648521dcad4dadb15"));
+    assert!(p.key(PUBLISHED_VK).is_some(), "keys/zeroconf.vk is the published pin's");
+    assert_eq!(PUBLISHED_VK, &rd("vk.bin")[..], "the fixture's key is the published one");
+    let file = rd("proof.hze");
+    let r = verify_zeroconf(&file, ZC_ID, &published_key(), core(), None, NOW, TXID, None);
+    assert!(r.checks.iter().all(|(ok, _)| *ok), "{:?}", r.checks);
+    assert!(r.checks.iter().any(|(ok, l)| *ok && l.contains("zeroconf image") && l.contains("is the published one")), "{:?}", r.checks);
+    assert!(!r.checks.iter().any(|(_, l)| l.contains("zeroconf image") && l.contains("one you named")), "{:?}", r.checks);
+    // the core here is the regtest harness's caller-named image: it still caps (DEMO), the zeroconf image does not
+    assert_eq!(r.verdict, Verdict::Demo);
+    // another pin with the published id: refused, with the reason
+    let other = vec![7u8; 10];
+    let k2 = EngineKey { bytes: &other, pin: { use sha2::Digest as _; sha2::Sha256::digest(&other).into() } };
+    let r = verify_zeroconf(&file, ZC_ID, &k2, core(), None, NOW, TXID, None);
+    assert!(r.verdict == Verdict::Fail && r.checks.iter().any(|(ok, l)| !ok && l.contains("is the published one, with its own verifying key")), "{:?}", r.checks);
+    // the built-in key under another id: the proof does not verify against that id
+    let r = verify_zeroconf(&file, &"ab".repeat(32), &published_key(), core(), None, NOW, TXID, None);
+    assert_eq!(r.verdict, Verdict::Fail);
+}
+
 #[test]
 fn engine_zeroconf_t_at_110() {
     let (file, vk) = (rd("proof.hze"), rd("vk.bin"));

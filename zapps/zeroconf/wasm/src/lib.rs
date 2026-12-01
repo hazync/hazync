@@ -7,7 +7,7 @@
 //!   verify_zeroconf(ptr, len) -> p p points to [u32 LE length][UTF-8 JSON]. The call TAKES the input frame: ptr must
 //!                                  be alloc(len)'s, written in full, and is freed before it returns (review R3-6 #5:
 //!                                  a page verifying many times leaked a proof's worth of memory per call)
-//!   zeroconf_image_id() -> p       the published zeroconf image id ("" until the Stage 4 freeze publishes one)
+//!   zeroconf_image_id() -> p       the published zeroconf image id (reproduce/engine-release.tsv)
 //!   free_result(p)                 frees a result p of either call once the caller has read it
 //! ```
 //!
@@ -16,16 +16,16 @@
 //! move time-too-new; the glue's default does not.
 //!
 //! Input frame (little-endian): `[u8 network: 0 mainnet, 1 signet][u64 now]` then nine chunks `[u32 n][bytes]`: the
-//! engine proof file (HZE1), the anchor ChainState JSON (n = 0: genesis), the zeroconf image id hex, the core image id
-//! hex (an engine build: node format 2), the txid as explorers print it, the wtxid of the caller's bytes (n = 0: not
-//! checked), the tip from the page's own source in swiftsync_verify::TipClaim's grammar ("<h>:<hash>@<tip height>",
-//! "@<tip height>", or a bare "<h>:<hash>": a block, not the tip height, so at most "tip-unchecked"; n = 0: none, then
-//! "tip-unchecked"), the zeroconf
-//! image's verifying key file, and its 32-byte pin (SHA-256 of that file, a constant the page is published with);
-//! optionally, last, the own-image chunk `[u32 1][1]`: you built both images you name yourself. Without it (no image is
-//! published yet) the verdict is at most "demo" ("fail" and "not-on-your-chain" stay; `image_capped`; 29.11.2026).
-//! The checks are zapp_zeroconf::verify_zeroconf_asked's, the CLI zapp-zeroconf's: one implementation. No engine image is
-//! published yet, so both ids and the key are required. Glue: zapp-zeroconf.js. The JSON's `verdict` is "current",
+//! engine proof file (HZE1), the anchor ChainState JSON (n = 0: genesis), the zeroconf image id hex (n = 0: the
+//! published one), the core image id hex (n = 0: the network's published core image; else an engine build: node format
+//! 2), the txid as explorers print it, the wtxid of the caller's bytes (n = 0: not checked), the tip from the page's own
+//! source in swiftsync_verify::TipClaim's grammar ("<h>:<hash>@<tip height>", "@<tip height>", or a bare "<h>:<hash>": a
+//! block, not the tip height, so at most "tip-unchecked"; n = 0: none, then "tip-unchecked"), the zeroconf image's
+//! verifying key file and its 32-byte pin (both n = 0: the published image's key, built in; for an image you rebuilt,
+//! your build's key and its vk.sha256); optionally, last, the own-image chunk `[u32 1][1]`: you built both images you
+//! name yourself. Without it an image you name that is not a published one caps the verdict at "demo" ("fail" and
+//! "not-on-your-chain" stay; `image_capped`; 29.11.2026). The checks are zapp_zeroconf::verify_zeroconf_asked's, the CLI
+//! zapp-zeroconf's: one implementation. Glue: zapp-zeroconf.js. The JSON's `verdict` is "current",
 //! "behind" (with `behind`: the block count; T's spends in those blocks are not covered), "tip-unchecked",
 //! "not-on-your-chain", "demo" or "fail" (engine/VERIFIER.md "Verdicts").
 
@@ -115,25 +115,36 @@ pub extern "C" fn verify_zeroconf(ptr: *mut u8, len: usize) -> *const u8 {
     let fields = (|| -> Result<_, String> {
         let (image, core, txid, wtxid, expect) =
             (text(c[2], "image id")?, text(c[3], "core image id")?, text(c[4], "txid")?, text(c[5], "wtxid")?, text(c[6], "expect")?);
-        if image.is_empty() || core.is_empty() || c[7].is_empty() {
-            return Err("no engine zeroconf image is published yet: give the zeroconf image id, the core image id and the key".into());
-        }
+        // the published zeroconf image (its key built in) when the frame names none; another id needs its key and pin
+        let published = zapp_zeroconf::published();
+        let image = if image.is_empty() { published.id_hex.to_string() } else { image.to_lowercase() };
         if txid.is_empty() {
             return Err("give the txid you are asking about".into());
         }
-        let pin = <[u8; 32]>::try_from(c[8]).map_err(|_| "the key's pin is 32 bytes".to_string())?;
+        let key = if c[7].is_empty() {
+            if !c[8].is_empty() {
+                return Err("a pin without its key file: give both, or neither for the published image".into());
+            }
+            if image != published.id_hex {
+                return Err(format!("the zeroconf image {image} is not the published one: give its key file and pin"));
+            }
+            zapp_zeroconf::published_key()
+        } else {
+            let pin = <[u8; 32]>::try_from(c[8]).map_err(|_| "the key's pin is 32 bytes".to_string())?;
+            EngineKey { bytes: c[7], pin }
+        };
         let anchor: Option<ChainState> = if c[1].is_empty() { None } else {
             Some(serde_json::from_slice(c[1]).map_err(|e| format!("anchor is not a ChainState: {e}"))?)
         };
         // judged by the library (a malformed claim is a FAIL line there, naming the grammar)
         let tip = Some(expect).filter(|e| !e.is_empty());
-        // the trusted core image: the network's record re-pointed at the core image id (an engine build), as the CLI
-        // (the own-image chunk marks it the caller's own build: the one statement covers the zeroconf image too)
+        // the trusted core image: the network's published record (core id empty), or the record re-pointed at the core
+        // image id (an engine build), as the CLI (the own-image chunk marks it the caller's own build: the one
+        // statement covers the zeroconf image too)
         let img = zapp_corecheck::image_for_own(network, &core, true, true, own)?;
-        Ok((image, txid, wtxid, anchor, tip, pin, img))
+        Ok((image, txid, wtxid, anchor, tip, key, img))
     })();
-    let (image, txid, wtxid, anchor, tip, pin, img) = match fields { Ok(x) => x, Err(e) => return fail(e) };
-    let key = EngineKey { bytes: c[7], pin };
+    let (image, txid, wtxid, anchor, tip, key, img) = match fields { Ok(x) => x, Err(e) => return fail(e) };
     let rep = zapp_zeroconf::verify_zeroconf_asked(c[0], &image, &key, img, anchor.as_ref(), now,
                                                    zapp_zeroconf::Asked { txid: &txid, wtxid: (!wtxid.is_empty()).then_some(wtxid.as_str()) },
                                                    tip.as_deref());
@@ -156,10 +167,10 @@ pub extern "C" fn verify_zeroconf(ptr: *mut u8, len: usize) -> *const u8 {
     }).to_string())
 }
 
-/// The published zeroconf image id, for the page to display: empty until the Stage 4 freeze publishes one.
+/// The published zeroconf image id, for the page to display (reproduce/engine-release.tsv, since the Stage 4 freeze).
 #[no_mangle]
 pub extern "C" fn zeroconf_image_id() -> *const u8 {
-    ret(String::new())
+    ret(zapp_zeroconf::published().id_hex.to_string())
 }
 
 #[cfg(test)]

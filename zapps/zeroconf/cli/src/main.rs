@@ -2,7 +2,7 @@
 //! verifier's library.
 //!
 //! ```text
-//!   zapp-zeroconf <proof.hze> --vk <key file> --vk-sha256 <hex> --image <hex> --core-image <hex> [--own-image] --txid <txid>
+//!   zapp-zeroconf <proof.hze> [--image <hex> --vk <key file> --vk-sha256 <hex>] [--core-image <hex>] [--own-image] --txid <txid>
 //!                 [--wtxid <wtxid>] [--network mainnet|signet] [--anchor state.json] [--now <unix seconds>]
 //!                 [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>] [--bitcoin-cli "<cmd>"] [--json]
 //! ```
@@ -10,9 +10,12 @@
 //! the bytes you hold) is CONSENSUS-valid for the block after the proven tip, with every coin it spends unspent there
 //! and within one block's weight and sigop-cost limits. Not relay policy: a consensus-valid T can still fail to
 //! propagate (non-standard, below the minimum fee). Give your tip source (`--expect` / `--bitcoin-cli` / `--mempool`):
-//! CURRENT is about the tip it gives, and a proof against an older block (BEHIND) misses every spend since. The proof is an engine (OpenVM) proof file of the zeroconf image
-//! `--image`, verified under the key file `--vk` from your own build of that image (its SHA-256 is the pin). The core
-//! chain it rests on must be `--core-image`'s (an engine build). `--anchor`: a trusted state the core chain was proved
+//! CURRENT is about the tip it gives, and a proof against an older block (BEHIND) misses every spend since. The proof is an engine (OpenVM) proof file of the zeroconf image:
+//! by default the published one, its key built in (reproduce/engine-release.tsv, since the Stage 4 freeze, 01.12.2026);
+//! `--image` names another (an image you rebuilt), verified under the key file `--vk` from your own build of it (its
+//! SHA-256, `--vk-sha256`, is the pin). The core chain it rests on must be the network's published core image, or
+//! `--core-image`'s (an engine build you name). An image you name that is not a published one caps the verdict at
+//! DEMO unless you built it yourself (`--own-image`, one statement for both images). `--anchor`: a trusted state the core chain was proved
 //! from instead of genesis (then at most DEMO). `--expect`, `--mempool`, `--bitcoin-cli` name the tip from your own
 //! header chain (zapps/common); without one the verdict is TIP UNCHECKED.
 //! Verdicts and exit codes (engine/VERIFIER.md "Verdicts"): 0 `ZAPP_ZEROCONF_CURRENT` (the proven tip is your source's
@@ -31,7 +34,7 @@ use zapp_common::{Identity, IDENTITY_USAGE};
 
 fn usage() -> ! {
     println!("ZAPP_ZEROCONF_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: zapp-zeroconf <proof.hze> --vk <key file> --vk-sha256 <hex> --image <hex> --core-image <hex> [--own-image] --txid <txid> [--wtxid <wtxid>] [--network mainnet|signet] [--anchor state.json] [--now <unix seconds>] {IDENTITY_USAGE} [--json]");
+    eprintln!("usage: zapp-zeroconf <proof.hze> [--image <hex> --vk <key file> --vk-sha256 <hex>] [--core-image <hex>] [--own-image] --txid <txid> [--wtxid <wtxid>] [--network mainnet|signet] [--anchor state.json] [--now <unix seconds>] {IDENTITY_USAGE} [--json]");
     exit(1);
 }
 
@@ -57,7 +60,8 @@ fn main() {
         ("mainnet".to_string(), None, None, None, None, None, None, false, Identity::default(), Vec::new());
     let mut vk_pin: Option<String> = None;
     let mut wtxid: Option<String> = None;
-    // you built both images you name (--image, --core-image) yourself: else (none is published yet) at most DEMO
+    // you built both images you name (--image, --core-image) yourself: else an image that is not a published one caps
+    // the verdict at DEMO
     let mut own_image = false;
     let mut it = a.into_iter();
     // each flag once, as zapp-common's identity flags and zapp-statement's (a repeat kept whichever came last), and a
@@ -87,19 +91,31 @@ fn main() {
             f => files.push(f.to_string()),
         }
     }
-    let (Some(vk), Some(image), Some(core), Some(txid)) = (vk, image, core, txid) else { usage() };
+    let Some(txid) = txid else { usage() };
     if files.len() != 1 { usage(); }
     let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let now = match now { Some(t) if t <= clock => t, Some(_) => fail("--now must not be later than this clock"), None => clock };
     let rd = |f: &str| std::fs::read(f).unwrap_or_else(|e| fail(&format!("{}: {e}", esc(f))));
-    // the key pinned by the CALLER (--vk-sha256; review R1-6 #1): never pinned to itself
     let file = rd(&files[0]);
-    let key = swiftsync_verify::read_pinned_key(&vk, vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(&esc(&e)));
-    let pin: [u8; 32] = swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default();
-    let key = EngineKey { bytes: &key, pin };
-    // the trusted core image: the network's record re-pointed at --core-image (an engine build: node format 2)
-    // (--own-image marks it the caller's own build: the one statement covers the zeroconf image too)
-    let img = zapp_corecheck::image_for_own(&network, &core, true, true, own_image).unwrap_or_else(|e| fail(&e));
+    // the zeroconf image: the published one (its key built in) unless --image names another; a key file only with
+    // its pin (--vk-sha256, the CALLER's: review R1-6 #1, never pinned to itself), and an id that is not the
+    // published one needs its key
+    let published = zapp_zeroconf::published();
+    let image = image.map(|h| h.trim().to_lowercase()).unwrap_or_else(|| published.id_hex.to_string());
+    let given;
+    let key = match &vk {
+        Some(v) => {
+            given = swiftsync_verify::read_pinned_key(v, vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(&esc(&e)));
+            let pin: [u8; 32] = swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default();
+            EngineKey { bytes: &given, pin }
+        }
+        None if vk_pin.is_some() => fail("--vk-sha256 without --vk: give the key file it pins, or neither for the published image"),
+        None if image == published.id_hex => zapp_zeroconf::published_key(),
+        None => fail(&format!("--image {}: not the published zeroconf image, so give its key (--vk and --vk-sha256 from your build)", esc(&image))),
+    };
+    // the trusted core image: the network's published record, or the record re-pointed at --core-image (an engine
+    // build: node format 2). --own-image marks it the caller's own build: the one statement covers the zeroconf image too
+    let img = zapp_corecheck::image_for_own(&network, core.as_deref().unwrap_or(""), true, true, own_image).unwrap_or_else(|e| fail(&e));
     let anchor: Option<ChainState> = anchor.map(|p| serde_json::from_slice(&rd(&p)).unwrap_or_else(|e| fail(&format!("{}: not a ChainState: {e}", esc(&p)))));
     let run = |tip: Option<&str>| zapp_zeroconf::verify_zeroconf_asked(&file, &image, &key, img, anchor.as_ref(), now,
                                                                       zapp_zeroconf::Asked { txid: &txid, wtxid: wtxid.as_deref() }, tip);

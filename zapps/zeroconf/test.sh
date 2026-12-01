@@ -37,16 +37,30 @@ want 5 "a chain that ends below the proof's tip (NOT ON YOUR CHAIN)" "${B[@]}" -
 want 1 "a malformed tip source"                                  "${B[@]}" --txid $TXID --expect 110:xyz
 # --own-image (29.11.2026): you built both images you name; the core chain is anchored at genesis (01.12.2026), so with it
 # the verdict is the tip's: CURRENT 0, BEHIND 3, TIP UNCHECKED 4; a chain ending below NOT ON YOUR CHAIN 5; the report says the images
-# cap the verdict at DEMO without it, and that they are your own builds with it
+# cap the verdict at DEMO without it, and that they are your own builds with it. The zeroconf image is the PUBLISHED
+# one (01.12.2026): its line says so either way and it never caps; the regtest core (test-only) is caller-named
 want 0 "--own-image, the proof's tip is yours (CURRENT)"         "${B[@]}" --own-image --txid $TXID --expect "$TIP@110"
 want 4 "--own-image, a bare tip (TIP UNCHECKED)"                 "${B[@]}" --own-image --txid $TXID --expect $TIP
 want 3 "--own-image, 3 behind (BEHIND 3)"                        "${B[@]}" --own-image --txid $TXID --expect "$TIP@113"
-grep -q "the zeroconf image $ZC is an image you built yourself (--own-image)" "$W/out" && grep -q "the core image $CORE is an image you built yourself (--own-image)" "$W/out" \
+grep -q "the zeroconf image $ZC is the published one, built into this checker" "$W/out" && grep -q "the core image $CORE is an image you built yourself (--own-image)" "$W/out" \
   || { cat "$W/out"; echo "::error::--own-image's lines"; exit 1; }
 want 5 "--own-image, a chain that ends below the proof's tip"    "${B[@]}" --own-image --txid $TXID --expect @105
-want 2 "without --own-image (DEMO)"                              "${B[@]}" --txid $TXID --expect "$TIP@113"
-grep -q "the zeroconf image $ZC is one you named, not a published one: .*at most DEMO" "$W/out" && grep -q "the core image $CORE is one you named, not a published one" "$W/out" \
-  || { cat "$W/out"; echo "::error::the caller-named image lines"; exit 1; }
+want 2 "without --own-image (DEMO: the core image you named)"    "${B[@]}" --txid $TXID --expect "$TIP@113"
+grep -q "the zeroconf image $ZC is the published one, built into this checker" "$W/out" && grep -q "the core image $CORE is one you named, not a published one: .*at most DEMO" "$W/out" \
+  && ! grep -q "the zeroconf image $ZC is one you named" "$W/out" \
+  || { cat "$W/out"; echo "::error::the published / caller-named image lines"; exit 1; }
+# the published zeroconf image by default (01.12.2026): no --image, --vk or --vk-sha256, its key built in: the same
+# verdicts; another id needs its own key; a pin without its key file, and the published id under another pin, refused
+P=("$D/proof.hze" --core-image "$CORE" --network regtest)
+want 3 "the published image, no id or key given, --own-image (BEHIND 3)" "${P[@]}" --own-image --txid $TXID --expect "$TIP@113"
+want 2 "the published image, no id or key given (DEMO: the core image you named)" "${P[@]}" --txid $TXID --expect "$TIP@113"
+want 3 "the published id named, no key given, --own-image (BEHIND 3)" "${P[@]}" --image "$ZC" --own-image --txid $TXID --expect "$TIP@113"
+want 1 "another id with no key"                                  "${P[@]}" --image "$(printf 'ab%.0s' $(seq 32))" --txid $TXID
+grep -q "not the published zeroconf image, so give its key" "$W/out" || { cat "$W/out"; echo "::error::another id's refusal"; exit 1; }
+want 1 "--vk-sha256 without --vk"                                "${P[@]}" --vk-sha256 "$(pin "$D/vk.bin")" --txid $TXID
+printf 'not a key' > "$W/k0"
+want 1 "the published id under another key and pin"              "${P[@]}" --vk "$W/k0" --vk-sha256 "$(pin "$W/k0")" --txid $TXID
+grep -q "is the published one, with its own verifying key" "$W/out" || { cat "$W/out"; echo "::error::the published key's refusal"; exit 1; }
 cat > "$W/node" <<NODE
 #!/bin/sh
 case "\$1" in -regtest) shift;; esac
