@@ -13,8 +13,8 @@ int main(void) {
     const uint8_t tip[32] = {0};
     int rc = swiftsync_verify_assume(junk, sizeof junk, ZAPP_ASSUME_NET_MAINNET, 0, NULL, NULL, 0, NULL, NULL, tip, NULL, 0, NULL, 0, NULL,
                                      &out, &a, msg, sizeof msg);
-    /* no engine image is published yet: the core's id is NULL until one is */
-    int ok = (id == NULL || strlen(id) == 64) && rc == ZAPP_ASSUME_FAIL;
+    /* the core's published image id (since the Stage 4 freeze): 64 hex digits; the zAPP refuses junk under it */
+    int ok = id != NULL && strlen(id) == 64 && rc == ZAPP_ASSUME_FAIL;
     printf("%s core image id %.8s..., zAPP refuses junk: rc %d (%.60s)\n", ok ? "PASS" : "WRONG", id ? id : "(null)", rc, msg);
     printf("CORE_AND_ZAPP_IN_ONE_BINARY %s\n", ok ? "OK" : "FAIL");
     return !ok;

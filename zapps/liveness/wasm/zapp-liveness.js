@@ -41,8 +41,9 @@ export async function loadLiveness(source) {
   const { alloc, verify_liveness, memory } = instance.exports;
   return {
     /** Verify a core engine proof (or .sspf bundle) and each liveness proof against it. Engine proofs only (27.11.2026):
-     *  no engine image is published yet, so imageHex, vk (the core image's key file) and pin (its 32-byte SHA-256, a
-     *  constant the page is published with) are required. `image`: 'product', 'coinlog' or
+     *  with no imageHex, vk or pin, the network's published core image, its key built into the module (since the Stage
+     *  4 freeze, 01.12.2026); for a core image you rebuilt, imageHex, vk (its key file) and pin (its 32-byte SHA-256,
+     *  your own build's vk.sha256). `image`: 'product', 'coinlog' or
      *  the built-in profile; `now` defaults to this device's clock. */
     verifyLiveness({ network, image, now, receipt, anchorJson, imageHex, vk, pin, liveness, expect, ownImage }) {
       const enc = new TextEncoder();

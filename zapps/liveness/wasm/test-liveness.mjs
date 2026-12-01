@@ -40,7 +40,11 @@ const cases = [
   ['proof hex with a newline', ['b170_0_at200.hex', 'nl'], `${T170}:0@200=unspent`, 'fail'],
   ['another image id', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'fail', { imageHex: 'ab'.repeat(32) }],
   ['a key not the pinned one', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'fail', { vk: k2 }],
-  ['no key', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'fail', { vk: undefined, pin: undefined }],
+  // the published core image (since the freeze, 01.12.2026): its id with no key, or no id or key, takes the built-in key;
+  // another id with no key of its own is refused
+  ['published id, no key', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'demo', { vk: undefined, pin: undefined }],
+  ['published, nothing given', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'demo', { imageHex: undefined, vk: undefined, pin: undefined }],
+  ['another id, no key', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'fail', { imageHex: 'ab'.repeat(32), vk: undefined, pin: undefined }],
 ];
 let bad = 0;
 for (const [name, f, ask, want, over, expect] of cases) {

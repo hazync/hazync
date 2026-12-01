@@ -3,7 +3,7 @@
 //! `swiftsync-verify --liveness`, the producer `zync-path live` and the server route `zync-serve /live`.
 //!
 //! ```text
-//!   zapp-liveness [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--coinlog | --product] [--anchor state.json]
+//!   zapp-liveness [--network mainnet|signet] [--image <hex> --vk <key file> --vk-sha256 <hex> [--own-image]] [--coinlog | --product] [--anchor state.json]
 //!                 [--now <unix seconds>] [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>] [--bitcoin-cli "<cmd>"]
 //!                 (--liveness <proof> <question>)... <receipt|bundle.sspf>
 //!       check each liveness proof against the verified core proof and against YOUR question
@@ -14,6 +14,8 @@
 //!       (an "unspent" is as of the proof's tip), 4 TIP UNCHECKED (no source, or a bare --expect), 5 NOT ON YOUR CHAIN, 2 DEMO, 1 FAIL.
 //!       A `--liveness` line is `[ ok ]` only when it holds AND the verdict is CURRENT; one that holds under any other
 //!       verdict is `[NOT CURRENT: holds at block H]` (engine/VERIFIER.md "Facts under a verdict").
+//!       Without `--image` the core image is the network's published one, its key built in (since the Stage 4 freeze,
+//!       01.12.2026); `--image` naming another needs its key (`--vk`, `--vk-sha256`: your own build's).
 //!   zapp-liveness prove <history.bin> <tip> <at|tip> <txid>:<vout> (--blocks <dir> | --bitcoin-cli "<cmd>") [--height <h>]
 //!       a liveness proof, hex: the outpoint unspent after <at>, or spent and by whom
 //!   zapp-liveness serve <history.bin> <addr:port> (--blocks <dir> | --bitcoin-cli "<cmd>")
@@ -32,7 +34,7 @@ use zapp_liveness::{coin_source, LivenessAsk, LivenessFact};
 
 fn usage() -> ! {
     println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: zapp-liveness [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--coinlog | --product] [--anchor state.json] [--now <unix seconds>] {IDENTITY_USAGE} (--liveness <proof> <txid>:<vout>@<h|tip>[=unspent|=spent[:<h>[:<tx>:<vin>]]][,value=<sat>][,script=<hex>][,created=<h>][,coinbase=0|1])... <proof.hze|bundle.sspf>");
+    eprintln!("usage: zapp-liveness [--network mainnet|signet] [--image <hex> --vk <key file> --vk-sha256 <hex> [--own-image]] [--coinlog | --product] [--anchor state.json] [--now <unix seconds>] {IDENTITY_USAGE} (--liveness <proof> <txid>:<vout>@<h|tip>[=unspent|=spent[:<h>[:<tx>:<vin>]]][,value=<sat>][,script=<hex>][,created=<h>][,coinbase=0|1])... <proof.hze|bundle.sspf>");
     eprintln!("       zapp-liveness prove <history.bin> <tip> <at|tip> <txid>:<vout> (--blocks <dir> | --bitcoin-cli \"<cmd>\") [--height <h>]");
     eprintln!("       zapp-liveness serve <history.bin> <addr:port> (--blocks <dir> | --bitcoin-cli \"<cmd>\")");
     exit(1);
@@ -121,16 +123,23 @@ fn check_main(a: Vec<String>) -> ! {
     let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let now = match now { Some(t) if t <= clock => t, Some(_) => fail("--now must not be later than this clock"), None => clock };
     let rd = |f: &str| std::fs::read(f).unwrap_or_else(|e| fail(&format!("{}: {e}", esc(f))));
-    // the core image's id and key (engine/VERIFIER.md): no engine image is published yet, so both are your own build's
-    if image_hex.is_empty() { fail("--image <hex>: no engine core image is published yet: give the id of the image you rebuilt") }
-    let vk = vk.unwrap_or_else(|| fail("--vk <file>: the verifying key from that image's build"));
-    let image = zapp_liveness::image_for_own(&network, &image_hex, coinlog, product, own_image)
-        .and_then(|i| {
-            // the key pinned by the CALLER (review R1-6 #1): never pinned to itself
-            let b = swiftsync_verify::read_pinned_key(&vk, vk_pin.as_deref(), "--vk")?;
-            zapp_corecheck::with_key(i, &b, &swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default())
-        }).unwrap_or_else(|e| fail(&e));
-    println!("  image id given on the command line: {}; its key {} matches the pin you gave", image.method_id_hex, esc(&vk));
+    // the core image (engine/VERIFIER.md): the network's published one (its key built in, since the Stage 4 freeze,
+    // 01.12.2026) unless --image names another; a key given is pinned by the CALLER (review R1-6 #1): never by itself
+    let image = zapp_liveness::image_for_own(&network, &image_hex, coinlog, product, own_image).unwrap_or_else(|e| fail(&e));
+    let image = match &vk {
+        Some(vk) => {
+            let i = swiftsync_verify::read_pinned_key(vk, vk_pin.as_deref(), "--vk").and_then(|b| {
+                zapp_corecheck::with_key(image, &b, &swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default())
+            }).unwrap_or_else(|e| fail(&e));
+            println!("  image id {}; its key {} matches the pin you gave", i.method_id_hex, esc(vk));
+            i
+        }
+        None if image.engine_key.is_some() => {
+            println!("  image id {}: the published core image, its key built in", image.method_id_hex);
+            image
+        }
+        None => fail("--image names an image that is not a published one: give --vk <its key file> and --vk-sha256 <its pin> (your own build's)"),
+    };
     let anchor: Option<ChainState> = anchor.map(|p| serde_json::from_slice(&rd(&p)).unwrap_or_else(|e| fail(&format!("{}: not a ChainState: {e}", esc(&p)))));
     // The proof file's bytes (raw or hex) as the C ABI and WASM take them: lower-case hex.
     let facts: Vec<LivenessFact> = liveness.iter().map(|(p, q)| {

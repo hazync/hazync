@@ -72,7 +72,7 @@ pub extern "C" fn verify_liveness(ptr: *mut u8, len: usize) -> *const u8 {
         let now = u64::from_le_bytes(f.take(8)?.try_into().unwrap());
         let (receipt, anchor_json, image_hex, facts, expect) = (f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?, f.chunk()?);
         let vk = f.chunk()?;
-        let pin: [u8; 32] = f.chunk()?.try_into().map_err(|_| "the key's pin is 32 bytes".to_string())?;
+        let pin_b = f.chunk()?;
         // optional, last: the own-image chunk ([u32 1][1]: you built the core image you name; 29.11.2026)
         let own = if f.i < input.len() { swiftsync_verify::own_image_chunk(f.chunk()?)? } else { false };
         if f.i != input.len() {
@@ -84,10 +84,18 @@ pub extern "C" fn verify_liveness(ptr: *mut u8, len: usize) -> *const u8 {
             n => return Err(format!("unknown network code {n}")),
         };
         let image_hex = std::str::from_utf8(image_hex).map_err(|_| "image id is not text")?;
-        if image_hex.trim().is_empty() || vk.is_empty() {
-            return Err("no engine core image is published yet: give the image id, its verifying key and pin".to_string());
-        }
-        let image = zapp_corecheck::with_key(zapp_liveness::image_for_own(network, image_hex, code & 0x10 != 0, code & 0x20 != 0, own)?, vk, &pin)?;
+        // the core image: an empty id for the network's published one, its key built in (since the Stage 4 freeze,
+        // 01.12.2026); a key given is taken only under its 32-byte pin; another id needs its key and pin
+        let image = zapp_liveness::image_for_own(network, image_hex, code & 0x10 != 0, code & 0x20 != 0, own)?;
+        let image = if !vk.is_empty() {
+            let pin: [u8; 32] = pin_b.try_into().map_err(|_| "the key's pin is 32 bytes".to_string())?;
+            zapp_corecheck::with_key(image, vk, &pin)?
+        } else if image.engine_key.is_some() {
+            if !pin_b.is_empty() { return Err("a pin without its key: give both, or neither for the published image".to_string()) }
+            image
+        } else {
+            return Err("the image id is not a published one: give its verifying key and pin".to_string());
+        };
         let anchor: Option<ChainState> = if anchor_json.is_empty() { None } else {
             Some(serde_json::from_slice(anchor_json).map_err(|e| format!("anchor is not a ChainState: {e}"))?)
         };

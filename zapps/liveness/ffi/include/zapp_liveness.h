@@ -29,9 +29,9 @@ extern "C" {
  *   | ZAPP_LIVENESS_OWN_IMAGE (0x80): you built the core image image_hex names yourself. Without it an image id you name
  *   that is not a published one caps the code at ZAPP_LIVENESS_DEMO (CURRENT, BEHIND, TIP_UNCHECKED become DEMO; FAIL
  *   and NOT_ON_YOUR_CHAIN stay; msg says why); with it the codes are a published image's (decided 29.11.2026).
- * image_hex, vk, vk_len, vk_pin: the engine core image id (64 hex digits), its verifying key file and that file's
- *   32-byte SHA-256, which you hold as the image's published pin (or your own build's); a key whose SHA-256 is not vk_pin
- *   is FAIL. No engine image is published yet, so all four are required. anchor_json: a ChainState, or NULL for genesis.
+ * image_hex, vk, vk_len, vk_pin: NULL (all four) for the network's published core image, its key built in (since the
+ *   Stage 4 freeze, 01.12.2026). For another image: its id (64 hex digits), its verifying key file and that file's
+ *   32-byte SHA-256, your own build's; a key whose SHA-256 is not vk_pin is FAIL. anchor_json: a ChainState, or NULL for genesis.
  * facts_json: {"liveness": [{"proof": "<lower-case hex>", "ask": "<txid>:<vout>@<height|tip>=unspent|=spent[:<h>[:<tx>:<vin>]]
  *   [,value=<sat>][,script=<hex>][,created=<h>][,coinbase=0|1]"}]}, that key only (any other, or one given twice, is
  *   refused): one outpoint's state after a height each. The ask is

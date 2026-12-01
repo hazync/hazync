@@ -36,7 +36,11 @@ const cases = [
   ['nothing_asked', { ...K, receipt }, 'fail'],
   ['another_image', { ...K, receipt, assumevalid: 'tip', imageHex: 'ab'.repeat(32) }, 'fail'],
   ['key_not_pinned', { ...K, receipt, assumevalid: 'tip', vk: otherKey }, 'fail'],
-  ['no_key', { receipt, assumevalid: 'tip', imageHex }, 'fail'],
+  // the published core image (since the freeze, 01.12.2026): no id or key, or its id alone, takes the built-in key;
+  // another id with no key of its own is refused
+  ['published_default', { receipt, assumevalid: 'tip' }, 'demo'],
+  ['published_id_only', { receipt, assumevalid: 'tip', imageHex }, 'demo'],
+  ['other_id_no_key', { receipt, assumevalid: 'tip', imageHex: 'ab'.repeat(32) }, 'fail'],
   ['image_reported', { ...K, receipt, assumevalid: 'tip' }, 'demo', (r) => r.image === imageHex],
 ];
 

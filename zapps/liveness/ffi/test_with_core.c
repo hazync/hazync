@@ -11,8 +11,8 @@ int main(void) {
     char msg[256];
     unsigned char junk[9] = {1, 2, 3, 4, 5, 6, 7, 8, 9};
     int rc = zapp_liveness_verify(junk, sizeof junk, 0x20, 0, NULL, NULL, 0, NULL, NULL, "{\"liveness\": []}", NULL, msg, sizeof msg);
-    /* no engine image is published yet: the core's id is NULL until one is */
-    int ok = (id == NULL || strlen(id) == 64) && rc == ZAPP_LIVENESS_FAIL;
+    /* the core's published image id (since the Stage 4 freeze): 64 hex digits; the zAPP refuses junk under it */
+    int ok = id != NULL && strlen(id) == 64 && rc == ZAPP_LIVENESS_FAIL;
     printf("%s core image id %.8s..., zAPP refuses junk: rc %d (%.60s)\n", ok ? "PASS" : "WRONG", id ? id : "(null)", rc, msg);
     printf("CORE_AND_ZAPP_IN_ONE_BINARY %s\n", ok ? "OK" : "FAIL");
     return !ok;

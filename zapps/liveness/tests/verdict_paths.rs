@@ -140,7 +140,7 @@ fn zero_work_image() -> &'static Image {
 /// fact is FAIL under every source, and a malformed source is FAIL.
 #[test]
 fn every_verdict_on_a_valid_chain() {
-    // the zero-work image is caller-named: with --own-image the verdicts below; without it capped (29.11.2026)
+    // the zero-work image carries the published core id: the verdicts below with --own-image and without it
     let (r, named, now) = (receipt_1_200(), zero_work_image(), 1_800_000_000);
     let img = named.as_own_build();
     let good = [fact("b9_0_at200.hex", format!("{T9}:0@200=spent:170:1:0")), fact("b170_0_at200.hex", format!("{T170}:0@tip=unspent"))];
@@ -172,16 +172,13 @@ fn every_verdict_on_a_valid_chain() {
             }
         }
         assert_eq!(verify_liveness(&r, img, None, now, &bad, e.as_deref(), true).report.verdict, Verdict::Fail, "a false fact under {e:?}");
-        // the same image named without --own-image: CURRENT, BEHIND, TIP UNCHECKED cap at DEMO; FAIL and NOT ON YOUR CHAIN stay
-        let capped = match want { Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked => Verdict::Demo, v => v };
+        // the same image without --own-image: it carries the published core id (01.12.2026), so the same verdict, never
+        // capped (the cap on a caller-named id: swiftsync-verify's caller_named_images_cap)
         let o = verify_liveness(&r, named, None, now, &good, e.as_deref(), true);
-        assert_eq!(o.report.verdict, capped, "{e:?} under the caller-named image: {:?}", o.report.checks.last());
-        assert_eq!(o.report.image_capped, capped != want, "{e:?}");
+        assert_eq!(o.report.verdict, want, "{e:?} without --own-image: {:?}", o.report.checks.last());
+        assert!(!o.report.image_capped, "{e:?}: a published image is never capped");
         if want != Verdict::Fail {
-            assert!(o.report.checks.iter().any(|c| c.0 && c.1.contains("at most DEMO") && c.1.contains("--own-image")), "{e:?}");
-            for f in FactStanding::json_all(&o.facts_with_heights(), o.report.verdict, 200) {
-                assert_eq!((f["ok"].clone(), f["holds_at"].clone()), (false.into(), 200.into()), "{e:?}: a capped fact is not current: {f}");
-            }
+            assert!(o.report.checks.iter().any(|c| c.0 && c.1.contains("is the published one")), "{e:?}");
         }
         assert_eq!(verify_liveness(&r, named, None, now, &bad, e.as_deref(), true).report.verdict, Verdict::Fail, "a false fact under {e:?}");
     }
