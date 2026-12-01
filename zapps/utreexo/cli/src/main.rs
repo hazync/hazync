@@ -1,15 +1,17 @@
 //! zapp-utreexo: check a Utreexo roots zyncAPP proof (docs/libzync/UTREEXO_ZAPP.md §6) and print the proven
 //! accumulator in Floresta's `AssumeUtreexoValue` form.
 //!
-//!   zapp-utreexo verify <final run proof.hze> --image <hex> --vk <key file> --vk-sha256 <hex> --core-image <hex> [--base-image <hex>]
+//!   zapp-utreexo verify <final run proof.hze> [--image <hex> --vk <key file> --vk-sha256 <hex>] [--core-image <hex>] [--base-image <hex>]
 //!                       [--network mainnet|signet] [--expect <H>:<hash>[@<tip height>]] [--mempool | --mempool-url <base>]
 //!                       [--bitcoin-cli "<cmd>"] [--expect-tip <T>:<hash>@<tip height>] [--json] [--floresta] [--allow-demo]
 //!   zapp-utreexo id
 //!
-//! The proof is an ENGINE (OpenVM) proof file; `--vk` is the key file of the utreexo image that proved it (of the tip
-//! image, for a tip step), from your own build of that image: its SHA-256 is the pin (engine/VERIFIER.md: the key, not
-//! the image id, authenticates an engine proof). No engine image is published yet, so `--image`, `--vk` and
-//! `--core-image` are required, and a tip step needs `--base-image`. A RISC Zero receipt is checked with v0.27.1.
+//! The proof is an ENGINE (OpenVM) proof file. By default it is checked against the PUBLISHED images (reproduce/
+//! engine-release.tsv, since the Stage 4 freeze, 01.12.2026): the utreexo image (the utreexo-tip image for a tip step),
+//! its key built in, the base image of a tip step, and the network's core image. `--image` names an image you rebuilt
+//! instead, with `--vk`, its key file from your own build, and `--vk-sha256`, that file's SHA-256 (engine/VERIFIER.md:
+//! the key, not the image id, authenticates an engine proof); a published id takes only its own key. `--core-image` and
+//! `--base-image` name other core and base images. A RISC Zero receipt is checked with v0.27.1.
 //! `--network`: the network the proof must be for (default mainnet, as every zAPP CLI); a proof of another network is
 //! FAIL, and the identity sources are asked about this network. `--expect`: block H from YOUR node's header chain
 //! (`bitcoin-cli getblockhash H`, or Floresta's own headers; until 16.11.2026 `--expect-at`); `--expect-tip`: your tip
@@ -24,25 +26,26 @@
 //! your source's current tip and block H is your block H), 3 `ZAPP_UTREEXO_BEHIND` (the core proof is n blocks behind
 //! your tip: the roots for block H stand while block H stays in your chain), 4 `ZAPP_UTREEXO_TIP_UNCHECKED` (block H
 //! or the core tip not placed in your chain, or no tip height stated), 5 `ZAPP_UTREEXO_NOT_ON_YOUR_CHAIN` (block H or the core tip is not in
-//! your chain), 2 `ZAPP_UTREEXO_DEMO` (below minimum work or the checkpoint, or the utreexo image is the unpinned
-//! built-in one, or an image you named without `--own-image`), 1 `ZAPP_UTREEXO_FAIL` or a usage error.
-//! `--own-image`: you built the images you name (`--image`, `--base-image`, `--core-image`) yourself. No engine image is
-//! published yet, so without it the verdict is at most DEMO (decided 29.11.2026; FAIL and NOT ON YOUR CHAIN stay).
+//! your chain), 2 `ZAPP_UTREEXO_DEMO` (below minimum work or the checkpoint, or an image you named that is not a published
+//! one, without `--own-image`), 1 `ZAPP_UTREEXO_FAIL` or a usage error.
+//! `--own-image`: you built the images you name (`--image`, `--base-image`, `--core-image`) yourself. Without it an id
+//! you name that is not a published one caps the verdict at DEMO (decided 29.11.2026; FAIL and NOT ON YOUR CHAIN stay);
+//! a published image is never capped.
 //!
 //! Output: the check lines and the verdict line on stdout. With `--json` or `--floresta`, stdout holds ONLY that
 //! output (the checks and the verdict line go to stderr), and it is printed only on CURRENT or BEHIND, or on TIP
 //! UNCHECKED or DEMO with `--allow-demo` (the JSON's `verdict` says which: "current", "behind" with `behind` the block
 //! count, "tip-unchecked", "demo"; never on NOT ON YOUR CHAIN or FAIL): an unchecked value is never emitted where a
 //! script would take it as proven. The
-//! JSON names the `network` checked and where the `image` comes from (`image_source`: "builtin-unpinned", which caps
-//! the verdict at DEMO and adds `image_label`, "builtin-pinned", or "caller" for an id named with `--image`); the
+//! JSON names the `network` checked and where the `image` comes from (`image_source`: "builtin-pinned", the published
+//! image, or "caller" for an id named with `--image` that is not a published one); the
 //! `--floresta` source starts with a comment line naming the network.
 use swiftsync_verify::Verdict;
 use zapp_common::Identity;
-use zapp_utreexo::{journal_kind, verify_utreexo_on_own, verify_utreexo_tip_on_own, TipStatement, UtreexoReport, IMAGE_BUILTIN_UNPINNED, IMAGE_CALLER,
-                   KIND_UTREEXO_TIP, NETWORKS, UTREEXO_IMAGE_ID, UTREEXO_IMAGE_LABEL, UTREEXO_TIP_IMAGE_ID};
+use zapp_utreexo::{journal_kind, published_key, verify_utreexo_on_own, verify_utreexo_tip_on_own, TipStatement, UtreexoReport, IMAGE_BUILTIN_UNPINNED,
+                   IMAGE_CALLER, KIND_UTREEXO_TIP, NETWORKS, UTREEXO_IMAGE_ID, UTREEXO_IMAGE_LABEL, UTREEXO_TIP_IMAGE_ID};
 
-const USAGE: &str = "usage: zapp-utreexo verify <proof.hze> --image hex --vk <key file> --vk-sha256 hex --core-image hex [--base-image hex] [--network mainnet|signet] [--expect H:hash] [--mempool | --mempool-url <base>] [--bitcoin-cli \"<cmd>\"] [--expect-tip T:hash[@tip height]] [--json] [--floresta] [--allow-demo] [--own-image] | id";
+const USAGE: &str = "usage: zapp-utreexo verify <proof.hze> [--image hex --vk <key file> --vk-sha256 hex] [--core-image hex] [--base-image hex] [--network mainnet|signet] [--expect H:hash] [--mempool | --mempool-url <base>] [--bitcoin-cli \"<cmd>\"] [--expect-tip T:hash[@tip height]] [--json] [--floresta] [--allow-demo] [--own-image] | id";
 
 fn usage(m: &str) -> ! {
     eprintln!("zapp-utreexo: {m}\n{USAGE}");
@@ -111,8 +114,8 @@ fn parse(a: &[String]) -> Opts {
         usage("give exactly one receipt");
     }
     o.receipt = pos.remove(0);
-    if o.vk.is_none() || o.image.is_none() || o.core_image.is_none() {
-        usage("no engine utreexo image is published yet: give --image, --vk and --core-image (the images you rebuilt)");
+    if o.vk.is_some() && o.image.is_none() {
+        usage("--vk needs --image: the id of the image you rebuilt, whose key it is");
     }
     o
 }
@@ -122,7 +125,7 @@ fn main() {
     match a.first().map(|s| s.as_str()) {
         Some("id") if a.len() == 1 => {
             println!("ZAPP_UTREEXO_IMAGE_ID {UTREEXO_IMAGE_ID} ({UTREEXO_IMAGE_LABEL})");
-            println!("ZAPP_UTREEXO_TIP_IMAGE_ID {UTREEXO_TIP_IMAGE_ID} ({UTREEXO_IMAGE_LABEL})");
+            println!("ZAPP_UTREEXO_TIP_IMAGE_ID {UTREEXO_TIP_IMAGE_ID} (the published utreexo-tip image)");
         }
         Some("verify") => {
             let o = parse(&a[1..]);
@@ -131,20 +134,37 @@ fn main() {
             let say = |s: &str| if machine { eprintln!("{s}") } else { println!("{s}") };
             let fail = |m: String| -> ! { say(&format!("ZAPP_UTREEXO_FAIL: {m}")); std::process::exit(1) };
             let r = std::fs::read(&o.receipt).unwrap_or_else(|e| fail(format!("{}: {e}", o.receipt)));
-            // --vk: the key file, pinned by the CALLER (--vk-sha256; review R1-6 #1): never pinned to itself
-            let vkp = o.vk.as_deref().unwrap();
-            let vk = swiftsync_verify::read_pinned_key(vkp, o.vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(e));
-            let key = swiftsync_verify::EngineKey { bytes: &vk, pin: swiftsync_verify::hex32(o.vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default() };
-            let core = o.core_image.as_deref().unwrap();
-            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
-            let net = o.network.as_deref().unwrap_or("mainnet");
             // a base receipt (a walk from genesis, kind 'ZU' 1) or a tip step ('ZU' 2, §10): the journal's kind word
             // picks which statement the receipt is checked as (and under which image); the receipt then must verify
             let tip = journal_kind(&r) == Some(KIND_UTREEXO_TIP);
+            // the image: the one named, else the published image of the proof's kind (its key built in)
+            let image = o.image.clone().unwrap_or_else(|| (if tip { UTREEXO_TIP_IMAGE_ID } else { UTREEXO_IMAGE_ID }).to_string());
+            let lid = image.trim().to_lowercase();
+            let published = if lid == UTREEXO_IMAGE_ID { Some("utreexo") } else if lid == UTREEXO_TIP_IMAGE_ID { Some("utreexo-tip") } else { None };
+            // --vk: the key file, pinned by the CALLER (--vk-sha256; review R1-6 #1): never pinned to itself; a published
+            // id takes only its own key (Fable f2 #3: a published id never vouches for a caller's key)
+            let vk: Vec<u8> = match (&o.vk, published) {
+                (Some(vkp), p) => {
+                    let vk = swiftsync_verify::read_pinned_key(vkp, o.vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(e));
+                    if let Some(name) = p {
+                        if published_key(name).map(|k| k.bytes) != Some(&vk[..]) {
+                            fail(format!("--vk: the {name} image {lid} is a published one, with its own key built in: it takes no other key"));
+                        }
+                    }
+                    vk
+                }
+                (None, Some(name)) => published_key(name).unwrap_or_else(|| fail(format!("the built-in {name} key is not its published pin's"))).bytes.to_vec(),
+                (None, None) => usage("--image names an image that is not a published one: give its --vk and --vk-sha256 (from your own build)"),
+            };
+            let pin: [u8; 32] = { use sha2::Digest as _; sha2::Sha256::digest(&vk).into() };
+            let key = swiftsync_verify::EngineKey { bytes: &vk, pin };
+            let core = o.core_image.as_deref().unwrap_or("");
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+            let net = o.network.as_deref().unwrap_or("mainnet");
             if o.base_image.is_some() && !tip { usage("--base-image: only for a tip receipt"); }
-            if tip && o.base_image.is_none() { usage("a tip proof: give --base-image (no engine base image is published yet)"); }
-            let base_image = o.base_image.as_deref().unwrap_or("");
-            let image = o.image.as_deref().unwrap();
+            // a tip step's base: the one named, else the published utreexo image
+            let base_image = o.base_image.as_deref().unwrap_or(UTREEXO_IMAGE_ID);
+            let image = image.as_str();
             if tip { say(&format!("  a tip receipt (UTREEXO_ZAPP.md §10): base image {base_image}")); }
             let check = |e1: Option<&str>, e2: Option<&str>| -> (UtreexoReport, Option<TipStatement>) {
                 if tip {

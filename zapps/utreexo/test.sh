@@ -46,8 +46,18 @@ want 2 "base: the core tip with its tip height (DEMO)" -- verify $P $B --expect 
 want 1 "another image id" -- verify $P --image $AB --vk $V/base100.vk --vk-sha256 "$(pin $V/base100.vk)" --core-image $CORE --expect 100:$H100
 want 1 "another core image" -- verify $P --image $BASE --vk $V/base100.vk --vk-sha256 "$(pin $V/base100.vk)" --core-image $AB --expect 100:$H100
 want 1 "the tip image's key for the base proof" -- verify $P --image $BASE --vk $V/step150.vk --vk-sha256 "$(pin $V/step150.vk)" --core-image $CORE --expect 100:$H100
-want 1 "no --vk (no engine image is published yet)" -- verify $P --image $BASE --core-image $CORE --expect 100:$H100
-want 1 "no --core-image" -- verify $P --image $BASE --vk $V/base100.vk --vk-sha256 "$(pin $V/base100.vk)" --expect 100:$H100
+# the published images (01.12.2026): no image named = the published utreexo image, its key built in, and the published
+# core image; the published id named alone takes its built-in key; no --core-image = the published core image
+want 2 "no image named: the published images (DEMO: low work)" -- verify $P --expect 100:$H100
+grep -q "the utreexo image $BASE is the published one, built into this checker" "$T/out" && grep -q "the core image $CORE is the published one" "$T/out" \
+  || { cat "$T/out"; echo "::error::the published images' lines"; exit 1; }
+want 2 "the published id without --vk: its built-in key (DEMO)" -- verify $P --image $BASE --core-image $CORE --expect 100:$H100
+want 2 "no --core-image: the published core image (DEMO)" -- verify $P --image $BASE --vk $V/base100.vk --vk-sha256 "$(pin $V/base100.vk)" --expect 100:$H100
+want 1 "an id that is not a published one, without --vk" -- verify $P --image $AB --core-image $CORE --expect 100:$H100
+want 1 "--vk without --image" -- verify $P --vk $V/base100.vk --vk-sha256 "$(pin $V/base100.vk)" --expect 100:$H100
+# a published id takes only its own key (Fable f2 #3): another key, even pinned to its own hash, is refused
+want 1 "the published id with another key" -- verify $P --image $BASE --vk $V/step150.vk --vk-sha256 "$(pin $V/step150.vk)" --expect 100:$H100
+grep -q "is a published one, with its own key built in" "$T/out" || { cat "$T/out"; echo "::error::the published key rule"; exit 1; }
 want 1 "the key without --vk-sha256 (review R1-6 #1)" -- verify $P --image $BASE --vk $V/base100.vk --core-image $CORE --expect 100:$H100
 want 1 "the key with another pin" -- verify $P --image $BASE --vk $V/base100.vk --vk-sha256 0000000000000000000000000000000000000000000000000000000000000000 --core-image $CORE --expect 100:$H100
 want 1 "an unknown flag (--expect-at, until 16.11.2026)" -- verify $P $B --expect-at 100:$H100
@@ -65,7 +75,7 @@ want 1 "--network twice" -- verify $P $B --network mainnet --network signet --ex
 want 2 "--json on DEMO" -- verify $P $B --expect 100:$H100 --json
 [ ! -s "$T/out" ] || { cat "$T/out"; echo "::error::--json printed a DEMO value without --allow-demo"; exit 1; }
 want 2 "--json --allow-demo" -- verify $P $B --expect 100:$H100 --json --allow-demo
-python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j['verdict']=='demo' and j['network']=='mainnet' and j['identity_checked'] and j['height']==100 and j['image_source']=='caller' and j['image_label'] is None, j" "$T/out"
+python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j['verdict']=='demo' and j['network']=='mainnet' and j['identity_checked'] and j['height']==100 and j['image_source']=='builtin-pinned' and j['image_label'] is None and j['image_capped'] is False, j" "$T/out"
 want 2 "--floresta --allow-demo" -- verify $P $B --expect 100:$H100 --floresta --allow-demo
 head -1 "$T/out" | grep -q '^// mainnet:' && grep -q 'height: 100,' "$T/out" && ! grep -q ZAPP_UTREEXO "$T/out" || { cat "$T/out"; echo "::error::--floresta output"; exit 1; }
 mknode() { # mknode <file> <hash at 100> <hash at 200> [the blocks of work it claims at 200, default 201 (genesis + 200)]
@@ -99,22 +109,26 @@ want 1 "tip 150, another core tip" -- verify $R $TK --expect 150:$H150 --expect-
 want 1 "tip 150, another tip image" -- verify $R --image $AB --vk $V/step150.vk --vk-sha256 "$(pin $V/step150.vk)" --core-image $CORE --base-image $BASE --expect 150:$H150
 want 1 "tip 150, another base image" -- verify $R --image $TIPI --vk $V/step150.vk --vk-sha256 "$(pin $V/step150.vk)" --core-image $CORE --base-image $AB --expect 150:$H150
 grep -q "FAIL.*the chain starts from a walk of the trusted base image" "$T/out" || { cat "$T/out"; echo "::error::the base image is not the failed check"; exit 1; }
-want 1 "tip 150 without --base-image" -- verify $R --image $TIPI --vk $V/step150.vk --vk-sha256 "$(pin $V/step150.vk)" --core-image $CORE --expect 150:$H150
+want 2 "tip 150 without --base-image: the published base image (DEMO)" -- verify $R --image $TIPI --vk $V/step150.vk --vk-sha256 "$(pin $V/step150.vk)" --core-image $CORE --expect 150:$H150
+want 2 "tip 150, no image named: the published tip, base and core images (DEMO)" -- verify $R --expect 150:$H150 --expect-tip 200:$H200
+grep -q "the utreexo-tip image $TIPI is the published one" "$T/out" && grep -q "the utreexo image (the base) $BASE is the published one" "$T/out" \
+  || { cat "$T/out"; echo "::error::the published tip and base lines"; exit 1; }
 want 1 "tip 150 checked as signet" -- verify $R $TK --network signet --expect 150:$H150
 want 1 "--base-image on a base proof" -- verify $P $B --expect 100:$H100 --base-image $AB
 want 1 "tip 150 with a trailing byte" -- verify <(cat $R; printf '\0') $TK --expect 150:$H150
 want 2 "tip 150 --json --allow-demo" -- verify $R $TK --expect 150:$H150 --expect-tip 200:$H200 --json --allow-demo
-python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j['mode']=='tip' and j['steps']==1 and j['from']==100 and j['base_height']==100 and j['height']==150 and j['n_live'] is None and j['core_height']==200 and j['image_source']=='caller', j" "$T/out"
+python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j['mode']=='tip' and j['steps']==1 and j['from']==100 and j['base_height']==100 and j['height']==150 and j['n_live'] is None and j['core_height']==200 and j['image_source']=='builtin-pinned', j" "$T/out"
 want 2 "tip 150 --floresta --allow-demo" -- verify $R $TK --expect 150:$H150 --floresta --allow-demo
 grep -q 'height: 150,' "$T/out" && head -1 "$T/out" | grep -q '^// mainnet:' || { cat "$T/out"; echo "::error::--floresta output (tip)"; exit 1; }
-# --own-image (29.11.2026): you built the images you name; DEMO here either way (low work), a chain ending below FAIL;
-# the lines say whether the images cap the verdict; the JSON says image_capped (false here: the DEMO is the work's)
+# --own-image (29.11.2026): you built the images you name. The fixture's images are the published ones (01.12.2026),
+# never capped: the lines say so with or without --own-image, and never "one you named"; DEMO here either way (low
+# work), a chain ending below FAIL. The cap on a caller-named id is tests/verdict_paths.rs's (no real proof is of another id)
 want 2 "base, --own-image, the core tip 12 behind (DEMO)" -- verify $P $B --own-image --expect 100:$H100 --expect-tip 200:$H200@212
-grep -q "the utreexo image $BASE is an image you built yourself (--own-image)" "$T/out" && grep -q "the core image $CORE is an image you built yourself" "$T/out" \
+grep -q "the utreexo image $BASE is the published one" "$T/out" && grep -q "the core image $CORE is the published one" "$T/out" \
   || { cat "$T/out"; echo "::error::--own-image's lines"; exit 1; }
 want 1 "base, --own-image, a chain ending below T" -- verify $P $B --own-image --expect 100:$H100 --expect-tip @150
 want 2 "base, without --own-image (DEMO)" -- verify $P $B --expect 100:$H100 --expect-tip 200:$H200@212
-grep -q "the utreexo image $BASE is one you named, not a published one: .*at most DEMO" "$T/out" || { cat "$T/out"; echo "::error::the cap's line"; exit 1; }
+grep -q "the utreexo image $BASE is the published one" "$T/out" && ! grep -q "one you named" "$T/out" || { cat "$T/out"; echo "::error::the published image's line"; exit 1; }
 want 2 "tip 150, --own-image (DEMO)" -- verify $R $TK --own-image --expect 150:$H150 --expect-tip 200:$H200 --json --allow-demo
 python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j['verdict']=='demo' and j['image_capped'] is False, j" "$T/out"
 echo "ZAPP_UTREEXO_CLI $n cases"

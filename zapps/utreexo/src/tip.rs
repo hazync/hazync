@@ -8,18 +8,19 @@
 //! assumptions of the newest receipt, so its verification covers them. What the guests could not know (which images to
 //! trust, the anchor, minimum work, the clock, that block `height` is the node's own) is checked here.
 use crate::{image_source, network_bits, place_and_judge, UtreexoReport, UtreexoStatement, IMAGE_BUILTIN_UNPINNED, IMAGE_CALLER,
-            NETWORKS, UTREEXO_IMAGE_LABEL};
+            UTREEXO_IMAGE_LABEL};
 use serde::{Deserialize, Serialize};
 use swiftsync_verify::{hex, hex32, work_at_least, EngineKey, Image, TipStatus, Verdict, MAX_FUTURE_BLOCK_TIME};
 
 /// The tip statement's kind word ('ZU', version 2; version 1 is the base).
 pub const KIND_UTREEXO_TIP: u32 = 0x5A55_0002;
 
-/// The utreexo TIP image id this checker trusts by default: none until the engine image is published at the Stage 4
-/// freeze (engine/CUTOVER.md C3). (5ef26dfe was the RISC Zero image; v0.27.1 checks it.)
-pub const UTREEXO_TIP_IMAGE_ID: &str = "";
-/// Whether [`UTREEXO_TIP_IMAGE_ID`] is pinned (a reproducible build). While it is not, a proof under it is at most DEMO.
-pub const UTREEXO_TIP_IMAGE_PINNED: bool = false;
+/// The utreexo TIP image id this checker trusts by default: the PUBLISHED image (reproduce/engine-release.tsv, the Stage 4
+/// freeze, 01.12.2026; swiftsync_verify::ZAPP_IMAGES "utreexo-tip"), its key built in (crate::UTREEXO_TIP_VK).
+/// (5ef26dfe was the RISC Zero image; v0.27.1 checks it.)
+pub const UTREEXO_TIP_IMAGE_ID: &str = "15b04231f3691f4258f6def4fc8f6492e75b191223784ae5b70aaff7192b92b3";
+/// Whether [`UTREEXO_TIP_IMAGE_ID`] is a reproducible build the release publishes: it is, so a proof under it is never capped.
+pub const UTREEXO_TIP_IMAGE_PINNED: bool = true;
 
 /// The tip guest's statement, field for field and in order (the guests' word encoding, hazync-journal).
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -99,15 +100,13 @@ pub fn verify_utreexo_tip_on_own(network: &str, receipt: &[u8], tip_image_hex: &
     let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
                                   network: network.to_string(), image_source: hex32(tip_image_hex).as_ref().map(tip_image_source), image_capped: false };
     let fail = |rep: UtreexoReport| TipReport { report: rep, tip: None };
-    let Some(img) = NETWORKS.contains(&network).then(|| Image::by_network(network)).flatten() else {
-        rep_check(&mut rep, false, format!("the network is mainnet or signet ({network:?})"));
-        return fail(rep);
-    };
-    let Some(img) = img.with_method_id(&core_image_hex.to_lowercase()) else {
-        rep_check(&mut rep, false, format!("the core image id is 64 hex digits ({core_image_hex})"));
-        return fail(rep);
+    let img = match crate::core_image(network, core_image_hex) {
+        Ok(i) => i,
+        Err(e) => { rep_check(&mut rep, false, e); return fail(rep); }
     };
     let img = if own { img.as_own_build() } else { img };
+    // no base image named: the published utreexo image's
+    let base_image_hex = if base_image_hex.trim().is_empty() { crate::UTREEXO_IMAGE_ID } else { base_image_hex };
     let (Some(id), Some(base)) = (hex32(tip_image_hex), hex32(base_image_hex)) else {
         rep_check(&mut rep, false, format!("the tip and base image ids are 32 bytes of hex ({tip_image_hex}, {base_image_hex})"));
         return fail(rep);
@@ -166,6 +165,8 @@ pub fn judge_tip_statement(z: TipStatement, id: &[u8; 32], base: &[u8; 32], img:
     rep_check(&mut rep, z.core_id == core_words, format!("this step rests on the trusted {net} core image {}", img.method_id_hex));
     if !img.is_published() {
         rep.checks.push((true, swiftsync_verify::image_note("core image", img.method_id_hex, img.own_build)));
+    } else {
+        rep.checks.push((true, swiftsync_verify::published_image_note("core image", img.method_id_hex)));
     }
     // the core verifier's lineage rule: a step needs no undo commitment, so a handover lineage of the image is fine
     rep_check(&mut rep, z.lineage == [0u8; 32] || z.lineage == swiftsync_verify::lineage_of(img.lineage), "the core lineage is zero or the core image's own");
@@ -181,11 +182,15 @@ pub fn judge_tip_statement(z: TipStatement, id: &[u8; 32], base: &[u8; 32], img:
     let (src, bsrc) = (tip_image_source(id), image_source(base));
     if src == IMAGE_BUILTIN_UNPINNED {
         rep.checks.push((true, format!("the tip image {} is the built-in one ({UTREEXO_IMAGE_LABEL}): at most DEMO", hex(id))));
+    } else if src == crate::IMAGE_BUILTIN_PINNED {
+        rep.checks.push((true, swiftsync_verify::published_image_note("utreexo-tip image", &hex(id))));
     } else if src == IMAGE_CALLER {
         rep.checks.push((true, swiftsync_verify::image_note("tip image", &hex(id), img.own_build)));
     }
     if bsrc == IMAGE_BUILTIN_UNPINNED {
         rep.checks.push((true, format!("the base image {} is the built-in one ({UTREEXO_IMAGE_LABEL}): at most DEMO", hex(base))));
+    } else if bsrc == crate::IMAGE_BUILTIN_PINNED {
+        rep.checks.push((true, swiftsync_verify::published_image_note("utreexo image (the base)", &hex(base))));
     } else if bsrc == IMAGE_CALLER {
         rep.checks.push((true, swiftsync_verify::image_note("base image", &hex(base), img.own_build)));
     }

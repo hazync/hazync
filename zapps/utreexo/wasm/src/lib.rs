@@ -13,18 +13,21 @@
 //! page's chain, not its tip height, so at most "tip-unchecked"), n = 0 for none]`
 //! `[u32 n][network: "mainnet" or "signet", n = 0 for mainnet][u32 n][core image id hex][u32 n][the image's verifying
 //! key file][u32 32][the key's pin: SHA-256 of that file, a constant the page is published with]`. The network is the
-//! caller's: a proof of another network is FAIL. Engine proofs only since the cutover (27.11.2026): no engine image is
-//! published yet, so the image id, the core image id and the key are required. Optional last field, for tip mode:
-//! `[u32 n][base image id hex]` (required for a tip proof), then optionally (the base given empty for a base proof) the
-//! own-image chunk `[u32 1][1]`: you built the images you name yourself. Without it (no image is published yet) the
-//! verdict is at most "demo" ("fail" and "not-on-your-chain" stay; `image_capped`; decided 29.11.2026).
+//! caller's: a proof of another network is FAIL. Engine proofs only since the cutover (27.11.2026). The PUBLISHED images
+//! (reproduce/engine-release.tsv, since the Stage 4 freeze, 01.12.2026) are built in: an empty image id is the published
+//! image of the proof's kind (utreexo, or utreexo-tip for a tip receipt), an empty key (n = 0, and the pin n = 0 too)
+//! its built-in key, an empty core image id the network's published core image; a published id takes only its own key.
+//! An image the page rebuilt itself: its id, its key and the key's pin. Optional last field, for tip mode:
+//! `[u32 n][base image id hex]` (empty: the published utreexo image), then optionally (the base given empty for a base
+//! proof) the own-image chunk `[u32 1][1]`: you built the images you name yourself. Without it an id named that is not a
+//! published one caps the verdict at "demo" ("fail" and "not-on-your-chain" stay; `image_capped`; decided 29.11.2026).
 //! A TIP receipt (the journal's kind word 'ZU' 2) is checked as a tip statement: the image id is then the tip image's,
 //! the base image the built-in one unless named; its JSON adds `mode: "tip"`, `steps`, `from`, `base_height`,
 //! `base_image`, and `n_live` is not reported.
 //! The JSON's `verdict` is "current", "behind" (with `behind`, the block count), "tip-unchecked", "not-on-your-chain",
 //! "demo" or "fail" (engine/VERIFIER.md "Verdicts", 28.11.2026; zapp_utreexo::place_and_judge says how block H and the
-//! tip source give it); its `network` is the one checked; `image_source` is "builtin-unpinned" (with `image_label`: the
-//! verdict is at most `demo`), "builtin-pinned", or "caller" (an image id the page named: this checker does not know its code).
+//! tip source give it); its `network` is the one checked; `image_source` is "builtin-pinned" (the published image) or
+//! "caller" (an image id the page named that is not a published one: this checker does not know its code).
 //! The JSON's `statement` {ok, what, holds_at, behind}: "ok" is true ONLY when the roots are proven AND the verdict is
 //! "current"; under any other verdict proven roots are "ok": false, "holds_at": block H, "behind": n (null when
 //! unknown) (engine/VERIFIER.md "Facts under a verdict").
@@ -83,7 +86,7 @@ fn expect(s: String) -> Option<String> {
 pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
     let input = unsafe { std::slice::from_raw_parts(ptr, len) };
     #[allow(clippy::type_complexity)]
-    let parsed = (|| -> Result<(u64, &[u8], String, Option<String>, Option<String>, String, String, &[u8], [u8; 32], String, bool), String> {
+    let parsed = (|| -> Result<(u64, &[u8], String, Option<String>, Option<String>, String, String, &[u8], Option<[u8; 32]>, String, bool), String> {
         let mut f = Frame { b: input, i: 0 };
         let now = u64::from_le_bytes(f.take(8)?.try_into().unwrap());
         let r = f.chunk()?;
@@ -93,7 +96,8 @@ pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
         let network = f.text("network")?;
         let core = f.text("core image id")?;
         let vk = f.chunk()?;
-        let pin: [u8; 32] = f.chunk()?.try_into().map_err(|_| "the key's pin is 32 bytes".to_string())?;
+        // the pin: 32 bytes with a key; empty with no key (the published image's key is built in)
+        let pin = match f.chunk()? { [] if vk.is_empty() => None, p => Some(<[u8; 32]>::try_from(p).map_err(|_| "the key's pin is 32 bytes".to_string())?) };
         let base = if f.i < input.len() { f.text("base image id")? } else { String::new() };
         // optional, after the base image id (give it empty to reach it), last: the own-image chunk (29.11.2026)
         let own = if f.i < input.len() { swiftsync_verify::own_image_chunk(f.chunk()?)? } else { false };
@@ -101,14 +105,23 @@ pub extern "C" fn verify_utreexo(ptr: *const u8, len: usize) -> *const u8 {
         Ok((now, r, image, at, tip, network, core, vk, pin, base, own))
     })();
     let (now, r, image, at, tip, network, core, vk, pin, base, own) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
-    if image.is_empty() || core.is_empty() || vk.is_empty() {
-        return fail("no engine utreexo image is published yet: give the image id, the core image id, the key and its pin".into());
-    }
-    let key = swiftsync_verify::EngineKey { bytes: vk, pin };
     let network = if network.is_empty() { "mainnet".to_string() } else { network };
     let is_tip = zapp_utreexo::journal_kind(r) == Some(zapp_utreexo::KIND_UTREEXO_TIP);
     if !is_tip && !base.is_empty() { return fail("a base image id is only for a tip receipt".into()); }
-    if is_tip && base.is_empty() { return fail("a tip proof: give the base image id (no engine base image is published yet)".into()); }
+    // the image: the one named, else the published image of the receipt's kind, its key built in
+    let image = if image.trim().is_empty() {
+        (if is_tip { zapp_utreexo::UTREEXO_TIP_IMAGE_ID } else { zapp_utreexo::UTREEXO_IMAGE_ID }).to_string()
+    } else { image };
+    let lid = image.trim().to_lowercase();
+    let published = if lid == zapp_utreexo::UTREEXO_IMAGE_ID { Some("utreexo") } else if lid == zapp_utreexo::UTREEXO_TIP_IMAGE_ID { Some("utreexo-tip") } else { None };
+    let builtin = published.and_then(zapp_utreexo::published_key);
+    let key = match (pin, published, builtin) {
+        // a published id takes only its own key (Fable f2 #3)
+        (Some(_), Some(name), Some(k)) if vk != k.bytes => return fail(format!("the {name} image {lid} is a published one, with its own key built in: it takes no other key")),
+        (Some(pin), _, _) => swiftsync_verify::EngineKey { bytes: vk, pin },
+        (None, _, Some(k)) => k,
+        (None, _, None) => return fail(format!("the image {lid} is not a published one: give its verifying key and the key's pin")),
+    };
     let (at, tip) = (at.as_deref(), tip.as_deref());
     let (rep, tz) = if is_tip {
         let t = zapp_utreexo::verify_utreexo_tip_on_own(&network, r, &image, &key, &base, &core, now, at, tip, own);
