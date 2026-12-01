@@ -13,7 +13,7 @@ fn caches_are_bounded() {
 }
 
 fn image_cache_is_bounded() {
-    // the key test above already resolved the signet image: fill the rest of the cap with mainnet ids
+    // the key test above already resolved one signet image: fill the rest of the cap with mainnet ids
     let id = |i: usize| format!("{i:064x}");
     let mut taken = 0;
     for i in 0..MAX_CACHED_IMAGES {
@@ -26,7 +26,9 @@ fn image_cache_is_bounded() {
 }
 
 fn key_cache_is_bounded() {
-    let img = image_for("signet", "", false, false).expect("the signet image");
+    // a caller-named signet id: the network's record is the published image since the freeze, which carries its own key
+    // and takes no other (Fable f2 #3)
+    let img = image_for("signet", &"ab".repeat(32), false, false).expect("a signet image");
     let key = |i: usize| format!("not a real key {i}").into_bytes();
     let pin = |k: &[u8]| -> [u8; 32] { sha2::Sha256::digest(k).into() };
     for i in 0..MAX_CACHED_KEYS {

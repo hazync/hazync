@@ -240,9 +240,11 @@ mod tests {
         let junk = [swiftsync_verify::BUNDLE_MAGIC, &[0u8; 4][..]].concat();
         let j = verify_core(&junk, img(), None, 1_800_000_000, None);
         assert!(j.report.verdict == Verdict::Fail && j.report.state.is_none() && j.report.checks[0].1.starts_with("bundle:"));
-        // the network's record alone (no engine image published yet): FAIL with the reason
+        // the network's record alone: the published image (since the freeze, 01.12.2026), its key built in: DEMO (low
+        // work), never capped, the report naming it published
         let n = verify_core(&r, image_for("mainnet", "", false, false).unwrap(), None, 1_800_000_000, None);
-        assert!(n.report.checks.iter().any(|(ok, l)| !ok && l.contains("no engine image is published")), "{:?}", n.report.checks);
+        assert_eq!(n.report.verdict, Verdict::Demo, "{:?}", n.report.checks);
+        assert!(!n.report.caller_image && n.report.checks.iter().any(|(ok, l)| *ok && l.contains("is the published one")), "{:?}", n.report.checks);
     }
 
     /// with_key: a pin that is not the key's SHA-256 is refused; the key's own pin and no pin both give the key.
@@ -258,7 +260,7 @@ mod tests {
         assert!(with_key(i, &vk, &p2).err().unwrap().contains("pinned key"));
     }
 
-    /// Fable f2 #3: an image that carries its own key (a published record will) takes no caller key under another pin,
+    /// Fable f2 #3: an image that carries its own key (a published record does) takes no caller key under another pin,
     /// even one pinned to itself; the record's own pin is taken. With the real key as the stub record's.
     #[test]
     fn with_key_on_a_record_with_a_key() {
