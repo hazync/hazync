@@ -91,6 +91,13 @@ def layout(root, engine=True, keys=True, drop=None, exe=EXE, vm=VM, key_exe=None
 
 
 def main():
+    # the two published constants are reproduce/engine-release.tsv's core mainnet record (the Stage 4 freeze)
+    rec = (Path(__file__).resolve().parents[2] / "reproduce" / "engine-release.tsv").read_text().splitlines()
+    core = [l.split() for l in rec if l.startswith("core mainnet ")]
+    check(len(core) == 1 and core[0][2] == supervisor.CANONICAL_ENGINE_IMAGE_ID and core[0][3] == supervisor.CANONICAL_ENGINE_VK_PIN,
+          "CANONICAL_ENGINE_IMAGE_ID and _VK_PIN are engine-release.tsv's core mainnet record")
+    # the cases below use made-up key files; the published-key case sets the pin itself (and puts this back)
+    supervisor.CANONICAL_ENGINE_VK_PIN = ""
     if CONTROL:   # the app as it was: nothing knows the engine is there
         supervisor.engine_sidecar = lambda host_path, base_env=None: None
     clean = {k: v for k, v in os.environ.items() if k not in ("HAZYNC_ENGINE", "HAZYNC_ENGINE_KEYS")}

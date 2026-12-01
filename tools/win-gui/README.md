@@ -9,8 +9,9 @@ the canonical image it checks for is v0.26.0's mainnet `46666b6f…` (`superviso
 > outside the app: the whole header chain on one GTX 1080 Ti in 3,894.2 s and block 976,379 across six in 405.6 s,
 > both verified on Linux (engine/results/pascal_1080ti). Still to do before the release (engine/WINDOWS_TEST.md): the
 > app on a real card, the segment-size controls (RISC Zero's table; the engine takes `HZ_SEG_MEM_GB`), the CPU
-> sentence and `CPU_BLOCK1_S` (RISC Zero's block-1 figure), and `CANONICAL_ENGINE_IMAGE_ID` / the key pin, which follow
-> the published records at the Stage 4 freeze.
+> sentence and `CPU_BLOCK1_S` (RISC Zero's block-1 figure). `CANONICAL_ENGINE_IMAGE_ID` and the key pin are the published
+> core record since the Stage 4 freeze (01.12.2026: b65280b6 / 550a26cf; test_engine.py checks them against
+> reproduce/engine-release.tsv).
 
 ```
 python hazync_gui.py

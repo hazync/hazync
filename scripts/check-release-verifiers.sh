@@ -11,9 +11,10 @@
 # artifacts that are about to ship on a REAL engine (OpenVM) proof: the engine chain's proof of mainnet 1..200
 # (swiftsync-verify/tests/data/engine200: proof.hze, its image id, the key file and its pin). Block 200 is far below
 # Core's minimum chainwork, so the best verdict a correct verifier gives it is DEMO (exit 2) with every check passed;
-# anything else is a broken verifier. No engine image is published yet (Stage 4), so the image, its key and the key's
-# pin are given, and --own-image says the image is one we built (engine/VERIFIER.md "Caller-named images"); a
-# published image will replace them. Since the cutover (C8, 29.11.2026) RISC Zero receipts are v0.27.1's verifier's,
+# anything else is a broken verifier. The fixture's image is the published core image (reproduce/engine-release.tsv,
+# since the freeze, 01.12.2026): the cases below still give its id, key and pin (and --own-image, which a published
+# image ignores), and the WASM case checks the module's built-in record too; --published runs the reader's way, with
+# nothing given. Since the cutover (C8, 29.11.2026) RISC Zero receipts are v0.27.1's verifier's,
 # and this one refuses them: the earlier gate's receipts are not checked here.
 #
 # What is run, against the staged files only:
@@ -21,7 +22,8 @@
 #                                    one flipped byte in the proof, one in the journal, a wrong --expect tip and a key
 #                                    pin that is not the key's -> FAIL (exit 1)
 #   hazync-verify.wasm + .js         the same proof through the shipped glue under Node: real -> 'demo', tampered ->
-#                                    'fail'; imageId('mainnet') is '' (no engine image is published yet)
+#                                    'fail'; imageId('mainnet') is the fixture's image (the published one), and the
+#                                    real proof with no id or key given (its built-in key) is 'demo' too
 #   hazync-host-x86_64-linux-gnu*    each host that can execute here: `verify-any` under the pinned key (the board's
 #                                    HAZYNC_ENGINE_VK / _PIN) real -> RANGE-OK 1..200 by the image, tampered -> REJECT
 #
@@ -147,17 +149,18 @@ const [wasm, real, seal, tail, imageHex, vkf, pin] = process.argv.slice(2);
 const v = await loadVerifier(fs.readFileSync(wasm));
 const vk = new Uint8Array(fs.readFileSync(vkf)), pinb = new Uint8Array(Buffer.from(pin, 'hex'));
 const run = (f) => v.verify({ network: 'mainnet', image: 'product', receipt: new Uint8Array(fs.readFileSync(f)), imageHex, vk, pin: pinb, ownImage: true }).verdict;
-console.log(`image ${v.imageId('mainnet') === '' ? 'none published' : 'UNEXPECTED ' + v.imageId('mainnet')}`);
+console.log(`image ${v.imageId('mainnet') === imageHex ? 'published' : 'UNEXPECTED ' + v.imageId('mainnet')}`);
 console.log(`real ${run(real)}`);
+console.log(`builtin ${v.verify({ network: 'mainnet', image: 'product', receipt: new Uint8Array(fs.readFileSync(real)) }).verdict}`);
 console.log(`seal ${run(seal)}`);
 console.log(`tail ${run(tail)}`);
 JS
     out=$(node "$T/run.mjs" "$DIST/hazync-verify.wasm" "$RCPT" "$T/seal.hze" "$T/tail.hze" "$IMAGE" "$VK" "$PIN" 2>&1); rc=$?
-    want=$'image none published\nreal demo\nseal fail\ntail fail'
+    want=$'image published\nreal demo\nbuiltin demo\nseal fail\ntail fail'
     if [ "$rc" = 0 ] && [ "$out" = "$want" ]; then
-        ok "WASM (via hazync-verify.js): no image published yet, the real proof 'demo', both tampered 'fail'"
+        ok "WASM (via hazync-verify.js): imageId is the published image, the real proof 'demo' (given and built-in key), both tampered 'fail'"
     else
-        bad "WASM did not give none published / demo / fail / fail (node exit $rc):"
+        bad "WASM did not give published / demo / demo / fail / fail (node exit $rc):"
         printf '%s\n' "$out" | tail -5 | sed 's/^/       /'
     fi
 else

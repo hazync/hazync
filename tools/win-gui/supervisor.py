@@ -96,13 +96,13 @@ ENGINE_EXE_NAMES = ("hzengine.exe", "hzengine")
 ENGINE_KEYS_DIR = "keys"
 # What the key tarball holds (scripts/package-release.sh KEYFILES). The host reads image.json; hzengine the rest.
 ENGINE_KEY_FILES = ("sdk.pk", "agg.vk", "openvm.toml", "guest.vmexe", "baseline.json", "image.json", "vk.bin")
-# The core image this app is built for, on the engine. ⚠ NOT YET PUBLISHED: today's post-review core image
-# (engine/reviews/round2, 27.11.2026); the Stage 4 freeze writes the published one into reproduce/engine-release.tsv
-# and this constant must follow it (the board's own answer, board_image, always wins over it).
-CANONICAL_ENGINE_IMAGE_ID = "e3729469cd8222cce0c60b881b8ce3feb12c895209630bf7ca0cc988a25d4024"
-# The core image's key pin (SHA-256 of keys\vk.bin), from the same record (reproduce/engine-release.tsv). EMPTY until
-# the Stage 4 freeze publishes it; then a key folder whose vk.bin is not this key is refused (review R3-6 #9).
-CANONICAL_ENGINE_VK_PIN = ""
+# The core image this app is built for, on the engine: the PUBLISHED core image, reproduce/engine-release.tsv's core
+# mainnet record (the Stage 4 freeze, 01.12.2026; test_engine.py checks the two constants against it). The board's own
+# answer, board_image, always wins over it.
+CANONICAL_ENGINE_IMAGE_ID = "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2"
+# The core image's key pin (SHA-256 of keys\vk.bin), from the same record: a key folder whose vk.bin is not this key is
+# refused (review R3-6 #9).
+CANONICAL_ENGINE_VK_PIN = "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753"
 
 
 def engine_sidecar(host_path, base_env=None):
