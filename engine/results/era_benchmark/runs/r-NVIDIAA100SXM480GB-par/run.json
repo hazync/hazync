@@ -1,0 +1,55 @@
+{
+ "card": "NVIDIA A100-SXM4-80GB",
+ "prefix": "hz-era-tpc18y1804-",
+ "bundle_sha256": "cba6ad50efd1f289529f62692d372196f76c696eaf91fd8b70e4a0c53971a64a",
+ "image": "bc8ee16a0989645c03758cc0401833a51cc37bd5215eba729ea03302a641ef46",
+ "source": "local",
+ "tag": null,
+ "key_pin": "6e8de684eebc540c077ebd4200c111a3b5f5e125483b7dc1df0bce50854cc1eb",
+ "budget_usd": 8.0,
+ "minutes": 180,
+ "events": [
+  [
+   1796070994.1,
+   "create"
+  ],
+  [
+   1796070995.5,
+   "rented 9b4e581kk2z28d at $2.19/hr: 180 min"
+  ],
+  [
+   1796071006.1,
+   "ssh"
+  ],
+  [
+   1796071049.1,
+   "uploaded"
+  ],
+  [
+   1796071072.5,
+   "booted"
+  ],
+  [
+   1796071074.0,
+   "proving"
+  ],
+  [
+   1796076395.1,
+   "all blocks done"
+  ],
+  [
+   1796076402.7,
+   "harvested"
+  ]
+ ],
+ "pod_id": "9b4e581kk2z28d",
+ "created": 1796070995.495611,
+ "usd_hr": 2.19,
+ "deadline": 1796081795.495611,
+ "boot": "SHA_OK\nKEYS_OK\nCUDART_OK\nBUNDLE_OK\nGPU_OK\nwarmup h1000 15 s (not a measurement: first CUDA start on this pod)\n",
+ "harvest": "ok",
+ "released": 1796076409.2712684,
+ "usd_spent_est": 3.2934,
+ "release": "released ['9b4e581kk2z28d']",
+ "outcome": "all blocks done"
+}

@@ -1,0 +1,55 @@
+{
+ "card": "NVIDIA RTX A6000",
+ "prefix": "hz-era-tpc80sae3d-",
+ "bundle_sha256": "cba6ad50efd1f289529f62692d372196f76c696eaf91fd8b70e4a0c53971a64a",
+ "image": "bc8ee16a0989645c03758cc0401833a51cc37bd5215eba729ea03302a641ef46",
+ "source": "local",
+ "tag": null,
+ "key_pin": "6e8de684eebc540c077ebd4200c111a3b5f5e125483b7dc1df0bce50854cc1eb",
+ "budget_usd": 4.0,
+ "minutes": 300,
+ "events": [
+  [
+   1796079772.9,
+   "create"
+  ],
+  [
+   1796079774.3,
+   "rented 80knz8lw4cy22e at $0.69/hr: 295 min"
+  ],
+  [
+   1796079785.2,
+   "ssh"
+  ],
+  [
+   1796079802.6,
+   "uploaded"
+  ],
+  [
+   1796079826.6,
+   "booted"
+  ],
+  [
+   1796079827.3,
+   "proving"
+  ],
+  [
+   1796085730.1,
+   "all blocks done"
+  ],
+  [
+   1796085733.8,
+   "harvested"
+  ]
+ ],
+ "pod_id": "80knz8lw4cy22e",
+ "created": 1796079774.2630217,
+ "usd_hr": 0.69,
+ "deadline": 1796097513.2630217,
+ "boot": "SHA_OK\nKEYS_OK\nCUDART_OK\nBUNDLE_OK\nGPU_OK\nwarmup h1000 16 s (not a measurement: first CUDA start on this pod)\n",
+ "harvest": "ok",
+ "released": 1796085741.0086582,
+ "usd_spent_est": 1.1436,
+ "release": "released ['80knz8lw4cy22e']",
+ "outcome": "all blocks done"
+}

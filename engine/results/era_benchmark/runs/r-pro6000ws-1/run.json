@@ -1,0 +1,20 @@
+{
+ "card": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+ "prefix": "hz-era-tpc0cg922b-",
+ "bundle_sha256": "cba6ad50efd1f289529f62692d372196f76c696eaf91fd8b70e4a0c53971a64a",
+ "image": "bc8ee16a0989645c03758cc0401833a51cc37bd5215eba729ea03302a641ef46",
+ "source": "local",
+ "tag": null,
+ "key_pin": "6e8de684eebc540c077ebd4200c111a3b5f5e125483b7dc1df0bce50854cc1eb",
+ "budget_usd": 8.0,
+ "minutes": 150,
+ "events": [
+  [
+   1796069824.8,
+   "create"
+  ]
+ ],
+ "released": 1796069831.1015403,
+ "release": "released []",
+ "outcome": "no capacity"
+}

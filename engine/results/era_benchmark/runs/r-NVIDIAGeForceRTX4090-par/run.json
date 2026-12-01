@@ -1,0 +1,55 @@
+{
+ "card": "NVIDIA GeForce RTX 4090",
+ "prefix": "hz-era-tpc18y6b07-",
+ "bundle_sha256": "cba6ad50efd1f289529f62692d372196f76c696eaf91fd8b70e4a0c53971a64a",
+ "image": "bc8ee16a0989645c03758cc0401833a51cc37bd5215eba729ea03302a641ef46",
+ "source": "local",
+ "tag": null,
+ "key_pin": "6e8de684eebc540c077ebd4200c111a3b5f5e125483b7dc1df0bce50854cc1eb",
+ "budget_usd": 5.0,
+ "minutes": 300,
+ "events": [
+  [
+   1796070994.3,
+   "create"
+  ],
+  [
+   1796070995.4,
+   "rented x75fkid98idmx4 at $0.89/hr: 286 min"
+  ],
+  [
+   1796071017.2,
+   "ssh"
+  ],
+  [
+   1796071598.4,
+   "uploaded"
+  ],
+  [
+   1796071622.6,
+   "booted"
+  ],
+  [
+   1796071624.6,
+   "proving"
+  ],
+  [
+   1796077834.8,
+   "all blocks done"
+  ],
+  [
+   1796077845.3,
+   "harvested"
+  ]
+ ],
+ "pod_id": "x75fkid98idmx4",
+ "created": 1796070995.414712,
+ "usd_hr": 0.89,
+ "deadline": 1796088186.414712,
+ "boot": "SHA_OK\nKEYS_OK\nCUDART_OK\nBUNDLE_OK\nGPU_OK\nwarmup h1000 15 s (not a measurement: first CUDA start on this pod)\n",
+ "harvest": "ok",
+ "released": 1796077851.7627947,
+ "usd_spent_est": 1.695,
+ "release": "released ['x75fkid98idmx4']",
+ "outcome": "all blocks done"
+}

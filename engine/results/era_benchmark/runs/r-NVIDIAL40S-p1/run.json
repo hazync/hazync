@@ -1,0 +1,55 @@
+{
+ "card": "NVIDIA L40S",
+ "prefix": "hz-era-tpc18ae4f9-",
+ "bundle_sha256": "cba6ad50efd1f289529f62692d372196f76c696eaf91fd8b70e4a0c53971a64a",
+ "image": "bc8ee16a0989645c03758cc0401833a51cc37bd5215eba729ea03302a641ef46",
+ "source": "local",
+ "tag": null,
+ "key_pin": "6e8de684eebc540c077ebd4200c111a3b5f5e125483b7dc1df0bce50854cc1eb",
+ "budget_usd": 5.0,
+ "minutes": 300,
+ "events": [
+  [
+   1796070970.6,
+   "create"
+  ],
+  [
+   1796070971.7,
+   "rented 8n02lhpgc8tt9x at $1.09/hr: 233 min"
+  ],
+  [
+   1796071003.5,
+   "ssh"
+  ],
+  [
+   1796071046.3,
+   "uploaded"
+  ],
+  [
+   1796071069.3,
+   "booted"
+  ],
+  [
+   1796071071.2,
+   "proving"
+  ],
+  [
+   1796076041.5,
+   "all blocks done"
+  ],
+  [
+   1796076049.2,
+   "harvested"
+  ]
+ ],
+ "pod_id": "8n02lhpgc8tt9x",
+ "created": 1796070971.719817,
+ "usd_hr": 1.09,
+ "deadline": 1796085007.719817,
+ "boot": "SHA_OK\nKEYS_OK\nCUDART_OK\nBUNDLE_OK\nGPU_OK\nwarmup h1000 15 s (not a measurement: first CUDA start on this pod)\n",
+ "harvest": "ok",
+ "released": 1796076055.6711001,
+ "usd_spent_est": 1.5393,
+ "release": "released ['8n02lhpgc8tt9x']",
+ "outcome": "all blocks done"
+}
