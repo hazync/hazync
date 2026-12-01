@@ -293,7 +293,10 @@ step "4b. real-GPU gate: the staged CUDA provers proved real blocks on real card
 # The engine's CUDA prover (hzengine) and the core record's image id (engine/RELEASE_TOOLING.md).
 ECU="$DIST/hazync-engine-x86_64-linux-gnu-cuda"
 _cu_sha=$(sha256sum "$ECU" | cut -c1-64)
-if python3 scripts/release_gpu_gate.py check --dist "$DIST" --image "$ENGINE_CANON" --commit "$HEAD_SHA"; then
+# A -beta.N tag only (decided 01.12.2026): the Windows CUDA prover may ship untested on a real card, said aloud by the
+# check and in the notes; -rc.N and final tags need both markers.
+BETA_WIN=(); [[ "$TAG" =~ -beta\.[0-9]+$ ]] && BETA_WIN=(--beta-no-windows)
+if python3 scripts/release_gpu_gate.py check --dist "$DIST" --image "$ENGINE_CANON" --commit "$HEAD_SHA" "${BETA_WIN[@]}"; then
     :
 elif [ "$DRY" = 1 ]; then
     echo "  !    (dry run) the publish step would REFUSE here until the gate has run for these exact files"

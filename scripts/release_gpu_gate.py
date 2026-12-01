@@ -1068,7 +1068,12 @@ def cmd_check(a):
     elif host and all(staged.values()):
         fails += [f"Linux CUDA prover: {w}" for w in marker_ok_linux(m, host, staged, image, labels, a.commit, fsha)]
     w, err = load(MARKER_WIN)
-    if err:
+    win_untested = False
+    if err and getattr(a, "beta_no_windows", False) and not os.path.isfile(os.path.join(dist, MARKER_WIN)):
+        # the beta exception (decided 01.12.2026): a -beta.N pre-release may ship a Windows CUDA prover no real card ran,
+        # said aloud here and in its notes; a marker that IS present is checked in full; rc and final tags never pass this
+        win_untested = True
+    elif err:
         fails.append(f"Windows CUDA prover: {err} -- prove block 170 on a real card (scripts/release-gpu-gate-windows.ps1) "
                      "and run scripts/release-gpu-gate.sh record-windows")
     elif z and ver:
@@ -1087,6 +1092,11 @@ def cmd_check(a):
         return 1
     say(f"  ok   real-GPU gate: the staged Linux CUDA prover {host[:16]}... PROVED {labels} on "
           + ", ".join(f"{r.get('gpu_name')}" for r in m["runs"]) + f" ({m.get('finished')})")
+    if win_untested:
+        say(f"  WARNING  the staged Windows CUDA prover {(z or '?')[:16]}... is NOT gated: no real card proved block 170 "
+            "with it (the -beta.N exception, decided 01.12.2026). The release notes MUST say the Windows GPU prover is "
+            "untested; rc and final tags refuse this.")
+        return 0
     say(f"  ok   the staged Windows CUDA prover {z[:16]}... is ATTESTED by {w.get('recorded_by')} to have proved block "
           f"170 on {w.get('gpu_name')} ({w.get('recorded_at')}): the maintainer's word, bound to {WIN_EXE}'s sha256")
     return 0
@@ -1446,6 +1456,9 @@ def main(argv=None):
     c.add_argument("--dist", required=True)
     c.add_argument("--image", help="the core image id (default: reproduce/engine-release.tsv's core record)")
     c.add_argument("--commit", help="the release commit: each marker must have been made from it")
+    c.add_argument("--beta-no-windows", action="store_true",
+                   help="a -beta.N pre-release only (release.sh passes it for those tags): a MISSING Windows marker is a "
+                        "warning, not a refusal; a present one is checked in full")
     a = p.parse_args(argv)
     try:
         if a.cmd == "check":

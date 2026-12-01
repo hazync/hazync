@@ -61,9 +61,9 @@ head -c 2048 /dev/urandom > "$D/hazync-keys-core.tar.gz"
 head -c 2048 /dev/urandom > "$D/hazync-keys-headers.tar.gz"
 python3 -c "import zipfile,os,sys; z=zipfile.ZipFile(sys.argv[1],'w'); z.writestr('hzengine.exe', os.urandom(2048)); z.writestr('cudart64_12.dll', b'd'); z.close()" "$D/hazync-engine-x86_64-windows-cuda.zip"
 HEAD_SHA=$(printf '%040d' 7)
-run4b() {   # run4b <dry 0|1> -> output; REACHED_PUBLISH printed only if 4b let it through
+run4b() {   # run4b <dry 0|1> [tag] -> output; REACHED_PUBLISH printed only if 4b let it through
     {   echo 'die() { echo "FAIL  $*" >&2; exit 1; }; ok() { echo "  ok   $*"; }; step() { echo "=== $* ==="; }'
-        echo "DIST='$D'; ENGINE_CANON='$CANON'; DRY=$1; TAG=v0.0.0-test; HEAD_SHA='$HEAD_SHA'"
+        echo "DIST='$D'; ENGINE_CANON='$CANON'; DRY=$1; TAG=${2:-v0.0.0-test}; HEAD_SHA='$HEAD_SHA'"
         printf '%s\n' "$BLOCK"
         echo 'echo REACHED_PUBLISH'
     } > "$T/step4b.sh"
@@ -131,6 +131,23 @@ clear; mk linux; mk windows 'm["repo_dirty"] = True';        refused "a Windows 
 clear; mk linux; mk windows 'm["blocks"][0]["receipt_sha256"] = "ab" * 32'; refused "a Windows marker whose receipt is the Linux gate's"
 clear; mk linux; mk windows 'm["zip_sha256"] = "0" * 64';   refused "a Windows marker for a different zip"
 clear; mk linux; mk windows 'm["blocks"] = []';             refused "a Windows marker with no verified block 170"
+# the -beta.N exception (01.12.2026): no Windows marker is a WARNING for a beta tag only; rc and final tags refuse it,
+# and a beta with a WRONG Windows marker is still refused (a present marker is checked in full)
+clear; mk linux
+out=$(run4b 0 v1.0.0-beta.1)
+check "$(printf '%s' "$out" | grep -q REACHED_PUBLISH && printf '%s' "$out" | grep -q 'WARNING .*Windows CUDA prover .*NOT gated' && echo 1)" \
+      "a -beta.N tag proceeds without a Windows marker, with the warning"
+for tg in v1.0.0-rc.1 v1.0.0; do
+    out=$(run4b 0 "$tg")
+    check "$(! printf '%s' "$out" | grep -q REACHED_PUBLISH && printf '%s' "$out" | grep -q 'no real-GPU evidence' && echo 1)" \
+          "refused: $tg without a Windows marker (the exception is for -beta.N only)"
+done
+clear; mk linux; mk windows 'm["zip_sha256"] = "0" * 64'
+out=$(run4b 0 v1.0.0-beta.1)
+check "$(! printf '%s' "$out" | grep -q REACHED_PUBLISH && echo 1)" "refused: a -beta.N tag with a Windows marker for a different zip"
+clear; mk linux
+out=$(run4b 0 v1.0.0-beta.1x)
+check "$(! printf '%s' "$out" | grep -q REACHED_PUBLISH && echo 1)" "refused: a tag that only looks like a beta (v1.0.0-beta.1x)"
 clear; mk linux; mk windows
 out=$(run4b 0)
 check "$(printf '%s' "$out" | grep -q REACHED_PUBLISH && echo 1)" "proceeds: both markers name exactly the staged files"
