@@ -11,7 +11,8 @@
 #      bytes and refuses one change of each kind, an asset with no rule, a missing asset and a record without its key
 #      tarball;
 #   E. scripts/release.sh's shape: the gate runs before publishing, step 7's signature check is fatal, no tag is moved,
-#      no gh call the release box's gh 2.4 lacks.
+#      no gh call the release box's gh 2.4 lacks;
+#   F. pre-releases: which tags are one, created with --prerelease, never made latest.
 #
 #   scripts/test-release-driver.sh            # must PASS
 #   scripts/test-release-driver.sh --control  # the same cases against copies with the checks cut out: MUST FAIL
@@ -355,6 +356,9 @@ p = sys.argv[1]; s = open(p).read()
 a = s.index('./scripts/release-gpg-check.sh "$A" "$M"'); b = s.index('esac', a)
 s = s[:a] + 'gpg --verify "$A" "$M" && ok "PGP verified" || echo "  --   could not verify PGP locally"\n' + s[b + 4:]
 s = s.replace('if python3 scripts/release_records.py', 'if true || python3 scripts/release_records.py')
+# F: the old behaviour, every tag a full release made latest
+s = s.replace("PRE=1\nelif", "PRE=0\nelif").replace("PREFLAG=(--prerelease)", "PREFLAG=()")
+s = s.replace('if [ "$PRE" = 1 ]; then\n    step "8. a pre-release', 'if false; then\n    step "8. a pre-release')
 open(p, "w").write(s)
 PY
 fi
@@ -376,6 +380,19 @@ old=$(grep -nE 'gh run (list|download|view)[^|]*--json|gh run download|gh releas
 check "$([ -z "$old" ] && echo 1)" "release.sh and the fetch scripts use no gh call gh 2.4 lacks (${old:-none})"
 check "$(grep -q '^die "steps 2, 2b and 4' "$RS" && echo 0 || echo 1)" "release.sh no longer dies unconditionally"
 check "$(! grep -q 'LIBZYNC_IDS\|check-dist.sh\|method-id' <(grep -v '^ *#' "$RS") && echo 1)" "release.sh runs no RISC Zero-era step (LIBZYNC_IDS, check-dist.sh, method-id)"
+# F. pre-releases (decided 30.11.2026): -beta.N and -rc.N publish as a GitHub pre-release and never become latest
+sed -n '/^PRE=0$/,/^fi$/p' "$RS" > "$T/pre.sh"
+# shellcheck disable=SC2034  # TAG: read by the sourced snippet
+pre() { ( die() { echo REFUSED; exit 0; }; TAG=$1; . "$T/pre.sh"; echo "$PRE" ) 2>/dev/null; }
+check "$([ "$(pre v1.0.0)" = 0 ] && [ "$(pre v1.0.0-beta.1)" = 1 ] && [ "$(pre v1.0.0-rc.12)" = 1 ] \
+        && [ "$(pre v1.0.0-dev.1)" = REFUSED ] && [ "$(pre v1.0.0-beta)" = REFUSED ] && [ "$(pre v1.0.0-RC.1)" = REFUSED ] && echo 1)" \
+      "release.sh: v1.0.0 is a full release, -beta.N and -rc.N pre-releases, any other suffix refused"
+check "$(grep -q 'PREFLAG=(--prerelease)' "$RS" && grep -q 'gh release create "$TAG" --title "$TAG" "${PREFLAG\[@\]}"' "$RS" && echo 1)" \
+      "release.sh: a pre-release is created with --prerelease, and the flag is read back"
+l_p8=$(lno 'step "8. a pre-release'); l_ml=$(lno 'make_latest=true')
+check "$([ -n "$l_p8" ] && [ "$l_p8" -lt "$l_ml" ] && [ "$(sed -n "$((l_p8-1))p" "$RS")" = 'if [ "$PRE" = 1 ]; then' ] && sed -n "${l_p8},${l_ml}p" "$RS" | grep -q '^    exit 0' \
+        && sed -n "${l_p8},${l_ml}p" "$RS" | grep -q 'a pre-release must never be latest' && echo 1)" \
+      "release.sh: step 8 for a pre-release checks it is not latest and exits before make_latest"
 
 if [ "$CONTROL" = 1 ]; then echo "CONTROL: $fails failure(s)"; else echo "$fails failure(s)"; fi
 if [ "$CONTROL" = 1 ]; then [ "$fails" != 0 ]; else [ "$fails" = 0 ]; fi
