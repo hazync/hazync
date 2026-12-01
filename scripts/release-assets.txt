@@ -84,6 +84,7 @@ release hazync-keys-hints.tar.gz
 release hazync-keys-utreexo.tar.gz
 release hazync-keys-utreexo-tip.tar.gz
 release hazync-keys-zeroconf.tar.gz
+release hazync-keys-handover-verifier.tar.gz
 # Proof-party tooling. PENDING 3.2: the engine-aware worker and coordinator (the board on the engine).
 release hazync-worker
 release hazync-coordinator.py
