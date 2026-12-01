@@ -6,6 +6,11 @@ mod r1_3 {
     use rk256::{AffinePoint, ProjectivePoint, Scalar};
 
     const OLD: bool = cfg!(feature = "old");
+    /// The batch state (DEFERRED, FALLBACK, the hints) is a `static mut`: one thread in the guest, but the test harness runs
+    /// tests on parallel threads, so every test that installs a batch holds this lock (CI engine-tests at c86c28ba saw
+    /// "install() with checks still pending" from two tests interleaving).
+    static BATCH: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    fn serial() -> std::sync::MutexGuard<'static, ()> { BATCH.lock().unwrap_or_else(|e| e.into_inner()) }
     fn tag() -> &'static str { if OLD { "OLD (0382bb3f^)" } else { "NEW (0382bb3f)" } }
 
     fn le_limbs(be: &[u8]) -> [u32; 8] {
@@ -41,6 +46,7 @@ mod r1_3 {
     /// {valid=1, x=0, y=0}.
     #[test]
     fn a_bip340_r_zero_hint_identity() {
+        let _batch = serial();
         let (d, p) = even_y_point();
         let e = Scalar::random(&mut rand::thread_rng());
         let s = e * d;
@@ -71,6 +77,7 @@ mod r1_3 {
     /// (b) ECDSA (kind 0): R and −R both pass accept_r (x(R) mod n == r). Does the transcript depend on the choice?
     #[test]
     fn b_ecdsa_plus_minus_r() {
+        let _batch = serial();
         let mut rng = rand::thread_rng();
         let items: Vec<(Scalar, Scalar, ProjectivePoint, ProjectivePoint)> = (0..6).map(|_| {
             let (u1, u2) = (Scalar::random(&mut rng), Scalar::random(&mut rng));
@@ -108,6 +115,7 @@ mod r1_3 {
     /// verification). With HINTS cleared in finish() the call takes the direct check: an invalid signature returns 2.
     #[test]
     fn r4_6_f3_no_hint_outlives_finish() {
+        let _batch = serial();
         let mut rng = rand::thread_rng();
         let (_, q) = even_y_point();
         let (u1, u2) = (Scalar::random(&mut rng), Scalar::random(&mut rng));
