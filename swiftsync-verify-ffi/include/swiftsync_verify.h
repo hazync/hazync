@@ -43,9 +43,9 @@ typedef struct {
     uint32_t profile;        /* bit 0 libzync, 1 scripts NOT checked (assumevalid), 2 signet, 4 coin log, 5 trie, 6 live-coin hash, 7 node format 2 */
 } swiftsync_result;
 
-/* Verify `receipt` (an engine proof file, .hze, or a .sspf bundle) under the image's PUBLISHED key. No engine image is
- * published yet (the Stage 4 freeze), so this call refuses every proof, with the reason; until then use
- * swiftsync_verify_engine_facts with your own build's image id and key.
+/* Verify `receipt` (an engine proof file, .hze, or a .sspf bundle) under the image's PUBLISHED key, built into this
+ * library since the Stage 4 freeze (reproduce/engine-release.tsv, 01.12.2026). For an image you rebuilt yourself, use
+ * swiftsync_verify_engine_facts with its image id and key.
  *   network:     SWIFTSYNC_NET_*, OR SWIFTSYNC_IMG_COINLOG / SWIFTSYNC_IMG_PRODUCT.
  *   now:         the caller's clock, unix seconds (for time-too-new, §5 step 11).
  *   image_hex:   NULL for the published image id, or 64 hex digits (an id you rebuilt, §5 step 9): the result is
@@ -95,16 +95,16 @@ int swiftsync_verify_facts(const uint8_t* receipt, size_t receipt_len,
  * image_hex is required. vk/vk_len: the image's verifying key file. vk_pin: 32 bytes, SHA-256 of that file, which you
  * must hold as the image's PUBLISHED pin (or your own build's): never compute it from the key you were handed, because
  * OpenVM's verifier trusts the key it is given (the image id does not authenticate a key). A key whose SHA-256 is not
- * vk_pin is FAIL. When image_hex names a published image whose record carries its own key (none until the Stage 4
- * freeze), a vk_pin that is not that record's pin is FAIL too: a published id never vouches for a caller's key (Fable
+ * vk_pin is FAIL. When image_hex names a published image whose record carries its own key (the published images
+ * do), a vk_pin that is not that record's pin is FAIL too: a published id never vouches for a caller's key (Fable
  * f2 #3). out->profile has bit 7 (node format 2). */
 int swiftsync_verify_engine_facts(const uint8_t* proof, size_t proof_len,
                                   uint8_t network, uint64_t now, const char* image_hex, const char* anchor_json,
                                   const uint8_t* vk, size_t vk_len, const uint8_t* vk_pin,
                                   const char* facts_json, const char* expect, swiftsync_result* out, char* msg, size_t msg_len);
 
-/* The published engine image id for `network`, as 64 hex digits and a NUL; NULL for an unknown network, and for every
- * network until the Stage 4 freeze publishes one. Static storage. */
+/* The published engine image id for `network`, as 64 hex digits and a NUL; NULL for an unknown network. Static
+ * storage. */
 const char* swiftsync_image_id(uint8_t network);
 
 #ifdef __cplusplus

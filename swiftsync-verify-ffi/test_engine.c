@@ -73,7 +73,8 @@ int main(int argc, char** argv) {
     msg[0] = 0; want("journal bit flipped", swiftsync_verify_engine_facts(proof, pn, SWIFTSYNC_IMG_PRODUCT, now, id, NULL, vk, vn, pin, NULL, NULL, &out, msg, sizeof msg), SWIFTSYNC_VERIFY_FAIL, msg);
     proof[pn - 40] ^= 1;
     msg[0] = 0; want("no key", swiftsync_verify_engine_facts(proof, pn, SWIFTSYNC_IMG_PRODUCT, now, id, NULL, NULL, 0, pin, NULL, NULL, &out, msg, sizeof msg), SWIFTSYNC_VERIFY_FAIL, msg);
-    msg[0] = 0; want("engine proof to swiftsync_verify", swiftsync_verify(proof, pn, SWIFTSYNC_IMG_PRODUCT, now, id, NULL, &out, msg, sizeof msg), SWIFTSYNC_VERIFY_FAIL, msg);
+    /* swiftsync_verify takes the published image's built-in key (since the freeze, 01.12.2026): DEMO (low work) */
+    msg[0] = 0; want("engine proof to swiftsync_verify", swiftsync_verify(proof, pn, SWIFTSYNC_IMG_PRODUCT, now, id, NULL, &out, msg, sizeof msg), SWIFTSYNC_VERIFY_DEMO, msg);
     printf(bad ? "ENGINE_C_FAILED\n" : "ENGINE_C_OK\n");
     return bad != 0;
 }

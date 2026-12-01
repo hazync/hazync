@@ -110,15 +110,15 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
     };
     let receipt = slice(receipt, receipt_len);
     // Engine proofs only (engine/CUTOVER.md). The key: the caller's (swiftsync_verify_engine_facts), accepted only as
-    // exactly the bytes its pin names, else the record's; no engine image is published yet, so without the caller's
-    // key every proof is refused, with the reason.
+    // exactly the bytes its pin names, else the record's: the published image's key built in (since the Stage 4
+    // freeze); an image id the caller names that has no key of its own is refused, with the reason.
     if let Some((vk, pin)) = key {
         image = match image.with_pinned_engine_key(vk.to_vec(), &pin) {
             Ok(i) => i,
             Err(_) => return fail("the verifying key is not the image's pinned key (its SHA-256 is not vk_pin)"),
         };
     } else if swiftsync_verify::is_engine_proof(receipt) && image.engine_key.is_none() {
-        return fail("no engine image is published yet: call swiftsync_verify_engine_facts with the image id, its verifying key and pin");
+        return fail("this image id has no built-in key (it is not a published one): call swiftsync_verify_engine_facts with the image id, its verifying key and pin");
     }
     let rep = if receipt.starts_with(BUNDLE_MAGIC) {
         match Bundle::decode(receipt) {
@@ -205,8 +205,12 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
     code
 }
 
-/// The published engine image ids, NUL-terminated, by network (0 mainnet, 1 signet): none until the Stage 4 freeze.
-static IDS: [Option<&str>; 2] = [None, None];
+/// The published engine image ids, NUL-terminated, by network (0 mainnet, 1 signet): the Stage 4 freeze's
+/// (reproduce/engine-release.tsv, 01.12.2026); `ids_match_the_library` checks them against the built-in records.
+static IDS: [Option<&str>; 2] = [
+    Some("b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2\0"),
+    Some("4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c\0"),
+];
 
 /// See include/swiftsync_verify.h.
 #[no_mangle]

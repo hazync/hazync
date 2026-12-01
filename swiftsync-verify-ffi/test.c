@@ -43,7 +43,7 @@ int main(void) {
     run("mainnet_1_200_demo", "mainnet_1_200_engine.hze", M, id, vk, vn, SWIFTSYNC_VERIFY_DEMO);
     run("mainnet_1_200_as_signet", "mainnet_1_200_engine.hze", S, id, vk, vn, SWIFTSYNC_VERIFY_FAIL);
     run("other_image_id", "mainnet_1_200_engine.hze", M, OTHER, vk, vn, SWIFTSYNC_VERIFY_FAIL);
-    run("no_image_given", "mainnet_1_200_engine.hze", M, NULL, vk, vn, SWIFTSYNC_VERIFY_FAIL);
+    run("published_image_default", "mainnet_1_200_engine.hze", M, NULL, vk, vn, SWIFTSYNC_VERIFY_DEMO);
     run("key_flipped", "mainnet_1_200_engine.hze", M, id, kf, kn, SWIFTSYNC_VERIFY_FAIL);
     run("no_key", "mainnet_1_200_engine.hze", M, id, NULL, 0, SWIFTSYNC_VERIFY_FAIL);
     run("proof_flipped", "mainnet_1_200_engine_proof_flipped.hze", M, id, vk, vn, SWIFTSYNC_VERIFY_FAIL);
@@ -56,13 +56,19 @@ int main(void) {
     run("bundle_v1", "bundle_v1.sspf", M, id, vk, vn, SWIFTSYNC_VERIFY_FAIL);
     run("bad_image_hex", "mainnet_1_200_engine.hze", M, "xyz", vk, vn, SWIFTSYNC_VERIFY_FAIL);
     run("unknown_network", "mainnet_1_200_engine.hze", 7, id, vk, vn, SWIFTSYNC_VERIFY_FAIL);
-    /* without a key (swiftsync_verify): no engine image is published, so refused with the reason */
+    /* without a key (swiftsync_verify): the published image's key, built in since the freeze: DEMO (low work), by
+       the published id and by NULL (the network's published image); another id with no key of its own is refused */
     { size_t rn; char msg[256] = {0}; swiftsync_result out; unsigned char* r = slurp("mainnet_1_200_engine.hze", &rn);
       int got = swiftsync_verify(r, rn, M, (uint64_t)time(NULL), id, NULL, &out, msg, sizeof msg);
-      int ok = got == SWIFTSYNC_VERIFY_FAIL && strstr(msg, "no engine image is published");
-      printf("%s  %-24s verdict %d (want 1)  %.120s\n", ok ? "PASS" : "WRONG", "no_key_swiftsync_verify", got, msg); bad += !ok; free(r); }
-    { int ok = swiftsync_image_id(0) == NULL && swiftsync_image_id(1) == NULL;
-      printf("%s  %-24s no published engine image id yet\n", ok ? "PASS" : "WRONG", "image_id_null"); bad += !ok; }
+      int got0 = swiftsync_verify(r, rn, M, (uint64_t)time(NULL), NULL, NULL, &out, msg, sizeof msg);
+      int ok = got == SWIFTSYNC_VERIFY_DEMO && got0 == SWIFTSYNC_VERIFY_DEMO;
+      printf("%s  %-24s verdict %d, %d (want 2, 2)\n", ok ? "PASS" : "WRONG", "published_swiftsync_verify", got, got0); bad += !ok;
+      got = swiftsync_verify(r, rn, M, (uint64_t)time(NULL), OTHER, NULL, &out, msg, sizeof msg);
+      ok = got == SWIFTSYNC_VERIFY_FAIL && strstr(msg, "no built-in key");
+      printf("%s  %-24s verdict %d (want 1)  %.120s\n", ok ? "PASS" : "WRONG", "other_id_swiftsync_verify", got, msg); bad += !ok; free(r); }
+    { const char* m0 = swiftsync_image_id(0); const char* s0 = swiftsync_image_id(1);
+      int ok = m0 && s0 && strncmp(m0, id, 64) == 0 && strlen(m0) == 64 && strlen(s0) == 64 && swiftsync_image_id(7) == NULL;
+      printf("%s  %-24s the published ids (mainnet = the fixture's image)\n", ok ? "PASS" : "WRONG", "image_ids_published"); bad += !ok; }
     printf("%s\n", bad ? "SOME CASES WRONG" : "all cases as expected");
     return bad != 0;
 }

@@ -1,7 +1,7 @@
 PASS  mainnet_1_200_demo       verdict 2 (want 2)  a valid chain, but from a given anchor, below minimum work, or below the checkpoint height: not shown to be the network'
 PASS  mainnet_1_200_as_signet  verdict 1 (want 1)  profile 0xf1 == 0xf5 (libzync, scripts checked, mainnet, coin log, counting trie, live-coin hash, node format 2)
 PASS  other_image_id           verdict 1 (want 1)  engine proof verifies against image abababababababababababababababababababababababababababababababab (mainnet) under the
-PASS  no_image_given           verdict 1 (want 1)  no engine image is published for mainnet yet: give the image id and its key
+PASS  published_image_default  verdict 2 (want 2)  a valid chain, but from a given anchor, below minimum work, or below the checkpoint height: not shown to be the network'
 PASS  key_flipped              verdict 1 (want 1)  the verifying key is not the image's pinned key (its SHA-256 is not vk_pin)
 PASS  no_key                   verdict 1 (want 1)  an engine proof needs its verifying key and the key's 32-byte pin
 PASS  proof_flipped            verdict 1 (want 1)  engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 (mainnet) under the
@@ -14,6 +14,7 @@ PASS  bundle_header_lies       verdict 1 (want 1)  bundle header: height, tip, w
 PASS  bundle_v1                verdict 1 (want 1)  unsupported bundle version 1
 PASS  bad_image_hex            verdict 1 (want 1)  image id is not 64 hex digits
 PASS  unknown_network          verdict 1 (want 1)  unknown network
-PASS  no_key_swiftsync_verify  verdict 1 (want 1)  no engine image is published yet: call swiftsync_verify_engine_facts with the image id, its verifying key and pin
-PASS  image_id_null            no published engine image id yet
+PASS  published_swiftsync_verify verdict 2, 2 (want 2, 2)
+PASS  other_id_swiftsync_verify verdict 1 (want 1)  this image id has no built-in key (it is not a published one): call swiftsync_verify_engine_facts with the image id, its
+PASS  image_ids_published      the published ids (mainnet = the fixture's image)
 all cases as expected
