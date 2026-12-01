@@ -19,12 +19,12 @@ const TIP = '200:000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef32
 const flip = (h, i) => h.slice(0, i) + (h[i] === '0' ? '1' : '0') + h.slice(i + 1);
 const k2 = vk.slice(); k2[100] ^= 1;
 const cases = [
-  ['spent at 170', 'b9_0_at200.hex', `${T9}:0@200=spent:170:1:0`, 'demo'],
-  ['unspent after 169', 'b9_0_at169.hex', `${T9}:0@169=unspent`, 'demo'],
-  ['unspent after 170', 'b170_1_at170.hex', `${T170}:1@170=unspent`, 'demo'],
-  ['unspent at the tip', 'b170_0_at200.hex', `${T170}:0@tip=unspent,value=1000000000`, 'demo'],
-  ['spent at 181', 'b170_1_at200.hex', `${T170}:1@200=spent:181`, 'demo'],
-  ['with the tip expected', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'demo', undefined, TIP],
+  ['spent at 170', 'b9_0_at200.hex', `${T9}:0@200=spent:170:1:0`, 'from-genesis'],
+  ['unspent after 169', 'b9_0_at169.hex', `${T9}:0@169=unspent`, 'from-genesis'],
+  ['unspent after 170', 'b170_1_at170.hex', `${T170}:1@170=unspent`, 'from-genesis'],
+  ['unspent at the tip', 'b170_0_at200.hex', `${T170}:0@tip=unspent,value=1000000000`, 'from-genesis'],
+  ['spent at 181', 'b170_1_at200.hex', `${T170}:1@200=spent:181`, 'from-genesis'],
+  ['with the tip expected', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'from-genesis', undefined, TIP],
   ['false claim: unspent', 'b9_0_at200.hex', `${T9}:0@200=unspent`, 'fail'],
   ['false claim: spent', 'b170_0_at200.hex', `${T170}:0@200=spent`, 'fail'],
   ['no claim', 'b170_0_at200.hex', `${T170}:0@200`, 'fail'],
@@ -33,17 +33,17 @@ const cases = [
   ['tampered proof', ['b170_0_at200.hex', 300], `${T170}:0@200=unspent`, 'fail'],
   ['another tip expected', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'fail', undefined, `200:${'0'.repeat(63)}1`],
   // the tip source's grammar (28.11.2026): under DEMO a tip in the source's chain leaves demo; a chain ending below is fail
-  ['tip 12 blocks on', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'demo', undefined, `${TIP}@212`],
+  ['tip 12 blocks on', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'from-genesis', undefined, `${TIP}@212`],
   ['a chain ending at 199', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'fail', undefined, '@199'],
-  ['created pinned', 'b170_0_at200.hex', `${T170}:0@200=unspent,created=170,coinbase=0`, 'demo'],
+  ['created pinned', 'b170_0_at200.hex', `${T170}:0@200=unspent,created=170,coinbase=0`, 'from-genesis'],
   ['wrong creation height', 'b170_0_at200.hex', `${T170}:0@200=unspent,created=171`, 'fail'],
   ['proof hex with a newline', ['b170_0_at200.hex', 'nl'], `${T170}:0@200=unspent`, 'fail'],
   ['another image id', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'fail', { imageHex: 'ab'.repeat(32) }],
   ['a key not the pinned one', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'fail', { vk: k2 }],
   // the published core image (since the freeze, 01.12.2026): its id with no key, or no id or key, takes the built-in key;
   // another id with no key of its own is refused
-  ['published id, no key', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'demo', { vk: undefined, pin: undefined }],
-  ['published, nothing given', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'demo', { imageHex: undefined, vk: undefined, pin: undefined }],
+  ['published id, no key', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'from-genesis', { vk: undefined, pin: undefined }],
+  ['published, nothing given', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'from-genesis', { imageHex: undefined, vk: undefined, pin: undefined }],
   ['another id, no key', 'b170_0_at200.hex', `${T170}:0@200=unspent`, 'fail', { imageHex: 'ab'.repeat(32), vk: undefined, pin: undefined }],
 ];
 let bad = 0;
@@ -54,7 +54,7 @@ for (const [name, f, ask, want, over, expect] of cases) {
   // under a verdict"): the proof's tip, or the lower block the question names (Fable f2 #2: it said 200 for @169 too)
   const at = /@(\d+)/.exec(ask)?.[1];
   const heldAt = at === undefined ? 200 : Number(at);
-  const ok = r.verdict === want && (want !== 'demo' || ((r.checks || []).every((c) => c.ok) && r.facts.length === 1
+  const ok = r.verdict === want && (!['demo', 'from-genesis'].includes(want) || ((r.checks || []).every((c) => c.ok) && r.facts.length === 1
     && r.facts[0].ok === false && r.facts[0].holds_at === heldAt && r.facts[0].behind === null
     && r.facts[0].what.startsWith(`NOT CURRENT: holds at block ${heldAt} `)));
   bad += !ok;
@@ -85,7 +85,7 @@ const frame = (factsJson) => {
 const F = JSON.stringify({ proof: hex('b170_0_at200.hex'), ask: `${T170}:0@200=unspent` });
 const fr = frame(`{"liveness": [${F}]}`);
 const trailing = new Uint8Array(fr.length + 1); trailing.set(fr);
-for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'demo', ''], ['frame: a byte past the end', trailing, 'fail', 'truncated'],
+for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'from-genesis', ''], ['frame: a byte past the end', trailing, 'fail', 'truncated'],
                                         ['frame: cut short', fr.slice(0, fr.length - 1), 'fail', 'truncated']]) {
   const r = raw(bytes);
   const ok = r.verdict === want && (!why || JSON.stringify(r).includes(why));
@@ -95,7 +95,7 @@ for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'demo',
 }
 // Review 11-18: the facts JSON is {"liveness": [...]} and nothing else (zapp_liveness::facts_from_json). Before it, a
 // key beside "liveness" was dropped unread: the misspelt and the twice-given key verified as "demo".
-for (const [name, j, want, why] of [['facts JSON: documented key', `{"liveness": [${F}]}`, 'demo', ''],
+for (const [name, j, want, why] of [['facts JSON: documented key', `{"liveness": [${F}]}`, 'from-genesis', ''],
                                     ['facts JSON: misspelt beside', `{"liveness": [${F}], "livenes": [${F}]}`, 'fail', 'unknown field `livenes`'],
                                     ['facts JSON: misspelt alone', `{"livenes": [${F}]}`, 'fail', 'unknown field `livenes`'],
                                     ['facts JSON: key twice', `{"liveness": [${F}], "liveness": [${F}]}`, 'fail', 'duplicate field `liveness`'],

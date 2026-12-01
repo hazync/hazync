@@ -19,8 +19,8 @@ node test-headers.mjs    # the engine proof of headers 0..4,031 (../tests/data/e
 
 | | |
 |---|---|
-| size | 630,305 bytes raw, 277,226 gzipped (engine only, the published headers key and the core verifier's two published keys built in; 337,002 / 134,323 before them; before the cutover 1,141,119 bytes raw, 322,260 gzipped) |
-| sha256 (this commit, `./build.sh`) | `ed41fb004223c1d70b8f84d6e970d581ff6236b16e77b182a36eb957d5f102ae` (pub/headers, 01.12.2026: the published headers image built in (its key, 96 KB) and the core verifier's published records) |
+| size | 630,454 bytes raw, 277,258 gzipped (engine only, the published headers key and the core verifier's two published keys built in; 337,002 / 134,323 before them; before the cutover 1,141,119 bytes raw, 322,260 gzipped) |
+| sha256 (this commit, `./build.sh`) | `1fbcc899c86b227acb4eea6a581ac9e4e62f7fbcd7d379a4592a6201ac64acaf` (freeze/genesis-verdict b603ab65, 01.12.2026: PROVEN FROM GENESIS TO h replaces DEMO for a chain from genesis on the published images; built in the published image, HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1, on the laptop only: the second machine's check is PENDING). Before it `ed41fb004223c1d70b8f84d6e970d581ff6236b16e77b182a36eb957d5f102ae` (pub/headers, 01.12.2026: the published headers image built in (its key, 96 KB) and the core verifier's published records) |
 | reproduces | only with the same Rust and at the default stage path, as the core's (swiftsync-verify-wasm/README.md) |
 | tests | `test-headers.mjs` (WASM_HEADERS_OK), run by `../test.sh` in CI's zapps job |
 

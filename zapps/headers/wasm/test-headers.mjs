@@ -22,13 +22,13 @@ const H = '00000000f037ad09d0b05ee66b8c1da83030abaf909d2b1bf519c3c7d2cd3fdf';   
 let fails = 0;
 const t = (name, want, r) => { const ok = r.verdict === want; if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${r.verdict}`); };
 const r = v.verifyHeaders({ receipts: [a], expect: `4031:${H}@4031` });
-t('genesis..4,031, tip expected (DEMO: below minimum work)', 'demo', r);
+t('genesis..4,031, tip expected (PROVEN FROM GENESIS: below minimum work)', 'from-genesis', r);
 if (r.height !== 4031 || r.hash !== H || !r.identity_checked) { fails++; console.log('FAIL height / hash / identity_checked', r.height, r.hash, r.identity_checked); }
 t('the same run twice', 'fail', v.verifyHeaders({ receipts: [a, a] }));
 const bad = a.slice(); bad[bad.length >> 1] ^= 1;
 t('one bit flipped', 'fail', v.verifyHeaders({ receipts: [bad] }));
 t('wrong expected tip (not on your chain: fail under demo)', 'fail', v.verifyHeaders({ receipts: [a], expect: `4031:${H.slice(0, -1)}e` }));
-t('the tip in your chain, 9 behind (demo)', 'demo', v.verifyHeaders({ receipts: [a], expect: `4031:${H}@4040` }));
+t('the tip in your chain, 9 behind (from-genesis)', 'from-genesis', v.verifyHeaders({ receipts: [a], expect: `4031:${H}@4040` }));
 t('a malformed tip source', 'fail', v.verifyHeaders({ receipts: [a], expect: '4031' }));
 {
   const W = resolve(own, '../tests/data/engine975278');
@@ -68,8 +68,8 @@ const k2 = vk.slice(); k2[1000] ^= 1;
 t('a key that is not the pinned one', 'fail', v.verifyHeaders({ receipts: [a], vk: k2 }));
 // the published image (01.12.2026): its id alone, or nothing, takes the built-in key (demo: 4,032 headers); another
 // id without its key, a pin without a key, and a key without an id are refused
-t('the published id, no key (its key built in)', 'demo', v0.verifyHeaders({ receipts: [a], imageHex }));
-t('no id and no key (the published image)', 'demo', v0.verifyHeaders({ receipts: [a] }));
+t('the published id, no key (its key built in)', 'from-genesis', v0.verifyHeaders({ receipts: [a], imageHex }));
+t('no id and no key (the published image)', 'from-genesis', v0.verifyHeaders({ receipts: [a] }));
 t('another id, no key', 'fail', v0.verifyHeaders({ receipts: [a], imageHex: 'ab'.repeat(32) }));
 t('a pin without its key', 'fail', v0.verifyHeaders({ receipts: [a], imageHex, pin }));
 t('a key without an id', 'fail', v0.verifyHeaders({ receipts: [a], vk, pin }));
@@ -84,7 +84,7 @@ const hdr = (h) => lines('h0_200.txt').find((l) => l.startsWith(`${h} `)).split(
 const TX = JSON.parse(readFileSync(`${here}/tx/tx_170_1.json`, 'utf8'));
 const OTHER = JSON.parse(readFileSync(`${here}/tx/tx_100003_0.json`, 'utf8'));
 const inc = v.verifyHeaders({ receipts: [a], expect: `4031:${H}`, include: { height: 37, hash: H37, path: P37 } });
-t('block 37 is on the chain (MMR path)', 'demo', inc);
+t('block 37 is on the chain (MMR path)', 'from-genesis', inc);
 // a DEMO chain (below the minimum work: anyone can mine a difficulty-1 fork) never says included: true
 const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
 const same = (x, y) => canon(x) === canon(y);
@@ -100,10 +100,10 @@ t('a path that is not hex', 'fail', v.verifyHeaders({ receipts: [a], include: { 
 const T170 = 'f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16';   // the transaction ASKED about
 const tx170 = (tx, txid = T170) => v.verifyHeaders({ receipts: [a], include: { height: 170, hash: H170, path: P170, txid, tx } });
 const ok170 = tx170(TX);
-t('tx in block 170', 'demo', ok170);
+t('tx in block 170', 'from-genesis', ok170);
 want('  included false (DEMO), included_demo true, inclusion names the block and the ASKED txid',
      [ok170.included, ok170.included_demo, ok170.inclusion], [false, true, { height: 170, hash: H170, txid: T170 }]);
-t("  the answer's own txid field is not read (wrong, the right raw: still demo)", 'demo', tx170({ ...TX, txid: '00'.repeat(32) }));
+t("  the answer's own txid field is not read (wrong, the right raw: still from-genesis)", 'from-genesis', tx170({ ...TX, txid: '00'.repeat(32) }));
 // a lying service: asked about T170, it answers with a VALID proof of ANOTHER transaction (block 170's coinbase)
 const CB170 = JSON.parse(readFileSync(`${here}/tx/tx_170_0.json`, 'utf8'));
 const lie = tx170(CB170);
@@ -148,7 +148,7 @@ const frame = (include) => {
 };
 const fr = frame('');
 const trailing = new Uint8Array(fr.length + 1); trailing.set(fr);
-for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'demo', ''],
+for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'from-genesis', ''],
                                         ['frame: a byte past the end', trailing, 'fail', 'truncated'],
                                         ['frame: cut short', fr.slice(0, fr.length - 1), 'fail', 'truncated']]) {
   const r = raw(bytes);
@@ -163,7 +163,7 @@ for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'demo',
   const inc170 = (rest) => `{"height": 170, "hash": "${H170}", "path": ${JSON.stringify(P170)}${rest}}`;
   const txj = JSON.stringify(TX);
   for (const [name, j, want, why] of [
-    ['include: the documented keys', inc170(`, "txid": "${T170}", "tx": ${txj}`), 'demo', ''],
+    ['include: the documented keys', inc170(`, "txid": "${T170}", "tx": ${txj}`), 'from-genesis', ''],
     ['include: txid and tx both misspelt', inc170(`, "tixd": "${T170}", "txx": ${txj}`), 'fail', 'unknown field `tixd`'],
     ['include: an extra key', inc170(`, "txid": "${T170}", "tx": ${txj}, "extra": 1`), 'fail', 'unknown field `extra`'],
     ['include: a key twice', inc170(`, "height": 170`), 'fail', 'duplicate field `height`'],

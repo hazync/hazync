@@ -28,7 +28,7 @@ let r = v.verifyFacts({ ...base, facts: { tries: [fact] } });
 // shown to be the network's" (engine/VERIFIER.md "Facts under a verdict") -- an answer, not a frame error.
 const holds = (r) => r.facts?.length === 1 && r.facts[0].ok === false && r.facts[0].holds_at === 200 && r.facts[0].behind === null
   && /^NOT CURRENT: holds at block 200/.test(r.facts[0].what);
-check('verifyFacts with a real balance fact: demo, the fact holds on this chain', r.verdict === 'demo' && holds(r), `${r.verdict} ${JSON.stringify(r.facts ?? r.error)}`);
+check('verifyFacts with a real balance fact: from-genesis, the fact holds on this chain', r.verdict === 'from-genesis' && holds(r), `${r.verdict} ${JSON.stringify(r.facts ?? r.error)}`);
 r = v.verifyFacts({ ...base, facts: { tries: [fact] }, expect: TIP });
 check('verifyFacts with the fact and the expected tip', r.verdict !== 'fail' && holds(r), `${r.verdict} ${JSON.stringify(r.facts ?? r.error)}`);
 r = v.verify({ ...base, expect: TIP });
@@ -37,19 +37,20 @@ r = v.verify({ ...base, expect: '200:' + '00'.repeat(32) });
 // the refusal must be the tip comparison itself, not a frame error (the old wasm also gave 'fail', for the wrong reason)
 check('a wrong expected tip is refused, by the tip check', r.verdict === 'fail' && r.checks?.some((c) => !c.ok && /^NOT ON YOUR CHAIN/.test(c.what)),
   `${r.verdict} ${JSON.stringify(r.checks ?? r.error)}`);
-// the tip sources' grammar (28.11.2026): under DEMO (low work) a tip in the source's chain leaves demo, a chain that ends
+// the tip sources' grammar (28.11.2026): under a low-work chain from genesis a tip in the source's chain leaves
+// from-genesis (demo before 01.12.2026), a chain that ends
 // below it and a malformed source are fail; the verdict names are the new set, never 'ok'
 // a bare h:hash names a block of your chain, not your tip height (29.11.2026): it also leaves demo, and its tip line
 // says so (TIP UNCHECKED, pass h:hash@<your tip height>)
 r = v.verify({ ...base, expect: TIP });
-check('verify, expect a bare block of your chain: its tip line is TIP UNCHECKED', r.verdict === 'demo'
+check('verify, expect a bare block of your chain: its tip line is TIP UNCHECKED', r.verdict === 'from-genesis'
   && r.checks?.some((c) => c.ok && /^TIP UNCHECKED: block 200 .*@<your tip height>/.test(c.what)), `${r.verdict} ${JSON.stringify(r.checks?.at(-1))}`);
-for (const [name, e, want] of [['your tip at 200', TIP + '@200', 'demo'], ['your tip, 12 blocks on', TIP + '@212', 'demo'], ['a chain ending at 199', '@199', 'fail'], ['a malformed source', '200:abc', 'fail']]) {
+for (const [name, e, want] of [['your tip at 200', TIP + '@200', 'from-genesis'], ['your tip, 12 blocks on', TIP + '@212', 'from-genesis'], ['a chain ending at 199', '@199', 'fail'], ['a malformed source', '200:abc', 'fail']]) {
   r = v.verify({ ...base, expect: e });
   check(`verify, expect ${name}`, r.verdict === want, `${r.verdict} ${JSON.stringify((r.checks ?? []).filter((c) => !c.ok))}`);
 }
 r = v.verify(base);
-check('verify with no source: demo, never ok', r.verdict === 'demo' && r.behind === null, `${r.verdict} ${r.behind}`);
+check('verify with no source: from-genesis, never ok', r.verdict === 'from-genesis' && r.behind === null && r.proven_to === 200, `${r.verdict} ${r.behind}`);
 const bent = { ...fact, script_pubkey: fact.script_pubkey.replace(/.$/, (c) => (c === '0' ? '1' : '0')) };
 r = v.verifyFacts({ ...base, facts: { tries: [bent] } });
 // on a DEMO chain a fact that HOLDS also reports ok:false, so assert it does not hold
@@ -68,7 +69,7 @@ check('a facts wrapper with an unknown key is refused', r.verdict === 'fail' && 
 const at180 = JSON.parse(D('journey_change_170_at180.json').toString());
 const atTip = JSON.parse(D('journey_hal_170.json').toString());
 r = v.verifyFacts({ ...base, facts: { journeys: [at180, atTip] }, expect: TIP + '@200' });
-check('a journey about block 180 holds at 180, the one about the tip at 200', r.verdict === 'demo' && r.facts?.length === 2
+check('a journey about block 180 holds at 180, the one about the tip at 200', r.verdict === 'from-genesis' && r.facts?.length === 2
   && r.facts[0].ok === false && r.facts[0].holds_at === 180 && /^NOT CURRENT: holds at block 180 /.test(r.facts[0].what)
   && r.facts[1].ok === false && r.facts[1].holds_at === 200, `${r.verdict} ${JSON.stringify(r.facts ?? r.error)}`);
 // Fable f2 #10: ownImage is true or absent; "false", "0", 1 or an object is refused by the glue (by truthiness it

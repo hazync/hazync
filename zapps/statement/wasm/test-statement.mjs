@@ -17,20 +17,20 @@ const pin = new Uint8Array(Buffer.from(fs.readFileSync(E + 'vk.sha256', 'utf8').
 const base = { network: 'mainnet', imageHex: fs.readFileSync(dir + 'mainnet_1_200_engine.image_id', 'utf8').trim(), vk, pin, receipt, expect };
 const cases = [
   // a statement that holds under a verdict other than CURRENT says so first (29.11.2026: ok only under CURRENT)
-  ['holds (demo: below minimum work)', { statement, purpose, nonce }, 'demo', /^NOT CURRENT: holds at block 200 [^]*statement: .* script\(s\).*age is NOT checked/],
+  ['holds (from-genesis: below minimum work)', { statement, purpose, nonce }, 'from-genesis', /^NOT CURRENT: holds at block 200 [^]*statement: .* script\(s\).*age is NOT checked/],
   ['another purpose', { statement, purpose: 'other', nonce }, 'fail', /purpose .* is not the one asked for/],
   ['another nonce', { statement, purpose, nonce: 'other' }, 'fail', /nonce .* is not the one asked for/],
   ['tampered total', { statement: { ...statement, total: statement.total + 1 }, purpose, nonce }, 'fail', /facts sum to/],
   ['wrong height', { statement: { ...statement, height: 199 }, purpose, nonce }, 'fail', /about block 199/],
   ['another tip expected', { statement, purpose, nonce, expect: '200:' + '0'.repeat(64) }, 'fail', /core check failed/],
   // the tip source's grammar (28.11.2026): under DEMO a tip in the source's chain leaves demo, a chain ending below is fail
-  ['the tip 12 blocks behind yours', { statement, purpose, nonce, expect: expect + '@212' }, 'demo', /^NOT CURRENT: holds at block 200 [^]*statement: .* script\(s\)/],
+  ['the tip 12 blocks behind yours', { statement, purpose, nonce, expect: expect + '@212' }, 'from-genesis', /^NOT CURRENT: holds at block 200 [^]*statement: .* script\(s\)/],
   ['a chain ending at 199', { statement, purpose, nonce, expect: '@199' }, 'fail', /core check failed/],
-  ['age checked (6 behind, 6 allowed)', { statement, purpose, nonce, maxAge: 6, tipHeight: 206 }, 'demo', /6 block\(s\) behind the network's tip 206/],
+  ['age checked (6 behind, 6 allowed)', { statement, purpose, nonce, maxAge: 6, tipHeight: 206 }, 'from-genesis', /6 block\(s\) behind the network's tip 206/],
   ['too old (7 behind, 6 allowed)', { statement, purpose, nonce, maxAge: 6, tipHeight: 207 }, 'fail', /7 blocks behind/],
   ['max age without a tip', { statement, purpose, nonce, maxAge: 6 }, 'fail', /without the network's tip/],
   // the age from the tip expect states (review round 5): @206 alone bounds it; a tipHeight that disagrees is refused
-  ['age from expect (@206, 6 allowed)', { statement, purpose, nonce, expect: expect + '@206', maxAge: 6 }, 'demo', /6 block\(s\) behind the network's tip 206/],
+  ['age from expect (@206, 6 allowed)', { statement, purpose, nonce, expect: expect + '@206', maxAge: 6 }, 'from-genesis', /6 block\(s\) behind the network's tip 206/],
   ['too old by expect (@207, 6 allowed)', { statement, purpose, nonce, expect: expect + '@207', maxAge: 6 }, 'fail', /7 blocks behind/],
   ['tipHeight disagrees with expect', { statement, purpose, nonce, expect: expect + '@300', maxAge: 6, tipHeight: 205 }, 'fail', /disagrees with expect's tip 300/],
   ['a purpose with a trailing space', { statement: { ...statement, purpose: statement.purpose + ' ' }, purpose: purpose + ' ', nonce }, 'fail', /leading or trailing/],
@@ -38,8 +38,8 @@ const cases = [
   ['a key not the pinned one', { statement, purpose, nonce, vk: new Uint8Array(fs.readFileSync(dir + 'mainnet_1_200_engine_key_flipped.vk')) }, 'fail', /pinned key/],
   // the published core image (since the freeze, 01.12.2026): no id or key, or its id alone, takes the built-in key;
   // another id with no key of its own is refused
-  ['the published image, nothing given', { statement, purpose, nonce, imageHex: undefined, vk: undefined, pin: undefined }, 'demo', /^NOT CURRENT: holds at block 200 /],
-  ['the published id alone', { statement, purpose, nonce, vk: undefined, pin: undefined }, 'demo', /^NOT CURRENT: holds at block 200 /],
+  ['the published image, nothing given', { statement, purpose, nonce, imageHex: undefined, vk: undefined, pin: undefined }, 'from-genesis', /^NOT CURRENT: holds at block 200 /],
+  ['the published id alone', { statement, purpose, nonce, vk: undefined, pin: undefined }, 'from-genesis', /^NOT CURRENT: holds at block 200 /],
   ['another id, no key', { statement, purpose, nonce, imageHex: 'ab'.repeat(32), vk: undefined, pin: undefined }, 'fail', /not a published one/],
   ['swapped signatures', { statement: { ...statement, entries: statement.entries.map((e, i, a) => ({ ...e, signature: a[(i + 1) % a.length].signature })) }, purpose, nonce }, 'fail', /BIP-322|P2PK/],
 ];
@@ -78,7 +78,7 @@ let o = 9;
 for (const p of parts) { dv.setUint32(o, p.length, true); fr.set(p, o + 4); o += 4 + p.length; }
 const trailing = new Uint8Array(fr.length + 1); trailing.set(fr);
 let nraw = 0;
-for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'demo', ''], ['frame: a byte past the end', trailing, 'fail', 'truncated'],
+for (const [name, bytes, want, why] of [['frame: the glue\'s bytes', fr, 'from-genesis', ''], ['frame: a byte past the end', trailing, 'fail', 'truncated'],
                                         ['frame: cut short', fr.slice(0, fr.length - 1), 'fail', 'truncated']]) {
   const r = raw(bytes);
   const ok = r.verdict === want && (!why || JSON.stringify(r).includes(why));

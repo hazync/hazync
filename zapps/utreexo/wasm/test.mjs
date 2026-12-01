@@ -21,25 +21,25 @@ const B = { receipt: P, imageHex: BASE, coreImageHex: CORE, vk: rd('base100.vk')
 const TK = { receipt: R, imageHex: TIPI, coreImageHex: CORE, vk: rd('step150.vk'), pin: hexb(PIN_TIP), baseImageHex: BASE };
 let pass = 0, fail = 0;
 const t = (name, r, want) => { if (r.verdict === want) pass++; else { fail++; console.log('FAIL', name, r.verdict, JSON.stringify(r.checks.filter(c => !c.ok)).slice(0, 300)); } };
-t('base: block 100 and the core tip named', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `200:${H200}` }), 'demo');
+t('base: block 100 and the core tip named', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `200:${H200}` }), 'from-genesis');
 t('base: another block 100', u.verify({ ...B, expectAt: `100:${H150}`, expectTip: `200:${H200}` }), 'fail');
 t('base: another core tip', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `200:${H150}` }), 'fail');
 // a bare h:hash names a block of your chain, not your tip (29.11.2026): block 100 as the tip source cannot place the
 // core tip 200 (demo, its tip line TIP UNCHECKED); the roots under demo are ok: false, holds_at 100
 {
   const r = u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `100:${H100}` });
-  t('base: T = 200 given as block 100\'s hash (bare: cannot place T)', r, 'demo');
+  t('base: T = 200 given as block 100\'s hash (bare: cannot place T)', r, 'from-genesis');
   if (r.checks.some((c) => c.ok && /the core tip: TIP UNCHECKED/.test(c.what))) pass++; else { fail++; console.log('FAIL bare-below line', JSON.stringify(r.checks).slice(0, 400)); }
   const s = r.statement;
   if (s && s.ok === false && s.holds_at === 100 && s.behind === null && /^NOT CURRENT: holds at block 100/.test(s.what)) pass++;
   else { fail++; console.log('FAIL statement under demo', JSON.stringify(s)); }
 }
-t('base: the core tip named bare (demo)', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `200:${H200}@200` }), 'demo');
+t('base: the core tip named bare (demo)', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `200:${H200}@200` }), 'from-genesis');
 // the tip source's grammar (28.11.2026): under DEMO (low work) a core tip in your chain leaves demo, one ending below
 // it and a malformed one are fail
 {
   const r = u.verify({ ...B, expectAt: `100:${H100}`, expectTip: `200:${H200}@212` });
-  t('base: the core tip 12 behind your tip (demo)', r, 'demo');
+  t('base: the core tip 12 behind your tip (demo)', r, 'from-genesis');
   if (r.behind === null && r.checks.some((c) => c.ok && /BEHIND 12/.test(c.what))) pass++; else { fail++; console.log('FAIL behind line', JSON.stringify(r.checks).slice(0, 400)); }
 }
 t('base: a chain ending below the core tip', u.verify({ ...B, expectAt: `100:${H100}`, expectTip: '@150' }), 'fail');
@@ -51,10 +51,10 @@ t('base: the tip\'s key', u.verify({ ...B, vk: TK.vk, pin: TK.pin, expectAt: `10
 t('base: another pin', u.verify({ ...B, pin: TK.pin, expectAt: `100:${H100}` }), 'fail');
 // the published images, built in: the published id with no key takes its built-in key; nothing named at all = the
 // published utreexo and core images; an id that is not a published one needs its key
-t('base: the published id, no key (its built-in key)', u.verify({ ...B, vk: undefined, pin: undefined, expectAt: `100:${H100}` }), 'demo');
-t('base: nothing named (the published images)', u.verify({ receipt: P, expectAt: `100:${H100}` }), 'demo');
+t('base: the published id, no key (its built-in key)', u.verify({ ...B, vk: undefined, pin: undefined, expectAt: `100:${H100}` }), 'from-genesis');
+t('base: nothing named (the published images)', u.verify({ receipt: P, expectAt: `100:${H100}` }), 'from-genesis');
 t('base: another id, no key', u.verify({ ...B, imageHex: AB, vk: undefined, pin: undefined, expectAt: `100:${H100}` }), 'fail');
-t('base: no core image named (the published core)', u.verify({ ...B, coreImageHex: undefined, expectAt: `100:${H100}` }), 'demo');
+t('base: no core image named (the published core)', u.verify({ ...B, coreImageHex: undefined, expectAt: `100:${H100}` }), 'from-genesis');
 t('base: checked as signet', u.verify({ ...B, network: 'signet', expectAt: `100:${H100}` }), 'fail');
 t('base: an unknown network', u.verify({ ...B, network: 'regtest', expectAt: `100:${H100}` }), 'fail');
 t('base: a base image id on a base proof', u.verify({ ...B, baseImageHex: AB, expectAt: `100:${H100}` }), 'fail');
@@ -67,7 +67,7 @@ t('base: a trailing byte', u.verify({ ...B, receipt: new Uint8Array([...P, 0]), 
 }
 {
   const r = u.verify({ ...TK, expectAt: `150:${H150}`, expectTip: `200:${H200}` });
-  t('tip 150 demo', r, 'demo');
+  t('tip 150 demo', r, 'from-genesis');
   if (r.mode === 'tip' && r.steps === 1 && r.from === 100 && r.base_height === 100 && r.height === 150 && r.core_height === 200) pass++;
   else { fail++; console.log('FAIL tip fields', JSON.stringify(r).slice(0, 400)); }
 }
@@ -75,8 +75,8 @@ t('tip 150: wrong block', u.verify({ ...TK, expectAt: `150:${H100}` }), 'fail');
 t('tip 150: wrong core tip', u.verify({ ...TK, expectAt: `150:${H150}`, expectTip: `200:${H150}` }), 'fail');
 t('tip 150: another tip image', u.verify({ ...TK, imageHex: AB, expectAt: `150:${H150}` }), 'fail');
 t('tip 150: another base image', u.verify({ ...TK, baseImageHex: AB, expectAt: `150:${H150}` }), 'fail');
-t('tip 150: no base image (the published base)', u.verify({ ...TK, baseImageHex: undefined, expectAt: `150:${H150}` }), 'demo');
-t('tip 150: nothing named (the published tip, base and core images)', u.verify({ receipt: R, expectAt: `150:${H150}`, expectTip: `200:${H200}` }), 'demo');
+t('tip 150: no base image (the published base)', u.verify({ ...TK, baseImageHex: undefined, expectAt: `150:${H150}` }), 'from-genesis');
+t('tip 150: nothing named (the published tip, base and core images)', u.verify({ receipt: R, expectAt: `150:${H150}`, expectTip: `200:${H200}` }), 'from-genesis');
 t('tip 150: checked as signet', u.verify({ ...TK, network: 'signet', expectAt: `150:${H150}` }), 'fail');
 {
   // the frame before the key (no core image, key or pin): refused as truncated, not read as a published image
