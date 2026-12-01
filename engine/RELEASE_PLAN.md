@@ -106,9 +106,11 @@ reader to reproduce the ids.
   reader, the followers and the release gate (engine/VERIFIER.md "Caller-named images"). The zAPP wasm modules and
   swiftsync-verify-wasm change bytes: re-pin with the other reader fixes.
 - **The Windows app's key pin** (CANONICAL_ENGINE_VK_PIN, tools/win-gui) and image id are set with the published records.
+  **Done (freeze/publish, 01.12.2026):** b65280b6 / 550a26cf, test_engine.py checks them against the records.
 - **check-release-verifiers.sh's published-image case** (Fable f3 #15): it asserts `imageId('mainnet') === ''`
   ("none published") and proves its fixture with `--own-image`. At the freeze it must flip to the core record, and
-  test the published-image path a user takes, not only a caller-named one.
+  test the published-image path a user takes, not only a caller-named one. **Done (freeze/publish, 01.12.2026):**
+  imageId('mainnet') is the published image, the fixture verifies with no id or key (CLI --published and the WASM).
 - **From the release-path review F3** (Fable, 30.11.2026; fixed on branch fable/release: #1 workflow side, #2, #3, #7,
   #8, #9, #10, #11, #13, #15). Open, with the proposals in that branch's report: the repository settings of #1 (the
   `release` environment holding the key, a required reviewer, a `v*` tag ruleset: docs/BUILD_AND_RELEASE.md);

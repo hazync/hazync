@@ -374,7 +374,11 @@ Done on this branch (engine/CUTOVER.md C2-C4). The sections above are the record
   <net> yet: give the image id and its key". Every CLI takes `--image`, `--vk` and `--vk-sha256` (the key's pin
   from the record or the reader's own build; since review R1-6 #1, 27.11.2026, a key is never pinned to itself: the
   image id does not bind the key), the C ABIs take the image id, the key and its pin (a key whose SHA-256 is not the pin is FAIL),
-  the WASM frames carry the key and its pin.
+  the WASM frames carry the key and its pin. **Since the Stage 4 freeze (01.12.2026, v1.0.0-beta.1)** each network's
+  record IS the published image (reproduce/engine-release.tsv), its key built in: a reader gives no id or key for it
+  (`--image`, `--vk`, `--vk-sha256` only name an image they rebuilt), and its report says "the core image <id> is the
+  published one, built into this checker". The published zAPP images are `swiftsync_verify::ZAPP_IMAGES` (id and
+  pin); each zAPP crate embeds its own key and checks it against that pin.
 - zapps/corecheck: `with_key(image, vk, pin)` (cached); `verify_core` lost its `pinned` argument and `image_used` is
   gone (an engine proof verifies against one image only). REGTEST_IMAGE (tests only) is the engine harness image
   2d740159 (keys-rtch), with no key.

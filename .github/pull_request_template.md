@@ -8,8 +8,10 @@
 
 ## Image id impact
 <!-- Since CUTOVER C8 (28.11.2026) every image is an engine (OpenVM) image: id = SHA-256(exe || vm), built by
-     reproduce/engine-ids.sh. No engine image is published yet (the Stage 4 freeze, engine/ROADMAP.md 4.1);
-     the RISC Zero pins in reproduce/ (METHOD_ID, LIBZYNC_IDS) are v0.27.1's record. -->
+     reproduce/engine-ids.sh. The published images are reproduce/engine-release.tsv (the Stage 4 freeze, 01.12.2026):
+     a change that moves one needs a new release of it and its built-in records (swiftsync-verify IMAGES and
+     ZAPP_IMAGES, each zAPP's keys/, the Windows app's pin); the RISC Zero pins in reproduce/ (METHOD_ID, LIBZYNC_IDS)
+     are v0.27.1's record. -->
 - [ ] Touches nothing a guest compiles: no change under `prover/methods/guest/`, `prover/zyncapps/methods/`,
       `libzync/`, `coinbase-smt/`, `engine/guest/`, `engine/zapps/`, `engine/platform/`, `patches/` or
       `reproduce/engine-locks`, nor to the OpenVM version or the guest toolchain
