@@ -42,14 +42,14 @@
     <label>Image
       <select id="img"><option value="product">product (coin log, counting trie, live-coin hash)</option><option value="coinlog">coin log only</option></select>
     </label>
-    <label>Image id <span>the image the proof is of (no engine image is published yet: the id of the build you trust)</span>
-      <input type="text" id="image" placeholder="64 hex digits" spellcheck="false" required>
+    <label>Image id <span>optional: leave blank for the published image of the network (built into this page); or the id of an image you rebuilt</span>
+      <input type="text" id="image" placeholder="64 hex digits" spellcheck="false">
     </label>
-    <label>Verifying key <span>that image's key file</span>
-      <input type="file" id="vk" required>
+    <label>Verifying key <span>only for an image you rebuilt: that image's key file</span>
+      <input type="file" id="vk">
     </label>
-    <label>Key pin <span>the key file's SHA-256, from the same source as the image id (never computed from the file above)</span>
-      <input type="text" id="pin" placeholder="64 hex digits" spellcheck="false" required>
+    <label>Key pin <span>with the key file: its SHA-256, from your own build's vk.sha256 (never computed from the file above)</span>
+      <input type="text" id="pin" placeholder="64 hex digits" spellcheck="false">
     </label>
     <label>Your tip <span>optional, from a source you trust: <code>height:hash@tip height</code> (your block at the proof's height, and your tip's height). A bare <code>height:hash</code> names a block of your chain but not your tip height: TIP UNCHECKED at best. Without it the verdict is TIP UNCHECKED</span>
       <input type="text" id="tip" placeholder="200:0000…@212" spellcheck="false">
@@ -66,7 +66,7 @@
 import { loadVerifier } from './swiftsync-verify.js';
 const v = await loadVerifier(fetch('./swiftsync_verify_wasm.wasm'));
 const $ = (id) => document.getElementById(id);
-$('builtin').textContent = 'Engine proofs only: no engine image is published yet, so the image id, its key and the pin are all needed.';
+$('builtin').textContent = 'Engine proofs only. With no image id or key, the proof is checked against the published image of the network you chose, its key built into this page. For an image you rebuilt, give its id, its key file and the pin.';
 const hex32 = (h) => /^[0-9a-f]{64}$/i.test(h) ? new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16))) : null;
 const bytes = async (input) => input.files[0] ? new Uint8Array(await input.files[0].arrayBuffer()) : null;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -74,10 +74,13 @@ $('f').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('out').textContent = 'Checking…';
   const anchor = await bytes($('anchor'));
+  const vk = await bytes($('vk'));
   const pin = hex32($('pin').value.trim());
-  if (!pin) { $('out').textContent = 'The key pin is 64 hex digits.'; return; }
+  if (vk && !pin) { $('out').textContent = 'With a key file, give its pin: 64 hex digits.'; return; }
+  if (!vk && $('pin').value.trim()) { $('out').textContent = 'A pin without its key file: give both, or neither for the published image.'; return; }
+  const key = vk ? { vk, pin } : {};
   const r = v.verify({ network: $('network').value, image: $('img').value, receipt: await bytes($('receipt')),
-    imageHex: $('image').value.trim(), vk: await bytes($('vk')), pin, anchorJson: anchor ? new TextDecoder().decode(anchor) : '',
+    imageHex: $('image').value.trim(), ...key, anchorJson: anchor ? new TextDecoder().decode(anchor) : '',
     expect: $('tip').value.trim() });
   const words = { current: 'CURRENT: the chain below and its coin log are proven, to your current tip',
     behind: `BEHIND ${r.behind}: the chain below is proven, but your chain is ${r.behind} block(s) further on: a stale proof`,

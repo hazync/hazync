@@ -1,7 +1,7 @@
 PASS  mainnet_1_200_demo       demo (want exit 2)
 PASS  mainnet_1_200_as_signet  fail (want exit 1)
 PASS  other_image_id           fail (want exit 1)
-PASS  no_image_given           fail (want exit 1)
+PASS  published_image_default  demo (want exit 2)
 PASS  key_flipped              fail (want exit 1)
 PASS  proof_flipped            fail (want exit 1)
 PASS  journal_flipped          fail (want exit 1)

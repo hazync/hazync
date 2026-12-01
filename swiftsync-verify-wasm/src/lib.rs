@@ -176,7 +176,7 @@ fn run_base(b: Base, lineage_txt: &[u8], own: bool) -> Result<(Report, &'static 
         image = image.with_pinned_engine_key(vk.to_vec(), &pin)
             .map_err(|_| String::from("the verifying key is not the image's pinned key (its SHA-256 is not the pin)"))?;
     } else if image.engine_key.is_none() {
-        return Err("no engine image is published yet: give the image id, its verifying key and pin (network bit 0x40)".into());
+        return Err("this image id has no built-in key (it is not a published one): give its verifying key and pin (network bit 0x40)".into());
     }
     let rep = if receipt.starts_with(BUNDLE_MAGIC) {
         check_bundle(&Bundle::decode(receipt)?, image, anchor, now)
@@ -321,9 +321,9 @@ pub extern "C" fn image_id(network: u32) -> *const u8 {
 mod frame_tests {
     use super::Frame;
 
-    /// The own-image chunk (29.11.2026) on the real engine proof of 1..200 (DEMO either way: low work): absent, the
-    /// caller-named image line says it caps the verdict; given, the line says it is your own build; after an empty
-    /// lineage chunk only; any other content refused.
+    /// The own-image chunk (29.11.2026) on the real engine proof of 1..200 (DEMO either way: low work). Its image is the
+    /// published core image since the freeze (01.12.2026), never capped: the report names it published with or without
+    /// the chunk. The chunk's frame rules stay: after an empty lineage chunk only, 0 or 1, nothing after it.
     #[test]
     fn the_own_image_chunk() {
         let d = concat!(env!("CARGO_MANIFEST_DIR"), "/../swiftsync-verify/tests/data/engine200");
@@ -340,12 +340,14 @@ mod frame_tests {
             f
         };
         let line = |r: &swiftsync_verify::Report, s: &str| r.checks.iter().any(|(ok, l)| *ok && l.contains(s));
+        let published = |r: &swiftsync_verify::Report| r.verdict == swiftsync_verify::Verdict::Demo && !r.caller_image
+            && !r.image_capped && line(r, "is the published one, built into this checker");
         let (r, _) = super::run(&frame(&[])).unwrap();
-        assert!(r.verdict == swiftsync_verify::Verdict::Demo && r.caller_image && line(&r, "at most DEMO"), "{:?}", r.checks);
+        assert!(published(&r), "{:?}", r.checks);
         let (r, _) = super::run(&frame(&[b"", &[1]])).unwrap();
-        assert!(r.verdict == swiftsync_verify::Verdict::Demo && !r.caller_image && line(&r, "an image you built yourself (--own-image)"), "{:?}", r.checks);
+        assert!(published(&r), "the byte 1: {:?}", r.checks);
         let (r, _) = super::run(&frame(&[b"", &[0]])).unwrap();
-        assert!(r.caller_image, "the byte 0: no statement");
+        assert!(published(&r), "the byte 0: {:?}", r.checks);
         assert!(super::run(&frame(&[b"", &[2]])).is_err(), "another byte is refused");
         assert!(super::run(&frame(&[b"", &[1], b""])).is_err(), "nothing after it");
     }

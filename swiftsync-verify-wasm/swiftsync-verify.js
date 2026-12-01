@@ -25,8 +25,9 @@ function readString(memory, ptr) {
 }
 
 // image: 'product' (coin log + counting trie + live-coin hash), 'coinlog', or the built-in profile.
-// Engine proofs (the only kind since 27.11.2026): imageHex, vk (the key file's bytes) and pin (32 bytes: the SHA-256 the
-// page is published with, never computed from the fetched key). No engine image is published yet, so all three are needed.
+// Engine proofs (the only kind since 27.11.2026). With no imageHex and no vk, the network's PUBLISHED image, its key built
+// into the module (since the Stage 4 freeze, 01.12.2026). For an image you rebuilt: imageHex, vk (the key file's bytes)
+// and pin (32 bytes: your own build's vk.sha256, never computed from the fetched key).
 // ownImage: true when you built the image imageHex names yourself. Without it an image id you name that is not a
 // published one caps the verdict at 'demo' (r.image_capped says so; 'fail' and 'not-on-your-chain' stay): the frame's
 // own-image chunk, after an empty lineage chunk (decided 29.11.2026).

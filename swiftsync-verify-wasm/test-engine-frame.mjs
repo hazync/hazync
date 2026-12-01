@@ -27,10 +27,19 @@ for (const [name, f, want] of [
   ['journal bit flipped', frame(0x40, flip(proof, proof.length - 40), vk, pin, image), 'public values'],
   ['key not the pinned one', frame(0x40, proof, flip(vk, vk.length - 1), pin, image), 'pinned key'],
   ['other pin', frame(0x40, proof, vk, flip(pin, 0), image), 'pinned key'],
-  ['engine proof without bit 0x40', Buffer.concat([Buffer.from([0]), Buffer.alloc(8), chunk(proof), chunk(Buffer.alloc(0)), chunk(Buffer.from(image))]), 'verifying key and pin'],
+  // without bit 0x40 (no key in the frame) an id that is not a published one has no key to check against
+  ['another id without bit 0x40', Buffer.concat([Buffer.from([0]), Buffer.alloc(8), chunk(proof), chunk(Buffer.alloc(0)), chunk(Buffer.from('ab'.repeat(32)))]), 'no built-in key'],
 ]) {
   const q = call(f); const why = q.checks.filter(c => !c.ok).map(c => c.what).join(' | ');
   const good = q.verdict === 'fail' && why.includes(want); ok = ok && good;
   console.log(`${good ? 'ok  ' : 'BAD '} ${name}: ${q.verdict}: ${why.slice(0, 140)}`);
+}
+// the published image (01.12.2026): no key in the frame, its built-in key: the real proof is DEMO (low work)
+{
+  const now = Buffer.alloc(8); now.writeBigUInt64LE(BigInt(Math.floor(Date.now() / 1000)));
+  const q = call(Buffer.concat([Buffer.from([0]), now, chunk(proof), chunk(Buffer.alloc(0)), chunk(Buffer.from(image))]));
+  const good = q.verdict === 'demo' && q.checks.every(c => c.ok) && q.checks.some(c => c.what.includes('is the published one'));
+  ok = ok && good;
+  console.log(`${good ? 'ok  ' : 'BAD '} the published image without bit 0x40 (its key built in): ${q.verdict}`);
 }
 console.log(ok ? 'ENGINE_FRAME_OK' : 'ENGINE_FRAME_MISMATCH'); process.exit(ok ? 0 : 1);
