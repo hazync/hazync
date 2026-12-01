@@ -325,3 +325,17 @@ included) identical to A's. One machine (two layouts, two Dockerfiles); a second
 
 The release hzengine moves with engine.rs: two fresh reproduce/hzengine-release.sh builds of 8494ff75 on hazync-coord,
 equal: CPU 83be7c44... (254,111,296 B), CUDA 5c055f58... (290,707,400 B) (reproduce/hzengine.expected).
+
+**01.12.2026, after 08f9e2fe** (hazync#793 follow-up: signet's mode 16 is a self-test mode too, now only under the
+guest feature selftest). Builds S1 (reference layout, with the two test images) and S2 (LAYOUT=alt) of 08f9e2fe on
+hazync-coord: the eight release lines byte-identical between the two (id, exe, vm, vmexe, pin). core and core-signet
+moved; the six others are as above.
+
+| image | id | key pin |
+|---|---|---|
+| core | b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 | 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 |
+| core-signet | 4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c | b85307ad21a9f8270b880b3818102b0500c42c6e841c167d4bd4de5ce9f28956 |
+| core-selftest (TEST image, not recorded) | fc438eaa0cecf70df211b6e5df849784417c578a396eee0f808d385fcabf9412 | - |
+| core-signet-selftest (TEST image, not recorded) | 49ea620b811aade6c23194d6fe8f127b23e681c0776f0c52a04f07af50d88da0 | - |
+
+One machine (two layouts); a second machine's build is still to come.
