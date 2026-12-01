@@ -50,14 +50,14 @@
    "expect_exit": 1
   },
   {
-   "name": "no_image_given",
-   "description": "No image id or key: no engine image is published yet, so there is nothing to check against: refused.",
+   "name": "published_image_default",
+   "description": "No image id or key: the network's published image (built into the verifier since the Stage 4 freeze, 01.12.2026) and its key: every check passes, DEMO (below the minimum work).",
    "args": [
     "--network",
     "mainnet",
     "mainnet_1_200_engine.hze"
    ],
-   "expect_exit": 1
+   "expect_exit": 2
   },
   {
    "name": "key_flipped",

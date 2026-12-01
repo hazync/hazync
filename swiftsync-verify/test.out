@@ -59,13 +59,12 @@ exit=1 PASS
   [FAIL] anchor_id is genesis
 SWIFTSYNC_VERIFY_FAIL: 2 check(s) failed
 exit=1 PASS
-== swiftsync-verify/target/release/swiftsync-verify swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
-  [FAIL] no engine image is published for mainnet yet: give the image id and its key
-SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
-exit=1 PASS
-== swiftsync-verify/target/release/swiftsync-verify --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
-SWIFTSYNC_VERIFY_FAIL: --image needs --vk: the verifying key from that image's build
-exit=1 PASS
+== swiftsync-verify/target/release/swiftsync-verify swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 2)
+SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain; tip unchecked: compare block 200 = 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 with a source you trust (--bitcoin-cli, --mempool, or --expect 200:<your block 200>@<your tip height>)
+exit=2 PASS
+== swiftsync-verify/target/release/swiftsync-verify --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 2)
+SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain; tip unchecked: compare block 200 = 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 with a source you trust (--bitcoin-cli, --mempool, or --expect 200:<your block 200>@<your tip height>)
+exit=2 PASS
 == swiftsync-verify/target/release/swiftsync-verify --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
 SWIFTSYNC_VERIFY_FAIL: --vk needs --image: the id of the image you rebuilt, whose key it is
 exit=1 PASS
@@ -82,8 +81,7 @@ exit=1 PASS
 SWIFTSYNC_VERIFY_FAIL: "--vk swiftsync-verify/vectors/mainnet_1_200_engine.vk: its SHA-256 is 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753, not the pin 0000000000000000000000000000000000000000000000000000000000000000: not the pinned key"
 exit=1 PASS
 == swiftsync-verify/target/release/swiftsync-verify --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine_key_flipped.vk --vk-sha256 13a6d8d97e6400803f7f2dd8295b924626ec7e9fa32f0e2650e52f5b89c114e0 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
-  [FAIL] engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 (mainnet) under the pinned key 13a6d8d97e6400803f7f2dd8295b924626ec7e9fa32f0e2650e52f5b89c114e0: the STARK does not verify against the image's key
-SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
+SWIFTSYNC_VERIFY_FAIL: "image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 has its own verifying key (pin 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753): a key with another pin (13a6d8d97e6400803f7f2dd8295b924626ec7e9fa32f0e2650e52f5b89c114e0) is refused; give that pin, or no key"
 exit=1 PASS
 == swiftsync-verify/target/release/swiftsync-verify --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 swiftsync-verify/vectors/mainnet_1_200_engine_proof_flipped.hze (expect exit 1)
   [FAIL] engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 (mainnet) under the pinned key 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753: the proof does not decode
@@ -113,7 +111,7 @@ exit=2 PASS
   [FAIL] NOT ON YOUR CHAIN: your source's block 200 is 0000000000000000000000000000000000000000000000000000000000000abc (its tip block 200); the proof's tip is 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320, another block at that height
 SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 exit=1 PASS
-== the caller-named image line, and --own-image's: PASS
+== the published image line: PASS
 == swiftsync-verify/target/release/swiftsync-verify --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 swiftsync-verify/vectors/mainnet_1_200_engine.hze (expect exit 1)
 SWIFTSYNC_VERIFY_FAIL: --image: give it once
 exit=1 PASS

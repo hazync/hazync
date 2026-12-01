@@ -56,9 +56,10 @@ fn engine_chain_block_200() {
     let cs = r.state.as_ref().unwrap();
     assert_eq!((cs.height, cs.profile), (200, 0xf1));
     assert!(r.checks[0].1.starts_with("engine proof verifies against image"));
-    // review R3-4 M1: a caller-named image says so in the report (no image is published yet)
-    assert!(!img.is_published());
-    assert!(r.checks.iter().any(|(ok, l)| *ok && l.contains("is one you named, not a published one")), "{:?}", r.checks);
+    // review R3-4 M1: the report says where the image came from; the fixture's is the published core image (01.12.2026)
+    assert!(img.is_published() && !img.caps_verdict());
+    assert!(r.checks.iter().any(|(ok, l)| *ok && l.contains("is the published one, built into this checker")), "{:?}", r.checks);
+    assert!(!r.caller_image && !r.image_capped);
 }
 
 #[test]
@@ -95,10 +96,11 @@ fn engine_negatives() {
     // not an engine proof file: a RISC Zero receipt's first bytes, and a truncated file
     fails(&run(&[1, 0, 0, 0, 7, 7, 7, 7, 7], img, &vk, pin()), "the file is an engine proof");
     fails(&run(&file[..6], img, &vk, pin()), "the file is an engine proof");
-    // plain verify on the network record (no image) and on a RISC Zero receipt's bytes: refused, with the reason
+    // plain verify on the network record: the published image, its key built in (no id or key given), the real
+    // proof's checks pass (DEMO: below the minimum work); a RISC Zero receipt's bytes are refused, with the reason
     assert!(is_engine_proof(&file));
     let r = verify(&Inputs { receipt: &file, image: Image::by_network("mainnet").unwrap(), anchor: None, now: 1_800_000_000 });
-    fails(&r, "no engine image is published for mainnet yet");
+    assert!(failed(&r).is_empty() && r.verdict == Verdict::Demo && r.low_work, "{:?}", r.checks);
     let r = verify(&Inputs { receipt: &[1, 0, 0, 0, 7, 7, 7, 7], image: img.with_engine_key_unchecked(vk.clone()), anchor: None, now: 1_800_000_000 });
     fails(&r, "v0.27.1");
 }
@@ -335,39 +337,36 @@ fn tip_verdicts_on_the_real_proof() {
         judge_report_tip(&mut r, claim);
         r
     };
-    // the zero-work image is one the CALLER names (none is published): capped at DEMO without --own-image (29.11.2026)
+    // the zero-work image carries the published core id (01.12.2026): never capped, with or without --own-image; the
+    // cap on a caller-named id is the library's test (caller_named_images_cap), as no real proof is of another id
     let own = zero.as_own_build();
-    assert!(zero.caps_verdict() && !own.caps_verdict());
+    assert!(!zero.caps_verdict() && !own.caps_verdict());
     assert_eq!(run(&file, own, &vk, pin()).verdict, Verdict::TipUnchecked);
     let r = run(&file, zero, &vk, pin());
-    assert_eq!((r.verdict, r.caller_image, r.image_capped), (Verdict::Demo, true, true));
-    assert!(r.checks.iter().any(|(ok, l)| *ok && l.contains("is one you named, not a published one") && l.contains("at most DEMO")
-                                          && l.contains("--own-image")), "{:?}", r.checks);
-    let r = run(&file, own, &vk, pin());
-    assert!(!r.caller_image && !r.image_capped);
-    assert!(r.checks.iter().any(|(ok, l)| *ok && l.contains("an image you built yourself (--own-image): verdicts as for a published one")), "{:?}", r.checks);
-    // (claim, under --own-image, under the caller-named image without it, on the real mainnet record)
+    assert_eq!((r.verdict, r.caller_image, r.image_capped), (Verdict::TipUnchecked, false, false));
+    assert!(r.checks.iter().any(|(ok, l)| *ok && l.contains("is the published one, built into this checker")), "{:?}", r.checks);
+    // (claim, under --own-image, the same published id without it (the same verdict: never capped), on the real mainnet record)
     use Verdict::*;
     let cases: Vec<(Option<String>, Verdict, Verdict, Verdict)> = vec![
-        (None, TipUnchecked, Demo, Demo),
+        (None, TipUnchecked, TipUnchecked, Demo),
         // a bare h:hash names a block of your chain, not your tip height (29.11.2026): never CURRENT
-        (Some(format!("200:{H200}")), TipUnchecked, Demo, Demo),
-        (Some(format!("200:{H200}@200")), Current, Demo, Demo),
-        (Some(format!("200:{H200}@212")), Behind(12), Demo, Demo),
-        (Some(format!("201:{other}")), TipUnchecked, Demo, Demo),
-        // NOT ON YOUR CHAIN stays under the cap (the more severe); under a statement DEMO (low work) it is FAIL, as before
+        (Some(format!("200:{H200}")), TipUnchecked, TipUnchecked, Demo),
+        (Some(format!("200:{H200}@200")), Current, Current, Demo),
+        (Some(format!("200:{H200}@212")), Behind(12), Behind(12), Demo),
+        (Some(format!("201:{other}")), TipUnchecked, TipUnchecked, Demo),
+        // under a statement DEMO (low work) NOT ON YOUR CHAIN is FAIL, as before
         (Some(format!("200:{other}")), NotOnYourChain, NotOnYourChain, Fail),
         (Some(format!("200:{other}@212")), NotOnYourChain, NotOnYourChain, Fail),
         (Some("@199".into()), NotOnYourChain, NotOnYourChain, Fail),
-        (Some(format!("199:{H200}")), TipUnchecked, Demo, Demo),
+        (Some(format!("199:{H200}")), TipUnchecked, TipUnchecked, Demo),
         (Some("200:nothex".into()), Fail, Fail, Fail),
     ];
     for (c, want_own, want_named, want_main) in cases {
         let r = judged(own, c.as_deref());
         assert_eq!(r.verdict, want_own, "{c:?}: {:?}", r.checks.last());
         let r = judged(zero, c.as_deref());
-        assert_eq!(r.verdict, want_named, "{c:?} under the caller-named image: {:?}", r.checks.last());
-        assert_eq!(r.image_capped, want_own.is_valid(), "{c:?}: capped only where the cap lowered a valid verdict");
+        assert_eq!(r.verdict, want_named, "{c:?} under the published id without --own-image: {:?}", r.checks.last());
+        assert!(!r.image_capped, "{c:?}: a published image is never capped");
         assert_eq!(judged(m, c.as_deref()).verdict, want_main, "{c:?} on the mainnet record");
         assert_eq!(judged(m.as_own_build(), c.as_deref()).verdict, want_main, "{c:?}: --own-image does not lift a low-work DEMO");
     }

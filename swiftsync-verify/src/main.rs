@@ -16,11 +16,12 @@
 //! proven tip. Without a source, the tip and work are printed for you to compare, and the verdict is TIP UNCHECKED.
 //!
 //! The proof is an engine (OpenVM) proof file (`HZE1`, engine/VERIFIER.md); a RISC Zero receipt is checked with
-//! v0.27.1's verifier. `--image <hex>` is the engine image id (one you rebuilt, §5 step 9) and `--vk <file>` its
-//! verifying key, which is PINNED (OpenVM's verifier trusts the key it is given): `--vk-sha256 <hex>` is the key file's
-//! SHA-256 from the image's record or your own build (`vk.sha256`), and a key that does not hash to it is refused. No
-//! engine image is published yet (the Stage 4 freeze), so all three are needed. The image id alone adds no security:
-//! it does not bind the key, so a key that came with the proof, unpinned, proves nothing (review R1-6 #1).
+//! v0.27.1's verifier. With no `--image` the proof is checked against the network's PUBLISHED image, its key built in
+//! (reproduce/engine-release.tsv, since the Stage 4 freeze, 01.12.2026). `--image <hex>` names another image id (one
+//! you rebuilt, §5 step 9) and `--vk <file>` its verifying key, which is PINNED (OpenVM's verifier trusts the key it is
+//! given): `--vk-sha256 <hex>` is the key file's SHA-256 from your own build (`vk.sha256`), and a key that does not hash
+//! to it is refused. The image id alone adds no security: it does not bind the key, so a key that came with the proof,
+//! unpinned, proves nothing (review R1-6 #1).
 //!
 //! `--own-image`: you built the image `--image` names yourself (§5 step 9). An image id you name that is not a
 //! published one caps the verdict at DEMO (decided 29.11.2026, review R3-4 M1: this checker does not know which code

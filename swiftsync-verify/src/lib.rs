@@ -16,15 +16,60 @@
 use serde::{Deserialize, Serialize};
 pub use hazync_journal::Journal;
 
-/// One record per network: its parameters, and the engine image a proof of its chain is checked against. No engine
-/// image is published until the Stage 4 freeze (engine/VERIFIER.md: a development image must not become what every
-/// default caller checks against), so `method_id_hex` is empty and there is no key: a reader gives the image id and its
-/// key ([`Image::with_method_id`], [`Image::with_pinned_engine_key`]). The published records then append here, with their
-/// keys embedded, after the network's parameters record (or replace it).
+/// The published core images (reproduce/engine-release.tsv; the S1 container build of 08f9e2fe, engine-ids.expected).
+pub const CORE_MAINNET_ID: &str = "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2";
+pub const CORE_MAINNET_PIN: &str = "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753";
+pub const CORE_MAINNET_VK: &[u8] = include_bytes!("../keys/core-mainnet.vk");
+pub const CORE_SIGNET_ID: &str = "4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c";
+pub const CORE_SIGNET_PIN: &str = "b85307ad21a9f8270b880b3818102b0500c42c6e841c167d4bd4de5ce9f28956";
+pub const CORE_SIGNET_VK: &[u8] = include_bytes!("../keys/core-signet.vk");
+
+/// A published zAPP image (reproduce/engine-release.tsv): its name, network, id and key pin. The key bytes are not here
+/// (each would add 96 KB to every verifier and wasm module): the zAPP's own crate embeds its key file and checks it
+/// against this pin ([`ZappImage::key`]).
+#[derive(Clone, Copy, Debug)]
+pub struct ZappImage {
+    pub name: &'static str,
+    pub network: &'static str,
+    pub id_hex: &'static str,
+    pub pin_hex: &'static str,
+}
+
+/// Every published zAPP image (reproduce/engine-release.tsv, 01.12.2026).
+pub const ZAPP_IMAGES: &[ZappImage] = &[
+    ZappImage { name: "zeroconf", network: "mainnet", id_hex: "60f49da31f457d42bda6764a7964c25bc818ff6019d6c855afdc558c271970b6", pin_hex: "800604f393f1879a9f207baaac510ebea4c24195f12b101648521dcad4dadb15" },
+    ZappImage { name: "hints", network: "mainnet", id_hex: "4b871b42b6319aef5dcf23bf59c1f7d066a824f9c504dd3779f2d5d069136585", pin_hex: "66ef9c748930270fae313d46e17a07dba11b2f26b299225746c8103d618c29a9" },
+    ZappImage { name: "utreexo", network: "mainnet", id_hex: "c43609d556968a5bddcc0fa5d54f609b4179320b2bc4c954a68a59d59fce0543", pin_hex: "5cb55df3bc44ee547cf9c15d84f8718e88aca563faf09a5f58a4b8f8bb966fe8" },
+    ZappImage { name: "utreexo-tip", network: "mainnet", id_hex: "15b04231f3691f4258f6def4fc8f6492e75b191223784ae5b70aaff7192b92b3", pin_hex: "255e13c9ef87f3e827bfecf31dd80cc93f2eb0c759c66dd8ab62b3d6e0092e73" },
+    ZappImage { name: "headers", network: "mainnet", id_hex: "77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe", pin_hex: "856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb" },
+    ZappImage { name: "handover-verifier", network: "mainnet", id_hex: "0559de2b2695d8d94d19d0ac5b484c3b125df50c7787bead5cd83a64801ce92c", pin_hex: "d84f320dcaed9b419ef5576f83c1c033236ccc3a09c2a02b3d236d44f3717344" },
+];
+
+impl ZappImage {
+    /// The published image of this zAPP on this network.
+    pub fn by_name(name: &str, network: &str) -> Option<&'static ZappImage> {
+        ZAPP_IMAGES.iter().find(|z| z.name == name && z.network == network)
+    }
+    /// Is this id a published zAPP image (any network)?
+    pub fn is_published_id(id_hex: &str) -> bool {
+        ZAPP_IMAGES.iter().any(|z| z.id_hex.eq_ignore_ascii_case(id_hex))
+    }
+    /// The key bytes a zAPP crate embeds for this image, checked against the published pin: None if they are not its key.
+    pub fn key(&self, bytes: &'static [u8]) -> Option<EngineVk> {
+        use sha2::Digest as _;
+        (hex(&sha2::Sha256::digest(bytes)) == self.pin_hex).then_some(EngineVk { bytes, pin_hex: self.pin_hex })
+    }
+}
+
+/// One record per network: its parameters, and the engine image a proof of its chain is checked against. Since the
+/// Stage 4 freeze (01.12.2026, v1.0.0-beta.1) each network's record is the PUBLISHED image (reproduce/engine-release.tsv),
+/// its verifying key embedded (keys/*.vk; the unit test `published_keys_are_the_records` checks each file against its
+/// pin). A reader who rebuilt another image gives its id and key ([`Image::with_method_id`],
+/// [`Image::with_pinned_engine_key`]); after a handover the new image is appended after the one it continues.
 pub const IMAGES: &[Image] = &[
     Image {
         network: "mainnet",
-        method_id_hex: "",
+        method_id_hex: CORE_MAINNET_ID,
         profile: PROFILE_LIBZYNC | PROFILE_COINLOG | PROFILE_TRIE | PROFILE_UTXOHASH | PROFILE_NODE2,
         genesis_hash_hex: "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f",
         genesis_time: 1_231_006_505,
@@ -36,12 +81,12 @@ pub const IMAGES: &[Image] = &[
         // The guest's pinned checkpoint (prover/methods/guest/src/checkpoint.rs): block 970000 = 000000000000000000014e6a9bad5f954f266cfb3e8f63f8c2fb7967f29b5a07.
         checkpoint_height: 970_000,
         lineage: &[],
-        engine_key: None,
+        engine_key: Some(EngineVk { bytes: CORE_MAINNET_VK, pin_hex: CORE_MAINNET_PIN }),
         own_build: false,
     },
     Image {
         network: "signet",
-        method_id_hex: "",
+        method_id_hex: CORE_SIGNET_ID,
         profile: PROFILE_LIBZYNC | PROFILE_SIGNET | PROFILE_COINLOG | PROFILE_TRIE | PROFILE_UTXOHASH | PROFILE_NODE2,
         genesis_hash_hex: "00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6",
         genesis_time: 1_598_918_400,
@@ -53,7 +98,7 @@ pub const IMAGES: &[Image] = &[
         // The guest's pinned checkpoint (prover/methods/guest/src/checkpoint.rs): block 325000 = 000000057a363b7d1d713167191e272744532b507d919c81ec5a2c57e306fcd4.
         checkpoint_height: 325_000,
         lineage: &[],
-        engine_key: None,
+        engine_key: Some(EngineVk { bytes: CORE_SIGNET_VK, pin_hex: CORE_SIGNET_PIN }),
         own_build: false,
     },
 ];
@@ -172,8 +217,8 @@ impl Image {
     pub fn has_image(&self) -> bool {
         hex32(self.method_id_hex).is_some()
     }
-    /// Is the image one of this verifier's built-in, published records (not an id a reader gave)? None is until the
-    /// Stage 4 freeze. Every report says where the id came from (review R3-4 M1).
+    /// Is the image one of this verifier's built-in, published records (not an id a reader gave)? Since the Stage 4
+    /// freeze (01.12.2026) the core images of reproduce/engine-release.tsv are. Every report says where the id came from (review R3-4 M1).
     pub fn is_published(&self) -> bool {
         self.has_image() && Image::by_id(self.network, self.method_id_hex).is_some_and(|i| i.has_image())
     }
@@ -867,8 +912,16 @@ fn engine_front(inp: &Inputs, m: &[u8; 32], key: &EngineKey, rep: &mut Report) -
     if ok && !inp.image.is_published() {
         rep.checks.push((true, image_note("core image", inp.image.method_id_hex, inp.image.own_build)));
         rep.caller_image = inp.image.caps_verdict();
+    } else if ok {
+        rep.checks.push((true, published_image_note("core image", inp.image.method_id_hex)));
     }
     if ok { r.ok() } else { None }
+}
+
+/// The line every reader adds for a PUBLISHED image (reproduce/engine-release.tsv, built into the reader since the Stage 4
+/// freeze): where the id came from, as [`caller_image_note`] says it for one the caller named (review R3-4 M1).
+pub fn published_image_note(what: &str, id_hex: &str) -> String {
+    format!("the {what} {} is the published one, built into this checker", id_hex.to_lowercase())
 }
 
 /// The line every reader adds for an image id the CALLER named rather than one built into the reader (review R3-4 M1):
@@ -2004,20 +2057,21 @@ mod tests {
         }
     }
 
-    /// Until the Stage 4 freeze the table holds one record per network and no image (engine/CUTOVER.md C3): a default
-    /// caller has nothing to check a proof against, so it must give the image id and key, and is told so.
+    /// Since the Stage 4 freeze (01.12.2026) each network's one record is its published image, key embedded: a default
+    /// caller checks against it with no id or key given; another id (a reader's own rebuild) carries no key until the
+    /// caller gives one (engine/CUTOVER.md C3; Fable f2 #3).
     #[test]
-    fn network_records_carry_no_image_until_the_freeze() {
+    fn network_records_are_the_published_images() {
         for net in ["mainnet", "signet"] {
             assert_eq!(IMAGES.iter().filter(|i| i.network == net).count(), 1, "{net}: one record");
             let r = Image::by_network(net).unwrap();
-            assert!(!r.has_image() && r.engine_key.is_none() && r.method_id() == [0; 32], "{net}: no image, no key");
+            assert!(r.has_image() && r.engine_key.is_some() && r.is_published(), "{net}: the published image and its key");
             assert!(r.profile & PROFILE_NODE2 != 0, "{net}: an engine image computes node format 2");
+            // a file that is not a proof is refused as one, under the published image
             let v = verify(&Inputs { receipt: b"HZE1\x01\0\0\0xx", image: r, anchor: None, now: 0 });
             assert_eq!(v.verdict, Verdict::Fail);
-            assert!(v.checks[0].1.contains(&format!("no engine image is published for {net} yet")), "{:?}", v.checks);
             let g = r.with_method_id(&"ab".repeat(32)).unwrap();
-            assert!(g.has_image());
+            assert!(g.has_image() && g.engine_key.is_none() && !g.is_published() && g.caps_verdict());
             let v = verify(&Inputs { receipt: b"HZE1\x01\0\0\0xx", image: g, anchor: None, now: 0 });
             assert!(v.checks[0].1.contains("has no engine verifying key"), "{:?}", v.checks);
         }
@@ -2104,6 +2158,34 @@ mod tests {
         let a = |n| hex(&anchor_id(&genesis_anchor(Image::by_network(n).unwrap())));
         assert_eq!(a("mainnet"), "852c5c7e009317c2dd232dcf9b1a9e2babd58df324add461a6ff61824f390167");
         assert_eq!(a("signet"), "3b67ead0618b7786b001525b68c7b088405d6a577292838361cc07e5bb938827");
+    }
+
+    #[test]
+    fn published_keys_are_the_records() {
+        // each embedded core key is its record's (the pin = SHA-256 of the key file), and the image the key names is
+        // the record's id (image_of(vk), as the engine recorded it at build); and reproduce/engine-release.tsv agrees
+        use sha2::Digest as _;
+        for i in IMAGES.iter().filter(|i| i.has_image()) {
+            let k = i.engine_key.expect("a published record embeds its key");
+            assert_eq!(hex(&sha2::Sha256::digest(k.bytes)), k.pin_hex, "{}: the key file is not its pin's", i.network);
+            assert!(i.is_published() && !i.caps_verdict(), "{}", i.network);
+        }
+        let rec = include_str!("../../reproduce/engine-release.tsv");
+        for l in rec.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+            let p: Vec<&str> = l.split_whitespace().collect();
+            let (name, net, id, pin) = (p[0], p[1], p[2], p[3]);
+            match name {
+                "core" | "core-signet" => {
+                    let i = Image::by_id(net, id).unwrap_or_else(|| panic!("{name}: no built-in record of {id}"));
+                    assert_eq!(i.engine_key.unwrap().pin_hex, pin, "{name}");
+                }
+                _ => {
+                    let z = ZappImage::by_name(name, net).unwrap_or_else(|| panic!("{name}: not in ZAPP_IMAGES"));
+                    assert_eq!((z.id_hex, z.pin_hex), (id, pin), "{name}");
+                }
+            }
+        }
+        assert_eq!(rec.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).count(), 2 + ZAPP_IMAGES.len());
     }
 
     #[test]
@@ -2597,13 +2679,13 @@ mod tip_tests {
     }
 
     /// Which images cap (29.11.2026): a caller-named id without --own-image; not the same id stated as the caller's own
-    /// build, not a record with no image (it verifies nothing). A published image (none until the Stage 4 freeze) is
-    /// never capped: is_published() short-circuits caps_verdict.
+    /// build. A published image (the network records since the Stage 4 freeze) is never capped: is_published()
+    /// short-circuits caps_verdict.
     #[test]
     fn caller_named_images_cap() {
         let net = Image::by_network("mainnet").unwrap();
         let named = net.with_method_id(&"ab".repeat(32)).unwrap();
-        assert!(!net.caps_verdict(), "the network record names no image");
+        assert!(!net.caps_verdict() && net.is_published(), "the network record is the published image");
         assert!(named.caps_verdict() && !named.is_published());
         let own = named.as_own_build();
         assert!(!own.caps_verdict() && own.own_build && std::ptr::eq(own, own.as_own_build()));

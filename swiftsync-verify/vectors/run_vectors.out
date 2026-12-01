@@ -1,7 +1,7 @@
 PASS  mainnet_1_200_demo   exit 2 (want 2)  SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainw
 PASS  mainnet_1_200_as_signet exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 2 check(s) failed
 PASS  other_image_id       exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
-PASS  no_image_given       exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
+PASS  published_image_default exit 2 (want 2)  SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum chainw
 PASS  key_flipped          exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: "--vk mainnet_1_200_engine_key_flipped.vk: its SHA-256 is 13a6d8d97e6400803f7f2dd8295b9
 PASS  proof_flipped        exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 PASS  journal_flipped      exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed

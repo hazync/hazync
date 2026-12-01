@@ -42,8 +42,10 @@ run 1 $V $K --expect @199 $P
 run 1 $V $K --expect 200:$TIP@199 $P
 run 1 $V $K --expect 200:0000000000000000000000000000000000000000000000000000000000000abc $P
 run 1 $V --network signet $K $P
-run 1 $V $P
-run 1 $V --image $ID $P
+# no image given: the network's published image, its key built in (since the freeze, 01.12.2026): DEMO (low work);
+# the published id named alone takes the built-in key too
+run 2 $V $P
+run 2 $V --image $ID $P
 run 1 $V --vk $D/mainnet_1_200_engine.vk $P
 run 1 $V --image xyz --vk $D/mainnet_1_200_engine.vk $P
 run 1 $V --image $ID --vk $D/mainnet_1_200_engine_key_flipped.vk --vk-sha256 $PIN $P
@@ -57,19 +59,18 @@ run 1 $V $K $T/junk.hze
 run 1 $V $K /nonexistent.hze
 run 1 $V $K --now 1231006505 $P
 run 1 $V $K --now 99999999999 $P
-# an image id you name (none is published yet) caps the verdict at DEMO unless you say you built it (--own-image,
-# 29.11.2026): both lines checked here; this proof is DEMO either way (low work), the capped verdicts are tests/engine.rs
-# tip_verdicts_on_the_real_proof
+# the image's source in the report: the fixture's is the published image, so the line says so (with or without
+# --own-image) and never "one you named"; the cap on a caller-named id is the library's test (caller_named_images_cap)
 run 2 $V $K --own-image $P
 run 2 env MODE=good $V $K --own-image --bitcoin-cli $T/cli $P
 run 1 env MODE=fork $V $K --own-image --bitcoin-cli $T/cli $P
 N=$((N+1))
-if $V $K $P 2>&1 | grep -q 'is one you named, not a published one: .*at most DEMO.*--own-image' \
-   && $V $K --own-image $P 2>&1 | grep -q 'an image you built yourself (--own-image): verdicts as for a published one' \
+if $V $K $P 2>&1 | grep -q 'is the published one, built into this checker' \
+   && $V $P 2>&1 | grep -q 'is the published one, built into this checker' \
    && ! $V $K --own-image $P 2>&1 | grep -q 'one you named'; then
-  echo "== the caller-named image line, and --own-image's: PASS"
+  echo "== the published image line: PASS"
 else
-  echo "== the caller-named image line, and --own-image's: WRONG"; BAD=$((BAD+1))
+  echo "== the published image line: WRONG"; BAD=$((BAD+1))
 fi
 # a flag that takes one value, given twice, is refused (Fable f2 #14: the last one won, so a wrapper appending its
 # caller's arguments could have its image, pin or tip source overridden)
