@@ -1,0 +1,55 @@
+{
+ "card": "NVIDIA L40S",
+ "prefix": "hz-era-tpc18yd2a3-",
+ "bundle_sha256": "cba6ad50efd1f289529f62692d372196f76c696eaf91fd8b70e4a0c53971a64a",
+ "image": "bc8ee16a0989645c03758cc0401833a51cc37bd5215eba729ea03302a641ef46",
+ "source": "local",
+ "tag": null,
+ "key_pin": "6e8de684eebc540c077ebd4200c111a3b5f5e125483b7dc1df0bce50854cc1eb",
+ "budget_usd": 5.0,
+ "minutes": 300,
+ "events": [
+  [
+   1796070994.7,
+   "create"
+  ],
+  [
+   1796070995.8,
+   "rented giux66lqil2yys at $1.09/hr: 233 min"
+  ],
+  [
+   1796071028.6,
+   "ssh"
+  ],
+  [
+   1796071076.8,
+   "uploaded"
+  ],
+  [
+   1796071092.6,
+   "booted"
+  ],
+  [
+   1796071093.3,
+   "proving"
+  ],
+  [
+   1796075053.5,
+   "all blocks done"
+  ],
+  [
+   1796075057.1,
+   "harvested"
+  ]
+ ],
+ "pod_id": "giux66lqil2yys",
+ "created": 1796070995.839663,
+ "usd_hr": 1.09,
+ "deadline": 1796085031.839663,
+ "boot": "SHA_OK\nKEYS_OK\nCUDART_OK\nBUNDLE_OK\nGPU_OK\nwarmup h1000 11 s (not a measurement: first CUDA start on this pod)\n",
+ "harvest": "ok",
+ "released": 1796075063.6685295,
+ "usd_spent_est": 1.2316,
+ "release": "released ['giux66lqil2yys']",
+ "outcome": "all blocks done"
+}

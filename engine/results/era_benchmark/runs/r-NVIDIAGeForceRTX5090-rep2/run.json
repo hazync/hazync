@@ -1,0 +1,55 @@
+{
+ "card": "NVIDIA GeForce RTX 5090",
+ "prefix": "hz-era-tpcekif7cb-",
+ "bundle_sha256": "cba6ad50efd1f289529f62692d372196f76c696eaf91fd8b70e4a0c53971a64a",
+ "image": "bc8ee16a0989645c03758cc0401833a51cc37bd5215eba729ea03302a641ef46",
+ "source": "local",
+ "tag": null,
+ "key_pin": "6e8de684eebc540c077ebd4200c111a3b5f5e125483b7dc1df0bce50854cc1eb",
+ "budget_usd": 6.0,
+ "minutes": 300,
+ "events": [
+  [
+   1796088258.3,
+   "create"
+  ],
+  [
+   1796088260.0,
+   "rented 3mv6fffmwf2r4q at $1.39/hr: 220 min"
+  ],
+  [
+   1796088283.4,
+   "ssh"
+  ],
+  [
+   1796088310.9,
+   "uploaded"
+  ],
+  [
+   1796088327.2,
+   "booted"
+  ],
+  [
+   1796088328.2,
+   "proving"
+  ],
+  [
+   1796092501.6,
+   "all blocks done"
+  ],
+  [
+   1796092506.7,
+   "harvested"
+  ]
+ ],
+ "pod_id": "3mv6fffmwf2r4q",
+ "created": 1796088260.0029967,
+ "usd_hr": 1.39,
+ "deadline": 1796101468.0029967,
+ "boot": "SHA_OK\nKEYS_OK\nCUDART_OK\nBUNDLE_OK\nGPU_OK\nwarmup h1000 11 s (not a measurement: first CUDA start on this pod)\n",
+ "harvest": "ok",
+ "released": 1796092513.8366432,
+ "usd_spent_est": 1.6425,
+ "release": "released ['3mv6fffmwf2r4q']",
+ "outcome": "all blocks done"
+}

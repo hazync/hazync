@@ -1,0 +1,55 @@
+{
+ "card": "NVIDIA H100 80GB HBM3",
+ "prefix": "hz-era-tpc8kpda43-",
+ "bundle_sha256": "cba6ad50efd1f289529f62692d372196f76c696eaf91fd8b70e4a0c53971a64a",
+ "image": "bc8ee16a0989645c03758cc0401833a51cc37bd5215eba729ea03302a641ef46",
+ "source": "local",
+ "tag": null,
+ "key_pin": "6e8de684eebc540c077ebd4200c111a3b5f5e125483b7dc1df0bce50854cc1eb",
+ "budget_usd": 8.0,
+ "minutes": 180,
+ "events": [
+  [
+   1796080490.0,
+   "create"
+  ],
+  [
+   1796080491.3,
+   "rented twvq4dmuriswe1 at $4.39/hr: 92 min"
+  ],
+  [
+   1796080524.6,
+   "ssh"
+  ],
+  [
+   1796080575.8,
+   "uploaded"
+  ],
+  [
+   1796080595.7,
+   "booted"
+  ],
+  [
+   1796080597.4,
+   "proving"
+  ],
+  [
+   1796083919.1,
+   "all blocks done"
+  ],
+  [
+   1796083927.8,
+   "harvested"
+  ]
+ ],
+ "pod_id": "twvq4dmuriswe1",
+ "created": 1796080491.2791948,
+ "usd_hr": 4.39,
+ "deadline": 1796086067.2791948,
+ "boot": "SHA_OK\nKEYS_OK\nCUDART_OK\nBUNDLE_OK\nGPU_OK\nwarmup h1000 11 s (not a measurement: first CUDA start on this pod)\n",
+ "harvest": "ok",
+ "released": 1796083934.69099,
+ "usd_spent_est": 4.199,
+ "release": "released ['twvq4dmuriswe1']",
+ "outcome": "all blocks done"
+}

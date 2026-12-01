@@ -1,0 +1,55 @@
+{
+ "card": "NVIDIA H200",
+ "prefix": "hz-era-tpc8kp59ad-",
+ "bundle_sha256": "cba6ad50efd1f289529f62692d372196f76c696eaf91fd8b70e4a0c53971a64a",
+ "image": "bc8ee16a0989645c03758cc0401833a51cc37bd5215eba729ea03302a641ef46",
+ "source": "local",
+ "tag": null,
+ "key_pin": "6e8de684eebc540c077ebd4200c111a3b5f5e125483b7dc1df0bce50854cc1eb",
+ "budget_usd": 9.0,
+ "minutes": 180,
+ "events": [
+  [
+   1796080489.8,
+   "create"
+  ],
+  [
+   1796080491.0,
+   "rented c8mb9g2o8b19ma at $5.29/hr: 86 min"
+  ],
+  [
+   1796080512.5,
+   "ssh"
+  ],
+  [
+   1796080522.2,
+   "uploaded"
+  ],
+  [
+   1796080547.2,
+   "booted"
+  ],
+  [
+   1796080547.7,
+   "proving"
+  ],
+  [
+   1796084911.8,
+   "all blocks done"
+  ],
+  [
+   1796084914.9,
+   "harvested"
+  ]
+ ],
+ "pod_id": "c8mb9g2o8b19ma",
+ "created": 1796080491.0181382,
+ "usd_hr": 5.29,
+ "deadline": 1796085697.0181382,
+ "boot": "SHA_OK\nKEYS_OK\nCUDART_OK\nBUNDLE_OK\nGPU_OK\nwarmup h1000 16 s (not a measurement: first CUDA start on this pod)\n",
+ "harvest": "ok",
+ "released": 1796084921.6529944,
+ "usd_spent_est": 6.5106,
+ "release": "released ['c8mb9g2o8b19ma']",
+ "outcome": "all blocks done"
+}

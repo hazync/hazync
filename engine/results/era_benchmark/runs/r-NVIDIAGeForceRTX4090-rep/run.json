@@ -1,0 +1,38 @@
+{
+ "card": "NVIDIA GeForce RTX 4090",
+ "prefix": "hz-era-tpc80sf156-",
+ "bundle_sha256": "cba6ad50efd1f289529f62692d372196f76c696eaf91fd8b70e4a0c53971a64a",
+ "image": "bc8ee16a0989645c03758cc0401833a51cc37bd5215eba729ea03302a641ef46",
+ "source": "local",
+ "tag": null,
+ "key_pin": "6e8de684eebc540c077ebd4200c111a3b5f5e125483b7dc1df0bce50854cc1eb",
+ "budget_usd": 5.0,
+ "minutes": 300,
+ "events": [
+  [
+   1796079772.7,
+   "create"
+  ],
+  [
+   1796079774.2,
+   "rented 6qrl2i35ob6dca at $0.89/hr: 286 min"
+  ],
+  [
+   1796079785.1,
+   "ssh"
+  ],
+  [
+   1796079800.8,
+   "harvested"
+  ]
+ ],
+ "pod_id": "6qrl2i35ob6dca",
+ "created": 1796079774.23357,
+ "usd_hr": 0.89,
+ "deadline": 1796096965.23357,
+ "harvest": "ok",
+ "released": 1796079807.2312932,
+ "usd_spent_est": 0.0082,
+ "release": "released ['6qrl2i35ob6dca']",
+ "outcome": "upload failed"
+}
