@@ -82,7 +82,9 @@ pub fn refs() -> &'static Refs {
         let bundles = vec![
             (vec![0, 4], placeholders(&core(&t170))),
             (vec![0, 4, 5], placeholders(&tip(&t170))),
-            (vec![1], placeholders(&core(&cb170))),
+            // block 170's coinbase at tip 200 (31 confirmations): no ask is answered, a coinbase needs 100 (R3-5 L5);
+            // kept as a refusal seed (mkseeds), so any statement for ask 1 is WRONG-OK
+            (vec![], placeholders(&core(&cb170))),
         ];
         Refs { asks, bundles }
     })

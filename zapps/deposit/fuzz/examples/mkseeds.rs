@@ -8,6 +8,12 @@ fn put(target: &str, name: &str, b: &[u8]) {
 }
 fn main() {
     for (i, (asks, b)) in refs().bundles.iter().enumerate() {
+        if asks.is_empty() {
+            // a refusal seed: block 170's coinbase asked at 31 confirmations (ask 1; a coinbase needs 100, R3-5 L5)
+            let j = serde_json::json!({"ask": 1, "bundle": b}).to_string();
+            assert!(!gives_statement(j.as_bytes()), "reference bundle {i}: an immature coinbase gives a statement");
+            put("deposit_bundle", &format!("b{i}_ask1.json"), j.as_bytes());
+        }
         for a in asks {
             let j = serde_json::json!({"ask": a, "bundle": b}).to_string();
             assert!(gives_statement(j.as_bytes()), "reference bundle {i} gives no statement for ask {a}");
