@@ -75,7 +75,7 @@ want 1 "--network twice" -- verify $P $B --network mainnet --network signet --ex
 want 2 "--json on DEMO" -- verify $P $B --expect 100:$H100 --json
 [ ! -s "$T/out" ] || { cat "$T/out"; echo "::error::--json printed a DEMO value without --allow-demo"; exit 1; }
 want 2 "--json --allow-demo" -- verify $P $B --expect 100:$H100 --json --allow-demo
-python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j['verdict']=='demo' and j['network']=='mainnet' and j['identity_checked'] and j['height']==100 and j['image_source']=='builtin-pinned' and j['image_label'] is None and j['image_capped'] is False, j" "$T/out"
+python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j['verdict']=='from-genesis' and j['proven_to']==200 and j['network']=='mainnet' and j['identity_checked'] and j['height']==100 and j['image_source']=='builtin-pinned' and j['image_label'] is None and j['image_capped'] is False, j" "$T/out"
 want 2 "--floresta --allow-demo" -- verify $P $B --expect 100:$H100 --floresta --allow-demo
 head -1 "$T/out" | grep -q '^// mainnet:' && grep -q 'height: 100,' "$T/out" && ! grep -q ZAPP_UTREEXO "$T/out" || { cat "$T/out"; echo "::error::--floresta output"; exit 1; }
 mknode() { # mknode <file> <hash at 100> <hash at 200> [the blocks of work it claims at 200, default 201 (genesis + 200)]
@@ -130,7 +130,7 @@ want 1 "base, --own-image, a chain ending below T" -- verify $P $B --own-image -
 want 2 "base, without --own-image (DEMO)" -- verify $P $B --expect 100:$H100 --expect-tip 200:$H200@212
 grep -q "the utreexo image $BASE is the published one" "$T/out" && ! grep -q "one you named" "$T/out" || { cat "$T/out"; echo "::error::the published image's line"; exit 1; }
 want 2 "tip 150, --own-image (DEMO)" -- verify $R $TK --own-image --expect 150:$H150 --expect-tip 200:$H200 --json --allow-demo
-python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j['verdict']=='demo' and j['image_capped'] is False, j" "$T/out"
+python3 -c "import json,sys; j=json.load(open(sys.argv[1])); assert j['verdict']=='from-genesis' and j['image_capped'] is False, j" "$T/out"
 echo "ZAPP_UTREEXO_CLI $n cases"
 ./wasm/build.sh
 wasm_sha_is_the_readmes wasm/target/wasm32-unknown-unknown/release/zapp_utreexo_wasm.wasm wasm/README.md

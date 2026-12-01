@@ -38,7 +38,7 @@ fn engine_base_100() {
     let r = base(&file, BASE_ID, &key, Some((100, H100)), Some((200, H200)));
     show(&r.checks);
     assert!(r.checks.iter().all(|(ok, _)| *ok));
-    assert_eq!(r.verdict, Verdict::Demo, "a chain of 200 blocks is below Core's minimum work");
+    assert_eq!(r.verdict, Verdict::FromGenesis(200), "a chain of 200 blocks is below Core's minimum work");
     let z = r.statement.as_ref().unwrap();
     assert_eq!((z.height, z.core_height), (100, 200));
     assert!(r.identity_checked);
@@ -86,7 +86,7 @@ fn engine_tip_step_150() {
     let r = tip(&file, BASE_ID, Some((150, H150)));
     show(&r.report.checks);
     assert!(r.report.checks.iter().all(|(ok, _)| *ok));
-    assert_eq!(r.report.verdict, Verdict::Demo);
+    assert_eq!(r.report.verdict, Verdict::FromGenesis(200));
     assert_eq!(r.report.statement.as_ref().unwrap().height, 150);
     assert!(r.tip.is_some());
     let refused = |r: TipReport, why: &str| {

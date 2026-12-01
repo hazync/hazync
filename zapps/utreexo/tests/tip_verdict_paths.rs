@@ -124,11 +124,11 @@ fn demo_paths() {
     // below minimum work
     let mut z = good("mainnet");
     z.cum_work = [0; 32];
-    assert_eq!(v("mainnet", z, None), Verdict::Demo);
-    // below minimum work, a tip in your chain: DEMO; a tip not on it: FAIL
+    assert_eq!(v("mainnet", z, None), Verdict::FromGenesis(i.checkpoint_height));
+    // below minimum work, a tip in your chain: PROVEN FROM GENESIS (DEMO before 01.12.2026); a tip not on it: FAIL
     let mut z = good("mainnet");
     z.cum_work = [0; 32];
-    assert_eq!(vs("mainnet", z.clone(), Some(format!("{}:{}@{}", i.checkpoint_height, disp(&[0x11; 32]), i.checkpoint_height + 2))), Verdict::Demo);
+    assert_eq!(vs("mainnet", z.clone(), Some(format!("{}:{}@{}", i.checkpoint_height, disp(&[0x11; 32]), i.checkpoint_height + 2))), Verdict::FromGenesis(i.checkpoint_height));
     assert_eq!(v("mainnet", z, Some((i.checkpoint_height, disp(&[0x12; 32])))), Verdict::Fail);
 }
 
