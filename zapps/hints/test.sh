@@ -15,7 +15,7 @@ cd "$(dirname "$0")"
 CT=${CARGO_TARGET_DIR:-$PWD/cli/target}
 FT=${CARGO_TARGET_DIR:-$PWD/ffi/target}
 H200=000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320
-CORE=c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9
+CORE=b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2
 V=$PWD/tests/data/engine
 K=(--image "$(cat "$V/image_id")" --vk "$V/vk.bin" --vk-sha256 "$(pin "$V/vk.bin")" --core-image "$CORE")
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
