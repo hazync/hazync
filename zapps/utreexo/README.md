@@ -16,8 +16,8 @@ The Utreexo roots zyncAPP's own module (design, soundness, measurements: `docs/l
 cargo test --release --features tip         # the engine proofs: DEMO (200 blocks are below minimum work), and refusals
 bash test.sh                                # the CLI and WASM cases
 V=tests/data/engine
-cargo run --release --manifest-path cli/Cargo.toml -- verify $V/base100.hze --image 340f6675bafcdd893c12e0dfae0391043cc7fd8919b526ff756ec13d5d76cc95 \
-  --vk $V/base100.vk --vk-sha256 <the key file's pin> --core-image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 \
+cargo run --release --manifest-path cli/Cargo.toml -- verify $V/base100.hze --image c43609d556968a5bddcc0fa5d54f609b4179320b2bc4c954a68a59d59fce0543 \
+  --vk $V/base100.vk --vk-sha256 <the key file's pin> --core-image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 \
   --expect 100:000000007bc154e0fa7ea32218a72fe2c1bb9f86cf8c9ebf9a715ed27fdb229a --floresta
 ```
 
