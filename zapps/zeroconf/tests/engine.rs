@@ -1,14 +1,15 @@
 //! The zeroconf zAPP's ENGINE proof in its verifier: the fixture's T (engine/zapps/zeroconf/fixture: Core v31.1
-//! accepts it at 110) proved valid for block 111 on the regtest harness's tip 110, by the production zeroconf image
-//! (keys-z-zeroconf3) with REAL children: the core proof of block 110 (keys-rtch, a base step on native prep's
-//! state at 109) and the speculative chunk (engine/zapps/zeroconf/real_proofs.sh). Then the refusals.
+//! accepts it at 110) proved valid for block 111 on the regtest harness's tip 110, by the freeze zeroconf image
+//! (60f49da3..., 01.12.2026) with REAL children: the core proof of block 110 by the freeze source's regtest core
+//! (core-regtest 7f74b938..., the chain 1..110 proved from genesis) and the speculative chunk. Then the refusals.
 use swiftsync_verify::{hex32, ChainState, EngineKey, Image, TipStatus, Verdict};
 use zapp_zeroconf::*;
 
 const D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/engine");
-/// keys-z-zeroconf3: the zeroconf guest with its own kind 0x5A5A0001 (27.11.2026)
-const ZC_ID: &str = "1ee5f2d7a8d10a2a0da6c6de360b92002b526651d6cfae30abbf015b5ffd88bb";
-const CORE_ID: &str = "2d7401595eee8ae196702fafee49057eaf1ce8627bf79dd2b04d320e2533dc4f";
+/// the freeze zeroconf image (S1 of 08f9e2fe; its own kind 0x5A5A0001)
+const ZC_ID: &str = "60f49da31f457d42bda6764a7964c25bc818ff6019d6c855afdc558c271970b6";
+/// core-regtest of the freeze source (reproduce/engine-ids.sh, built only when named; never a release image)
+const CORE_ID: &str = "7f74b938bfe37eb89edb1677e3c6acf7598c80b7f7a75ed8678134dd0f9ec901";
 /// the harness's block 110, as getblockhash prints it (scripts/zapp-regtest/oracle/snap_110.json, Core's own)
 const TIP: &str = "2d5cc9c833f072d2744d26a9354e94111e77d05669b5004f7d68641c42ae9d53";
 const TXID: &str = "6c00b169f8895e0a7027c2f74753041f979f44d15015d12310913a3f140dbf38";
@@ -20,7 +21,7 @@ fn rd(n: &str) -> Vec<u8> {
     std::fs::read(format!("{D}/{n}")).unwrap_or_else(|e| panic!("{D}/{n}: {e}"))
 }
 
-/// The regtest harness's core image as an engine build: zapps/corecheck's REGTEST_IMAGE (tests only) with keys-rtch's
+/// The regtest harness's core image as an engine build: zapps/corecheck's REGTEST_IMAGE (tests only) with core-regtest's
 /// id and node format 2 (profile 0xf9, as the fixture's chunk and the prep states carry it). TESTS ONLY.
 fn core() -> &'static Image {
     Box::leak(Box::new(Image {
@@ -51,66 +52,70 @@ fn engine_zeroconf_t_at_110() {
     let run = |f: &[u8], id: &str, k: &EngineKey, img: &Image, a: Option<&ChainState>, txid: &str, tip: Option<&str>| {
         verify_zeroconf(f, id, k, img, a, NOW, txid, tip)
     };
-    let r = run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, Some(&format!("{}@110", *TIP110)));
+    let r = run(&file, ZC_ID, &key, core(), None, TXID, Some(&format!("{}@110", *TIP110)));
     for (ok, s) in &r.checks {
         eprintln!("  [{}] {}", if *ok { "ok" } else { "FAIL" }, &s[..s.len().min(160)]);
     }
     assert!(r.checks.iter().all(|(ok, _)| *ok));
-    assert_eq!(r.verdict, Verdict::Demo, "proved from a given anchor (109), not genesis: at best DEMO");
+    assert_eq!(r.verdict, Verdict::Demo, "images the call names: at most DEMO");
     assert_eq!(r.tip, TipStatus::Current);
+    // anchored at genesis (the freeze source's regtest chain 1..110): with --own-image the verdict is the tip's
+    assert_eq!(run(&file, ZC_ID, &key, core().as_own_build(), None, TXID, Some(&format!("{}@110", *TIP110))).verdict, Verdict::Current);
     // a bare h:hash names a block of the caller's chain, not its tip height (29.11.2026): the tip unplaced
-    assert_eq!(run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, Some(TIP110.as_str())).tip, TipStatus::Unchecked);
+    assert_eq!(run(&file, ZC_ID, &key, core(), None, TXID, Some(TIP110.as_str())).tip, TipStatus::Unchecked);
     let z = r.statement.as_ref().unwrap();
     assert_eq!((z.tip_height, z.fee, z.weight, z.sigops), (110, 10_000, 1_031, 1), "T's fee, weight and sigops (Core's)");
     assert_eq!(z.wtxid_hex(), t["wtxid"].as_str().unwrap());
     assert_eq!(z.kind, KIND_ZEROCONF);
-    // without a tip from the caller's own chain: DEMO (the anchor), never CURRENT
-    assert_eq!(run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, None).verdict, Verdict::Demo);
+    // without a tip from the caller's own chain: DEMO (images named), never CURRENT
+    assert_eq!(run(&file, ZC_ID, &key, core(), None, TXID, None).verdict, Verdict::Demo);
 
     let refused = |r: ZeroconfReport, why: &str| {
         assert_eq!(r.verdict, Verdict::Fail, "{why}");
         assert!(r.statement.is_none(), "{why}: a FAIL report carries no statement");
     };
     // the question: another transaction
-    refused(run(&file, ZC_ID, &key, core(), Some(&anchor), &TXID.replace('6', "7"), None), "another txid");
-    // the chain: another tip (under DEMO a tip not on the source's chain is FAIL), the genesis anchor claimed (the proof's is 109's), another anchor state
-    refused(run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, Some(&format!("110:{}", TIP.replace('d', "e")))), "another tip");
-    refused(run(&file, ZC_ID, &key, core(), None, TXID, None), "genesis claimed: the proof rests on the anchor at 109");
+    refused(run(&file, ZC_ID, &key, core(), None, &TXID.replace('6', "7"), None), "another txid");
+    // the chain: an anchor given (the proof's is genesis), another anchor state
+    // another tip at 110: NOT ON YOUR CHAIN (genesis-anchored, so no statement-level DEMO turns it into FAIL; the
+    // caller-image cap leaves it)
+    assert_eq!(run(&file, ZC_ID, &key, core(), None, TXID, Some(&format!("110:{}", TIP.replace('d', "e")))).verdict, Verdict::NotOnYourChain, "another tip");
+    refused(run(&file, ZC_ID, &key, core(), Some(&anchor), TXID, None), "an anchor given (prep's state at 109): the proof is anchored at genesis");
     let mut a2 = anchor.clone();
     a2.height += 1;
     refused(run(&file, ZC_ID, &key, core(), Some(&a2), TXID, None), "another anchor state");
     // the trusted core image: another id, another profile (the RISC Zero build's, node format 1)
     let other = Box::leak(Box::new(Image { method_id_hex: ZC_ID, ..*core() }));
-    refused(run(&file, ZC_ID, &key, other, Some(&anchor), TXID, None), "another core image");
+    refused(run(&file, ZC_ID, &key, other, None, TXID, None), "another core image");
     let node1 = Box::leak(Box::new(Image { profile: 0x79, ..*core() }));
-    refused(run(&file, ZC_ID, &key, node1, Some(&anchor), TXID, None), "the core profile without node format 2");
+    refused(run(&file, ZC_ID, &key, node1, None, TXID, None), "the core profile without node format 2");
     // a core record that names no image (review R1-6 #4): refused, not compared with a zero id
     let noimg = Box::leak(Box::new(Image { method_id_hex: "", ..*core() }));
-    let r = run(&file, ZC_ID, &key, noimg, Some(&anchor), TXID, None);
+    let r = run(&file, ZC_ID, &key, noimg, None, TXID, None);
     assert!(r.checks.iter().any(|(ok, s)| !ok && s.contains("names an image")), "{:?}", r.checks);
     refused(r, "a core record with no image");
     // the clock: a core block more than 2 h ahead
-    refused(verify_zeroconf(&file, ZC_ID, &key, core(), Some(&anchor), 1_296_000_000, TXID, None), "time-too-new");
+    refused(verify_zeroconf(&file, ZC_ID, &key, core(), None, 1_296_000_000, TXID, None), "time-too-new");
     // the proof: a journal bit, a proof byte, another image id, a pin not the key's, another image's key
     let mut j = file.clone();
     let n = j.len() - 60;
     j[n] ^= 1;
-    refused(run(&j, ZC_ID, &key, core(), Some(&anchor), TXID, None), "journal changed");
+    refused(run(&j, ZC_ID, &key, core(), None, TXID, None), "journal changed");
     let mut p = file.clone();
     p[5000] ^= 1;
-    refused(run(&p, ZC_ID, &key, core(), Some(&anchor), TXID, None), "proof changed");
-    refused(run(&file, CORE_ID, &key, core(), Some(&anchor), TXID, None), "another image id");
+    refused(run(&p, ZC_ID, &key, core(), None, TXID, None), "proof changed");
+    refused(run(&file, CORE_ID, &key, core(), None, TXID, None), "another image id");
     let bad = EngineKey { bytes: &vk, pin: [7u8; 32] };
-    refused(run(&file, ZC_ID, &bad, core(), Some(&anchor), TXID, None), "a pin that is not the key's");
+    refused(run(&file, ZC_ID, &bad, core(), None, TXID, None), "a pin that is not the key's");
     // the same proof by the image before 27.11.2026 (keys-z-zeroconf2), which committed the coin zAPP's kind: a real
     // proof under its own key and image, refused for its kind alone
     let (ok_file, ok_vk) = (rd("old_kind/proof.hze"), rd("old_kind/vk.bin"));
     let old_key = EngineKey { bytes: &ok_vk, pin: { use sha2::Digest as _; sha2::Sha256::digest(&ok_vk).into() } };
-    let r = run(&ok_file, "e1e5aaf58889dedcc2fa8f02496a772a49b2387f4031d4d46946151e44b32aff", &old_key, core(), Some(&anchor), TXID, None);
+    let r = run(&ok_file, "e1e5aaf58889dedcc2fa8f02496a772a49b2387f4031d4d46946151e44b32aff", &old_key, core(), None, TXID, None);
     assert!(r.checks.iter().any(|(ok, s)| !ok && s.contains("kind 0x5a430002")), "{:?}", r.checks);
     refused(r, "the old shared kind");
     // not an engine proof at all
-    refused(run(&rd("T.json"), ZC_ID, &key, core(), Some(&anchor), TXID, None), "not an engine proof file");
+    refused(run(&rd("T.json"), ZC_ID, &key, core(), None, TXID, None), "not an engine proof file");
 }
 
 /// Review R2-6: the statement's own limits and the wtxid, on the REAL proof's statement with one field changed
@@ -122,19 +127,18 @@ fn statement_limits_and_wtxid() {
     let (file, vk) = (rd("proof.hze"), rd("vk.bin"));
     let pin = hex32(String::from_utf8(rd("vk.sha256")).unwrap().trim()).unwrap();
     let key = EngineKey { bytes: &vk, pin };
-    let anchor: ChainState = serde_json::from_slice(&rd("anchor_state_109.json")).unwrap();
     let t: serde_json::Value = serde_json::from_slice(&rd("T.json")).unwrap();
     let wtxid = t["wtxid"].as_str().unwrap();
-    let z = verify_zeroconf(&file, ZC_ID, &key, core(), Some(&anchor), NOW, TXID, Some(TIP110.as_str())).statement.unwrap();
+    let z = verify_zeroconf(&file, ZC_ID, &key, core(), None, NOW, TXID, Some(TIP110.as_str())).statement.unwrap();
     let empty = || ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip: TipStatus::Unchecked, caller_image: false, image_capped: false };
     let run = |z: &ZeroconfStatement, w: Option<&str>| {
-        check_statement(empty(), z.clone(), core(), Some(&anchor), NOW, Asked { txid: TXID, wtxid: w }, Some(TIP110.as_str()))
+        check_statement(empty(), z.clone(), core(), None, NOW, Asked { txid: TXID, wtxid: w }, Some(TIP110.as_str()))
     };
-    // the real statement: DEMO (given anchor), with and without its wtxid
+    // the real statement: DEMO (images the call names), with and without its wtxid
     assert_eq!(run(&z, None).verdict, Verdict::Demo);
     assert_eq!(run(&z, Some(wtxid)).verdict, Verdict::Demo);
     // the proof through verify_zeroconf_asked: the same
-    let r = verify_zeroconf_asked(&file, ZC_ID, &key, core(), Some(&anchor), NOW, Asked { txid: TXID, wtxid: Some(wtxid) }, Some(TIP110.as_str()));
+    let r = verify_zeroconf_asked(&file, ZC_ID, &key, core(), None, NOW, Asked { txid: TXID, wtxid: Some(wtxid) }, Some(TIP110.as_str()));
     assert_eq!(r.verdict, Verdict::Demo);
     // another wtxid: FAIL
     let r = run(&z, Some(&wtxid.replace('a', "b")));
@@ -180,8 +184,9 @@ fn every_verdict_on_the_statement() {
     let pin = hex32(String::from_utf8(rd("vk.sha256")).unwrap().trim()).unwrap();
     let key = EngineKey { bytes: &vk, pin };
     let anchor: ChainState = serde_json::from_slice(&rd("anchor_state_109.json")).unwrap();
-    let z = verify_zeroconf(&file, ZC_ID, &key, core(), Some(&anchor), NOW, TXID, None).statement.unwrap();
-    let g = ZeroconfStatement { anchor_id: hex32(core().genesis_anchor_hex).unwrap(), ..z };
+    let z = verify_zeroconf(&file, ZC_ID, &key, core(), None, NOW, TXID, None).statement.unwrap();
+    assert_eq!(z.anchor_id, hex32(core().genesis_anchor_hex).unwrap(), "the proof's own anchor is genesis");
+    let g = z.clone();
     let empty = || ZeroconfReport { checks: Vec::new(), verdict: Verdict::Fail, statement: None, tip: TipStatus::Unchecked, caller_image: false, image_capped: false };
     let other = format!("110:{}", TIP.replace('d', "e"));
     for (tip, want) in [(None, Verdict::TipUnchecked), (Some(TIP110.clone()), Verdict::TipUnchecked),
@@ -206,7 +211,7 @@ fn every_verdict_on_the_statement() {
         let r = check_statement(named, g.clone(), core().as_own_build(), None, NOW, Asked { txid: TXID, wtxid: None }, tip.as_deref());
         assert_eq!(r.verdict, capped, "{tip:?} under a caller-named zeroconf image");
     }
-    // DEMO with the anchor given, whatever tip in the chain
+    // an anchor given that is not the proof's (prep's state at 109): FAIL, whatever tip in the chain
     let r = check_statement(empty(), z, core(), Some(&anchor), NOW, Asked { txid: TXID, wtxid: None }, Some(&format!("{}@113", *TIP110)));
-    assert_eq!(r.verdict, Verdict::Demo);
+    assert_eq!(r.verdict, Verdict::Fail);
 }
