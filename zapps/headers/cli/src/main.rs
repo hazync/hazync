@@ -14,7 +14,7 @@ use zapp_common::{Identity, IDENTITY_USAGE};
 
 fn usage() -> ! {
     println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: zapp-headers --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] {IDENTITY_USAGE} [--now <s>] [--include <height>:<hash> --path <file> [--tx <txid>:<tx.json>]] <receipt>...");
+    eprintln!("usage: zapp-headers [--image <hex> --vk <key file> --vk-sha256 <hex> [--own-image]] {IDENTITY_USAGE} [--now <s>] [--include <height>:<hash> --path <file> [--tx <txid>:<tx.json>]] <receipt>...");
     exit(1);
 }
 
@@ -38,12 +38,13 @@ fn main() {
     run(std::env::args().skip(1).collect());
 }
 
-/// `zapp-headers --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--expect <height>:<hash>[@<tip height>]] [--now <unix seconds>]
+/// `zapp-headers [--image <hex> --vk <key file> --vk-sha256 <hex> [--own-image]] [--expect <height>:<hash>[@<tip height>]] [--now <unix seconds>]
 /// [--include <height>:<hash> --path <file> [--tx <txid>:<tx.json>]] <proof.hze>...`: a
 /// proof of the mainnet header chain from genesis (the header-chain zyncAPP), as one engine proof file or a chain of
-/// runs, the first from genesis and each next one starting where the one before ended. `--image` / `--vk`: the headers
-/// image id and its verifying key (engine/VERIFIER.md); no engine image is published yet, so both are needed and the key
-/// is taken as your own build's, pinned as given. A RISC Zero receipt is checked with v0.27.1's verifier. Exit 0 OK (chainwork at least Core's
+/// runs, the first from genesis and each next one starting where the one before ended. With no `--image` the proof is
+/// checked against the PUBLISHED headers image, its key built in (reproduce/engine-release.tsv, since the Stage 4 freeze,
+/// 01.12.2026); naming the published id alone takes the same key. `--image` / `--vk` / `--vk-sha256`: another headers
+/// image id (one you rebuilt), its verifying key and your own build's pin (engine/VERIFIER.md). A RISC Zero receipt is checked with v0.27.1's verifier. Exit 0 OK (chainwork at least Core's
 /// minimum), 2 DEMO (below it), 1 FAIL.
 /// `--include`: also check that block <hash> (as explorers print it) is at <height> on the proven chain, by its MMR
 /// path (`--path`: the file `zyncapp headers-mmr-path` prints, one 64-hex hash per line, lowest first; empty for a
@@ -58,7 +59,7 @@ fn run(a: Vec<String>) -> ! {
     let mut vk_path: Option<String> = None;
     let mut vk_pin: Option<String> = None;
     let (mut include, mut path, mut tx) = (None, None, None);
-    // you built the headers image --image names yourself: else (no headers image is published yet) the verdict is at most DEMO
+    // you built the headers image --image names yourself: else (an id that is not the published one) the verdict is at most DEMO
     let mut own_image = false;
     let mut it = a.into_iter();
     while let Some(x) = it.next() {
@@ -77,12 +78,24 @@ fn run(a: Vec<String>) -> ! {
         }
     }
     if files.is_empty() { usage(); }
-    let image = image.unwrap_or_else(|| fail("--image <hex>: no engine header-chain image is published yet: give the id of the image you rebuilt"));
-    let vk_path = vk_path.unwrap_or_else(|| fail("--vk <file>: the verifying key from that image's build"));
-    // the key pinned by the CALLER (review R1-6 #1): never pinned to itself
-    let vk = swiftsync_verify::read_pinned_key(&vk_path, vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(&esc(&e)));
-    let key = swiftsync_verify::EngineKey { bytes: &vk, pin: swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default() };
-    println!("  verifying key {} matches the pin you gave ({})", esc(&vk_path), swiftsync_verify::hex(&key.pin));
+    let (pub_id, pub_key) = zapp_headers::published_key();
+    let image = image.map(|h| h.trim().to_lowercase()).unwrap_or_else(|| {
+        if vk_path.is_some() { fail("--vk needs --image: the id of the image you rebuilt, whose key it is") }
+        println!("  the published headers image {pub_id}, its key built in");
+        pub_id.to_string()
+    });
+    let vk: Vec<u8>;
+    let key = match &vk_path {
+        // the key pinned by the CALLER (review R1-6 #1): never pinned to itself
+        Some(p) => {
+            vk = swiftsync_verify::read_pinned_key(p, vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(&esc(&e)));
+            let k = swiftsync_verify::EngineKey { bytes: &vk, pin: swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default() };
+            println!("  verifying key {} matches the pin you gave ({})", esc(p), swiftsync_verify::hex(&k.pin));
+            k
+        }
+        None if zapp_headers::is_published(&image) => pub_key,
+        None => fail("--image needs --vk and --vk-sha256: the verifying key from that image's build, and your build's pin"),
+    };
     let read_lines = |f: &str| -> Vec<String> {
         std::fs::read_to_string(f).unwrap_or_else(|e| fail(&format!("{}: {e}", esc(f))))
             .lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect()

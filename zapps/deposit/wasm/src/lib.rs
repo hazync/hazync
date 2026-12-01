@@ -106,9 +106,10 @@ fn parse_ask(v: &serde_json::Value) -> Result<(zapp_deposit::DepositAsk, String)
 /// (default false),
 /// "network"?}`. Any other key is refused (a FAIL verdict naming it), as the CLI refuses an unknown flag; so is a key
 /// given as null (NaN and Infinity become null in JSON): leave a key out for its default. The bundle is refused when it has a field its format does not name.
-/// Then (engine proofs only since 27.11.2026; no engine image is published yet) `[u32 n][core image id hex][u32 n][its
-/// verifying key file][u32 32][the key's pin][u32 n][header-chain image id hex][u32 n][its key file][u32 n][its pin]`,
-/// the header fields n = 0 for a bundle without header runs. Optional, last: the own-image chunk `[u32 1][1]`: you built
+/// Then (engine proofs only since 27.11.2026) `[u32 n][core image id hex][u32 n][its verifying key file][u32 n][the key's
+/// pin][u32 n][header-chain image id hex][u32 n][its key file][u32 n][its pin]`. An image's key and pin empty (n = 0)
+/// with its id empty or the published one: the PUBLISHED image, its key built in (reproduce/engine-release.tsv, since the
+/// Stage 4 freeze, 01.12.2026), the core's and the header chain's alike; a key needs its pin and its image id. Optional, last: the own-image chunk `[u32 1][1]`: you built
 /// the images you name (core and header-chain; one statement for both) yourself. Without it an image id that is not a
 /// published one caps the verdict at "demo" (so `accepted` is false; "fail" and "not-on-your-chain" stay; `image_capped`
 /// true and a check says why; decided 29.11.2026).
@@ -131,7 +132,7 @@ pub extern "C" fn verify_deposit(ptr: *const u8, len: usize) -> *const u8 {
     use zapp_deposit::{disp, DepositAsk, DepositBundle};
     let input = unsafe { std::slice::from_raw_parts(ptr, len) };
     #[allow(clippy::type_complexity)]
-    let parsed = (|| -> Result<(u64, DepositBundle, DepositAsk, String, String, &[u8], [u8; 32], String, Option<(&[u8], [u8; 32])>, bool), String> {
+    let parsed = (|| -> Result<(u64, DepositBundle, DepositAsk, String, String, &[u8], Option<[u8; 32]>, String, Option<(&[u8], [u8; 32])>, bool), String> {
         let mut f = Frame { b: input, i: 0 };
         let now = u64::from_le_bytes(f.take(8)?.try_into().unwrap());
         let b: DepositBundle = serde_json::from_slice(f.chunk()?).map_err(|e| format!("bundle: not a deposit bundle ({e})"))?;
@@ -140,10 +141,12 @@ pub extern "C" fn verify_deposit(ptr: *const u8, len: usize) -> *const u8 {
         let text = |b: &[u8]| std::str::from_utf8(b).map(|s| s.trim().to_lowercase()).map_err(|_| "image id: not UTF-8".to_string());
         let core = text(f.chunk()?)?;
         let cvk = f.chunk()?;
-        let cpin: [u8; 32] = f.chunk()?.try_into().map_err(|_| "the core key's pin is 32 bytes".to_string())?;
+        let cpin = f.chunk()?;
+        let cpin: Option<[u8; 32]> = if cpin.is_empty() { None } else { Some(cpin.try_into().map_err(|_| "the core key's pin is 32 bytes".to_string())?) };
         let himage = text(f.chunk()?)?;
         let hvk = f.chunk()?;
         let hpin = f.chunk()?;
+        if hvk.is_empty() && !hpin.is_empty() { return Err("a header-chain pin without its key: give both, or neither for the published image".into()); }
         let hk = if hvk.is_empty() { None } else { Some((hvk, <[u8; 32]>::try_from(hpin).map_err(|_| "the header key's pin is 32 bytes".to_string())?)) };
         let own = if f.i < input.len() { swiftsync_verify::own_image_chunk(f.chunk()?)? } else { false };
         if f.i != input.len() { return Err("input frame has trailing bytes".into()); }
@@ -151,10 +154,18 @@ pub extern "C" fn verify_deposit(ptr: *const u8, len: usize) -> *const u8 {
         Ok((now, b, ask, network, core, cvk, cpin, himage, hk, own))
     })();
     let (now, b, ask, network, core, cvk, cpin, himage, hk, own) = match parsed { Ok(p) => p, Err(e) => return fail(e) };
-    if core.is_empty() || cvk.is_empty() {
-        return fail("no engine core image is published yet: give the core image id, its verifying key and pin".into());
-    }
-    let image = match zapp_corecheck::image_for_own(&network, &core, false, false, own).and_then(|i| zapp_corecheck::with_key(i, cvk, &cpin)) {
+    let resolved = match (cvk.is_empty(), cpin) {
+        // no key: the network's published core image (an empty id, or the published id), its key built in
+        (true, None) => zapp_corecheck::image_for_own(&network, &core, false, false, own).and_then(|i| match i.engine_key {
+            Some(_) => Ok(i),
+            None => Err("this core image id has no built-in key (it is not the published one): give its verifying key and pin".into()),
+        }),
+        (true, Some(_)) => Err("a core pin without its key: give both, or neither for the published image".into()),
+        (false, None) => Err("the core key's pin is 32 bytes: your own build's vk.sha256".into()),
+        (false, Some(_)) if core.is_empty() => Err("a core key needs its image id: the id of the image you rebuilt".into()),
+        (false, Some(p)) => zapp_corecheck::image_for_own(&network, &core, false, false, own).and_then(|i| zapp_corecheck::with_key(i, cvk, &p)),
+    };
+    let image = match resolved {
         Ok(i) => i,
         Err(e) => return fail(e),
     };
