@@ -22,6 +22,21 @@ use serde::{Deserialize, Serialize};
 use swiftsync_verify::{anchor_id, hex, hex32, judge_tip, lineage_of, work_at_least, words, ChainState, EngineKey, Image,
                        TipStatus, Verdict, MAX_FUTURE_BLOCK_TIME};
 
+/// The published zeroconf image's key file, built in (keys/zeroconf.vk; reproduce/engine-release.tsv, the Stage 4
+/// freeze, 01.12.2026; the unit test `published_key_is_the_record` checks it against the record's pin). The zeroconf
+/// guest is one image on every network (the network is the core statement's profile), so its one record serves all.
+pub const PUBLISHED_VK: &[u8] = include_bytes!("../keys/zeroconf.vk");
+
+/// The published zeroconf image's record (swiftsync_verify::ZAPP_IMAGES).
+pub fn published() -> &'static swiftsync_verify::ZappImage {
+    swiftsync_verify::ZappImage::by_name("zeroconf", "mainnet").expect("the zeroconf image is published")
+}
+
+/// The published zeroconf image's key, pinned to its record: the default when a caller names no image or key.
+pub fn published_key() -> EngineKey<'static> {
+    EngineKey { bytes: PUBLISHED_VK, pin: hex32(published().pin_hex).expect("a 64-hex pin") }
+}
+
 /// The statement's kind word, as the guest commits it (prover/zyncapps/methods/zeroconf: KIND_ZYNC_ZEROCONF): 'Z' 'Z'
 /// 1. Its own since 27.11.2026; before, the coin zAPP's 0x5A43_0002, so only the image id told the two apart.
 pub const KIND_ZEROCONF: u32 = 0x5A5A_0001;
@@ -68,8 +83,9 @@ pub struct ZeroconfReport {
     pub statement: Option<ZeroconfStatement>,
     /// what the caller's source said about the proven tip (`expect_tip`: swiftsync_verify::TipClaim's grammar)
     pub tip: TipStatus,
-    /// An image named on this call (the zeroconf image: none is built in until the Stage 4 freeze; or the core image) is
-    /// not a published one, and the call did not state the caller built it: the verdict is capped at DEMO (29.11.2026).
+    /// An image named on this call (the zeroconf image or the core image) is not a published one (the published ones
+    /// are built in since the Stage 4 freeze), and the call did not state the caller built it: the verdict is capped at
+    /// DEMO (29.11.2026).
     pub caller_image: bool,
     /// The verdict is DEMO ONLY because of that cap (uncapped it would be CURRENT, BEHIND or TIP UNCHECKED).
     pub image_capped: bool,
@@ -97,10 +113,11 @@ fn disp(b: &[u8; 32]) -> String {
 /// genesis as the anchor and the core chain at Core's minimum work and the image's checkpoint, the verdict is the tip's:
 /// CURRENT, BEHIND n, TIP UNCHECKED (no source, or a bare claim) or NOT ON YOUR CHAIN; otherwise DEMO. A FAIL report carries no statement.
 ///
-/// Caller-named images (decided 29.11.2026): both images are the caller's until the Stage 4 freeze, and an image that is
-/// not a published one caps the verdict at DEMO (CURRENT, BEHIND, TIP UNCHECKED; FAIL and NOT ON YOUR CHAIN stay) unless
-/// the call states the caller built them: ONE statement for both, the core image's own-build flag
-/// (zapp_corecheck::image_for_own, Image::as_own_build; the CLI's `--own-image`, the WASM frame's own-image chunk).
+/// Caller-named images (decided 29.11.2026): an image that is not a published one (the published zeroconf and core images
+/// are built in since the Stage 4 freeze, 01.12.2026: [`published`]) caps the verdict at DEMO (CURRENT, BEHIND, TIP
+/// UNCHECKED; FAIL and NOT ON YOUR CHAIN stay) unless the call states the caller built them: ONE statement for both, the
+/// core image's own-build flag (zapp_corecheck::image_for_own, Image::as_own_build; the CLI's `--own-image`, the WASM
+/// frame's own-image chunk).
 #[allow(clippy::too_many_arguments)]
 pub fn verify_zeroconf(file: &[u8], image_hex: &str, key: &EngineKey, core: &Image, anchor: Option<&ChainState>, now: u64,
                        txid: &str, expect_tip: Option<&str>) -> ZeroconfReport {
@@ -121,13 +138,26 @@ pub fn verify_zeroconf_asked(file: &[u8], image_hex: &str, key: &EngineKey, core
     if !rep.check(core.has_image(), format!("the trusted {} core image record names an image", core.network)) {
         return rep;
     }
+    // the published zeroconf image carries its own key: a key under another pin is refused, as for a published core
+    // record (Fable f2 #3); a caller-named id takes the caller's pinned key
+    let is_published = swiftsync_verify::ZappImage::is_published_id(image_hex);
+    if is_published && hex(&key.pin) != published().pin_hex {
+        rep.check(false, format!("the zeroconf image {image_hex} is the published one, with its own verifying key (pin {}): \
+                                  a key with another pin ({}) is refused; give that pin, or no key", published().pin_hex, hex(&key.pin)));
+        return rep;
+    }
     let journal = match engine_run(file, key, &id) {
         Ok(j) => {
             rep.check(true, format!("the engine proof verifies against the zeroconf image {image_hex} under the pinned key {}", hex(&key.pin)));
-            // no zeroconf image is built in until the Stage 4 freeze: every one is the caller's (review R3-4 M1), capped
-            // unless the call states the caller built its images (the core image's flag covers this one too)
-            rep.checks.push((true, swiftsync_verify::image_note("zeroconf image", image_hex, core.own_build)));
-            rep.caller_image = !core.own_build;
+            // where the id came from (review R3-4 M1): the published image (built in since the Stage 4 freeze) is never
+            // capped; a caller-named one is, unless the call states the caller built its images (the core image's flag
+            // covers this one too). The core image caps on its own (check_statement).
+            if is_published {
+                rep.checks.push((true, swiftsync_verify::published_image_note("zeroconf image", image_hex)));
+            } else {
+                rep.checks.push((true, swiftsync_verify::image_note("zeroconf image", image_hex, core.own_build)));
+                rep.caller_image = !core.own_build;
+            }
             j
         }
         Err(e) => {

@@ -4,17 +4,18 @@
 //
 //   import { loadZeroconf } from './zapp-zeroconf.js';
 //   const z = await loadZeroconf(fetch('./zapp-zeroconf.wasm'));
-//   const s = z.verifyZeroconf({ proof, txid, wtxid, expectTip: '<tip height>:<hash from YOUR header chain>@<your tip height>',
-//                                imageHex, coreImageHex, vk, pin });
-// Engine proofs only: no engine image is published yet, so imageHex (the zeroconf image), coreImageHex (the core image
-// it rests on), vk (the zeroconf image's key file) and pin (its 32-byte SHA-256, a constant the page is published with)
-// are all required. Give your tip source: CURRENT is about the tip it names. Consensus-valid for the next block, not
+//   const s = z.verifyZeroconf({ proof, txid, wtxid, expectTip: '<tip height>:<hash from YOUR header chain>@<your tip height>' });
+// Engine proofs only. Without imageHex, coreImageHex, vk and pin: the published zeroconf image (its key built into the
+// module) and the network's published core image (reproduce/engine-release.tsv, since the Stage 4 freeze, 01.12.2026).
+// For images you rebuilt: imageHex (the zeroconf image), coreImageHex (the core image it rests on), vk (the zeroconf
+// image's key file) and pin (its 32-byte SHA-256, your build's vk.sha256). Give your tip source: CURRENT is about the
+// tip it names. Consensus-valid for the next block, not
 // final and not relay policy. expectTip: '<height>:<hash>@<tip height>' your block at the proof's
 // height and your tip's height (BEHIND: the spends in the blocks since are NOT covered), '@<tip height>'; a bare '<height>:<hash>' names a block of your chain, not your tip height: at most 'tip-unchecked'.
 //   s.verdict ('current' | 'behind' (s.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
 //   engine/VERIFIER.md "Verdicts"), s.checks, s.txid, s.wtxid, s.next_block, s.tip, s.fee, s.weight, s.sigops
-//   ownImage: true when you built both images you name yourself. No image is published yet, so without it the verdict
-//   is at most 'demo' (s.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
+//   ownImage: true when you built both images you name yourself. Without it an image you name that is not a published
+//   one caps the verdict at 'demo' (s.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);
@@ -66,7 +67,7 @@ export async function loadZeroconf(source) {
       new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes); // re-read buffer after alloc (it may grow)
       return JSON.parse(take(verify_zeroconf(ptr, bytes.length)));
     },
-    /** The built-in zeroconf image id ("" until one is published). */
+    /** The built-in (published) zeroconf image id. */
     zeroconfImageId() { return take(zeroconf_image_id()); },
     /** The module's memory size in bytes (for a test that many calls do not leak). */
     _memoryBytes() { return memory.buffer.byteLength; },

@@ -45,9 +45,14 @@ const cases = [
   ['a flipped proof byte', { ...base, proof: flipped }, [PROOF_OK], false],
   ['another image id', { ...base, imageHex: coreImageHex }, [PROOF_OK], false],
   ['a key that is not the pinned one', { ...base, vk: otherKey }, [PROOF_OK], false],
-  ['the key with another pin', { ...base, pin: new Uint8Array(32) }, [PROOF_OK], false],
+  // the published image takes only its own pin (01.12.2026, Fable f2 #3): refused before the proof is read
+  ['the key with another pin', { ...base, pin: new Uint8Array(32) }, ['is the published one, with its own verifying key'], false],
   ['a 31-byte pin', { ...base, pin: pin.slice(1) }, ["the key's pin is 32 bytes"], false],
-  ['no key (no engine image is published yet)', { ...base, vk: undefined }, ['no engine zeroconf image is published yet'], false],
+  // the published zeroconf image (01.12.2026): no id, key or pin in the frame, its key built in: only NET fails, the proof
+  // verified; another id with no key, and a pin without its key file, refused before anything is verified
+  ['the published image, no id, key or pin given', { ...base, imageHex: undefined, vk: undefined, pin: undefined }, [NET], true],
+  ['another id with no key', { ...base, imageHex: 'ab'.repeat(32), vk: undefined, pin: undefined }, ['is not the published one: give its key file and pin'], false],
+  ['a pin without its key file', { ...base, vk: undefined }, ['a pin without its key file'], false],
   ['no txid', { ...base, txid: '' }, ['give the txid'], false],
   ['a malformed tip', { ...base, expectTip: '110:xyz' }, ['tip source', NET], true],
   ['a malformed anchor', { ...base, anchor: '{"not": "a state"}' }, ['anchor is not a ChainState'], false],
@@ -105,10 +110,11 @@ for (const [n, bytes, why] of [['the frame as the glue writes it', frame, NET],
   cases.push(['40 calls do not leak the input frame']);
   console.log(`${ok ? 'PASS' : 'WRONG'} 40 calls do not leak the input frame: memory grew ${grew} bytes (a proof is ${proof.length})`);
 }
+// the built-in image id is the published one, the fixture's (01.12.2026)
 const id = v.zeroconfImageId();
-bad += id !== '';
-cases.push(['no built-in image id yet']);
-console.log(`${id === '' ? 'PASS' : 'WRONG'} no built-in image id yet: ${JSON.stringify(id)}`);
+bad += id !== imageHex;
+cases.push(['the built-in image id is the published one']);
+console.log(`${id === imageHex ? 'PASS' : 'WRONG'} the built-in image id is the published one: ${JSON.stringify(id)}`);
 // Fable f2 #10: ownImage is true or absent; "false", "0", 1 or an object is refused by the glue (by truthiness it
 // lifted the DEMO cap); true, false and null are taken
 for (const own of ['false', '0', 1, {}, true, false, null]) {
