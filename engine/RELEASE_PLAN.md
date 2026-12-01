@@ -17,7 +17,10 @@ The checklist below merges the open issues, engine/ROADMAP.md, this plan's open 
   layout-independent remap; both move image ids once, re-recorded together.
 - The Linux product host's recorded, rebuilt hash and the CPU-only Windows engine zip (branch freeze/host-repro).
 - Pre-release tags through the tooling: release.sh marks a beta or rc a pre-release, never "latest"; the app orders
-  1.0.0-beta.N < 1.0.0-rc.N < 1.0.0 and reads beta/rc manifest tags (branch freeze/prerelease-versions).
+  1.0.0-beta.N < 1.0.0-rc.N < 1.0.0 and reads beta/rc manifest tags (branch freeze/prerelease-versions); release.sh publishes
+  -beta.N / -rc.N with --prerelease, reads the flag back, refuses any other suffix, and its step 8 checks the
+  pre-release is NOT latest and that /download/<tag>/ serves its verifier (branch freeze/prerelease-publish, 01.12.2026;
+  scripts/test-release-driver.sh F).
 - The fuzz harnesses and their CI step (branch freeze/fuzz).
 - At the freeze: the Windows app's CANONICAL_ENGINE_VK_PIN; the engine200 fixture re-made by the published core image;
   the verifiers' built-in records; reproduce/engine-release.tsv; roadmap 4.4's security parameters on the frozen images.

@@ -90,6 +90,13 @@ refuse() {
 
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] \
     || die "usage: $0 vMAJOR.MINOR.PATCH [--dry-run|--verify-only]   (release-sign.yml refuses anything else)"
+# A pre-release (decided 30.11.2026: v1.0.0-beta.N, then -rc.N, then v1.0.0): published as a GitHub pre-release, NEVER
+# "latest", so /releases/latest/ and the Windows app's updater stay on the last full release. Only -beta.N and -rc.N:
+# those are the suffixes the app's updater orders (tools/win-gui/appupdate.py version_key); any other is refused.
+PRE=0
+if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-(beta|rc)\.[0-9]+$ ]]; then PRE=1
+elif [[ "$TAG" == *-* ]]; then die "$TAG: a pre-release tag is vX.Y.Z-beta.N or vX.Y.Z-rc.N (the app's updater orders no other suffix)"
+fi
 [ "$(echo $BINS | wc -w)" -ge 10 ] || die "scripts/release-assets.txt lists only $(echo $BINS | wc -w) release asset(s)"
 command -v gh >/dev/null || die "gh is required"
 command -v python3 >/dev/null || die "python3 is required"
@@ -317,7 +324,8 @@ ok "tag $TAG pushed"
 if ! gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .id >/dev/null 2>&1; then
     echo "  uploading $(echo $BINS | wc -w) assets (slow links take a while)…"
     # shellcheck disable=SC2086  # BINS: plain asset names
-    ( cd "$DIST" && gh release create "$TAG" --title "$TAG" --notes-file "$(cd - >/dev/null; realpath "$NOTES")" $BINS ) \
+    PREFLAG=(); [ "$PRE" = 1 ] && PREFLAG=(--prerelease)
+    ( cd "$DIST" && gh release create "$TAG" --title "$TAG" "${PREFLAG[@]}" --notes-file "$(cd - >/dev/null; realpath "$NOTES")" $BINS ) \
         || die "release create failed. The tag exists, so fix and re-run: this step is resumable."
 fi
 # Read back what the release ACTUALLY carries: the exact set, each the size of the staged file. A
@@ -332,6 +340,11 @@ n_assets=$(printf '%s\n' "$ASSETS" | grep -c . || true)
 [ "$n_assets" = "$(echo $BINS | wc -w)" ] || die "the release carries $n_assets assets, want exactly $(echo $BINS | wc -w):
 $ASSETS"
 ok "release published with exactly the $(echo $BINS | wc -w) staged assets, sizes matching"
+# A pre-release must be one (and a full release must not): read the flag back, as for everything else here.
+GOTPRE=$(gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .prerelease 2>/dev/null)
+[ "$GOTPRE" = "$( [ "$PRE" = 1 ] && echo true || echo false)" ] || die "$TAG is published with prerelease=${GOTPRE:-unknown}, want $( [ "$PRE" = 1 ] && echo true || echo false):
+          gh api -X PATCH repos/$REPO_SLUG/releases/\$(gh api repos/$REPO_SLUG/releases/tags/$TAG --jq .id) -F prerelease=$( [ "$PRE" = 1 ] && echo true || echo false)"
+ok "prerelease=$GOTPRE"
 
 fi   # end of the build-and-publish half, skipped by --verify-only
 
@@ -486,6 +499,33 @@ z=zipfile.ZipFile(sys.argv[1]); print(z.read('hazync-setup-x86_64-windows.exe.sh
 [ "$rec" = "$(mhash hazync-setup-x86_64-windows.exe)" ] \
     || die "the installer build (run $IRUN) recorded ${rec:-nothing}, the signed manifest has $(mhash hazync-setup-x86_64-windows.exe)"
 ok "hazync-setup-x86_64-windows.exe: an Inno Setup executable, the hash its build (run $IRUN) recorded"
+
+if [ "$PRE" = 1 ]; then
+    step "8. a pre-release: NOT latest, and its own download link serves its verifier"
+    GOTPRE=$(gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .prerelease 2>/dev/null)
+    [ "$GOTPRE" = true ] || die "$TAG is not marked a pre-release (prerelease=${GOTPRE:-unknown})"
+    GOT=$(gh api "repos/$REPO_SLUG/releases/latest" --jq .tag_name 2>/dev/null)
+    [ -n "$GOT" ] && [ "$GOT" != "$TAG" ] || die "the latest pointer is '${GOT:-unreadable}': a pre-release must never be latest"
+    ok "API: $TAG is a pre-release; /releases/latest stays on $GOT"
+    V="$W/tag-verify"
+    want=$(mhash hazync-verify-x86_64-linux-gnu)
+    for i in $(seq 1 10); do
+        curl -sL -H 'Cache-Control: no-cache' -o "$V" "https://github.com/$REPO_SLUG/releases/download/$TAG/hazync-verify-x86_64-linux-gnu"
+        if [ "$(sha256sum "$V" | cut -c1-64)" = "$want" ]; then ok "CDN: /download/$TAG/ serves this release's verifier (${want:0:16})"; break; fi
+        [ "$i" = 10 ] && die "after 10 tries /download/$TAG/ does not serve this release's verifier (${want:0:16})"
+        echo "  (CDN not serving it yet; retrying in 30s)"; sleep 30
+    done
+    chmod +x "$V"
+    ./scripts/check-release-verifiers.sh --cli "$V" || die "the verifier /download/$TAG/ serves fails on the real proof"
+    ./scripts/check-release-verifiers.sh --published "$V" || die "the verifier /download/$TAG/ serves does not verify the published image"
+    if [ "${GPG_UNCHECKED:-0}" = 1 ]; then
+        echo; echo "NOT DONE — $TAG is published as a pre-release, but its signature was NOT checked here (step 7). Import the key and re-run --verify-only."
+        exit 1
+    fi
+    echo; echo "DONE — $TAG is published as a PRE-RELEASE (not latest), signed by $MAINTAINER_FPR, verified."
+    echo "https://github.com/$REPO_SLUG/releases/tag/$TAG"
+    exit 0
+fi
 
 step "8. the latest pointer — checked TWICE, by id and by the bytes served"
 # Failure 1 (v0.15.0): a single PATCH setting draft+make_latest published but left `latest` on the
