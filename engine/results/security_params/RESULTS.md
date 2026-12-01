@@ -28,7 +28,10 @@ verifying key of a keys dir, which takes the bounds from the KEY, not from the s
 | deferral circuit, internal recursive, hook | 42 | 282 | 78-96 | 1,695-1,817 | 19-21 | 100.0-100.1 |
 | the reader's key (vk.bin, pinned) | 44 | 282 | 85 | 1,783 | 19 | 100.1 |
 
-The headers image (keys-hdr29, 25b32ac5) gives the same rows. Every component of the estimate (LogUp, GKR, ZeroCheck,
+The headers image (keys-hdr29, 25b32ac5) gives the same rows. **Redone 01.12.2026 on the freeze candidate's images** (08f9e2fe: core b65280b6, core-signet
+4d7e85ba, headers, zeroconf, hints, utreexo, utreexo-tip, handover-verifier; their S1 container builds' keys,
+soundness_08f9e2fe.out): every row of every image the same as above, 100.0-100.1 bits. That run had no vk.bin beside
+the keys, so the reader's-key row is the 27.11 one; its circuit is the internal-recursive row, which is unchanged. Every component of the estimate (LogUp, GKR, ZeroCheck,
 batching, stacked reduction, WHIR) prints 100.0 bits or more; WHIR is the binding one (100.0-100.1). soundness.out
 prints one decimal, so a row shown as 100.0 (leaf, deferral leaf) lies in 99.95-100.05: "about 100", not "at least
 100" (review R1-6). The app VM is inside every stated assumption (39 of 100 AIRs, 1,481 of 5,000 constraints, 596 of
