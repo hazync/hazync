@@ -1,0 +1,29 @@
+# Randomized differential fuzz of the engine's batch signature check (the HINTED path) against unmodified libsecp256k1
+# v0.5.1 and RustCrypto k256, with adversarial hints; plus the MSM against k256. README.md.
+[package]
+name = "hazync-fuzz-sigbatch"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+[workspace]
+
+[dependencies]
+openvm-algebra-guest = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0" }
+openvm-ecc-guest = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0" }
+k256 = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0", package = "k256" }
+sha2 = { path = "../../guest/batch-test/sha2shim", package = "hazync-batch-test-sha2shim" }
+# env::log into a buffer: the collect pass reads the BATCHREC lines back, as the host reads the guest's log
+risc0_zkvm = { path = "logshim", package = "hazync-fuzz-logshim" }
+# the production hint producer (sig_records / sig_hint / sig_hint_forged): the honest host and its adversarial variants
+libzync = { path = "../../../libzync" }
+# RustCrypto: the second, independent oracle (ECDSA, BIP340, the tweak check by group arithmetic) and the MSM reference
+rc_k256 = { package = "k256", version = "=0.13.4", default-features = false, features = ["arithmetic", "ecdsa", "schnorr"] }
+realsha2 = { package = "sha2", version = "0.10", features = ["compress"] }
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+overflow-checks = true
