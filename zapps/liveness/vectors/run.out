@@ -23,9 +23,11 @@ ok   a height above the proof's tip (rc 1): liveness proof for f4184fc596403b9d6
 ok   tampered witness (log path) (rc 1): liveness proof for f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16:0 at 200: the coin is no
 ok   tampered witness (block path) (rc 1): liveness proof for 0437cd7f8525ceed2324359c2d0ba26006d92d856a9c20fa0241106ee5a597c9:0 at 169: that block, wi
 ok   a byte appended (rc 1): liveness proof: bytes after the end of the proof
-ok   no --image / --vk (rc 1)
+ok   no --image / --vk: the published core image (rc 2)
+ok   the published id alone: its key built in (rc 2)
+ok   another core image id, no key (rc 1)
 ok   another core image id (rc 1)  [FAIL] engine proof verifies against image abababababababababababababababababababababababababababababababab 
-ok   a key that is not the image's (rc 1)  [FAIL] engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 
+ok   a key that is not the image's (rc 1)
 ok   the key without --vk-sha256 (review R1-6 #1) (rc 1)
 ok   the key with another pin (rc 1)
 ok   a proof with one bit flipped (rc 1)  [FAIL] engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 
@@ -36,7 +38,7 @@ ok   your node names another block (rc 1)  [FAIL] NOT ON YOUR CHAIN: your source
 ok   an --expect your node contradicts (rc 1)  [FAIL] --expect 200:0000000000000000000000000000000000000000000000000000000000000000: not the block your oth
 ok   --own-image, your node 12 blocks on (rc 2)
 ok   --own-image, your node's chain ends at 199 (rc 1)  [FAIL] NOT ON YOUR CHAIN: your source's chain ends at block 199; the proof's tip is block 200 000000008f1a70
-ok   the caller-named image line, and --own-image's
+ok   the published image line, with and without --own-image
 ok   zapp-liveness prove reproduces b9_0_at200.hex
 ok   zapp-liveness prove refuses an output that does not exist
-LIVENESS_CLI: 41 passed, 0 failed
+LIVENESS_CLI: 43 passed, 0 failed

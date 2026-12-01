@@ -68,7 +68,7 @@ pub extern "C" fn verify_assume(ptr: *mut u8, len: usize) -> *const u8 {
         let receipt = f.chunk()?;
         let image_hex = text(f.chunk()?, "image id")?;
         let vk = f.chunk()?;
-        let pin: [u8; 32] = f.chunk()?.try_into().map_err(|_| "the key's pin is 32 bytes".to_string())?;
+        let pin_b = f.chunk()?;
         let expect = text(f.chunk()?, "expect")?;
         let av = text(f.chunk()?, "assumevalid")?;
         let headers = f.chunk()?;
@@ -80,10 +80,18 @@ pub extern "C" fn verify_assume(ptr: *mut u8, len: usize) -> *const u8 {
             return Err("input frame has trailing bytes".to_string());
         }
         let network = match code & !0x30 { 0 => "mainnet", 1 => "signet", n => return Err(format!("unknown network code {n}")) };
-        if image_hex.is_empty() || vk.is_empty() {
-            return Err("no engine core image is published yet: give the image id, its verifying key and pin".to_string());
-        }
-        let image = zapp_corecheck::with_key(zapp_corecheck::image_for_own(network, &image_hex, code & 0x10 != 0, code & 0x20 != 0, own)?, vk, &pin)?;
+        // the core image: an empty id for the network's published one, its key built in (since the Stage 4 freeze,
+        // 01.12.2026); a key given is taken only under its 32-byte pin; another id needs its key and pin
+        let image = zapp_corecheck::image_for_own(network, &image_hex, code & 0x10 != 0, code & 0x20 != 0, own)?;
+        let image = if !vk.is_empty() {
+            let pin: [u8; 32] = pin_b.try_into().map_err(|_| "the key's pin is 32 bytes".to_string())?;
+            zapp_corecheck::with_key(image, vk, &pin)?
+        } else if image.engine_key.is_some() {
+            if !pin_b.is_empty() { return Err("a pin without its key: give both, or neither for the published image".to_string()) }
+            image
+        } else {
+            return Err("the image id is not a published one: give its verifying key and pin".to_string());
+        };
         if receipt.starts_with(swiftsync_verify::BUNDLE_MAGIC) {
             return Err("assume: a proof bundle is not accepted here: give the receipt".to_string());
         }

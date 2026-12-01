@@ -36,6 +36,11 @@ const cases = [
   ['a purpose with a trailing space', { statement: { ...statement, purpose: statement.purpose + ' ' }, purpose: purpose + ' ', nonce }, 'fail', /leading or trailing/],
   ['another image id', { statement, purpose, nonce, imageHex: 'ab'.repeat(32) }, 'fail', /core check failed/],
   ['a key not the pinned one', { statement, purpose, nonce, vk: new Uint8Array(fs.readFileSync(dir + 'mainnet_1_200_engine_key_flipped.vk')) }, 'fail', /pinned key/],
+  // the published core image (since the freeze, 01.12.2026): no id or key, or its id alone, takes the built-in key;
+  // another id with no key of its own is refused
+  ['the published image, nothing given', { statement, purpose, nonce, imageHex: undefined, vk: undefined, pin: undefined }, 'demo', /^NOT CURRENT: holds at block 200 /],
+  ['the published id alone', { statement, purpose, nonce, vk: undefined, pin: undefined }, 'demo', /^NOT CURRENT: holds at block 200 /],
+  ['another id, no key', { statement, purpose, nonce, imageHex: 'ab'.repeat(32), vk: undefined, pin: undefined }, 'fail', /not a published one/],
   ['swapped signatures', { statement: { ...statement, entries: statement.entries.map((e, i, a) => ({ ...e, signature: a[(i + 1) % a.length].signature })) }, purpose, nonce }, 'fail', /BIP-322|P2PK/],
 ];
 let bad = 0;

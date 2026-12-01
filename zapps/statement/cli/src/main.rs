@@ -2,14 +2,14 @@
 //! (docs/libzync/ZYNCAPPS.md §9) on the core verifier's library. The checker, and as subcommands the producer (until
 //! 15.11.2026 the separate `zync-statement`):
 //!
-//!   zapp-statement [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>]
+//!   zapp-statement [--network mainnet|signet] [--image <hex> --vk <key file> --vk-sha256 <hex> [--own-image]] [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>]
 //!                  [--bitcoin-cli "<command>"] [--purpose <text> --nonce <text>] [--max-age <blocks>] [--now <unix seconds>]
 //!                  <proof.hze> <statement.json>
 //!
-//! `--image` / `--vk`: the engine core image id and its verifying key file (engine/VERIFIER.md). No engine image is
-//! published yet, so both are needed, and the key is taken as your own build's, pinned as given. An image id that is
-//! not a published one caps the verdict at DEMO unless `--own-image` says you built it yourself (decided 29.11.2026;
-//! FAIL and NOT ON YOUR CHAIN stay).
+//! `--image` / `--vk`: the engine core image id and its verifying key file (engine/VERIFIER.md). Without them the core
+//! image is the network's published one, its key built in (since the Stage 4 freeze, 01.12.2026). An image id that is
+//! not a published one needs its key, taken as your own build's (pinned as given), and caps the verdict at DEMO unless
+//! `--own-image` says you built it yourself (decided 29.11.2026; FAIL and NOT ON YOUR CHAIN stay).
 //!
 //! The core proof is verified by `swiftsync_verify::verify`, the same checks as `swiftsync-verify` (real proof, image,
 //! profile, anchor, block forest, time-too-new). Then the statement: its network, core image, height and block are the
@@ -32,7 +32,7 @@
 //!
 //! The producer: makes a balance statement for the checker.
 //!
-//!   zapp-statement draft --receipt <core proof.hze> --image <hex> --vk <key file> --vk-sha256 <hex> --trie <state_<H>.trie>
+//!   zapp-statement draft --receipt <core proof.hze> [--image <hex> --vk <key file> --vk-sha256 <hex>] --trie <state_<H>.trie>
 //!                        --purpose <text> --nonce <text> [--network mainnet|signet] <scriptPubKey hex>...      a statement with no signatures (stdout)
 //!   zapp-statement message <statement.json>                                    the exact text each script must sign
 //!   zapp-statement sign <statement.json> --keys <file>                         signs the entries it holds keys for
@@ -124,13 +124,20 @@ fn produce(a: Vec<String>) {
                 .collect();
             if scripts.is_empty() { die("draft: give at least one scriptPubKey"); }
             // as every zAPP resolves it (zapp_corecheck::image_for; "regtest" only under the tests-only regtest-test feature)
-            let (ih, vkp) = (need("--image"), need("--vk"));
-            // the key pinned by the CALLER (review R1-6 #1): never pinned to itself
-            let pin = f.get("--vk-sha256").cloned();
-            let vk = swiftsync_verify::read_pinned_key(&vkp, pin.as_deref(), "--vk").unwrap_or_else(|e| die(&e));
-            let pinb = swiftsync_verify::hex32(pin.as_deref().unwrap_or_default().trim()).unwrap_or_default();
-            let image = zapp_corecheck::image_for(&network, &ih, false, false)
-                .and_then(|i| zapp_corecheck::with_key(i, &vk, &pinb)).unwrap_or_else(|e| die(&e));
+            // no --image: the network's published core image, its key built in (since the Stage 4 freeze, 01.12.2026)
+            let image = zapp_corecheck::image_for(&network, f.get("--image").map(|s| s.as_str()).unwrap_or(""), false, false)
+                .unwrap_or_else(|e| die(&e));
+            let image = match f.get("--vk") {
+                Some(vkp) => {
+                    // the key pinned by the CALLER (review R1-6 #1): never pinned to itself
+                    let pin = f.get("--vk-sha256").cloned();
+                    let vk = swiftsync_verify::read_pinned_key(vkp, pin.as_deref(), "--vk").unwrap_or_else(|e| die(&e));
+                    let pinb = swiftsync_verify::hex32(pin.as_deref().unwrap_or_default().trim()).unwrap_or_default();
+                    zapp_corecheck::with_key(image, &vk, &pinb).unwrap_or_else(|e| die(&e))
+                }
+                None if image.engine_key.is_some() => image,
+                None => die("draft: --image names an image that is not a published one: give --vk and --vk-sha256 (your own build's)"),
+            };
             let receipt = std::fs::read(&rp).unwrap_or_else(|e| die(&format!("{rp}: {e}")));
             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
             let rep = verify(&Inputs { receipt: &receipt, image, anchor: None, now });
@@ -246,15 +253,20 @@ fn check(a: Vec<String>) {
         }
     }
     let [receipt, stf] = files.as_slice() else { fail("give <receipt> <statement.json>") };
-    // the image as every zAPP resolves it (zapp_corecheck::image_for), with its key: no engine image is published yet
-    let (Some(ih), Some(vkp)) = (image_hex.as_deref(), vk_path.as_deref()) else {
-        fail("no engine core image is published yet: give --image <hex>, --vk <key file> and --vk-sha256 <its pin>")
-    };
-    // the key pinned by the CALLER (review R1-6 #1): never pinned to itself
-    let vk = swiftsync_verify::read_pinned_key(vkp, vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(&e));
-    let pinb = swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default();
-    let image = zapp_corecheck::image_for_own(&network, ih, false, false, own_image).and_then(|i| zapp_corecheck::with_key(i, &vk, &pinb))
+    // the image as every zAPP resolves it (zapp_corecheck::image_for): the network's published one, its key built in
+    // (since the Stage 4 freeze, 01.12.2026), unless --image names another; a key given is pinned by the CALLER (review
+    // R1-6 #1): never pinned to itself
+    let image = zapp_corecheck::image_for_own(&network, image_hex.as_deref().unwrap_or(""), false, false, own_image)
         .unwrap_or_else(|e| fail(&format!("--image: {e}")));
+    let image = match vk_path.as_deref() {
+        Some(vkp) => {
+            let vk = swiftsync_verify::read_pinned_key(vkp, vk_pin.as_deref(), "--vk").unwrap_or_else(|e| fail(&e));
+            let pinb = swiftsync_verify::hex32(vk_pin.as_deref().unwrap_or_default().trim()).unwrap_or_default();
+            zapp_corecheck::with_key(image, &vk, &pinb).unwrap_or_else(|e| fail(&format!("--image: {e}")))
+        }
+        None if image.engine_key.is_some() => image,
+        None => fail("--image names an image that is not a published one: give --vk <its key file> and --vk-sha256 <its pin> (your own build's)"),
+    };
     let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("clock").as_secs();
     let now = match now_arg.map(|v| v.parse::<u64>()) {
         None => clock,

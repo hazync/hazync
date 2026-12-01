@@ -19,8 +19,9 @@ fn an_image_id_is_the_networks_record_re_pointed() {
     assert!(i.caps_verdict() && !own.caps_verdict() && own.method_id_hex == other && !std::ptr::eq(i, own));
     assert!(std::ptr::eq(own, image_for_own("mainnet", &other, false, false, true).unwrap()));
     assert!(std::ptr::eq(i, image_for_own("mainnet", &other, false, false, false).unwrap()));
-    // the network's record (no image published yet) caps nothing: it verifies nothing
-    assert!(!image_for("mainnet", "", false, false).unwrap().caps_verdict());
+    // the network's record is the published image (since the freeze, 01.12.2026): never capped
+    let n = image_for("mainnet", "", false, false).unwrap();
+    assert!(n.is_published() && !n.caps_verdict() && n.engine_key.is_some());
 }
 
 #[test]

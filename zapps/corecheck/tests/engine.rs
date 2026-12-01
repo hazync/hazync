@@ -32,8 +32,11 @@ fn engine_core_proof_with_expect() {
     let c = verify_core(&file, img, None, 1_800_000_000, Some("200:00000000000000000000000000000000000000000000000000000000000000aa"));
     assert_eq!(c.report.verdict, Verdict::Fail);
     assert_eq!(c.tip, TipStatus::NotOnYourChain);
-    // the image id without its key: FAIL with the reason
+    // the published id named alone: its key built in (since the freeze, 01.12.2026): DEMO (low work)
     let c = verify_core(&file, Image::by_network("mainnet").unwrap().with_method_id(img.method_id_hex).unwrap(), None, 1_800_000_000, None);
+    assert_eq!(c.report.verdict, Verdict::Demo, "{:?}", c.report.checks);
+    // an image id that is not a published one, without its key: FAIL with the reason
+    let c = verify_core(&file, Image::by_network("mainnet").unwrap().with_method_id(&"ab".repeat(32)).unwrap(), None, 1_800_000_000, None);
     assert_eq!(c.report.verdict, Verdict::Fail);
     assert!(c.report.checks.iter().any(|(ok, s)| !ok && s.contains("no engine verifying key")));
 }
@@ -64,16 +67,16 @@ fn every_verdict_on_a_zero_work_image() {
         (Some("@150".to_string()), Verdict::NotOnYourChain),
         (Some("200".to_string()), Verdict::Fail),
     ] {
-        // the zero-work image is caller-named: with --own-image (image_for_own / as_own_build) the verdict above ...
+        // the zero-work image carries the published core id (01.12.2026): the verdict above with --own-image
+        // (image_for_own / as_own_build) and without it alike, never capped; the cap on a caller-named id is the core
+        // verifier's test (caller_named_images_cap), as no real proof is of another id
         let c = verify_core(&file, zero.as_own_build(), None, 1_800_000_000, e.as_deref());
         assert_eq!(c.report.verdict, want, "{e:?}: {:?}", c.report.checks.last());
         assert_eq!(zapp_failed(&c.report, c.tip), want == Verdict::Fail, "{e:?}");
-        // ... and without it capped at DEMO (29.11.2026): CURRENT, BEHIND, TIP UNCHECKED -> DEMO; FAIL and NOT ON YOUR CHAIN stay
-        let capped = match want { Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked => Verdict::Demo, v => v };
         let c = verify_core(&file, zero, None, 1_800_000_000, e.as_deref());
-        assert_eq!(c.report.verdict, capped, "{e:?} under the caller-named image: {:?}", c.report.checks.last());
+        assert_eq!(c.report.verdict, want, "{e:?} without --own-image: {:?}", c.report.checks.last());
         assert_eq!(zapp_failed(&c.report, c.tip), want == Verdict::Fail, "{e:?}");
-        assert_eq!(c.report.image_capped, capped != want, "{e:?}");
-        assert!(c.report.checks.iter().any(|x| x.0 && x.1.contains("at most DEMO") && x.1.contains("--own-image")), "{e:?}");
+        assert!(!c.report.image_capped, "{e:?}: a published image is never capped");
+        assert!(c.report.checks.iter().any(|x| x.0 && x.1.contains("is the published one")), "{e:?}");
     }
 }

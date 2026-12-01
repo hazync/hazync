@@ -20,8 +20,9 @@ function readString(memory, ptr) {
   return new TextDecoder().decode(new Uint8Array(memory.buffer, ptr + 4, len));
 }
 
-// Engine proofs only (27.11.2026): no engine image is published yet, so imageHex, vk (the core image's key file) and pin
-// (its 32-byte SHA-256, a constant the page is published with) are required.
+// Engine proofs only (27.11.2026). With no imageHex, vk or pin: the network's published core image, its key built into
+// the module (since the Stage 4 freeze, 01.12.2026). For a core image you rebuilt: imageHex, vk (its key file) and pin
+// (its 32-byte SHA-256, your own build's vk.sha256).
 // ownImage: true when you built the core image imageHex names yourself. Without it an image you name that is not a
 // published one caps the verdict at 'demo' (s.demo_because says why; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
 function frame({ network, now, receipt, imageHex, vk, pin, statement, expect, purpose, nonce, maxAge, tipHeight, ownImage }) {

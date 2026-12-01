@@ -65,15 +65,20 @@ pub unsafe extern "C" fn swiftsync_verify_assume(receipt: *const u8, receipt_len
     let image_hex = if image_hex.is_null() { String::new() } else {
         match CStr::from_ptr(image_hex).to_str() { Ok(h) => h.to_string(), Err(_) => return fail("image id is not UTF-8") }
     };
-    // the core image's id and its verifying key (engine/VERIFIER.md): no engine image is published yet, so both are given
-    if image_hex.trim().is_empty() || vk.is_null() || vk_len == 0 || vk_pin.is_null() {
-        return fail("no engine core image is published yet: give the image id, its verifying key and the key's 32-byte pin");
-    }
-    let pin: [u8; 32] = slice(vk_pin, 32).try_into().unwrap();
-    let image = match zapp_corecheck::image_for_own(base.network, &image_hex, network & 0x10 != 0, network & 0x20 != 0, own)
-        .and_then(|i| zapp_corecheck::with_key(i, slice(vk, vk_len), &pin)) {
+    // the core image (engine/VERIFIER.md): NULL / empty for the network's published one, its key built in (since the
+    // Stage 4 freeze, 01.12.2026); a key given is taken only under the caller's pin; another id needs its key and pin
+    let image = match zapp_corecheck::image_for_own(base.network, &image_hex, network & 0x10 != 0, network & 0x20 != 0, own) {
         Ok(i) => i,
         Err(e) => return fail(&e),
+    };
+    let image = if !vk.is_null() && vk_len != 0 {
+        if vk_pin.is_null() { return fail("a verifying key needs its 32-byte pin") }
+        let pin: [u8; 32] = slice(vk_pin, 32).try_into().unwrap();
+        match zapp_corecheck::with_key(image, slice(vk, vk_len), &pin) { Ok(i) => i, Err(e) => return fail(&e) }
+    } else if image.engine_key.is_some() {
+        image
+    } else {
+        return fail("the image id is not a published one: give its verifying key and the key's 32-byte pin");
     };
     let expect_s = if expect.is_null() { None } else {
         match CStr::from_ptr(expect).to_str() { Ok(e) => Some(e.trim().to_string()).filter(|e| !e.is_empty()), Err(_) => return fail("expect is not UTF-8") }

@@ -357,10 +357,10 @@ fn every_verdict_on_a_valid_chain() {
         (Some("@1".to_string()), Verdict::NotOnYourChain),
         (Some("tip".to_string()), Verdict::Fail),
     ] {
-        // the zero-work image is caller-named: --own-image gives `want`; without it CURRENT / BEHIND / TIP UNCHECKED cap
-        // at DEMO, FAIL and NOT ON YOUR CHAIN stay (29.11.2026)
-        let capped = match want { Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked => Verdict::Demo, v => v };
-        for (img, want) in [(zero.as_own_build(), want), (zero, capped)] {
+        // the zero-work image carries the published core id (01.12.2026): `want` with --own-image and without it alike,
+        // never capped (the cap on a caller-named id: swiftsync-verify's caller_named_images_cap)
+        assert!(!zero.caps_verdict());
+        for (img, want) in [(zero.as_own_build(), want), (zero, want)] {
             let mut rep = verify(&Inputs { receipt: RCPT, image: img, anchor: None, now });
             assert_eq!(rep.verdict, Verdict::TipUnchecked.cap_caller_image(img.caps_verdict()));
             judge_report_tip(&mut rep, e.as_deref());

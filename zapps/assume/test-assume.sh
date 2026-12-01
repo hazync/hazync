@@ -91,18 +91,23 @@ run 2 "is the proven UTXO set" $U --expect 200:$TIP@209 $R $A/utxo_200.dat
 run 2 "is the proven UTXO set" $U --bitcoin-cli $T/node $R $A/utxo_200.dat
 run 1 "" $U --bitcoin-cli $T/badnode $R $A/utxo_200.dat
 run 2 "assumevalid=$TIP" $V assumevalid $K --bitcoin-cli $T/node $R
-# the image id and key (no engine core image is published yet): another id, no id, no key, a key that is not the image's
+# the image id and key: no id and no key is the published core image, its key built in (since the freeze, 01.12.2026),
+# and so is its id named alone; another id with the real key, another id with no key, a key pinned to itself under the
+# published record (it takes only its own key: Fable f2 #3), a key that is not the image's
+run 2 "the published core image, its key built in" $V assumeutxo --headers $A/headers_0_200.bin $R $A/utxo_200.dat
+run 2 "the published core image, its key built in" $V assumeutxo --image $ID --headers $A/headers_0_200.bin $R $A/utxo_200.dat
 run 1 "" $V assumeutxo --image "$(printf 'ab%.0s' $(seq 32))" --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 "$(pin swiftsync-verify/vectors/mainnet_1_200_engine.vk)" --headers $A/headers_0_200.bin $R $A/utxo_200.dat
-run 1 "no engine core image is published" $V assumeutxo --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 "$(pin swiftsync-verify/vectors/mainnet_1_200_engine.vk)" --headers $A/headers_0_200.bin $R $A/utxo_200.dat
-run 1 "verifying key" $V assumeutxo --image $ID --headers $A/headers_0_200.bin $R $A/utxo_200.dat
+run 1 "not a published one" $V assumeutxo --image "$(printf 'ab%.0s' $(seq 32))" --headers $A/headers_0_200.bin $R $A/utxo_200.dat
+run 1 "has its own verifying key" $V assumeutxo --vk swiftsync-verify/vectors/mainnet_1_200_engine_key_flipped.vk --vk-sha256 "$(pin swiftsync-verify/vectors/mainnet_1_200_engine_key_flipped.vk)" --headers $A/headers_0_200.bin $R $A/utxo_200.dat
 run 1 "" $V assumeutxo --image $ID --vk swiftsync-verify/vectors/mainnet_1_200_engine_key_flipped.vk --vk-sha256 "$(pin swiftsync-verify/vectors/mainnet_1_200_engine_key_flipped.vk)" --headers $A/headers_0_200.bin $R $A/utxo_200.dat
 run 1 "needs its pin" $V assumeutxo --image $ID --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --headers $A/headers_0_200.bin $R $A/utxo_200.dat
 run 1 "not the pinned key" $V assumeutxo --image $ID --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 0000000000000000000000000000000000000000000000000000000000000000 --headers $A/headers_0_200.bin $R $A/utxo_200.dat
 run 2 "is the proven UTXO set" $U $R $A/utxo_200.dat
-# an image id you name caps the verdict at DEMO unless --own-image (29.11.2026; DEMO here either way: low work): the line
-# says which, and a tip off your chain stays FAIL
-run 2 "is one you named, not a published one: .*at most DEMO" $U --expect 200:$TIP@200 $R $A/utxo_200.dat
-run 2 "an image you built yourself (--own-image): verdicts as for a published one" $U --own-image --expect 200:$TIP@200 $R $A/utxo_200.dat
+# the image's source in the report: the fixture's is the published core image, so the line says so with or without
+# --own-image (DEMO here either way: low work), and a tip off your chain stays FAIL; the cap on a caller-named id is
+# swiftsync-verify's caller_named_images_cap
+run 2 "is the published one, built into this checker" $U --expect 200:$TIP@200 $R $A/utxo_200.dat
+run 2 "is the published one, built into this checker" $U --own-image --expect 200:$TIP@200 $R $A/utxo_200.dat
 run 1 "NOT ON YOUR CHAIN" $U --own-image --bitcoin-cli $T/node199 $R $A/utxo_200.dat
 # the independent reference (scripts/libzync/assume_ref.py) must print the hash_serialized_3 and live hash the verifier printed
 echo "== assume_ref.py == the verifier's live_hash and hash_serialized_3"

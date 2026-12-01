@@ -29,11 +29,14 @@ A="--expect $TIP"
 # 1. the statement holds (zero balances: no key of ours was paid in 1..200; P2WPKH, P2TR, P2PK compressed and
 #    uncompressed), asked with the same challenge
 run 2 $V $A $C $R $T/s.json
-# --own-image (29.11.2026): you built the core image you name; DEMO here either way (low work), the line says which
+# --own-image (29.11.2026): you built the core image you name; DEMO here either way (low work). The fixture's image is
+# the published core image (since the freeze, 01.12.2026): the line says so with or without --own-image, never "one you
+# named" (the cap on a caller-named id: swiftsync-verify's caller_named_images_cap)
 run 2 $V --own-image $A $C $R $T/s.json
-N=$((N+1)); if $V $A $C $R $T/s.json 2>&1 | grep -aq "one you named, not a published one: .*at most DEMO" \
-   && $V --own-image $A $C $R $T/s.json 2>&1 | grep -aq "an image you built yourself (--own-image)"; then
-  echo "== the caller-named image line, and --own-image's: PASS"; else echo "== the caller-named image lines: WRONG"; BAD=$((BAD+1)); fi
+N=$((N+1)); if $V $A $C $R $T/s.json 2>&1 | grep -aq "is the published one, built into this checker" \
+   && $V --own-image $A $C $R $T/s.json 2>&1 | grep -aq "is the published one, built into this checker" \
+   && ! $V $A $C $R $T/s.json 2>&1 | grep -aq "one you named"; then
+  echo "== the published image line, with and without --own-image: PASS"; else echo "== the published image lines: WRONG"; BAD=$((BAD+1)); fi
 # 2. without the challenge, without the tip compared: still DEMO, and says why
 run 2 $V $R $T/s.json
 # 3. replay under another purpose / nonce
@@ -100,10 +103,13 @@ run 1 $V $A --image $ID $C $R $T/s.json
 run 1 $V $A --network mainnet --network mainnet $C $R $T/s.json
 run 1 $V --bitcoin-cli $T/node206 --max-age 6 --max-age 9 $C $R $T/s.json
 run 1 $V $A --now 1700000000 --now 1700000000 $C $R $T/s.json
-# 9. the image id and key (no engine core image is published yet): none given, another id, a key that is not the
+# 9. the image id and key: none given is the published core image, its key built in (since the freeze, 01.12.2026),
+#    and so is its id alone (DEMO: below minimum work); another id, another id with no key, a key that is not the
 #    image's; and a proof with one bit flipped
-run 1 $Z $A $C $R $T/s.json
+run 2 $Z $A $C $R $T/s.json
+run 2 $Z --image $ID $A $C $R $T/s.json
 run 1 $Z --image "$(printf 'ab%.0s' $(seq 32))" --vk $X/mainnet_1_200_engine.vk --vk-sha256 "$(pin $X/mainnet_1_200_engine.vk)" $A $C $R $T/s.json
+run 1 $Z --image "$(printf 'ab%.0s' $(seq 32))" $A $C $R $T/s.json
 run 1 $Z --image $ID --vk $X/mainnet_1_200_engine_key_flipped.vk --vk-sha256 "$(pin $X/mainnet_1_200_engine_key_flipped.vk)" $A $C $R $T/s.json
 run 1 $Z --image $ID --vk $X/mainnet_1_200_engine.vk $A $C $R $T/s.json
 run 1 $Z --image $ID --vk $X/mainnet_1_200_engine.vk --vk-sha256 0000000000000000000000000000000000000000000000000000000000000000 $A $C $R $T/s.json

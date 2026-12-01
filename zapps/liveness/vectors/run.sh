@@ -61,9 +61,14 @@ tamper b9_0_at169.hex bpath.hex "b[-40]^=1"
 case_ "tampered witness (block path)"                 1 --liveness "$T/bpath.hex" "$T9:0@169" "$R"
 tamper b170_0_at200.hex trailing.hex "b.append(0)"
 case_ "a byte appended"                               1 --liveness "$T/trailing.hex" "$T170:0@200" "$R"
-# the image id and key (no engine core image is published yet): none, another id, a key that is not the image's
+# the image id and key: none is the published core image, its key built in (since the freeze, 01.12.2026), and so is
+# its id alone; another id, another id with no key, a key that is not the image's
 IMG0=$IMG; IMG=""
-case_ "no --image / --vk"                              1 --liveness "$D/b170_0_at200.hex" "$T170:0@200" "$R"
+case_ "no --image / --vk: the published core image"    2 --liveness "$D/b170_0_at200.hex" "$T170:0@200=unspent" "$R"
+IMG="--image $(cat $C/mainnet_1_200_engine.image_id)"
+case_ "the published id alone: its key built in"       2 --liveness "$D/b170_0_at200.hex" "$T170:0@200=unspent" "$R"
+IMG="--image $(printf 'ab%.0s' $(seq 32))"
+case_ "another core image id, no key"                  1 --liveness "$D/b170_0_at200.hex" "$T170:0@200=unspent" "$R"
 IMG="--image $(printf 'ab%.0s' $(seq 32)) --vk $C/mainnet_1_200_engine.vk --vk-sha256 $(pin $C/mainnet_1_200_engine.vk)"
 case_ "another core image id"                          1 --liveness "$D/b170_0_at200.hex" "$T170:0@200" "$R"
 IMG="--image $(cat $C/mainnet_1_200_engine.image_id) --vk $C/mainnet_1_200_engine_key_flipped.vk --vk-sha256 $(pin $C/mainnet_1_200_engine_key_flipped.vk)"
@@ -85,14 +90,16 @@ case_ "your node is 12 blocks on (BEHIND, under DEMO)"  2 --bitcoin-cli "$T/node
 case_ "your node's chain ends at 199"                 1 --bitcoin-cli "$T/node199" --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R"
 case_ "your node names another block"                 1 --bitcoin-cli "$T/badnode" --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R"
 case_ "an --expect your node contradicts"             1 --bitcoin-cli "$T/node" --expect "200:$(printf '%064d' 0)" --liveness "$D/b9_0_at200.hex" "$T9:0@200" "$R"
-# --own-image (29.11.2026): you built the core image you name; DEMO here either way (low work), a node off the chain FAIL;
-# without it the report says the image caps the verdict at DEMO, with it that it is your own build
+# --own-image (29.11.2026): you built the core image you name; DEMO here either way (low work), a node off the chain FAIL.
+# The fixture's image is the published core image (since the freeze, 01.12.2026): the report says so with or without
+# --own-image, never "one you named" (the cap on a caller-named id: swiftsync-verify's caller_named_images_cap)
 case_ "--own-image, your node 12 blocks on"            2 --own-image --bitcoin-cli "$T/node212" --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R"
 case_ "--own-image, your node's chain ends at 199"     1 --own-image --bitcoin-cli "$T/node199" --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R"
-if "$V" $IMG --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R" 2>&1 | grep -aq "one you named, not a published one: .*at most DEMO" \
-   && "$V" $IMG --own-image --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R" 2>&1 | grep -aq "an image you built yourself (--own-image)"; then
-  pass=$((pass+1)); echo "ok   the caller-named image line, and --own-image's"
-else fail=$((fail+1)); echo "FAIL the caller-named image lines"; fi
+if "$V" $IMG --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R" 2>&1 | grep -aq "is the published one, built into this checker" \
+   && "$V" $IMG --own-image --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R" 2>&1 | grep -aq "is the published one, built into this checker" \
+   && ! "$V" $IMG --liveness "$D/b9_0_at200.hex" "$T9:0@200=spent:170:1:0" "$R" 2>&1 | grep -aq "one you named"; then
+  pass=$((pass+1)); echo "ok   the published image line, with and without --own-image"
+else fail=$((fail+1)); echo "FAIL the published image lines"; fi
 if true; then
   # the producer: the same bytes again, and no proof for an outpoint that never existed
   B=$D/../../../../prover/testdata/libzync/mainnet; HIST=$C/../tests/data/engine200/history.bin

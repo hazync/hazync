@@ -72,7 +72,7 @@ fn run(input: &[u8]) -> Result<serde_json::Value, String> {
     let receipt = f.chunk()?;
     let image_hex = f.text()?.to_lowercase();
     let vk = f.chunk()?;
-    let pin: [u8; 32] = f.chunk()?.try_into().map_err(|_| "the key's pin is 32 bytes".to_string())?;
+    let pin_b = f.chunk()?;
     let st: Statement = serde_json::from_slice(f.chunk()?).map_err(|e| format!("statement JSON: {e}"))?;
     let (expect, purpose, nonce) = (f.text()?, f.raw()?, f.raw()?);
     let num = |t: String, what: &str| -> Result<Option<u32>, String> {
@@ -85,11 +85,18 @@ fn run(input: &[u8]) -> Result<serde_json::Value, String> {
     if f.i != input.len() {
         return Err("input frame has trailing bytes".into());
     }
-    // the image as every zAPP resolves it, with its pinned key: no engine image is published yet, so both are given
-    if image_hex.trim().is_empty() || vk.is_empty() {
-        return Err("no engine core image is published yet: give the image id, its verifying key and pin".into());
-    }
-    let image = zapp_corecheck::with_key(zapp_corecheck::image_for_own(network, &image_hex, false, false, own)?, vk, &pin)?;
+    // the image as every zAPP resolves it: an empty id for the network's published one, its key built in (since the
+    // Stage 4 freeze, 01.12.2026); a key given is taken only under its 32-byte pin; another id needs its key and pin
+    let image = zapp_corecheck::image_for_own(network, &image_hex, false, false, own)?;
+    let image = if !vk.is_empty() {
+        let pin: [u8; 32] = pin_b.try_into().map_err(|_| "the key's pin is 32 bytes".to_string())?;
+        zapp_corecheck::with_key(image, vk, &pin)?
+    } else if image.engine_key.is_some() {
+        if !pin_b.is_empty() { return Err("a pin without its key: give both, or neither for the published image".into()) }
+        image
+    } else {
+        return Err("the image id is not a published one: give its verifying key and pin".into());
+    };
     // the core proof and its tip judged against the page's source (`expect`, swiftsync_verify::TipClaim's grammar)
     let core = zapp_corecheck::verify_core(receipt, image, None, now, Some(expect.as_str()).filter(|e| !e.trim().is_empty()));
     let (mut rep, image, tip) = (core.report, core.image, core.tip);

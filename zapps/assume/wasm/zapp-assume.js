@@ -5,8 +5,9 @@
 //   import { loadAssume } from './zapp-assume.js';
 //   const z = await loadAssume(fetch('./zapp-assume.wasm'));
 //   const a = z.verifyAssume({ network: 'mainnet', receipt, imageHex, vk, pin, assumevalid: 'tip', headers, snapshot, tracked, expect });
-// Engine proofs only (27.11.2026): no engine image is published yet, so imageHex, vk (the core image's key file) and pin
-// (its 32-byte SHA-256, a constant the page is published with) are required.
+// Engine proofs only (27.11.2026). With no imageHex, vk or pin: the network's published core image, its key built into
+// the module (since the Stage 4 freeze, 01.12.2026). For a core image you rebuilt: imageHex, vk (its key file) and pin
+// (its 32-byte SHA-256, your own build's vk.sha256).
 //   a.verdict  // 'current' | 'behind' (a.behind blocks: the checks are about the chain to the proof's tip) |
 //              // 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail' (engine/VERIFIER.md "Verdicts"; no 'ok' since 28.11.2026)
 //   a.assume.assumeutxo.hash_serialized_3
