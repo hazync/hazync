@@ -5,8 +5,9 @@
 //   import { loadHeaders } from './zapp-headers.js';
 //   const v = await loadHeaders(fetch('./zapp-headers.wasm'));
 //   const h = v.verifyHeaders({ receipts: [proof], imageHex, vk, pin, expect: '<height>:<hash>' });
-// Engine proofs only (27.11.2026): no engine image is published yet, so imageHex, vk (the header image's key file) and
-// pin (its 32-byte SHA-256, a constant the page is published with) are required.
+// Engine proofs only (27.11.2026). With no imageHex, vk or pin: the PUBLISHED headers image, its key built into the module
+// (since the Stage 4 freeze, 01.12.2026); its id alone does the same. For an image you rebuilt: imageHex, vk (its key
+// file) and pin (32 bytes: your own build's vk.sha256, never computed from the key).
 //   h.verdict ('current' | 'behind' (h.behind blocks) | 'tip-unchecked' | 'not-on-your-chain' | 'demo' | 'fail';
 //   engine/VERIFIER.md "Verdicts"), h.height, h.hash, h.chainwork, h.mmr_root
 //   expect: '<height>:<hash>@<tip height>' your block at the proof's height and your tip's height, '@<tip height>' a
@@ -29,8 +30,8 @@
 //   h.inclusion      { height, hash, txid } of what was shown, or null (non-null under every verdict but 'fail')
 //   ASKING ABOUT A TRANSACTION, also check h.inclusion.txid === the txid you asked about (and height / hash): included
 //   says something was shown, inclusion says WHAT. Leave txid and tx out (not null: refused) to ask about the block alone.
-//   ownImage: true when you built the headers image imageHex names yourself. No headers image is published yet, so
-//   without it the verdict is at most 'demo' (h.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
+//   ownImage: true when you built the headers image imageHex names yourself. An id that is not the published one caps
+//   the verdict at 'demo' without it (h.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
 
 function readString(memory, ptr) {
   const view = new DataView(memory.buffer);

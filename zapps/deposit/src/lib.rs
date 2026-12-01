@@ -218,8 +218,10 @@ pub fn op_return_payload(spk: &[u8]) -> Option<Vec<u8>> {
 /// the bundle carries header runs) are the caller's (the bundle's own `network` must agree); `now` is the caller's
 /// clock (unix seconds). Engine (OpenVM) proofs only since the cutover (engine/CUTOVER.md).
 ///
-/// Caller-named images (decided 29.11.2026): an image id the caller names that is not a published one (none is until the
-/// Stage 4 freeze) caps the verdict at DEMO (CURRENT, BEHIND, TIP UNCHECKED; FAIL and NOT ON YOUR CHAIN stay), so the
+/// The published images (since the Stage 4 freeze, 01.12.2026): `core_image` the network's record (its key built in)
+/// and `headers_image` empty or the published headers id with no `headers_key` (zapp_headers' built-in key).
+/// Caller-named images (decided 29.11.2026): an image id the caller names that is not a published one caps the verdict
+/// at DEMO (CURRENT, BEHIND, TIP UNCHECKED; FAIL and NOT ON YOUR CHAIN stay), so the
 /// deposit is not `accepted` unless `allow_demo`. The caller states it built the images itself with ONE flag for the
 /// call: the core image's (zapp_corecheck::image_for_own, Image::as_own_build; the CLI's `--own-image`, the WASM
 /// frame's own-image chunk), which covers the headers image too.
@@ -261,8 +263,12 @@ pub fn verify_deposit(b: &DepositBundle, ask: &DepositAsk, network: &str, core_i
             return rep.fail("header receipts: not hex");
         };
         let refs: Vec<&[u8]> = bytes.iter().map(|x| x.as_slice()).collect();
-        let Some(hk) = headers_key else {
-            return rep.fail("header runs given: give the header-chain image's verifying key (no engine image is published yet)");
+        // no key: the published headers image (an empty id or its own), its key built into zapp_headers
+        let (pub_id, pub_key) = headers::published_key();
+        let (headers_image, hk) = match headers_key {
+            Some(k) => (headers_image, k),
+            None if headers_image.trim().is_empty() || headers::is_published(headers_image) => (pub_id, &pub_key),
+            None => return rep.fail("header runs given: give the verifying key of the header-chain image you named (it is not the published one)"),
         };
         let hr = headers::verify_headers_own(&refs, headers_image, hk, now, None, None, own);
         caller_image |= hr.caller_image;

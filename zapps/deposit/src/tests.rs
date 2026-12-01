@@ -42,8 +42,8 @@ fn core_img() -> &'static Image {
 }
 /// The same image with no minimum work and no checkpoint: the only way a 200-block chain reaches OK, for the verdict's
 /// OK paths (a state no network has, labelled as such).
-/// It is an image this test names (none is published yet), so it is the test's own build (`--own-image`): the verdicts
-/// of a published one. [`zero_work_named`] is the same image without that statement: capped at DEMO (29.11.2026).
+/// It carries the published core id (01.12.2026), so it is never capped: [`zero_work_named`] (without `--own-image`)
+/// gives the same verdicts as [`zero_work_img`] (with it).
 fn zero_work_img() -> &'static Image {
     zero_work_named().as_own_build()
 }
@@ -117,9 +117,15 @@ fn bound_to_the_header_chain_splits_the_depth() {
     refused(&b_tip(), &DepositAsk { min_depth: 3863, ..a.clone() }, "depth: 3862 confirmation(s)");
     assert_eq!(run(&b_tip(), &DepositAsk { min_validated_depth: 31, ..a.clone() }).verdict, Verdict::Demo);
     refused(&b_tip(), &DepositAsk { min_validated_depth: 32, ..a.clone() }, "validated depth: 31");
-    // header runs without the header image's key: refused
-    let r = verify_deposit(&b_tip(), &a, "mainnet", core_img(), HDR_ID.trim(), None, now());
-    assert_eq!(r.verdict, Verdict::Fail);
+    // header runs without a key: the published headers image's (the fixture's is it, 01.12.2026), by its id or by none:
+    // the same statement; another id without its key is refused
+    for hid in [HDR_ID.trim(), ""] {
+        let r = verify_deposit(&b_tip(), &a, "mainnet", core_img(), hid, None, now());
+        assert_eq!(r.verdict, Verdict::Demo, "{hid:?}: {:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
+        assert!(r.checks.iter().any(|c| c.0 && c.1.contains("headers: the headers image") && c.1.contains("is the published one")), "{:?}", r.checks);
+    }
+    let r = verify_deposit(&b_tip(), &a, "mainnet", core_img(), &"ab".repeat(32), None, now());
+    assert!(r.verdict == Verdict::Fail && r.checks.iter().any(|c| !c.0 && c.1.contains("it is not the published one")), "{:?}", r.checks);
 }
 
 #[test]
@@ -267,18 +273,15 @@ fn the_verdict_gates_and_accepted() {
     ] {
         let r = run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: e.clone(), ..base.clone() }, z);
         assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (v, acc, idc, st), "{e:?}: {:?}", r.checks.last());
-        // the same image named without --own-image (29.11.2026): CURRENT, BEHIND, TIP UNCHECKED cap at DEMO, so nothing is
-        // accepted and the statement is withheld (allow_demo off); NOT ON YOUR CHAIN and FAIL stay; the lines say why
-        let capped = if v.is_valid() { Verdict::Demo } else { v };
+        // the same published id without --own-image (01.12.2026): never capped, the same verdict, the lines naming it
+        // published (the cap on a caller-named id: swiftsync-verify's caller_named_images_cap; no real proof is of
+        // another id)
         let r = run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: e.clone(), ..base.clone() }, zero_work_named());
-        assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some()), (capped, false, idc, false), "{e:?} capped: {:?}", r.checks.last());
+        assert_eq!((r.verdict, r.accepted, r.identity_checked, r.statement.is_some(), r.image_capped), (v, acc, idc, st, false), "{e:?} without --own-image: {:?}", r.checks.last());
         if v != Verdict::Fail {
-            assert!(r.checks.iter().any(|c| c.0 && c.1.contains("is one you named, not a published one") && c.1.contains("--own-image")), "{e:?}");
+            assert!(r.checks.iter().any(|c| c.0 && c.1.contains("is the published one")) && !r.checks.iter().any(|c| c.1.contains("one you named")), "{e:?}");
         }
-        assert_eq!(r.checks.iter().any(|c| c.0 && c.1.contains("capped at DEMO")), v.is_valid(), "{e:?}: {:?}", r.checks);
-        // allow_demo shows the capped statement (never accepted), as for any DEMO
-        let r = run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: e.clone(), allow_demo: true, ..base.clone() }, zero_work_named());
-        assert_eq!((r.accepted, r.statement.is_some()), (false, v != Verdict::Fail), "{e:?} capped, allow_demo");
+        assert!(!r.checks.iter().any(|c| c.1.contains("capped at DEMO")), "{e:?}: {:?}", r.checks);
     }
     // BEHIND says how deep the deposit is in the caller's chain: 31 confirmations at 200, 7 blocks on
     let r = run_on(&b_core(&id(T170)), &DepositAsk { expect_tip: Some(format!("{h200}@207")), ..base.clone() }, z);

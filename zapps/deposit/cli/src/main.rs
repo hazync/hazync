@@ -5,11 +5,13 @@
 //!                [--min-validated-depth <n>] [--allow-pow-only-block] [--expect <height>:<hash>@<tip height>] [--mempool | --mempool-url <base>]
 //!                [--bitcoin-cli "<cmd>"] [--max-tip-age <s>]
 //!                [--no-require-identity] [--allow-demo]
-//!                [--now <s>] [--network <name>] --image <hex> --vk <key file> --vk-sha256 <hex> [--headers-image <hex> --headers-vk <key file> --headers-vk-sha256 <hex>]
+//!                [--now <s>] [--network <name>] [--image <hex> --vk <key file> --vk-sha256 <hex>] [--headers-image <hex> --headers-vk <key file> --headers-vk-sha256 <hex>]
 //!                [--own-image] <deposit.json>
-//! `--image` / `--vk`: the engine core image id and its key; `--headers-image` / `--headers-vk`: the header-chain image and
-//! its key, for a bundle with header runs. No engine image is published yet: every key is pinned by the caller (--vk-sha256,
-//! --headers-vk-sha256), never to itself (review R1-6 #1). An image id you name that is not a published one caps the
+//! With no `--image` / `--vk` the core proof is checked against the network's PUBLISHED core image, and header runs
+//! against the PUBLISHED headers image, their keys built in (reproduce/engine-release.tsv, since the Stage 4 freeze,
+//! 01.12.2026); naming a published id alone takes the same key. `--image` / `--vk`: another engine core image id and its
+//! key; `--headers-image` / `--headers-vk`: another header-chain image and its key. A key you give is pinned by you
+//! (--vk-sha256, --headers-vk-sha256), never to itself (review R1-6 #1). An image id you name that is not a published one caps the
 //! verdict at DEMO (not accepted) unless `--own-image` says you built it yourself; the one flag covers both images
 //! (decided 29.11.2026; FAIL and NOT ON YOUR CHAIN stay).
 //!       check a deposit proof against YOUR expectations. Verdicts and exit codes (engine/VERIFIER.md "Verdicts"):
@@ -23,7 +25,7 @@
 //!       ACCEPTED too (exit 4: a caller that compares the tip by other means says so explicitly). --min-validated-depth: default 1 (the
 //!       deposit's own block fully validated, its burial may be proof of work only); a block above the core tip takes
 //!       --allow-pow-only-block AND --min-validated-depth 0.
-//!   zapp-deposit build --core <core.hze> --image <hex> --vk <key file> --vk-sha256 <hex> --history <history.bin> [--headers <proof.hze>]...
+//!   zapp-deposit build --core <core.hze> [--image <hex> --vk <key file> --vk-sha256 <hex>] --history <history.bin> [--headers <proof.hze>]...
 //!                      [--headers-image <hex> --headers-vk <key file> --headers-vk-sha256 <hex>] [--headers-file <file>]
 //!                --height <h> --txid <txid> (--block <raw block hex file> | --bitcoin-cli "<cmd>")
 //!                [--tip-path <file>] [--network mainnet|signet] -o <deposit.json>
@@ -44,8 +46,8 @@ use zapp_headers::HeaderState;
 
 fn usage() -> ! {
     println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: zapp-deposit --txid <txid> [--vout <n>] [--amount <sat>] [--script <hex>] [--op-return <hex>] [--min-depth <n>] [--min-validated-depth <n> (default 1)] [--allow-pow-only-block (needs --min-validated-depth 0)] {IDENTITY_USAGE} [--no-require-identity] [--allow-demo] [--max-tip-age <s>] [--now <s>] [--network <name>] --image <hex> --vk <key file> --vk-sha256 <hex> [--headers-image <hex> --headers-vk <key file> --headers-vk-sha256 <hex>] [--own-image] <deposit.json>");
-    eprintln!("       zapp-deposit build --core <core.hze> --image <hex> --vk <key file> --vk-sha256 <hex> --history <history.bin> [--headers <proof.hze>]... [--headers-image <hex> --headers-vk <key file> --headers-vk-sha256 <hex>] [--headers-file <file>] --height <h> --txid <txid> (--block <file> | --bitcoin-cli \"<cmd>\") [--tip-path <file>] [--network <name>] -o <deposit.json>");
+    eprintln!("usage: zapp-deposit --txid <txid> [--vout <n>] [--amount <sat>] [--script <hex>] [--op-return <hex>] [--min-depth <n>] [--min-validated-depth <n> (default 1)] [--allow-pow-only-block (needs --min-validated-depth 0)] {IDENTITY_USAGE} [--no-require-identity] [--allow-demo] [--max-tip-age <s>] [--now <s>] [--network <name>] [--image <hex> --vk <key file> --vk-sha256 <hex>] [--headers-image <hex> --headers-vk <key file> --headers-vk-sha256 <hex>] [--own-image] <deposit.json>");
+    eprintln!("       zapp-deposit build --core <core.hze> [--image <hex> --vk <key file> --vk-sha256 <hex>] --history <history.bin> [--headers <proof.hze>]... [--headers-image <hex> --headers-vk <key file> --headers-vk-sha256 <hex>] [--headers-file <file>] --height <h> --txid <txid> (--block <file> | --bitcoin-cli \"<cmd>\") [--tip-path <file>] [--network <name>] -o <deposit.json>");
     eprintln!("       zapp-deposit mmr-path <headers file> <tip height> <height>");
     exit(1);
 }
@@ -306,18 +308,29 @@ fn verify_main(a: Vec<String>) -> ! {
     }
 }
 
-/// The core image with its key, and the header-chain key (bytes, pin), from the flags: no engine image is published yet,
-/// so the core image id and key are required, and each key is pinned by the CALLER (--vk-sha256, --headers-vk-sha256:
-/// review R1-6 #1), never to itself.
+/// The core image with its key, and the header-chain key (bytes, pin), from the flags. No `--image` / `--vk`: the
+/// network's published core image, its key built in; a published id alone takes the same key; another id needs its key.
+/// No `--headers-vk`: the published headers image's key (zapp_deposit::verify_deposit takes it from zapp_headers). A key
+/// given is pinned by the CALLER (--vk-sha256, --headers-vk-sha256: review R1-6 #1), never to itself.
 /// `own`: `--own-image`, the caller built the images it names (the core image and the headers image) itself.
 fn keys(network: &str, image: Option<String>, vk: Option<String>, vk_pin: Option<String>, hvk: Option<String>,
         hvk_pin: Option<String>, own: bool) -> Result<(&'static swiftsync_verify::Image, Option<(Vec<u8>, [u8; 32])>), String> {
-    let (Some(image), Some(vk)) = (image, vk) else {
-        return Err("no engine core image is published yet: give --image <hex>, --vk <key file> and --vk-sha256 <its pin>".into());
-    };
     let pin = |p: &Option<String>| swiftsync_verify::hex32(p.as_deref().unwrap_or_default().trim()).unwrap_or_default();
-    let b = swiftsync_verify::read_pinned_key(&vk, vk_pin.as_deref(), "--vk")?;
-    let img = zapp_corecheck::with_key(zapp_corecheck::image_for_own(network, &image, false, false, own)?, &b, &pin(&vk_pin))?;
+    let img = match (image, vk) {
+        (image, None) => {
+            let i = zapp_corecheck::image_for_own(network, image.as_deref().unwrap_or(""), false, false, own)?;
+            if i.engine_key.is_none() {
+                return Err(format!("{}: give --vk <key file> and --vk-sha256 <its pin> (the image is not the published one)",
+                                   if image.is_some() { "--image needs its key" } else { "no built-in core image for this network" }));
+            }
+            i
+        }
+        (None, Some(_)) => return Err("--vk needs --image: the id of the core image you rebuilt, whose key it is".into()),
+        (Some(image), Some(vk)) => {
+            let b = swiftsync_verify::read_pinned_key(&vk, vk_pin.as_deref(), "--vk")?;
+            zapp_corecheck::with_key(zapp_corecheck::image_for_own(network, &image, false, false, own)?, &b, &pin(&vk_pin))?
+        }
+    };
     let hk = match hvk {
         Some(f) => Some((swiftsync_verify::read_pinned_key(&f, hvk_pin.as_deref(), "--headers-vk")?, pin(&hvk_pin))),
         None => None,

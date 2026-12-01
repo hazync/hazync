@@ -70,13 +70,16 @@ t "published runs" '["base_0_975278.hze", "run_975279_975300.hze"]' "$(python3 -
 t "runs.json names the image and the key's pin" "$HDR_IMAGE $HDR_VK_PIN key.bin HZE1" "$(python3 -c "import json;d=json.load(open('$W/www/runs.json'));print(d['image'],d['key_sha256'],d['key'],d['format'])")"
 t "the published key file is the pinned key" "$HDR_VK_PIN" "$(insha "$W/www/key.bin")"
 X300=$("$HERE/fake-bitcoin-cli" getblockhash 975300)
-# a reader who rebuilt the image (--own-image: none is published yet, 29.11.2026) gets the verdicts of a published one
+# a reader who rebuilt the image and says so (--own-image) gets the tip's verdict
 "$V" --image "$HDR_IMAGE" --vk "$W/www/key.bin" --vk-sha256 "$HDR_VK_PIN" --own-image --expect 975300:$X300@975300 "$W/www/base_0_975278.hze" "$W/www/run_975279_975300.hze" \
   | grep -qE '^SWIFTSYNC_VERIFY_(OK|CURRENT): header chain from genesis to 975300 '
 t "the published pair verifies to the tip 975300 (a reader's own call, --own-image)" 0 $?
-# ... and one who only names the image: at most DEMO, saying why
+# ... and so does one who only names it, or names nothing: the fixtures' image is the published headers image
+# (01.12.2026), never capped, its key built into the reader
 named=$("$V" --image "$HDR_IMAGE" --vk "$W/www/key.bin" --vk-sha256 "$HDR_VK_PIN" --expect 975300:$X300@975300 "$W/www/base_0_975278.hze" "$W/www/run_975279_975300.hze"); rc=$?
-t "the same call without --own-image is DEMO, exit 2, saying why (a reader's own call)" "2 1" "$rc $(grep -cE '^SWIFTSYNC_VERIFY_DEMO: header chain from genesis to 975300 .*under an image you named, not a published one' <<< "$named")"
+t "the same call without --own-image is CURRENT, exit 0, the image named published (a reader's own call)" "0 1" "$rc $(grep -c 'is the published one, built into this checker' <<< "$named")"
+plain=$("$V" --expect 975300:$X300@975300 "$W/www/base_0_975278.hze" "$W/www/run_975279_975300.hze"); rc=$?
+t "the same with no --image or key (the published image, its key built in): CURRENT, exit 0" "0 1" "$rc $(grep -cE '^SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to 975300 ' <<< "$plain")"
 # a bare h:hash names a block of the reader's chain, not its tip height (29.11.2026): never CURRENT, TIP UNCHECKED
 bare=$("$V" --image "$HDR_IMAGE" --vk "$W/www/key.bin" --vk-sha256 "$HDR_VK_PIN" --own-image --expect 975300:$X300 "$W/www/base_0_975278.hze" "$W/www/run_975279_975300.hze"); rc=$?
 t "a bare --expect 975300:hash is TIP UNCHECKED, exit 4 (a reader's own call)" "4 1" "$rc $(grep -cE '^SWIFTSYNC_VERIFY_TIP_UNCHECKED: header chain from genesis to 975300 ' <<< "$bare")"

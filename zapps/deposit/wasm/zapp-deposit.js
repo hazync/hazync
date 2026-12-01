@@ -6,8 +6,9 @@
 //   const z = await loadDeposit(fetch('./zapp-deposit.wasm'));
 //   const r = z.verifyDeposit({ bundle, ask: { txid, vout, amount, min_depth, expect }, coreImageHex, coreVk, corePin,
 //                               headersImageHex, headersVk, headersPin });   // the header ones for a bundle with header runs
-// Engine proofs only (27.11.2026): no engine image is published yet, so the image ids, the key files and their pins (each
-// 32-byte SHA-256 a constant the page is published with) are required.
+// Engine proofs only (27.11.2026). With no image id, key file or pin, the PUBLISHED core and header-chain images, their
+// keys built into the module (since the Stage 4 freeze, 01.12.2026); a published id alone does the same. For an image
+// you rebuilt: its id, its key file and pin (32 bytes: your own build's vk.sha256, never computed from the key).
 //   r.accepted // THE field to gate on: verdict 'current' or 'behind' (the tip placed by expect; require_identity, on by
 //              // default: off, 'tip-unchecked' is accepted too)
 //   r.verdict  // 'current' | 'behind' (r.behind blocks: the deposit that much deeper in your chain) | 'tip-unchecked' |

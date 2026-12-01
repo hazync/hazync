@@ -48,25 +48,31 @@ t('a malformed tip source', 'fail', v.verifyHeaders({ receipts: [a], expect: '40
     ['the whole chain, your chain ends at 975,000', '@975000', 'not-on-your-chain', null, false, true],
     ['the whole chain, a malformed source', `975278:${WT}@975000`, 'fail', null, false, false],
   ]) {
-    // the image is named here (none is published yet): the caller says it built it (ownImage), so verdicts are as for
-    // a published image (29.11.2026: without it a caller-named image is at most DEMO; the case below)
+    // the fixture's image is the published headers image (01.12.2026): never capped, with ownImage or without (below)
     const r = v0.verifyHeaders({ ...wv, receipts: [w], expect, include, ownImage: true });
     const ok = r.verdict === want && r.behind === behind && r.included === included && r.included_demo === demo;
     if (!ok) fails++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${r.verdict} behind ${r.behind} included ${r.included} included_demo ${r.included_demo}`);
   }
-  // a caller-named image without ownImage: your current tip at most DEMO, the inclusion only as DEMO
-  {
-    const r = v0.verifyHeaders({ ...wv, receipts: [w], expect: `975278:${WT}@975278`, include });
-    const ok = r.verdict === 'demo' && r.included === false && r.included_demo === true;
+  // the published image without ownImage, and with no id or key at all (its key built in): the same verdict, never capped
+  for (const [name, args] of [['its id and key, without ownImage', wv], ['no id or key', {}]]) {
+    const r = v0.verifyHeaders({ ...args, receipts: [w], expect: `975278:${WT}@975278`, include });
+    const ok = r.verdict === 'current' && r.included === true && r.included_demo === false && r.image_capped === false
+      && r.checks.some((c) => c.ok && c.what.includes('is the published one, built into this checker'));
     if (!ok) fails++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} the whole chain, your current tip, the image named without ownImage: ${r.verdict} included ${r.included} included_demo ${r.included_demo}`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} the whole chain, your current tip, the published image (${name}): ${r.verdict} included ${r.included} included_demo ${r.included_demo}`);
   }
 }
 t('another image id', 'fail', v.verifyHeaders({ receipts: [a], imageHex: 'ab'.repeat(32) }));
 const k2 = vk.slice(); k2[1000] ^= 1;
 t('a key that is not the pinned one', 'fail', v.verifyHeaders({ receipts: [a], vk: k2 }));
-t('no key (no engine image is published yet)', 'fail', v0.verifyHeaders({ receipts: [a], imageHex }));
+// the published image (01.12.2026): its id alone, or nothing, takes the built-in key (demo: 4,032 headers); another
+// id without its key, a pin without a key, and a key without an id are refused
+t('the published id, no key (its key built in)', 'demo', v0.verifyHeaders({ receipts: [a], imageHex }));
+t('no id and no key (the published image)', 'demo', v0.verifyHeaders({ receipts: [a] }));
+t('another id, no key', 'fail', v0.verifyHeaders({ receipts: [a], imageHex: 'ab'.repeat(32) }));
+t('a pin without its key', 'fail', v0.verifyHeaders({ receipts: [a], imageHex, pin }));
+t('a key without an id', 'fail', v0.verifyHeaders({ receipts: [a], vk, pin }));
 // MMR inclusion: block 37 by its path to the tip 200; a transaction of block 170 by its header and merkle branch
 const lines = (f) => readFileSync(`${here}/${f}`, 'utf8').split('\n').filter((l) => l.trim());
 const elines = (f) => readFileSync(`${E}/${f}`, 'utf8').split('\n').filter((l) => l.trim());

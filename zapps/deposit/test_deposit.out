@@ -10,8 +10,11 @@ exit=1 PASS
 == zapp-deposit build --core swiftsync-verify/vectors/mainnet_1_200_engine.hze --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --history swiftsync-verify/tests/data/engine200/history.bin --height 171 --block experimental/libzync-bench/deposit/block_170_raw.txt --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 -o <tmp>/none.json (expect exit 1)
 zapp-deposit: the block is not the proven chain's at that height (history hash differs)
 exit=1 PASS
-== zapp-deposit build --core swiftsync-verify/vectors/mainnet_1_200_engine.hze --history swiftsync-verify/tests/data/engine200/history.bin --height 170 --block experimental/libzync-bench/deposit/block_170_raw.txt --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 -o <tmp>/none.json (expect exit 1)
-zapp-deposit: no engine core image is published yet: give --image <hex>, --vk <key file> and --vk-sha256 <its pin>
+== zapp-deposit build --core swiftsync-verify/vectors/mainnet_1_200_engine.hze --history swiftsync-verify/tests/data/engine200/history.bin --height 170 --block experimental/libzync-bench/deposit/block_170_raw.txt --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 -o <tmp>/core0.json (expect exit 0)
+zapp-deposit build: wrote <tmp>/core0.json (552266 bytes): tx at position 1 of block 170, 31 confirmation(s) as of tip 200 (31 fully validated through 200)
+exit=0 PASS
+== zapp-deposit build --core swiftsync-verify/vectors/mainnet_1_200_engine.hze --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --history swiftsync-verify/tests/data/engine200/history.bin --height 170 --block experimental/libzync-bench/deposit/block_170_raw.txt --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 -o <tmp>/none.json (expect exit 1)
+zapp-deposit: --vk needs --image: the id of the core image you rebuilt, whose key it is
 exit=1 PASS
 == zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --vout 0 --amount 1000000000 --min-depth 31 <tmp>/core.json (expect exit 2)
 SWIFTSYNC_VERIFY_DEMO: deposit NOT accepted: valid checks, but the chain is below Core's minimum chain work or the core proof's checkpoint: a cheap fork can show this; the statement is withheld (--allow-demo shows it)
@@ -39,10 +42,9 @@ exit=2 PASS
   [FAIL] validated depth: 31 fully validated confirmation(s) >= 32 asked
 SWIFTSYNC_VERIFY_FAIL: deposit: 1 check(s) failed
 exit=1 PASS
-== zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --min-depth 6 <tmp>/tip.json (expect exit 1)
-  [FAIL] header runs given: give the header-chain image's verifying key (no engine image is published yet)
-SWIFTSYNC_VERIFY_FAIL: deposit: 1 check(s) failed
-exit=1 PASS
+== zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --min-depth 6 <tmp>/tip.json (expect exit 2)
+SWIFTSYNC_VERIFY_DEMO: deposit NOT accepted: valid checks, but the chain is below Core's minimum chain work or the core proof's checkpoint: a cheap fork can show this; the statement is withheld (--allow-demo shows it)
+exit=2 PASS
 == zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --min-depth 32 <tmp>/core.json (expect exit 1)
   [FAIL] depth: 31 confirmation(s) as of tip 200 >= 32 asked (31 fully validated, 0 proof of work only)
 SWIFTSYNC_VERIFY_FAIL: deposit: 1 check(s) failed
@@ -82,7 +84,7 @@ exit=1 PASS
 SWIFTSYNC_VERIFY_FAIL: deposit: 1 check(s) failed
 exit=1 PASS
 == zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --headers-image 77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe --headers-vk zapps/headers/tests/data/engine4031/vk.bin --headers-vk-sha256 856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --max-tip-age 60 <tmp>/tip.json (expect exit 1)
-  [FAIL] the tip's block time 1234465122 is within 60 s of this clock 1796114137
+  [FAIL] the tip's block time 1234465122 is within 60 s of this clock 1796122537
 SWIFTSYNC_VERIFY_FAIL: deposit: 1 check(s) failed
 exit=1 PASS
 == zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --headers-image 77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe --headers-vk zapps/headers/tests/data/engine4031/vk.bin --headers-vk-sha256 856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb --own-image --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --min-depth 6 --expect 4031:00000000f037ad09d0b05ee66b8c1da83030abaf909d2b1bf519c3c7d2cd3fdf@4040 <tmp>/tip.json (expect exit 2)
@@ -92,9 +94,19 @@ exit=2 PASS
   [FAIL] NOT ON YOUR CHAIN: your source's chain ends at block 4000; the proof's tip is block 4031 00000000f037ad09d0b05ee66b8c1da83030abaf909d2b1bf519c3c7d2cd3fdf, above it (a fork, privately mined blocks, or your source is still syncing)
 SWIFTSYNC_VERIFY_FAIL: deposit: 1 check(s) failed
 exit=1 PASS
-== the caller-named image lines, and --own-image's for both images: PASS
-== zapp-deposit --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --allow-demo --no-require-identity <tmp>/core.json (expect exit 1)
-SWIFTSYNC_VERIFY_FAIL: no engine core image is published yet: give --image <hex>, --vk <key file> and --vk-sha256 <its pin>
+== the published image lines, with and without --own-image, for both images: PASS
+== zapp-deposit --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --allow-demo --no-require-identity <tmp>/core.json (expect exit 2)
+SWIFTSYNC_VERIFY_DEMO: NOT accepted (below Core's minimum chain work or the checkpoint): deposit: transaction f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 is in block 170 00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee, 31 
+exit=2 PASS
+== zapp-deposit --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --min-depth 6 --allow-demo <tmp>/tip.json (expect exit 2)
+SWIFTSYNC_VERIFY_DEMO: NOT accepted (below Core's minimum chain work or the checkpoint): deposit: transaction f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 is in block 170 00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee, 386
+exit=2 PASS
+== zapp-deposit --image abababababababababababababababababababababababababababababababab --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --allow-demo --no-require-identity <tmp>/core.json (expect exit 1)
+SWIFTSYNC_VERIFY_FAIL: --image needs its key: give --vk <key file> and --vk-sha256 <its pin> (the image is not the published one)
+exit=1 PASS
+== zapp-deposit --headers-image abababababababababababababababababababababababababababababababab --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --allow-demo --no-require-identity <tmp>/tip.json (expect exit 1)
+  [FAIL] header runs given: give the verifying key of the header-chain image you named (it is not the published one)
+SWIFTSYNC_VERIFY_FAIL: deposit: 1 check(s) failed
 exit=1 PASS
 == zapp-deposit --image abababababababababababababababababababababababababababababababab --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --allow-demo --no-require-identity <tmp>/core.json (expect exit 1)
   [FAIL] core: engine proof verifies against image abababababababababababababababababababababababababababababababab (mainnet) under the pinned key 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753: the verifying key is not the published image's 
@@ -102,9 +114,7 @@ exit=1 PASS
 SWIFTSYNC_VERIFY_FAIL: deposit: 2 check(s) failed
 exit=1 PASS
 == zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine_key_flipped.vk --vk-sha256 13a6d8d97e6400803f7f2dd8295b924626ec7e9fa32f0e2650e52f5b89c114e0 --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --allow-demo --no-require-identity <tmp>/core.json (expect exit 1)
-  [FAIL] core: engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 (mainnet) under the pinned key 13a6d8d97e6400803f7f2dd8295b924626ec7e9fa32f0e2650e52f5b89c114e0: the STARK does not verify against the image's k
-  [FAIL] the core chain proof verifies (see the core: checks)
-SWIFTSYNC_VERIFY_FAIL: deposit: 2 check(s) failed
+SWIFTSYNC_VERIFY_FAIL: image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 has its own verifying key (pin 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753): a key with another pin (13a6d8d97e6400803f7f2dd8295b924626ec7e9fa32f
 exit=1 PASS
 == zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --allow-demo --no-require-identity <tmp>/core.json (expect exit 1)
 SWIFTSYNC_VERIFY_FAIL: --vk needs its pin (--vk-sha256 <64 hex digits>, the SHA-256 of the key file from the image's record or your own build): the image id does not bind the key, so an unpinned key proves nothing
@@ -201,15 +211,15 @@ exit=4 PASS
   [FAIL] BINDING: the core tip 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 is the header chain's block at that height (its MMR path, 11 hashes, leads to a committed peak): the header chain's blocks 0..=200 are the fully validated ones
 zapp-deposit: the bundle does not verify: not written
 exit=1 PASS
-== zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --headers-image 77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe --headers-vk zapps/headers/tests/data/engine975278/vk.bin --headers-vk-sha256 856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --vout 0 --amount 1000000000 --min-depth 975109 --min-validated-depth 31 --expect 975278:00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3@975278 <tmp>/whole.json (expect exit 2)
-SWIFTSYNC_VERIFY_DEMO: deposit NOT accepted: valid checks, but under an image you named, not a published one: at most DEMO (the reader does not know its code); if you built it yourself, say so (--own-image; the C ABI's own-image bit 0x80, the WASM frame's own-
-exit=2 PASS
-== zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --headers-image 77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe --headers-vk zapps/headers/tests/data/engine975278/vk.bin --headers-vk-sha256 856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --min-depth 6 --expect 975278:00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3@975290 <tmp>/whole.json (expect exit 2)
-SWIFTSYNC_VERIFY_DEMO: deposit NOT accepted: valid checks, but under an image you named, not a published one: at most DEMO (the reader does not know its code); if you built it yourself, say so (--own-image; the C ABI's own-image bit 0x80, the WASM frame's own-
-exit=2 PASS
-== zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --headers-image 77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe --headers-vk zapps/headers/tests/data/engine975278/vk.bin --headers-vk-sha256 856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --min-depth 6 --no-require-identity <tmp>/whole.json (expect exit 2)
-SWIFTSYNC_VERIFY_DEMO: deposit NOT accepted: valid checks, but under an image you named, not a published one: at most DEMO (the reader does not know its code); if you built it yourself, say so (--own-image; the C ABI's own-image bit 0x80, the WASM frame's own-
-exit=2 PASS
+== zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --headers-image 77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe --headers-vk zapps/headers/tests/data/engine975278/vk.bin --headers-vk-sha256 856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --vout 0 --amount 1000000000 --min-depth 975109 --min-validated-depth 31 --expect 975278:00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3@975278 <tmp>/whole.json (expect exit 0)
+SWIFTSYNC_VERIFY_CURRENT: ACCEPTED: deposit: transaction f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16, output 0 = 1000000000 sat to 4104ae1a62fe09c5f51b13905f07f06b99a2f7159b2225f374cd378d71302fa28414e7aab37397f554a7df5f142c21c1b7303b8a0626
+exit=0 PASS
+== zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --headers-image 77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe --headers-vk zapps/headers/tests/data/engine975278/vk.bin --headers-vk-sha256 856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --min-depth 6 --expect 975278:00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3@975290 <tmp>/whole.json (expect exit 3)
+SWIFTSYNC_VERIFY_BEHIND: ACCEPTED: deposit: transaction f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 is in block 170 00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee, 975109 confirmation(s) as of tip 975278 00000000000000000
+exit=3 PASS
+== zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --headers-image 77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe --headers-vk zapps/headers/tests/data/engine975278/vk.bin --headers-vk-sha256 856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --min-depth 6 --no-require-identity <tmp>/whole.json (expect exit 4)
+SWIFTSYNC_VERIFY_TIP_UNCHECKED: ACCEPTED (--no-require-identity): deposit: transaction f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 is in block 170 00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee, 975109 confirmation(s) as 
+exit=4 PASS
 == zapp-deposit --image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --vk swiftsync-verify/vectors/mainnet_1_200_engine.vk --vk-sha256 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753 --headers-image 77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe --headers-vk zapps/headers/tests/data/engine975278/vk.bin --headers-vk-sha256 856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --min-depth 6 --expect 975278:00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e4 <tmp>/whole.json (expect exit 5)
   [FAIL] NOT ON YOUR CHAIN: your block 975278 is 00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e4; the proof's tip is block 975278 00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3, another block at that height
 SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: deposit NOT accepted: valid checks, but the tip is NOT in your source's chain (a fork, privately mined blocks, or a source still syncing): the deposit's block is not shown to be in yours; the statement is withheld (--allow-d
@@ -218,5 +228,8 @@ exit=5 PASS
   [FAIL] tip source "975278:00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3@975000": want <height>:<hash>, <height>:<hash>@<tip height> or @<tip height>
 SWIFTSYNC_VERIFY_FAIL: deposit: 1 check(s) failed
 exit=1 PASS
-== the whole chain without --own-image: capped at DEMO, the lines say why: PASS
-test_deposit.sh: 64/64 as expected
+== zapp-deposit --txid f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16 --vout 0 --amount 1000000000 --min-depth 975109 --min-validated-depth 31 --expect 975278:00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3@975278 <tmp>/whole.json (expect exit 0)
+SWIFTSYNC_VERIFY_CURRENT: ACCEPTED: deposit: transaction f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16, output 0 = 1000000000 sat to 4104ae1a62fe09c5f51b13905f07f06b99a2f7159b2225f374cd378d71302fa28414e7aab37397f554a7df5f142c21c1b7303b8a0626
+exit=0 PASS
+== the whole chain with no ids or keys (the published images): CURRENT, never capped: PASS
+test_deposit.sh: 69/69 as expected

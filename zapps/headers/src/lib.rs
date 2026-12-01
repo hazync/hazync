@@ -124,12 +124,36 @@ impl HeadersReport {
 /// The most chained runs [`verify_headers`] takes (as the WASM frame allows): a tip follower re-bases long before.
 pub const MAX_RUNS: usize = 4096;
 
+/// The published headers image's verifying key (reproduce/engine-release.tsv, the Stage 4 freeze, 01.12.2026): built
+/// in, so a reader checks a header-chain proof with no id or key given. The unit test
+/// `published_key_is_the_record` checks it against swiftsync_verify::ZAPP_IMAGES's pin.
+pub const PUBLISHED_VK: &[u8] = include_bytes!("../keys/headers.vk");
+
+/// The published headers image (swiftsync_verify::ZAPP_IMAGES "headers", mainnet).
+pub fn published_image() -> &'static swiftsync_verify::ZappImage {
+    swiftsync_verify::ZappImage::by_name("headers", "mainnet").expect("ZAPP_IMAGES lists the headers image")
+}
+
+/// The published headers image's id (64 hex) and its built-in key under the published pin.
+pub fn published_key() -> (&'static str, EngineKey<'static>) {
+    let z = published_image();
+    let pin = swiftsync_verify::hex32(z.pin_hex).expect("a 64-hex pin");
+    (z.id_hex, EngineKey { bytes: PUBLISHED_VK, pin })
+}
+
+/// Is `image_hex` the published headers image?
+pub fn is_published(image_hex: &str) -> bool {
+    published_image().id_hex.eq_ignore_ascii_case(image_hex.trim())
+}
+
 ///
 /// Every run is an ENGINE (OpenVM) proof file of the headers image, checked under its pinned `key` (engine/VERIFIER.md:
 /// the key, not the image id, authenticates it); a RISC Zero receipt is checked with v0.27.1's verifier.
 ///
-/// No headers image is built in until the Stage 4 freeze: `image_hex` is the caller's, and caps the verdict at DEMO
-/// unless the caller built it ([`verify_headers_own`], decided 29.11.2026).
+/// `image_hex`: the published headers image ([`published_key`], since the Stage 4 freeze, never capped), or an id the
+/// caller names, which caps the verdict at DEMO unless the caller built it ([`verify_headers_own`], decided 29.11.2026).
+/// A key for the published id must be the published one (its pin; Fable f2 #3: a published id never vouches for a
+/// caller's key).
 pub fn verify_headers(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, now: u64, expect: Option<&str>,
                       include: Option<&Inclusion>) -> HeadersReport {
     verify_headers_own(receipts, image_hex, key, now, expect, include, false)
@@ -154,6 +178,12 @@ fn verify_headers_under(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, no
         rep.check(false, format!("the headers image id is 32 bytes of hex ({image_hex})"));
         return rep;
     };
+    let published = is_published(image_hex);
+    if published && swiftsync_verify::hex(&key.pin) != published_image().pin_hex {
+        rep.check(false, format!("image {image_hex} is the published headers image, with its own verifying key (pin {}): a key \
+with another pin ({}) is refused; give that pin, or no key", published_image().pin_hex, swiftsync_verify::hex(&key.pin)));
+        return rep;
+    }
     if !rep.check(!receipts.is_empty(), "at least one receipt") { return rep; }
     // a cap on the runs, checked before any is verified: each costs a STARK verification
     if !rep.check(receipts.len() <= MAX_RUNS, format!("at most {MAX_RUNS} chained runs ({} given)", receipts.len())) { return rep; }
@@ -166,9 +196,11 @@ fn verify_headers_under(receipts: &[&[u8]], image_hex: &str, key: &EngineKey, no
         let journal = match engine_run(bytes, key, &id) {
             Ok(j) => {
                 rep.check(true, format!("receipt {n} (an engine proof) verifies against the headers image {image_hex} under the pinned key {}", swiftsync_verify::hex(&key.pin)));
-                // no headers image is built in until the Stage 4 freeze: every one is the caller's (review R3-4 M1), and
+                // where the image came from (review R3-4 M1): the published one is never capped; one the caller names
                 // caps the verdict at DEMO unless the caller built it (29.11.2026)
-                if n == 1 {
+                if n == 1 && published {
+                    rep.checks.push((true, swiftsync_verify::published_image_note("headers image", image_hex)));
+                } else if n == 1 {
                     rep.checks.push((true, swiftsync_verify::image_note("headers image", image_hex, own)));
                     rep.caller_image = !own;
                 }
@@ -569,6 +601,31 @@ fn hex32(s: &str) -> Option<[u8; 32]> {
 mod tests {
     use super::*;
     use crate::mmr;
+
+    /// The built-in key is the published headers image's: its SHA-256 is ZAPP_IMAGES's pin (and so
+    /// reproduce/engine-release.tsv's, checked by swiftsync-verify's published_keys_are_the_records), and it is the
+    /// key file of the whole-chain fixture, a proof by that image.
+    #[test]
+    fn published_key_is_the_record() {
+        let z = published_image();
+        assert!(z.key(PUBLISHED_VK).is_some(), "keys/headers.vk is not the published pin's key");
+        let (id, k) = published_key();
+        assert_eq!((id, swiftsync_verify::hex(&k.pin)), (z.id_hex, z.pin_hex.to_string()));
+        assert!(is_published(&id.to_uppercase()) && !is_published(&"ab".repeat(32)));
+        let fx = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/engine975278/vk.bin")).unwrap();
+        assert_eq!(fx, PUBLISHED_VK, "the fixture's key is the published one");
+        // Fable f2 #3 for the published id: a key under another pin is refused before any proof is read, even one
+        // pinned to its own hash; the published key verifies the real proof
+        let f = eng_file();
+        let mut forged = PUBLISHED_VK.to_vec();
+        let n = forged.len() - 1;
+        forged[n] ^= 1;
+        let fpin: [u8; 32] = Sha256::digest(&forged).into();
+        let r = verify_headers(&[&f], id, &EngineKey { bytes: &forged, pin: fpin }, now(), None, None);
+        assert!(r.verdict == Verdict::Fail && r.checks.iter().any(|c| !c.0 && c.1.contains("is the published headers image")), "{:?}", r.checks);
+        let r = verify_headers(&[&f], id, &k, now(), None, None);
+        assert!(r.verdict == Verdict::Demo && !r.caller_image, "{:?}", r.checks);
+    }
     /// The empty state's digest must equal what the guest computes over the same serde words: pinned here so a
     /// change to HeaderState's layout (which would break every chain of runs) fails a test.
     #[test]
@@ -878,17 +935,16 @@ mod tests {
                           (Some(format!("4031:{TIP}@4040")), Verdict::Behind(9)), (Some(other), Verdict::NotOnYourChain),
                           (Some("@4000".into()), Verdict::NotOnYourChain), (Some(format!("4032:{TIP}")), Verdict::TipUnchecked),
                           (Some("4031".into()), Verdict::Fail)] {
-            // the image is caller-named: with --own-image the verdict above ...
-            let r = verify_headers_under(&[&f], &eng_id(), &eng_key(), now(), e.as_deref(), Some(&include_200(H200)), &zero, true);
-            assert_eq!(r.verdict, want, "{e:?}: {:?}", r.checks.last());
-            assert_eq!(r.included.is_some(), want != Verdict::Fail, "{e:?}");
-            assert!(!r.caller_image && r.checks.iter().any(|c| c.1.contains("an image you built yourself (--own-image)")));
-            // ... and without it capped at DEMO (29.11.2026): CURRENT, BEHIND, TIP UNCHECKED -> DEMO; FAIL, NOT ON YOUR CHAIN stay
-            let capped = match want { Verdict::Current | Verdict::Behind(_) | Verdict::TipUnchecked => Verdict::Demo, v => v };
-            let r = verify_headers_under(&[&f], &eng_id(), &eng_key(), now(), e.as_deref(), Some(&include_200(H200)), &zero, false);
-            assert_eq!((r.verdict, r.image_capped), (capped, capped != want), "{e:?} under the caller-named image: {:?}", r.checks.last());
-            assert_eq!(r.included.is_some(), want != Verdict::Fail, "{e:?}: a block on the chain stays included under the cap");
-            assert!(r.checks.iter().any(|c| c.0 && c.1.contains("at most DEMO") && c.1.contains("--own-image")), "{e:?}");
+            // the fixture's image is the published headers image (01.12.2026): the verdict above with or without
+            // --own-image, never capped, the report naming it published (a caller-named id has no real proof to test
+            // its cap on: swiftsync-verify's caller_named_images_cap covers the cap)
+            assert!(is_published(&eng_id()));
+            for own in [true, false] {
+                let r = verify_headers_under(&[&f], &eng_id(), &eng_key(), now(), e.as_deref(), Some(&include_200(H200)), &zero, own);
+                assert_eq!((r.verdict, r.image_capped, r.caller_image), (want, false, false), "{e:?} own={own}: {:?}", r.checks.last());
+                assert_eq!(r.included.is_some(), want != Verdict::Fail, "{e:?}");
+                assert!(r.checks.iter().any(|c| c.0 && c.1.contains("is the published one, built into this checker")), "{e:?}");
+            }
         }
         // under mainnet's minimum work the same tip is DEMO, and one not on the source's chain FAIL
         assert_eq!(verify_eng(&[&f], Some(&format!("4031:{TIP}@4040")), None).verdict, Verdict::Demo);

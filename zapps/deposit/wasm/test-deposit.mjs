@@ -3,7 +3,8 @@
 // mainnet 1..200, alone and bound to the engine's header chain 0..4,031. Both are below Core's minimum work, so the best
 // real verdict is DEMO, never accepted (the unit tests reach CURRENT, BEHIND, TIP UNCHECKED and NOT ON YOUR CHAIN on a
 // zero-work image; here, under DEMO, a tip source on the chain leaves DEMO and one not on it is FAIL). Engine proofs only since the
-// cutover (27.11.2026); no engine image is published yet, so every call gives the image ids, keys and pins.
+// cutover (27.11.2026). The fixtures' images are the published ones (01.12.2026): most calls give their ids, keys and
+// pins; the cases near the end give none (the published images, their keys built in).
 // Usage: node test-deposit.mjs <zapp-deposit> [<zapp-deposit.js> <zapp_deposit_wasm.wasm>] (default: this directory's).
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -66,9 +67,15 @@ t('a malformed tip source', FAIL, v.verifyDeposit({ bundle: tip, ask: { txid: T,
 t('validated depth 32', FAIL, v.verifyDeposit({ bundle: tip, ask: { txid: T, min_validated_depth: 32 } }));
 t('another txid asked', FAIL, v.verifyDeposit({ bundle: tip, ask: { txid: 'b1fea52486ce0c62bb442b530a3f0132b826c74e473d1f2c220bfa78111c5082' } }));
 t('wrong amount', FAIL, v.verifyDeposit({ bundle: tip, ask: { txid: T, vout: 0, amount: 1 } }));
-t('the header runs without their key', FAIL, v0.verifyDeposit({ ...KEYS, headersVk: undefined, headersPin: undefined, bundle: tip, ask: { txid: T } }));
+// the published images (01.12.2026): no key, by their ids or by none, takes the built-in keys (DEMO: below minimum
+// work, statement withheld); another id without its key is refused
+t('the header runs without their key (the published headers image)', DEMO, v0.verifyDeposit({ ...KEYS, headersVk: undefined, headersPin: undefined, bundle: tip, ask: { txid: T } }));
+t('another headers id without its key', FAIL, v0.verifyDeposit({ ...KEYS, headersImageHex: 'ab'.repeat(32), headersVk: undefined, headersPin: undefined, bundle: tip, ask: { txid: T } }));
+t('no ids or keys at all (the published images), allow_demo', SHOWN, v0.verifyDeposit({ bundle: tip, ask: { txid: T, vout: 0, min_depth: 6, expect: TIP, allow_demo: true } }));
+t('another core id without its key', FAIL, v0.verifyDeposit({ coreImageHex: 'ab'.repeat(32), bundle: core, ask: { txid: T } }));
+t('a core pin without its key', FAIL, v0.verifyDeposit({ corePin: KEYS.corePin, bundle: core, ask: { txid: T } }));
 t('another core pin', FAIL, v.verifyDeposit({ corePin: KEYS.headersPin, bundle: core, ask: { txid: T } }));
-t('no core image (no engine image is published yet)', FAIL, v0.verifyDeposit({ bundle: core, ask: { txid: T } }));
+t('no core image or key (the published core image)', DEMO, v0.verifyDeposit({ bundle: core, ask: { txid: T } }));
 const bad = structuredClone(tip); bad.core_tip_mmr_path[0] = '00'.repeat(32);
 t('binding path tampered', FAIL, v.verifyDeposit({ bundle: bad, ask: { txid: T } }));
 const bb = structuredClone(tip); bb.block.branch[0] = '11'.repeat(32);
