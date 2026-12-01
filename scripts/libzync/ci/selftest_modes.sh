@@ -19,6 +19,9 @@ SREL=$(readlink -f "${8:?core-signet keys dir}")
 SST=$(readlink -f "${9:?core-signet-selftest keys dir}")
 SBLK=$(readlink -f "${10:?signet block json}")
 for v in $(compgen -e | grep '^HAZYNC_'); do unset "$v"; done
+for x in "$H" "$E" "$HS"; do [ -x "$x" ] || { echo "selftest_modes.sh: $x is not an executable"; exit 1; }; done
+for f in "$REL/image.json" "$ST/image.json" "$SREL/image.json" "$SST/image.json" "$CVB" "$SBLK"; do
+  [ -s "$f" ] || { echo "selftest_modes.sh: $f is missing or empty"; exit 1; }; done
 id() { python3 -c "import json,hashlib,sys;i=json.load(open(sys.argv[1]));print(hashlib.sha256(bytes.fromhex(i['exe']+i['vm'])).hexdigest())" "$1/image.json"; }
 
 step "0. the two images"
