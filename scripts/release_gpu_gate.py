@@ -205,7 +205,10 @@ def gate_blocks(fixtures=None):
         for n in [e["input"]] + ([e["anchor"]] if e["anchor"] else []):
             f = os.path.join(fixtures, n)
             if not os.path.isfile(f) or want.get(n) != sha256_file(f):
-                raise SystemExit(f"fixture {n} is missing or does not match {fixtures}/SHA256SUMS")
+                # the header chain's stream (78 MB) is not in git: made from a node by the fixtures' own script
+                how = (f" (make it: {fixtures}/make-header-stream.sh)"
+                       if e["kind"] == "headers" and os.path.isfile(os.path.join(fixtures, "make-header-stream.sh")) else "")
+                raise SystemExit(f"fixture {n} is missing or does not match {fixtures}/SHA256SUMS{how}")
     return out
 
 
