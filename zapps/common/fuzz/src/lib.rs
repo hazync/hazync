@@ -60,8 +60,12 @@ pub fn identity(data: &[u8]) {
     match &id.expect {
         None => assert!(t.status == Unchecked && t.sources.is_empty(), "no source given, yet {t:?}"),
         Some(e) => {
-            // exactly block 200's hash: CURRENT; CURRENT or BEHIND only for a claim whose block part names block 200
-            if names_block_200(e) { assert_eq!(t.status, Current, "WRONG: --expect {e:?}: {t:?}"); }
+            // exactly block 200's hash, bare: it names a block of your chain, not your tip (bf4703d3, 29.11.2026), so
+            // TIP UNCHECKED; with @200, CURRENT. CURRENT or BEHIND only for a claim whose block part names block 200
+            if names_block_200(e) { assert_eq!(t.status, Unchecked, "WRONG: --expect {e:?}: {t:?}"); }
+            if let Some((b, at)) = e.trim().split_once('@') {
+                if names_block_200(b) && at == "200" { assert_eq!(t.status, Current, "WRONG: --expect {e:?}: {t:?}"); }
+            }
             if matches!(t.status, Current | Behind(_)) {
                 assert!(names_block_200(e.trim().split('@').next().unwrap_or("")), "WRONG: --expect {e:?} gives {:?}", t.status);
             }

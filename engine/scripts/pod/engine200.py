@@ -16,6 +16,7 @@ unique prefix in a finally, a signal is a teardown.
 """
 import argparse
 import json
+import shutil
 import os
 import sys
 import tarfile
@@ -62,23 +63,39 @@ rm -rf chain out; mkdir -p out
 setsid -f bash -c "s=\$(date +%s); ./hazync-host libzync-prove-range 1 NN $W/blocks genesis $W/chain > out/chain.log 2>&1; \
   echo \"rc=\$? \$((\$(date +%s)-s))s\" > out/CHAIN_DONE" < /dev/null > /dev/null 2>&1
 echo LAUNCHED
-""".replace("NN", str(N))
+"""
 
-KEEP = (f"chain/state_{N}.json chain/history.bin chain/times.tsv chain/anchor_effective.json "
-        f"chain/block_{N}.ovm* chain/block_{N - 1}.ovm* out")
+
+POD_STREAM = r"""setsid -f bash -c "s=\$(date +%s); ./hzengine prove --dir $W/keys --input $W/blocks/stream.bin --out $W/chain/p > out/chain.log 2>&1; \
+  echo \"rc=\$? \$((\$(date +%s)-s))s\" > out/CHAIN_DONE" < /dev/null > /dev/null 2>&1
+echo LAUNCHED
+"""
+
+
+def make_pod_sh(height, stream):
+    """The pod script: the boot checks, then the chain 1..height (the product host), or one stream (--stream)."""
+    head, _, _ = POD_SH.partition('setsid -f bash -c "s=')
+    if stream:
+        return head.replace("rm -rf chain out; mkdir -p out", "rm -rf chain out; mkdir -p out chain") + POD_STREAM
+    return POD_SH.replace("NN", str(height))
+
+
+def keep(n):
+    return (f"chain/state_{n}.json chain/history.bin chain/times.tsv chain/anchor_effective.json "
+            f"chain/block_{n}.ovm* chain/block_{n - 1}.ovm* out")
 BOOT_MARKERS = ("SHA_OK", "KEYS_OK", "CUDART_OK", "INPUTS_OK", "LAUNCHED")
 
 
-def make_inputs(rundir):
+def make_inputs(rundir, blocks):
     p = os.path.join(rundir, "inputs.tgz")
     with tarfile.open(p, "w:gz") as tf:
-        for f in sorted(os.listdir(BLOCKS)):
-            tf.add(os.path.join(BLOCKS, f), arcname=f)
+        for f in sorted(os.listdir(blocks)):
+            tf.add(os.path.join(blocks, f), arcname=f)
     return p
 
 
-def harvest(runner, pod, outdir, tries=rc.HARVEST_TRIES):
-    cmd = f"cd /workspace && tar czf e200.tgz --ignore-failed-read {KEEP} 2>/dev/null; sha256sum e200.tgz | cut -c1-64"
+def harvest(runner, pod, outdir, n, stream=None, tries=rc.HARVEST_TRIES):
+    cmd = f"cd /workspace && tar czf e200.tgz --ignore-failed-read {'chain out' if stream else keep(n)} 2>/dev/null; sha256sum e200.tgz | cut -c1-64"
     os.makedirs(outdir, exist_ok=True)
     dest = os.path.join(outdir, "e200.tgz")
     for t in range(1, tries + 1):
@@ -103,19 +120,28 @@ def main():
     p.add_argument("--minutes", type=int, required=True)
     p.add_argument("--ssh-key", default=os.path.expanduser("~/.ssh/id_ed25519"))
     p.add_argument("--runpod-key", default=os.path.expanduser("~/.runpod.key"))
+    p.add_argument("--blocks", default=BLOCKS, help="the block files (a regtest host takes regtest blocks)")
+    p.add_argument("--height", type=int, default=N, help="prove 1..HEIGHT from genesis")
+    p.add_argument("--stream", help="instead: prove this one input stream with hzengine (--keys: its image); "
+                                     "--host is uploaded but not run")
     p.add_argument("--live", action="store_true")
     a = p.parse_args()
     os.makedirs(a.rundir, exist_ok=False)
     src = rc.local_source(a.engine_bin, a.keys, a.verifier, a.rundir, vk_pin=a.vk_pin)
     if not (os.path.isfile(a.host) and os.access(a.host, os.X_OK)):
         raise Refused(f"engine200: {a.host} is not an executable product host")
-    inputs = make_inputs(a.rundir)
+    if a.stream:
+        sd = os.path.join(a.rundir, "stream")
+        os.makedirs(sd)
+        shutil.copyfile(a.stream, os.path.join(sd, "stream.bin"))
+        a.blocks = sd
+    inputs = make_inputs(a.rundir, a.blocks)
     pod_sh = os.path.join(a.rundir, "e200_pod.sh")
     with open(pod_sh, "w") as f:
-        f.write(POD_SH)
+        f.write(make_pod_sh(a.height, a.stream))
     hsha, xsha, isha = sha256_file(a.engine_bin), sha256_file(a.host), sha256_file(inputs)
     log(f"checks passed: image {src.image[:16]}, key pin {src.pin[:16]}, hzengine {hsha[:16]}, host {xsha[:16]}, "
-        f"{len(os.listdir(BLOCKS))} block files; card {a.card}, budget ${a.budget_usd}, {a.minutes} min")
+        f"1..{a.height}, {len(os.listdir(a.blocks))} block files; card {a.card}, budget ${a.budget_usd}, {a.minutes} min")
     if not a.live:
         log("not --live: nothing rented")
         return 0
@@ -208,7 +234,7 @@ def main():
                 except Exception as e:                                  # noqa: BLE001
                     log(f"could not stop the provers: {e}")
                 try:
-                    ok = harvest(runner, pod, os.path.join(a.rundir, "pod"))
+                    ok = harvest(runner, pod, os.path.join(a.rundir, "pod"), a.height, a.stream)
                     event("harvested" if ok else "HARVEST FAILED")
                 except Exception as e:                                  # noqa: BLE001
                     log(f"harvest raised: {e}")

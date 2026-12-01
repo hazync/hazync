@@ -234,9 +234,9 @@ fn block_h_and_the_core_tip() {
 
 /// The engine's base proof (roots after block 100, tests/data/engine), under its id and pinned key.
 const ENG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/engine");
-const BASE_ID: &str = "340f6675bafcdd893c12e0dfae0391043cc7fd8919b526ff756ec13d5d76cc95";
-const CORE_ID: &str = "c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9";
-const BASE_PIN: &str = "a966e0ebe4e542192436c292a0db4b1c1b4ac2f0208a3d985fd1f5563ecd730a";
+const BASE_ID: &str = "c43609d556968a5bddcc0fa5d54f609b4179320b2bc4c954a68a59d59fce0543";
+const CORE_ID: &str = "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2";
+const BASE_PIN: &str = "5cb55df3bc44ee547cf9c15d84f8718e88aca563faf09a5f58a4b8f8bb966fe8";
 const H100: &str = "000000007bc154e0fa7ea32218a72fe2c1bb9f86cf8c9ebf9a715ed27fdb229a";
 const H200: &str = "000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320";
 fn base100() -> (Vec<u8>, Vec<u8>) {

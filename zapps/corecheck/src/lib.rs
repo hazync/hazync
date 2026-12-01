@@ -13,8 +13,9 @@ compile_error!("zapp-corecheck's `regtest-test` feature is for tests only: it ne
                 build). Build the test CLIs with the dev profile (scripts/zapp-regtest/README.md).");
 
 /// The zAPP regtest harness's core image (scripts/zapp-regtest/README.md, "What the regtest-test feature must do"), TESTS
-/// ONLY: the engine build keys-rtch (node format 2), which proved the harness's block 110 for the zeroconf zAPP
-/// (engine/zapps/zeroconf/real_proofs.sh, zapps/zeroconf/tests/data/engine/core_image_id). No key here: a test gives the
+/// ONLY: core-regtest of the freeze source (node format 2; reproduce/engine-ids.sh, built only when named), which proved
+/// the harness's chain 1..110 from genesis for the zeroconf zAPP (zapps/zeroconf/tests/data/engine/core_image_id;
+/// keys-rtch 2d740159... until 01.12.2026). No key here: a test gives the
 /// key file of that build ([`with_key`]). Core's regtest has no minimum chain work and the guest pins no checkpoint, so a
 /// genesis-anchored proof reaches OK: that is the point (an `--anchor` caps it at DEMO; so does naming it without
 /// [`image_for_own`]'s own-build statement, as for any image that is not a published one, 29.11.2026). Not in swiftsync-verify's
@@ -22,7 +23,7 @@ compile_error!("zapp-corecheck's `regtest-test` feature is for tests only: it ne
 #[cfg(feature = "regtest-test")]
 pub static REGTEST_IMAGE: Image = Image {
     network: "regtest",
-    method_id_hex: "2d7401595eee8ae196702fafee49057eaf1ce8627bf79dd2b04d320e2533dc4f",
+    method_id_hex: "7f74b938bfe37eb89edb1677e3c6acf7598c80b7f7a75ed8678134dd0f9ec901",
     // LIBZYNC 1 | regtest 8 | COINLOG 16 | TRIE 32 | UTXOHASH 64 | NODE2 128, as the engine chunk and prep states carry it
     profile: 0xf9,
     genesis_hash_hex: "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",

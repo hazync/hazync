@@ -30,6 +30,8 @@
 # sorted, owner 0, mode 0644, mtime 0, gzip -n), and DIR/ENGINE_KEYS has one record per image in
 # reproduce/engine-release.tsv's format, "<name> <network> <image id> <key pin>". DIR is then an ENGINE_KEYS_ROOT for
 # scripts/package-release.sh.
+# The REGTEST image (core-regtest: the core guest with the regtest feature) is built only when named: the zeroconf
+# zAPP's test fixture proves on regtest (a block not yet mined); never a release image (engine-release.tsv lists none).
 # The METERING images (core-meter, core-regtest-meter, core-signet-meter: the core guest with the feature bench-noverify,
 # env::verify accepts a child without a proof; marked BENCH_NOVERIFY, never a reader's image) are built only when named:
 # CI's soundness jobs run the host's engine dev mode (HAZYNC_ENGINE_DEV=1) on them. They are not reproducibility records.
@@ -74,6 +76,7 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
     # name:guest dir:lock:guest features. The guest dirs are the build box's reference layout (see the header).
     C=$ASM/prover/methods/guest
     ALL="core:$C:core: core-signet:$C:core:signet
+         core-regtest:$C:core:regtest
          zeroconf:$ZG/zeroconf:zeroconf: hints:$ZG/hints:hints: utreexo:$ZG/utreexo:utreexo:
          utreexo-tip:$ZG/utreexo-tip:utreexo-tip: headers:$HDR:headers:
          handover-verifier:$HV/guest:handover-verifier:

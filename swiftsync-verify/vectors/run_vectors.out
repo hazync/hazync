@@ -2,7 +2,7 @@ PASS  mainnet_1_200_demo   exit 2 (want 2)  SWIFTSYNC_VERIFY_DEMO: the chain and
 PASS  mainnet_1_200_as_signet exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 2 check(s) failed
 PASS  other_image_id       exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 PASS  no_image_given       exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
-PASS  key_flipped          exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
+PASS  key_flipped          exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: "--vk mainnet_1_200_engine_key_flipped.vk: its SHA-256 is 13a6d8d97e6400803f7f2dd8295b9
 PASS  proof_flipped        exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 PASS  journal_flipped      exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 PASS  trailing_byte        exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
@@ -14,4 +14,6 @@ PASS  bundle_header_lies   exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) fa
 PASS  bundle_v1            exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: "bundle_v1.sspf": unsupported bundle version 1
 PASS  hints_arg_refused    exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: no proof takes a SwiftSync hints file any more (design B is retired, E2): give the proo
 PASS  dash_arg_refused     exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: no proof takes a SwiftSync hints file any more (design B is retired, E2): give the proo
-16/16 cases as expected
+PASS  mainnet_1_200_key_unpinned exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: "--vk needs its pin (--vk-sha256 <64 hex digits>, the SHA-256 of the key file from the 
+PASS  mainnet_1_200_key_wrong_pin exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: "--vk mainnet_1_200_engine.vk: its SHA-256 is 550a26cfe07426f174e07487a736d664f4bf469ea
+18/18 cases as expected

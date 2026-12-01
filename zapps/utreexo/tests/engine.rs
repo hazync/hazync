@@ -6,11 +6,11 @@ use swiftsync_verify::{hex32, EngineKey, Verdict};
 use zapp_utreexo::*;
 
 const D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/engine");
-const BASE_ID: &str = "340f6675bafcdd893c12e0dfae0391043cc7fd8919b526ff756ec13d5d76cc95";
-const TIP_ID: &str = "6ecf6f438938c0c63ed39daf089168fb607eefc806f4b28435d73d54eae09c1b";
-const CORE_ID: &str = "c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9";
-const BASE_PIN: &str = "a966e0ebe4e542192436c292a0db4b1c1b4ac2f0208a3d985fd1f5563ecd730a";
-const TIP_PIN: &str = "788f9ef42cf7431862be309450b1ad9f07558b9980a20d387bb1b4c470be4bbd";
+const BASE_ID: &str = "c43609d556968a5bddcc0fa5d54f609b4179320b2bc4c954a68a59d59fce0543";
+const TIP_ID: &str = "15b04231f3691f4258f6def4fc8f6492e75b191223784ae5b70aaff7192b92b3";
+const CORE_ID: &str = "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2";
+const BASE_PIN: &str = "5cb55df3bc44ee547cf9c15d84f8718e88aca563faf09a5f58a4b8f8bb966fe8";
+const TIP_PIN: &str = "255e13c9ef87f3e827bfecf31dd80cc93f2eb0c759c66dd8ab62b3d6e0092e73";
 // mainnet blocks as explorers print them
 const H100: &str = "000000007bc154e0fa7ea32218a72fe2c1bb9f86cf8c9ebf9a715ed27fdb229a";
 const H150: &str = "000000009ca75733b4cf527fe193b919201a2ed38c9e147a5665fdfade551f4d";

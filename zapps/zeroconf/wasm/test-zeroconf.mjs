@@ -16,7 +16,10 @@ const T = JSON.parse(fs.readFileSync(`${d}/T.json`, 'utf8'));
 const proof = rd('proof.hze'), vk = rd('vk.bin');
 const pin = new Uint8Array(Buffer.from(fs.readFileSync(`${d}/vk.sha256`, 'utf8').trim(), 'hex'));
 const imageHex = fs.readFileSync(`${d}/image_id`, 'utf8').trim(), coreImageHex = fs.readFileSync(`${d}/core_image_id`, 'utf8').trim();
-const anchor = fs.readFileSync(`${d}/anchor_state_109.json`, 'utf8');
+// asked as mainnet, an absent anchor means mainnet's genesis: the regtest genesis state (anchor_genesis.json, the
+// proved chain's own anchor_effective.json) is given instead, so the anchor check passes as it does under regtest
+const anchor = fs.readFileSync(`${d}/anchor_genesis.json`, 'utf8');
+const anchor109 = fs.readFileSync(`${d}/anchor_state_109.json`, 'utf8');
 const TIP = '110:2d5cc9c833f072d2744d26a9354e94111e77d05669b5004f7d68641c42ae9d53';
 const base = { proof, txid: T.txid, wtxid: T.wtxid, expectTip: TIP, anchor, imageHex, coreImageHex, vk, pin };
 const NET = 'core profile 0xf9 == the image';          // the one expected failure: a regtest proof asked as mainnet
@@ -36,7 +39,8 @@ const cases = [
   ['a chain that ends below the proof\'s tip', { ...base, expectTip: '@105' }, ['NOT ON YOUR CHAIN', NET], true],
   ['the tip in your chain, 5 behind (no failing tip line)', { ...base, expectTip: TIP + '@115' }, [NET], true],
   ['a tip above the proof\'s (TIP UNCHECKED: no failing tip line)', { ...base, expectTip: TIP.replace(/^110/, '111') }, [NET], true],
-  ['genesis claimed (no anchor)', { ...base, anchor: undefined }, ['anchor', NET], true],
+  ['mainnet\'s genesis claimed (no anchor)', { ...base, anchor: undefined }, ['anchor', NET], true],
+  ['an anchor that is not the proof\'s (prep\'s state at 109)', { ...base, anchor: anchor109 }, ['anchor', NET], true],
   ['another core image', { ...base, coreImageHex: imageHex }, ['rests on the trusted', NET], true],
   ['a flipped proof byte', { ...base, proof: flipped }, [PROOF_OK], false],
   ['another image id', { ...base, imageHex: coreImageHex }, [PROOF_OK], false],

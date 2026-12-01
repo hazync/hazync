@@ -4,9 +4,9 @@ PASS  other_image_id           verdict 1 (want 1)  engine proof verifies against
 PASS  no_image_given           verdict 1 (want 1)  no engine image is published for mainnet yet: give the image id and its key
 PASS  key_flipped              verdict 1 (want 1)  the verifying key is not the image's pinned key (its SHA-256 is not vk_pin)
 PASS  no_key                   verdict 1 (want 1)  an engine proof needs its verifying key and the key's 32-byte pin
-PASS  proof_flipped            verdict 1 (want 1)  engine proof verifies against image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 (mainnet) under the
-PASS  journal_flipped          verdict 1 (want 1)  engine proof verifies against image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 (mainnet) under the
-PASS  trailing_byte            verdict 1 (want 1)  engine proof verifies against image c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9 (mainnet) under the
+PASS  proof_flipped            verdict 1 (want 1)  engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 (mainnet) under the
+PASS  journal_flipped          verdict 1 (want 1)  engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 (mainnet) under the
+PASS  trailing_byte            verdict 1 (want 1)  engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 (mainnet) under the
 PASS  truncated                verdict 1 (want 1)  the file is an engine proof (not an engine proof file (HZE1 magic, proof length, journal))
 PASS  length_past_end          verdict 1 (want 1)  the file is an engine proof (not an engine proof file (HZE1 magic, proof length, journal))
 PASS  bundle                   verdict 2 (want 2)  a valid chain, but from a given anchor, below minimum work, or below the checkpoint height: not shown to be the network'

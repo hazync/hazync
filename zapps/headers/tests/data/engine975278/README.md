@@ -1,4 +1,15 @@
-# The whole header chain, 0..975,278, on the engine (27.11.2026)
+# The whole header chain, 0..975,278, on the engine (01.12.2026)
+
+`proof.hze`: one engine proof of headers 0..975,278 by the freeze headers image (77d89201..., the S1 container build of
+08f9e2fe, reproduce/engine-ids.expected), proved on one A40 (RunPod, `engine/scripts/pod/engine200.py --stream` on
+`hdrtool.py stream` of the node's headers, byte-identical to the 26.11 stream): prove 731 s, about $0.14 with the pod's
+start and harvest; `hzengine verify` OK on hazync-coord, journal 2,124 bytes sha256 20bb754b... (the same journal as the
+26.11 and 27.11 proofs: it does not hold the image); written by `hzengine wasm-inputs` (323,287 bytes). `vk.bin` is that
+image's key (pin 85606113..., vk.sha256), `image_id` its id.
+
+Until 01.12.2026 this was the 27.11.2026 proof of image 25b32ac5... (keys-hdr29), below.
+
+## 27.11.2026 (replaced)
 
 `proof.hze`: one engine proof of headers 0..975,278 (image 25b32ac5..., keys-hdr29: exe a080482e..., vm 00e00077...,
 the 2^29 VM), proved on one RTX A6000 (RunPod pod gbk6ztfwyododf, `engine/scripts/gpu_block.sh` with RUN=run_one.sh

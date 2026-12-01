@@ -848,7 +848,7 @@ mod tests {
         let (cs, _) = real();
         let st = draft(&cs, &real_trie(), &[unhex(P2PK_BLOCK9).unwrap()], "audit", "n1").unwrap();
         assert_eq!(message(&st).unwrap(), "Hazync balance statement v1\nnetwork: mainnet\n\
-            core image: c7fe0eb85d2d4c10532742191b059a2adcc3e24e22aa81c1e632e2ee718d2fc9\n\
+            core image: b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2\n\
             block: 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320\n\
             scripts: 1 sha256 ".to_string() + &hex(&script_list_hash(&[unhex(P2PK_BLOCK9).unwrap()])) + "\ntotal: 2800000000 sat\npurpose: audit\nnonce: n1");
     }
