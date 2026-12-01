@@ -1116,11 +1116,11 @@ fn statement_checks(inp: &Inputs, m: &[u8; 32], journal: &Journal, mut rep: Repo
     let enough_work = work_at_least(&cs.cum_work, inp.image.min_work_hex);
     rep.checks.push((true, format!("cum_work 0x{} {} Core's nMinimumChainWork 0x{}{}", work_be_hex(&cs.cum_work),
         if enough_work { ">=" } else { "<" }, inp.image.min_work_hex,
-        if enough_work { "" } else { " -- a valid chain, but NOT shown to be the network's: verdict at best PROVEN FROM GENESIS (DEMO from an anchor or under an image you named)" })));
+        if enough_work { "" } else { " -- a valid chain, but NOT shown to be the network's: verdict at best PROVEN FROM GENESIS (DEMO from an anchor or under a caller-named image)" })));
     let past_checkpoint = cs.height >= inp.image.checkpoint_height;
     rep.checks.push((true, format!("height {} {} the image's checkpoint height {}{}", cs.height,
         if past_checkpoint { ">=" } else { "<" }, inp.image.checkpoint_height,
-        if past_checkpoint { ": the chain contains the pinned checkpoint block" } else { " -- the pinned checkpoint is not reached: verdict at best PROVEN FROM GENESIS (DEMO from an anchor or under an image you named)" })));
+        if past_checkpoint { ": the chain contains the pinned checkpoint block" } else { " -- the pinned checkpoint is not reached: verdict at best PROVEN FROM GENESIS (DEMO from an anchor or under a caller-named image)" })));
     let enough_work = enough_work && past_checkpoint;
     rep.low_work = !enough_work;
     // The tip is not compared here: no source is given to `verify`. A valid chain is TIP UNCHECKED until a reader
