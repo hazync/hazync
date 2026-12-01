@@ -14,9 +14,11 @@
 //   any other verdict proven roots are ok: false, holds_at: H, behind: n | null (engine/VERIFIER.md "Facts under a verdict")
 //   (network: the one the proof must be for, 'mainnet' (the default) or 'signet'; a proof of another network is 'fail')
 //   a TIP receipt (UTREEXO_ZAPP.md §10) is recognised by its journal: r.mode === 'tip', r.steps, r.from, r.base_height;
-//   baseImageHex names a base image other than the built-in one (tip receipts only)
-//   ownImage: true when you built the images you name yourself. No image is published yet, so without it the verdict
-//   is at most 'demo' (r.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
+//   baseImageHex names a base image other than the published one (tip receipts only)
+//   The published images (reproduce/engine-release.tsv, 01.12.2026) are built in: with no imageHex, vk, pin or
+//   coreImageHex the proof is checked against them. imageHex + vk + pin (+ coreImageHex): an image you rebuilt.
+//   ownImage: true when you built the images you name yourself. Without it an id you name that is not a published one
+//   caps the verdict at 'demo' (r.image_capped; 'fail' and 'not-on-your-chain' stay), 29.11.2026.
 //   (a root "empty" is rustreexo's Empty: load it as BitcoinNodeHash::Empty, never as the hash of 32 zero bytes)
 
 function readString(memory, ptr) {
@@ -40,10 +42,10 @@ export async function loadUtreexo(source) {
       : await WebAssembly.instantiate(resolved instanceof Uint8Array ? resolved : new Uint8Array(resolved), {});
   const { alloc, verify_utreexo, image_id, tip_image_id, memory } = instance.exports;
   return {
-    /** Verify the final run's engine proof for `network` (default 'mainnet'). Engine proofs only (27.11.2026): no engine
-     *  image is published yet, so imageHex, coreImageHex, vk (the image's key file) and pin (its 32-byte SHA-256, a
-     *  constant the page is published with) are required, and baseImageHex for a tip proof. `now` defaults to this
-     *  device's clock. */
+    /** Verify the final run's engine proof for `network` (default 'mainnet'). Engine proofs only (27.11.2026). With no
+     *  imageHex, vk or pin: the published image of the proof's kind, its key built in; with no coreImageHex or
+     *  baseImageHex: the published core and base images. For an image you rebuilt: imageHex, vk (its key file) and pin
+     *  (its 32-byte SHA-256, from your own build). `now` defaults to this device's clock. */
     verify({ receipt, now, imageHex, expectAt, expectTip, network, coreImageHex, vk, pin, baseImageHex, ownImage }) {
       const enc = new TextEncoder();
       const parts = [receipt, enc.encode(imageHex || ''), enc.encode(expectAt || ''), enc.encode(expectTip || ''),
@@ -59,9 +61,9 @@ export async function loadUtreexo(source) {
       new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes); // re-read buffer after alloc (it may grow)
       return JSON.parse(readString(memory, verify_utreexo(ptr, bytes.length)));
     },
-    /** The built-in utreexo image id. */
+    /** The built-in (published) utreexo image id. */
     imageId() { return readString(memory, image_id()); },
-    /** The built-in utreexo tip image id. */
+    /** The built-in (published) utreexo tip image id. */
     tipImageId() { return readString(memory, tip_image_id()); },
   };
 }

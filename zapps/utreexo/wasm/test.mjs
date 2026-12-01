@@ -1,7 +1,7 @@
 // node test.mjs [<tests/data/engine>]: the utreexo zAPP's engine proofs (../tests/data/engine: the base, roots after block
 // 100, and a tip step 100 -> 150, both on the engine chain's core proof of mainnet 1..200) through the WASM, the same
-// cases as ../test.sh's CLI. Engine proofs only since the cutover (27.11.2026); no engine image is published yet, so
-// every call gives the image ids, the key and its pin.
+// cases as ../test.sh's CLI. Engine proofs only since the cutover (27.11.2026). The fixture's images are the PUBLISHED
+// ones (01.12.2026): the calls below name them with their keys, and the published-image cases name nothing.
 import { readFileSync } from 'node:fs';
 import { loadUtreexo } from './zapp-utreexo.js';
 const dir = process.argv[2] ?? new URL('../tests/data/engine', import.meta.url).pathname;
@@ -49,14 +49,20 @@ t('base: another image id', u.verify({ ...B, imageHex: AB, expectAt: `100:${H100
 t('base: another core image', u.verify({ ...B, coreImageHex: AB, expectAt: `100:${H100}` }), 'fail');
 t('base: the tip\'s key', u.verify({ ...B, vk: TK.vk, pin: TK.pin, expectAt: `100:${H100}` }), 'fail');
 t('base: another pin', u.verify({ ...B, pin: TK.pin, expectAt: `100:${H100}` }), 'fail');
-t('base: no key (no engine image is published yet)', u.verify({ ...B, vk: undefined, pin: undefined, expectAt: `100:${H100}` }), 'fail');
+// the published images, built in: the published id with no key takes its built-in key; nothing named at all = the
+// published utreexo and core images; an id that is not a published one needs its key
+t('base: the published id, no key (its built-in key)', u.verify({ ...B, vk: undefined, pin: undefined, expectAt: `100:${H100}` }), 'demo');
+t('base: nothing named (the published images)', u.verify({ receipt: P, expectAt: `100:${H100}` }), 'demo');
+t('base: another id, no key', u.verify({ ...B, imageHex: AB, vk: undefined, pin: undefined, expectAt: `100:${H100}` }), 'fail');
+t('base: no core image named (the published core)', u.verify({ ...B, coreImageHex: undefined, expectAt: `100:${H100}` }), 'demo');
 t('base: checked as signet', u.verify({ ...B, network: 'signet', expectAt: `100:${H100}` }), 'fail');
 t('base: an unknown network', u.verify({ ...B, network: 'regtest', expectAt: `100:${H100}` }), 'fail');
 t('base: a base image id on a base proof', u.verify({ ...B, baseImageHex: AB, expectAt: `100:${H100}` }), 'fail');
 t('base: a trailing byte', u.verify({ ...B, receipt: new Uint8Array([...P, 0]), expectAt: `100:${H100}` }), 'fail');
 {
   const r = u.verify({ ...B, expectAt: `100:${H100}` });
-  if (r.network === 'mainnet' && r.image_source === 'caller') pass++;
+  if (r.network === 'mainnet' && r.image_source === 'builtin-pinned' && r.image_capped === false
+      && r.checks.some((c) => c.ok && c.what.includes('is the published one'))) pass++;
   else { fail++; console.log('FAIL network / image_source fields', r.network, r.image_source, r.image_label); }
 }
 {
@@ -69,7 +75,8 @@ t('tip 150: wrong block', u.verify({ ...TK, expectAt: `150:${H100}` }), 'fail');
 t('tip 150: wrong core tip', u.verify({ ...TK, expectAt: `150:${H150}`, expectTip: `200:${H150}` }), 'fail');
 t('tip 150: another tip image', u.verify({ ...TK, imageHex: AB, expectAt: `150:${H150}` }), 'fail');
 t('tip 150: another base image', u.verify({ ...TK, baseImageHex: AB, expectAt: `150:${H150}` }), 'fail');
-t('tip 150: no base image', u.verify({ ...TK, baseImageHex: undefined, expectAt: `150:${H150}` }), 'fail');
+t('tip 150: no base image (the published base)', u.verify({ ...TK, baseImageHex: undefined, expectAt: `150:${H150}` }), 'demo');
+t('tip 150: nothing named (the published tip, base and core images)', u.verify({ receipt: R, expectAt: `150:${H150}`, expectTip: `200:${H200}` }), 'demo');
 t('tip 150: checked as signet', u.verify({ ...TK, network: 'signet', expectAt: `150:${H150}` }), 'fail');
 {
   // the frame before the key (no core image, key or pin): refused as truncated, not read as a published image

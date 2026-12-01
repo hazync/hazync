@@ -163,11 +163,15 @@ fn the_value_view_is_floresta_s() {
     assert!(f.contains("BitcoinNodeHash::Empty,") && f.contains("leaves: 3,"), "{f}");
 }
 
-/// No built-in ids until the engine images are published (engine/CUTOVER.md C3): every id is the caller's.
+/// The built-in ids are the published images (reproduce/engine-release.tsv, 01.12.2026): pinned, never capped; any
+/// other id is the caller's.
 #[test]
-fn no_built_in_ids_yet() {
-    assert!(UTREEXO_IMAGE_ID.is_empty() && UTREEXO_TIP_IMAGE_ID.is_empty());
-    assert!(!UTREEXO_IMAGE_PINNED && !UTREEXO_TIP_IMAGE_PINNED);
+fn built_in_ids_are_the_published_images() {
+    assert_eq!(Some(UTREEXO_IMAGE_ID), swiftsync_verify::ZappImage::by_name("utreexo", "mainnet").map(|z| z.id_hex));
+    assert_eq!(Some(UTREEXO_TIP_IMAGE_ID), swiftsync_verify::ZappImage::by_name("utreexo-tip", "mainnet").map(|z| z.id_hex));
+    assert!(UTREEXO_IMAGE_PINNED && UTREEXO_TIP_IMAGE_PINNED);
+    assert_eq!(image_source(&hex32(UTREEXO_IMAGE_ID).unwrap()), IMAGE_BUILTIN_PINNED);
+    assert_eq!(tip_image_source(&hex32(UTREEXO_TIP_IMAGE_ID).unwrap()), IMAGE_BUILTIN_PINNED);
     assert_eq!(image_source(&TIP), IMAGE_CALLER);
     assert_eq!(tip_image_source(&TIP), IMAGE_CALLER);
 }

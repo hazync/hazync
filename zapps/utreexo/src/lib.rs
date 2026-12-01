@@ -15,15 +15,39 @@ mod tip;
 #[cfg(feature = "tip")]
 pub use tip::*;
 
-/// The utreexo (base walk) image id this checker trusts by default: none until the engine image is published at the
-/// Stage 4 freeze (engine/CUTOVER.md C3), so a reader gives the id and key of the image they rebuilt. (00b2d1e8 was the
-/// RISC Zero image; v0.27.1 checks it.)
-pub const UTREEXO_IMAGE_ID: &str = "";
-/// How [`UTREEXO_IMAGE_ID`] is labelled wherever it is printed, until it is pinned.
-pub const UTREEXO_IMAGE_LABEL: &str = "no engine utreexo image is published yet";
-/// Whether [`UTREEXO_IMAGE_ID`] is a reproducible build pinned in reproduce/LIBZYNC_IDS. While it is not, nobody can
-/// check which code the id stands for, so a proof under it is at most DEMO ([`image_source`]).
-pub const UTREEXO_IMAGE_PINNED: bool = false;
+/// The utreexo (base walk) image id this checker trusts by default: the PUBLISHED image (reproduce/engine-release.tsv,
+/// the Stage 4 freeze, 01.12.2026; swiftsync_verify::ZAPP_IMAGES "utreexo"), its key built in ([`UTREEXO_VK`],
+/// [`published_key`]). A reader who rebuilt another image gives its id and key. (00b2d1e8 was the RISC Zero image;
+/// v0.27.1 checks it.)
+pub const UTREEXO_IMAGE_ID: &str = "c43609d556968a5bddcc0fa5d54f609b4179320b2bc4c954a68a59d59fce0543";
+/// How [`UTREEXO_IMAGE_ID`] is labelled wherever it is printed.
+pub const UTREEXO_IMAGE_LABEL: &str = "the published utreexo image";
+/// Whether [`UTREEXO_IMAGE_ID`] is a reproducible build (reproduce/engine-ids.expected) the release publishes. It is:
+/// a proof under it gives the tip's verdict ([`image_source`] "builtin-pinned"), never capped.
+pub const UTREEXO_IMAGE_PINNED: bool = true;
+/// The published utreexo image's verifying key file (its SHA-256 is the published pin: `published_keys_are_the_records`).
+pub const UTREEXO_VK: &[u8] = include_bytes!("../keys/utreexo.vk");
+/// The published utreexo-tip image's verifying key file.
+pub const UTREEXO_TIP_VK: &[u8] = include_bytes!("../keys/utreexo-tip.vk");
+
+/// The built-in key of the published image `name` ("utreexo" or "utreexo-tip") on mainnet, checked against its
+/// published pin (swiftsync_verify::ZappImage::key); None for any other name.
+pub fn published_key(name: &str) -> Option<EngineKey<'static>> {
+    let bytes = match name { "utreexo" => UTREEXO_VK, "utreexo-tip" => UTREEXO_TIP_VK, _ => return None };
+    let k = swiftsync_verify::ZappImage::by_name(name, "mainnet")?.key(bytes)?;
+    Some(EngineKey { bytes: k.bytes, pin: hex32(k.pin_hex)? })
+}
+
+/// The core image a call names: empty for the network's published core image (its key built in), else that id.
+pub(crate) fn core_image(network: &str, core_image_hex: &str) -> Result<&'static Image, String> {
+    let net = NETWORKS.contains(&network).then(|| Image::by_network(network)).flatten()
+        .ok_or_else(|| format!("the network is mainnet or signet ({network:?})"))?;
+    let h = core_image_hex.trim().to_lowercase();
+    if h.is_empty() {
+        return Ok(net);
+    }
+    net.with_method_id(&h).ok_or_else(|| format!("the core image id is 64 hex digits ({core_image_hex})"))
+}
 
 /// The networks a caller can name (the core verifier's `Image` table has these two).
 pub const NETWORKS: [&str; 2] = ["mainnet", "signet"];
@@ -168,13 +192,9 @@ pub fn verify_utreexo_on_own(network: &str, receipt: &[u8], image_hex: &str, key
                              expect_at: Option<&str>, expect_tip: Option<&str>, own: bool) -> UtreexoReport {
     let mut rep = UtreexoReport { checks: Vec::new(), statement: None, verdict: Verdict::Fail, identity_checked: false, tip: TipStatus::Unchecked,
                                   network: network.to_string(), image_source: hex32(image_hex).as_ref().map(image_source), image_capped: false };
-    let Some(img) = NETWORKS.contains(&network).then(|| Image::by_network(network)).flatten() else {
-        rep.check(false, format!("the network is mainnet or signet ({network:?})"));
-        return rep;
-    };
-    let Some(img) = img.with_method_id(&core_image_hex.to_lowercase()) else {
-        rep.check(false, format!("the core image id is 64 hex digits ({core_image_hex})"));
-        return rep;
+    let img = match core_image(network, core_image_hex) {
+        Ok(i) => i,
+        Err(e) => { rep.check(false, e); return rep; }
     };
     let img = if own { img.as_own_build() } else { img };
     let Some(id) = hex32(image_hex) else {
@@ -250,6 +270,8 @@ pub fn judge_verified_statement(z: UtreexoStatement, id: &[u8; 32], img: &Image,
     rep.check(swiftsync_verify::words(&img.method_id()) == z.core_id, format!("rests on the trusted {net} core image {}", img.method_id_hex));
     if !img.is_published() {
         rep.checks.push((true, swiftsync_verify::image_note("core image", img.method_id_hex, img.own_build)));
+    } else {
+        rep.checks.push((true, swiftsync_verify::published_image_note("core image", img.method_id_hex)));
     }
     rep.check(z.profile == img.profile, format!("core profile 0x{:x} == the {net} image's 0x{:x} ({})", z.profile, img.profile, swiftsync_verify::describe_profile(z.profile)));
     rep.check(hex32(img.genesis_anchor_hex) == Some(z.anchor_id), format!("anchored at the {net} genesis"));
@@ -263,6 +285,8 @@ pub fn judge_verified_statement(z: UtreexoStatement, id: &[u8; 32], img: &Image,
     let src = image_source(id);
     if src == IMAGE_BUILTIN_UNPINNED {
         rep.checks.push((true, format!("the utreexo image {} is the built-in one ({UTREEXO_IMAGE_LABEL}): at most DEMO", hex(id))));
+    } else if src == IMAGE_BUILTIN_PINNED {
+        rep.checks.push((true, swiftsync_verify::published_image_note("utreexo image", &hex(id))));
     } else if src == IMAGE_CALLER {
         rep.checks.push((true, swiftsync_verify::image_note("utreexo image", &hex(id), img.own_build)));
     }
@@ -378,6 +402,20 @@ pub(crate) fn network_bits(net: &str) -> Option<u32> {
 mod tests {
     use super::*;
 
+    /// The built-in keys are the published records' (swiftsync_verify::ZAPP_IMAGES: the pin is the key file's SHA-256),
+    /// and the built-in ids are the records' ids: a published id gives the tip's verdict ("builtin-pinned").
+    #[test]
+    fn published_keys_are_the_records() {
+        for (name, id) in [("utreexo", UTREEXO_IMAGE_ID), ("utreexo-tip", "15b04231f3691f4258f6def4fc8f6492e75b191223784ae5b70aaff7192b92b3")] {
+            let z = swiftsync_verify::ZappImage::by_name(name, "mainnet").expect("published");
+            assert_eq!(z.id_hex, id, "{name}");
+            let k = published_key(name).unwrap_or_else(|| panic!("{name}: the built-in key is not the published pin's"));
+            assert_eq!(hex(&k.pin), z.pin_hex, "{name}");
+        }
+        assert!(published_key("hints").is_none());
+        assert_eq!(image_source(&hex32(UTREEXO_IMAGE_ID).unwrap()), IMAGE_BUILTIN_PINNED);
+        assert_eq!(image_source(&[0xab; 32]), IMAGE_CALLER);
+    }
 
     #[test]
     fn floresta_source_form() {
