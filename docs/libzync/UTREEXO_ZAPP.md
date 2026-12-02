@@ -609,7 +609,7 @@ GB) in one step, holding both tables while it rehashes (ESTIMATE ~14 GB for the 
 
 | file | what |
 |---|---|
-| `latest.json` | `network`, `height` H, `block_hash`, `leaves`, `roots` (hex, an Empty root as "empty"), `core_height` T, `mode` ("tip" or "base"), `steps`, `base_height`, `receipt` (file name), `sha256`, `bytes`, `verdict_here` (the follower's own check: current, behind or demo; "ok" for current or behind before Fable f2 #6), `proved_at`, `prove_seconds`. Written last (rename) |
+| `latest.json` | `network`, `height` H, `block_hash`, `leaves`, `roots` (hex, an Empty root as "empty"), `core_height` T, `mode` ("tip" or "base"), `steps`, `base_height`, `receipt` (file name), `sha256`, `bytes`, `verdict_here` (the follower's own check: current, behind, from_genesis (a published chain from genesis below the work or the checkpoint, since 02.12.2026) or demo; "ok" for current or behind before Fable f2 #6), `proved_at`, `prove_seconds`. Written last (rename) |
 | `latest.rcpt` | the newest receipt (the stable name to poll) |
 | `utreexo-<H>.rcpt` | the same receipt under an immutable name; the last 3 kept |
 

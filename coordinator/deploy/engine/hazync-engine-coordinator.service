@@ -27,6 +27,13 @@ Environment=GENESIS_TIP=852c5c7e009317c2dd232dcf9b1a9e2babd58df324add461a6ff6182
 Environment=VERIFY_MODE=real
 Environment=SEED_RANGES=0
 Environment=HAZYNC_LZ_REORG_ACK_DIR=/var/lib/hazync-engine-board/reorg-acks
+# The engine prep's states and reorg records, and its blocks (beta.1 review, 02.12.2026). The libzync board gets its
+# HAZYNC_LZ_STATE_DIR from a drop-in (deploy/libzync/hazync-lz-coordinator.state-dir.conf, #686); this unit had neither
+# setting, so reorg_poll followed no records, no run was fenced after a reorg STOP (its orphaned leaves kept being
+# verified and credited), and once the pruner deleted a range's leaf the coordinator could not find the state before
+# it: valid folds and spine steps below the frontier were refused. Both read the engine prep's own directories.
+Environment=HAZYNC_LZ_STATE_DIR=/srv/bulk/hazync-engine-prep/out
+Environment=HAZYNC_LZ_BLOCKS_DIR=/srv/bulk/hazync-engine-prep/blocks
 # HAZYNC_ENGINE_VK=/opt/hazync-engine/keys-core/vk.bin and HAZYNC_ENGINE_VK_PIN=<published pin>; a missing file stops
 # the start (no unpinned board)
 EnvironmentFile=/etc/hazync-engine/board.env

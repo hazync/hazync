@@ -11,7 +11,7 @@ node test.mjs ../tests/data/engine   # the engine proofs (base after block 100, 
 | | |
 |---|---|
 | size | 701,517 bytes raw, 313,077 gzipped (engine only, with the published keys built in: the utreexo and utreexo-tip images' and the two core images', 96 KB each; 306,361 / 120,135 before them; before the cutover 1,119,493 bytes raw, 312,014 gzipped) |
-| sha256 (this commit, `./build.sh`) | `89e6946be801374018efde20dc6791c949fba647e4f29217520929d9052bc42b` (freeze/genesis-verdict b603ab65, 01.12.2026: PROVEN FROM GENESIS TO h replaces DEMO for a chain from genesis on the published images; built in the published image, HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1, on the laptop and on hazync-coord (a fresh clone of freeze/genesis-verdict 512320a6, clean tree, published image), equal, 01.12.2026). Before it `cc37efd9897d42b5fbcbd49c64f0cfa395ecd070e527870509447665e0929b01` (pub/utreexo, 01.12.2026: the published images built in, reproduce/engine-release.tsv) |
+| sha256 (this commit, `./build.sh`) | `21b8bbafb46f09c374d4ca86b9ce74358d04ef325fcfca47bcb741e42b3e2268` (fix/beta2-review c17f2aba, 02.12.2026, beta.1 review: the published utreexo / utreexo-tip id takes only its own key in the library; built in the published image, HAZYNC_WASM_REQUIRE_CLEAN=1 HAZYNC_WASM_REQUIRE_PUBLISHED=1, on hazync-coord (a fresh clone, clean tree); CI's zapps job rebuilds and compares). Before it `89e6946be801374018efde20dc6791c949fba647e4f29217520929d9052bc42b` (freeze/genesis-verdict, 01.12.2026, v1.0.0-beta.1) |
 | tests | 35/35 (`node test.mjs`); `../test.sh` checks the built file's sha256 against this table (scripts/zapp-checks.sh) |
 
 
