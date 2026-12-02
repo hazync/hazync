@@ -1,0 +1,24 @@
+# REORG.md §17-§18 on the engine board: pages while the coordinator's reorg backstop is latched (a verified range not on
+# prep's chain), or has not run for 15 minutes. Reads the coordinator's database only (read-only, as hazync). NOT
+# INSTALLED until the engine board goes live.
+# The libzync board's deploy/libzync/hazync-lz-check-reorg.service on the engine board (engine/BOARD_ENGINE.md, "Open").
+# The script is the same (deploy/libzync/hazync-lz-check-reorg.py, which reads COORD_DB only). What differs, and why:
+#  - COORD_DB is the engine coordinator's; the script is the engine tree's copy.
+#  - no tip run (REORG.md §19, D1): CHECK_TIP_RUN_* are unset, so those checks are skipped, as the script says.
+#  - no key: it verifies nothing.
+# ⚠ The coordinator's backstop runs only with HAZYNC_LZ_STATE_DIR set, and hazync-engine-coordinator.service sets none
+# yet (its board pass is not written). Until it does, meta reorg_backstop_at is never written and this check pages
+# "REORG BACKSTOP STALE" on every run: that is the truth (no reorg backstop), so install the two together.
+[Unit]
+Description=Hazync engine board integrity: every verified range in the reorg window is on prep's chain
+OnFailure=hazync-alert@%n.service
+
+[Service]
+Type=oneshot
+User=hazync
+Environment=COORD_DB=/var/lib/hazync-engine-board/coordinator.db
+ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/deploy/libzync/hazync-lz-check-reorg.py
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStartSec=2min

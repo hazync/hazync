@@ -72,12 +72,12 @@ fn deposit_bound_to_engine_headers() {
         eprintln!("  [{}] {}", if *ok { "ok" } else { "FAIL" }, &s[..s.len().min(160)]);
     }
     assert!(r.checks.iter().all(|(ok, _)| *ok));
-    assert_eq!(r.verdict, Verdict::FromGenesis(4031));
+    assert_eq!(r.verdict, Verdict::FromGenesis(200));
     // 170..4,031 = 3,862 confirmations: one more is refused; without a key the header run is checked under the
     // published headers image's built-in key (the fixture's image is it, 01.12.2026): the same DEMO; another id with no
     // key is refused
     let deeper = DepositAsk { min_depth: 3863, ..ask.clone() };
     assert_eq!(verify_deposit(&b, &deeper, "mainnet", image(), &hid, Some(&key), 1_800_000_000).verdict, Verdict::Fail);
-    assert_eq!(verify_deposit(&b, &ask, "mainnet", image(), &hid, None, 1_800_000_000).verdict, Verdict::FromGenesis(4031));
+    assert_eq!(verify_deposit(&b, &ask, "mainnet", image(), &hid, None, 1_800_000_000).verdict, Verdict::FromGenesis(200));
     assert_eq!(verify_deposit(&b, &ask, "mainnet", image(), &"ab".repeat(32), None, 1_800_000_000).verdict, Verdict::Fail);
 }

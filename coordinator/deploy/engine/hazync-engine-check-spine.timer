@@ -1,0 +1,10 @@
+[Unit]
+Description=Every 10 minutes: check the engine board's genesis proof against Bitcoin
+
+# The libzync unit's schedule (deploy/libzync/hazync-lz-check-spine.timer). NOT INSTALLED until the engine board goes live.
+[Timer]
+OnCalendar=*:04/10
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,33 @@
+# Integrity check 1 on the engine board, every 10 minutes: the genesis proof verifies with the published verifier under
+# the board's pinned key, is built by the published core image, ends on Bitcoin's real block at its height with the
+# node's chainwork, and is not stalled. NOT INSTALLED until the engine board goes live.
+# The libzync board's deploy/libzync/hazync-lz-check-spine.service on the engine board (engine/BOARD_ENGINE.md, "Open").
+# What differs, and why:
+#  - HAZYNC_VERIFY is the engine release's hazync-verify (hazync-verify-x86_64-linux-gnu, the swiftsync-verify CLI),
+#    installed as /opt/hazync-engine/bin/hazync-verify. With HAZYNC_ENGINE_VK set, check-spine.py passes it
+#    --image <HAZYNC_METHOD_ID> --vk <key> --vk-sha256 <pin> --own-image and reads its "engine proof verifies against
+#    image" line (test-integrity-checks.py, "check-spine.py on the ENGINE board"). Its key and pin are board.env's, the
+#    coordinator's, so the spine is checked under the key the board accepted it with; the verifier refuses a key file
+#    whose SHA-256 is not the pin.
+#  - HAZYNC_METHOD_ID is the published core mainnet image b65280b6 (reproduce/engine-release.tsv), not the libzync
+#    46666b6f: the id the verifier reports must be it.
+#  - the spine and database are the engine coordinator's (/var/lib/hazync-engine-board). The node is the same one.
+[Unit]
+Description=Hazync engine board integrity: the genesis proof verifies and ends on Bitcoin's real chain
+OnFailure=hazync-alert@%n.service
+
+[Service]
+Type=oneshot
+Environment=HAZYNC_LIBZYNC=1
+Environment=COORD_SPINE=/var/lib/hazync-engine-board/spine
+Environment=COORD_DB=/var/lib/hazync-engine-board/coordinator.db
+Environment=HAZYNC_VERIFY=/opt/hazync-engine/bin/hazync-verify
+Environment=HAZYNC_METHOD_ID=b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2
+Environment=HAZYNC_BITCOIN_DATADIR=/var/lib/hazync/bitcoin-client
+# HAZYNC_ENGINE_VK + HAZYNC_ENGINE_VK_PIN; a missing file stops the run (no unpinned check)
+EnvironmentFile=/etc/hazync-engine/board.env
+ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/check-spine.py
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStartSec=5min
