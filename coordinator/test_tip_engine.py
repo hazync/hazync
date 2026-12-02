@@ -20,6 +20,12 @@
   8. local artefacts: prepare() refuses keys that are not the network's recorded image, a host of another network, a
      wrong pin, a hzengine without the card's sm; the boot script on a simulated pod accepts the uploaded files and
      refuses a changed one (SHA_BAD) before it runs.
+  9. (02.12.2026, A1's 333,219) a reorg after proving: ChainWatch against prep's states, REORG markers and records; a
+     whole run where 702 is replaced after it was proved (the fetcher's marker, prep's rewind) and 703 while it is proved
+     (no marker): the proofs above each fork dropped and kept aside, the new branch proved from the fork, nothing
+     checked across it; REORG_TOO_DEEP stops the run (exit 4), harvested and released;
+ 10. (02.12.2026, A1's ~9.9 h idle) a stalled prep: the node past the next height and no bundle for 45 min ends the run
+     (harvest, release, stop.json); two hours with no new block on the node does not.
 
   python3 test_tip_engine.py            # must PASS
   python3 test_tip_engine.py --control  # each decision broken in turn: EVERY one must make a check fail
@@ -27,6 +33,7 @@
 import argparse
 import base64
 import hashlib
+import json
 import os
 import shutil
 import signal
@@ -57,12 +64,16 @@ case "$1" in
   libzync-prove-range)
     [ -n "$HAZYNC_ENGINE" ] && [ -n "$HAZYNC_ENGINE_KEYS" ] && [ -n "$HAZYNC_ENGINE_GPUS" ] || { echo "not on the engine"; exit 3; }
     h=$2; out=$4; [ "$5" = leaf ] && [ -f "$HAZYNC_LEAF_BUNDLE" ] || { echo "no leaf bundle"; exit 4; }
+    # a bundle may say which state it was cut on and which it ends at ("bundle<h> prev=<hash> hash=<hash>"): like the
+    # real host (lz.rs), a previous proof that ends at another state than the bundle's S(h-1) is refused
+    read -r _ bp bh < "$HAZYNC_LEAF_BUNDLE"; bp=${bp#prev=}; bh=${bh#hash=}
     if [ -n "${HAZYNC_LEAF_PREV:-}" ]; then
-      read -r tag lo hi < "$HAZYNC_LEAF_PREV" || exit 6
+      read -r tag lo hi pend < "$HAZYNC_LEAF_PREV" || exit 6
       [ "$tag" = CHAIN ] && [ "$hi" = $((h - 1)) ] || { echo "HAZYNC_LEAF_PREV: not the chain before block $h"; exit 7; }
+      [ -z "$bp" ] || [ -z "$pend" ] || [ "$bp" = "$pend" ] || { echo "HAZYNC_LEAF_PREV: state at $hi is not the bundle's S($hi) ($pend vs $bp): not the chain prep cut the witnesses on"; exit 8; }
       step=recursive
     else lo=$h; step=base; fi
-    mkdir -p "$out" && echo "CHAIN $lo $h" > "$out/block_$h.ovm.journal" && echo proof > "$out/block_$h.ovm.proof.json"
+    mkdir -p "$out" && echo "CHAIN $lo $h $bh" > "$out/block_$h.ovm.journal" && echo proof > "$out/block_$h.ovm.proof.json"
     printf '%s\t1\t0.5\t1.5\t2.5\t6.0\t%s\t1000\n' "$h" "$step" > "$out/times.tsv"; exit 0;;
   prove-range-bridge)
     [ -n "$HAZYNC_ENGINE" ] && [ -n "$HAZYNC_ENGINE_KEYS" ] && [ -n "$HAZYNC_ENGINE_GPUS" ] || { echo "not on the engine"; exit 3; }
@@ -73,9 +84,13 @@ case "$1" in
     # review R3-6 #4: like the real host on an engine board, no proof is checked without the pinned key
     [ -n "$HAZYNC_ENGINE_VK" ] && [ -n "$HAZYNC_ENGINE_VK_PIN" ] || { echo "REJECT no HAZYNC_ENGINE_VK / _PIN"; exit 5; }
     [ "$(sha256sum < "$HAZYNC_ENGINE_VK" | cut -c1-64)" = "$HAZYNC_ENGINE_VK_PIN" ] || { echo "not the pinned key"; exit 5; }
-    if read -r tag lo hi < "$f" && [ "$tag" = CHAIN ]; then
+    if read -r tag lo hi end < "$f" && [ "$tag" = CHAIN ]; then
       [ "$lo" = "$h" ] && [ -f "$HAZYNC_BRIDGE_OUT/leaf_$h.bin" ] || { echo "REJECT not anchored on the state before $h"; exit 6; }
       e=""; [ "$4" = --check-end ] && { [ -f "$HAZYNC_LZ_STATE_DIR/state_$hi.json" ] || { echo "REJECT no state at $hi"; exit 6; }; e=" end=board"; }
+      if [ "$4" = --check-end ] && [ -n "$end" ]; then
+        s=$(python3 -c "import json,sys; print(bytes(json.load(open(sys.argv[1]))['tip_hash'])[::-1].hex())" "$HAZYNC_LZ_STATE_DIR/state_$hi.json" 2>/dev/null)
+        [ "$s" = "$end" ] || { echo "REJECT end state $end is not prep's state at $hi ($s)"; exit 6; }
+      fi
       echo "RANGE-OK lo=$lo hi=$hi fake$e"; exit 0
     fi
     grep -q "^HZE1 gpus=[0-9]* h=$h$" "$f" && echo "RANGE-OK lo=$h hi=$h fake" || { echo "bad proof"; exit 6; };;
@@ -252,8 +267,19 @@ def _controls():
         save("tip_command")
         tip_engine.tip_command = lambda cmd, run=None: None
 
+    def no_reorg_watch():
+        # the code before 02.12.2026: nothing compares the proofs with prep's chain (A1's 333,219)
+        save("ChainWatch")
+        tip_engine.ChainWatch = type("NoWatch", (o["ChainWatch"],), {"on": property(lambda self: False)})
+
+    def no_input_timeout():
+        # the code before 02.12.2026: a missing bundle is waited for until the deadline (A1 idled ~9.9 h)
+        save("stall_verdict")
+        tip_engine.stall_verdict = lambda *a, **k: None
+
     return o, {f.__name__: f for f in (highest_wins, no_engine_env, no_harvest, start_at_tip, no_leaf_prev, any_image,
-                                         any_host_network, boot_no_sha_check, no_check_end, no_detection)}
+                                         any_host_network, boot_no_sha_check, no_check_end, no_detection,
+                                         no_reorg_watch, no_input_timeout)}
 
 
 _KEYS = [None]
@@ -455,6 +481,8 @@ def run_checks():
         start_checks()
         linear_checks(tmp)
         local_checks(tmp)
+        reorg_checks(tmp)
+        stall_checks(tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -481,15 +509,30 @@ def _pick(tip, have):
         return None
 
 
-def _fake_bundles(d, heights, state_dir=None):
+def bhash(h, branch="a"):
+    """A simulated block hash (display hex) of height h on `branch`."""
+    return hashlib.sha256(f"{branch}:{h}".encode()).hexdigest()
+
+
+def _fake_bundles(d, heights, state_dir=None, branch="a", fork=None, base="a"):
+    """leaf_<h>.bin and (with state_dir) prep's state_<h>.json, as prep writes them together: the bundle says the state
+    it was cut on (h-1) and the one it ends at (h); the state carries its tip_hash (internal order). Heights above
+    `fork` are on `branch`, the rest on `base`."""
+    def br(x):
+        return branch if fork is None or x > fork else base
     os.makedirs(d, exist_ok=True)
     for h in heights:
         with open(os.path.join(d, f"leaf_{h}.bin"), "wb") as f:
-            f.write(f"bundle{h}\n".encode())
+            f.write((f"bundle{h} prev={bhash(h - 1, br(h - 1))} hash={bhash(h, br(h))}\n" if state_dir
+                     else f"bundle{h}\n").encode())
         if state_dir:
-            os.makedirs(state_dir, exist_ok=True)
-            with open(os.path.join(state_dir, f"state_{h}.json"), "w") as f:
-                f.write("{}\n")
+            _fake_state(state_dir, h, br(h))
+
+
+def _fake_state(state_dir, h, branch="a"):
+    os.makedirs(state_dir, exist_ok=True)
+    with open(os.path.join(state_dir, f"state_{h}.json"), "w") as f:
+        json.dump({"height": h, "tip_hash": list(bytes.fromhex(bhash(h, branch))[::-1])}, f)
 
 
 def _run_block(pod, h, first, gpus=1):
@@ -678,6 +721,227 @@ def local_checks(tmp):
     out = boot_on(os.path.join(tmp, "podT"), tamper=True)
     check("SHA_BAD" in out and "GPU_OK" not in out and not tip_engine.sb.boot_accepted(out, ok_r.image, engine=True),
           f"⛔ a host changed after the check here is refused ON THE POD before it runs ({' '.join(out.split())[-100:]})")
+
+
+def _linear_run(tmp, tag, first, heights, sleep_hook, t0, *, max_blocks, minutes=60, step=5.0, node=None, **kw):
+    """A whole linear live_run on a simulated pod. `sleep_hook(t)` is called after each sleep with the fake clock.
+    Returns (rc, rundir, pod, events, bundles, states, blocks, t)."""
+    events = []
+    pod = os.path.join(tmp, f"pod{tag}")
+    make_pod(pod)
+    root = os.path.join(tmp, f"prep{tag}")
+    bundles, states, blocks = (os.path.join(root, n) for n in ("leaves", "out", "blocks"))
+    os.makedirs(blocks)
+    _fake_bundles(bundles, heights, states)
+    tipf = os.path.join(root, "node_tip")
+    with open(tipf, "w") as f:
+        f.write(f"{node if node is not None else max(heights)}\n")
+    t = [t0]
+
+    def sleep(sec):
+        t[0] += step if sec == tip_engine.POLL_S else sec
+        sleep_hook(t[0])
+    a = args(bundles, gpus=1, tip_from=first, max_blocks=max_blocks, chain="linear", state_dir=states,
+             tip_cmd=f"cat {tipf}", host=os.path.join(pod, "hazync-host"), gpu_type=["NVIDIA RTX A6000"],
+             minutes=minutes, **kw)
+    rundir = os.path.join(tmp, f"run{tag}")
+    os.makedirs(rundir)
+    vk = os.path.join(tmp, f"vk{tag}.bin")
+    with open(vk, "wb") as f:
+        f.write(POD_KEY)
+    rc = tip_engine.live_run(a, FakeApi(events, price=0.69), FakeRunner(pod, events), rundir, vk, POD_PIN,
+                             clock=lambda: t[0], sleep=sleep, workdir=pod)
+    return rc, rundir, pod, events, bundles, states, blocks, t, tipf
+
+
+def _ledger(rundir):
+    p = os.path.join(rundir, tip_engine.tip_stage.LEDGER)
+    return [json.loads(x) for x in open(p)] if os.path.isfile(p) else []
+
+
+def _stop(rundir):
+    p = os.path.join(rundir, tip_engine.STOP_FILE)
+    return json.load(open(p)) if os.path.isfile(p) else {}
+
+
+def reorg_checks(tmp):
+    """9. (02.12.2026, A1's 333,219) a reorg after proving: detected against prep's states, markers and records; the
+    proofs above the fork dropped (kept aside), the new branch proved from the fork, nothing checked across it; a reorg
+    the run cannot follow (REORG_TOO_DEEP, below the anchor) stops it, harvested and released."""
+    # the watch alone, on prep's files
+    sd, bd = os.path.join(tmp, "wout"), os.path.join(tmp, "wblocks")
+    os.makedirs(bd)
+    for h in range(699, 704):
+        _fake_state(sd, h)
+    W = tip_engine.ChainWatch
+    w = W(sd, bd, 700)
+    ok7, _ = w.ready(700)
+    check(ok7, "the watch: the first block may be proved on the anchor's state")
+    for h in (700, 701, 702):
+        w.hashes[h] = bhash(h)
+    p = {700, 701, 702}
+
+    def fork_of():
+        try:
+            return w.fork(p)
+        except tip_engine.ReorgStop as e:
+            return f"stop: {e}"
+    check(fork_of() is None, "the watch: prep's states are the proved chain's: no reorg")
+    _fake_state(sd, 702, "b")
+    check(fork_of() == 701, f"⛔ the watch: state_702 replaced: a reorg at 701 ({fork_of()})")
+    _fake_state(sd, 701, "b")
+    check(fork_of() == 700, "⛔ the watch: 701 and 702 replaced: the fork is the highest proof whose state agrees (700)")
+    _fake_state(sd, 700, "b")
+    check(fork_of() == 699, "the watch: every proof replaced but the anchor kept: the fork is the anchor (prove again "
+                            "from the first block)")
+    _fake_state(sd, 699, "b")
+    got = fork_of()
+    check(isinstance(got, str) and "anchor" in got, f"⛔ the watch: the anchor replaced too: STOP, never a guess ({got})")
+    for h in range(699, 704):
+        _fake_state(sd, h)
+    os.remove(os.path.join(sd, "state_702.json"))
+    check(fork_of() is None and not w.ready(703)[0], "the watch: a state moved away (prep mid-rewind) is no verdict, "
+                                                     "and nothing is proved on it")
+    _fake_state(sd, 702)
+    with open(os.path.join(bd, "REORG"), "w") as f:
+        json.dump({"fork": 701, "class": "manual"}, f)
+    check(fork_of() == 701 and not w.ready(703)[0], "⛔ the watch: the fetcher's REORG marker is the fork before prep "
+                                                    "moves a file, and nothing is proved while it is there")
+    w.drop(701, p)
+    p.discard(702)
+    os.remove(os.path.join(bd, "REORG"))
+    check(not w.ready(702)[0], "⛔ the watch: a dropped block whose state is still the orphaned branch's is not proved")
+    _fake_state(sd, 702, "b")
+    check(w.ready(702) == (True, bhash(702, "b")), "the watch: the new branch's block is proved once prep has it")
+    os.makedirs(os.path.join(sd, "reorg", "records"))
+    w2 = W(sd, bd, 700)
+    for h in (700, 701, 702):
+        w2.hashes[h] = bhash(h, "b" if h == 702 else "a")
+    with open(os.path.join(sd, "reorg", "records", "1.json"), "w") as f:
+        json.dump({"epoch": 1, "fork": 700}, f)
+    try:
+        f2 = w2.fork({700, 701, 702})
+    except tip_engine.ReorgStop as e:
+        f2 = str(e)
+    check(f2 == 700, f"the watch: a rewind record written during the run is a fork too ({f2})")
+    with open(os.path.join(bd, "REORG_TOO_DEEP"), "w") as f:
+        json.dump({"why": "no agreement within J", "fork": None}, f)
+    try:
+        w2.fork({700})
+        stopped = False
+    except tip_engine.ReorgStop as e:
+        stopped = "REORG_TOO_DEEP" in str(e)
+    check(stopped, "⛔ the watch: REORG_TOO_DEEP (beyond prep's undo window) is a stop")
+
+    # a whole run: 700..702 proved; then a reorg at 701 (the fetcher's marker, prep's rewind 10 minutes later, the new
+    # 702 and 703); then, while the new 703 is proved, another at 702 that completes between two looks (no marker)
+    ph = {"n": 0}
+    box = {}
+
+    def hook(now):
+        pod, bundles, states, blocks, tipf = box["pod"], box["bundles"], box["states"], box["blocks"], box["tipf"]
+        if ph["n"] == 0 and os.path.isfile(os.path.join(tmp, "runG", "chain_702.bin")):      # 702 proved and checked
+            with open(os.path.join(blocks, "REORG"), "w") as f:
+                json.dump({"fork": 701, "class": "manual", "orphaned": [[702, bhash(702)]]}, f)
+            ph.update(n=1, at=now)
+        elif ph["n"] == 1 and now >= ph["at"] + 600:
+            od = os.path.join(states, "orphaned", "1")
+            os.makedirs(od)
+            shutil.move(os.path.join(states, "state_702.json"), od)
+            os.makedirs(os.path.join(bundles, "orphaned", "1"))
+            shutil.move(os.path.join(bundles, "leaf_702.bin"), os.path.join(bundles, "orphaned", "1"))
+            os.makedirs(os.path.join(states, "reorg", "records"), exist_ok=True)
+            with open(os.path.join(states, "reorg", "records", "1.json"), "w") as f:
+                json.dump({"epoch": 1, "fork": 701}, f)
+            _fake_bundles(bundles, (702, 703), states, branch="b", fork=701)
+            os.remove(os.path.join(blocks, "REORG"))
+            with open(tipf, "w") as f:
+                f.write("703\n")
+            ph["n"] = 2
+        elif ph["n"] == 2:
+            c = os.path.join(pod, "tip", "703", "chain_703.bin")
+            if os.path.isfile(c) and bhash(703, "b") in open(c).read():
+                _fake_bundles(bundles, (703,), states, branch="c", fork=702, base="b")       # an automatic rewind, done
+                ph["n"] = 3
+    # the hook needs the run's paths before the run starts: build them as _linear_run does
+    box.update(pod=os.path.join(tmp, "podG"), bundles=os.path.join(tmp, "prepG", "leaves"),
+               states=os.path.join(tmp, "prepG", "out"), blocks=os.path.join(tmp, "prepG", "blocks"),
+               tipf=os.path.join(tmp, "prepG", "node_tip"))
+    rc, rundir, pod, events, bundles, states, blocks, t, _ = _linear_run(
+        tmp, "G", 700, (699, 700, 701, 702), hook, 7000.0, max_blocks=4)
+    path, rows = tip_engine.summarize(rundir)
+    by = {int(r["height"]): r for r in rows}
+    reorgs = tip_engine.read_reorgs(rundir)
+    check(rc == 0 and sorted(by) == [700, 701, 702, 703] and all(by[h].get("verified_here") for h in by),
+          f"⛔ after a reorg at 701 the run goes on: 702 and 703 of the new branch proved and checked (rc {rc}, "
+          f"{sorted(by)}, stop {_stop(rundir).get('why')})")
+    last = os.path.join(rundir, "chain_703.bin")
+    check(os.path.isfile(last) and open(last).read().split() == ["CHAIN", "700", "703", bhash(703, "c")],
+          "⛔ the run's one proof 700..703 ends on the branch prep is on (the second reorg's 703)")
+    check([(r["fork"], r["dropped"]) for r in reorgs] == [(701, [702]), (702, [703])],
+          f"reorgs.jsonl: fork 701 dropped 702, fork 702 dropped the 703 proved across it ({[(r['fork'], r['dropped']) for r in reorgs]})")
+    led = _ledger(rundir)
+    v703 = [r for r in led if r["leg"] == "verify" and r["height"] == 703]
+    check(len(v703) == 1 and v703[0]["ok"], f"⛔ the 703 proved across the fork is never checked or counted ({len(v703)} checks)")
+    check(os.path.isfile(os.path.join(pod, "orphaned", "1", "702", "chain_702.bin"))
+          and os.path.isfile(os.path.join(rundir, "orphaned", "1", "chain_702.bin")),
+          "the orphaned proof is kept (on the pod for the harvest, and here), not overwritten")
+    check("harvest" in events and events.index("harvest") < events.index("terminate"), "harvested before the release")
+
+    # a reorg beyond prep's undo window: stop, harvest, release, say so
+    ph2 = {"done": False}
+    rcd, rundird, _, eventsd, *_ = _linear_run(
+        tmp, "D", 800, (799, 800, 801, 802),
+        lambda now: (ph2["done"] or not os.path.isfile(os.path.join(tmp, "podD", "tip", "801", "chain_801.bin"))
+                     or _too_deep(os.path.join(tmp, "prepD", "blocks"), ph2)), 8000.0, max_blocks=3)
+    st = _stop(rundird)
+    _, rowsd = tip_engine.summarize(rundird)
+    check(rcd == 4 and st.get("kind") == "reorg-too-deep" and "REORG_TOO_DEEP" in st.get("why", "")
+          and sorted(int(r["height"]) for r in rowsd) == [800],
+          f"⛔ REORG_TOO_DEEP while 801 is proved: the run stops (exit 4) and says why; 801 is not checked or counted, "
+          f"nothing after it is proved ({rcd}, {st.get('kind')}, {sorted(int(r['height']) for r in rowsd)})")
+    check("harvest" in eventsd and "terminate" in eventsd and eventsd.index("harvest") < eventsd.index("terminate"),
+          "⛔ and the pod is harvested, then released")
+
+
+def _too_deep(blocks, ph):
+    with open(os.path.join(blocks, "REORG_TOO_DEEP"), "w") as f:
+        json.dump({"why": "no agreement with prep's states within J", "fork": None}, f)
+    ph["done"] = True
+
+
+def stall_checks(tmp):
+    """10. (02.12.2026, A1's ~9.9 h idle) a stalled prep: the node past the next height and no bundle for longer than
+    the input timeout ends the run, harvested and released; waiting for a block the node does not have is not a stall."""
+    sv = tip_engine.stall_verdict
+    check(sv(44 * 60, 44 * 60) is None and sv(45 * 60, 45 * 60) is not None,
+          "the input timeout: 45 min of one stall, by default")
+    check(sv(10 * 60, 120 * 60) is not None and sv(10 * 60, 100 * 60) is None,
+          "the idle budget: 120 min of stalls over the run, by default")
+    box = {}
+
+    def hook(now):
+        if now >= box["t0"] + 2 * 3600 and not box.get("moved"):
+            with open(os.path.join(tmp, "prepS", "node_tip"), "w") as f:
+                f.write("902\n")                     # the node has 902; prep never cuts its bundle (prep stopped)
+            box.update(moved=True, at=now)
+    box["t0"] = 9000.0
+    rc, rundir, pod, events, *_rest = _linear_run(tmp, "S", 900, (899, 900, 901), hook, 9000.0, max_blocks=50,
+                                                  minutes=240, step=60.0)
+    t = _rest[3]
+    st = _stop(rundir)
+    _, rows = tip_engine.summarize(rundir)
+    check(sorted(int(r["height"]) for r in rows) == [900, 901] and all(r.get("verified_here") for r in rows),
+          "the blocks prep gave were proved and checked")
+    check(box.get("moved") is True, "⛔ two hours with no new block on the node is the tip run's wait, not a stall")
+    end = t[0] - box.get("at", 0)
+    check(st.get("kind") == "stall" and 45 * 60 <= end <= 50 * 60,
+          f"⛔ the node at 902 and no bundle for 45 min: the run stops ({st.get('kind')}, {end / 60:.0f} min after the "
+          "node moved; the deadline was 240 min)")
+    check("no input for" in st.get("why", ""), f"stop.json says why ({st.get('why', '')[:90]})")
+    check("harvest" in events and "terminate" in events and events.index("harvest") < events.index("terminate"),
+          "⛔ the stalled run harvests what it proved, then releases the pod")
+    check(rc == 0, "a stall is not a failed block: every proof the run made passed")
 
 
 if __name__ == "__main__":

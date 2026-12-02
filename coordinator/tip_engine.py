@@ -27,6 +27,16 @@ Kept from the RISC Zero tip path, each for a measured reason:
   * ⛔ THE PROOF IS CHECKED HERE, UNDER THE PINNED KEY, not only on the pod: the harvested range file is verified
     with the release's key file and its SHA-256 (HAZYNC_ENGINE_VK / HAZYNC_ENGINE_VK_PIN, engine_backend.rs).
 
+From the signet tip run A1 (30.11.2026, engine/results/signet_tip_test/RESULTS.md, "Failures and findings"):
+  * ⛔ A REORG IS FOLLOWED, NOT PROVED THROUGH (A1's 333,219 sat on another 333,218 and the pod refused it). With
+    --state-dir, ChainWatch compares every proof with prep's state_<h>.json, its blocks/REORG markers and its
+    reorg/records: the proofs above a fork are dropped (kept in orphaned/<n>/, here and on the pod), the blocks are
+    proved again from the fork on the new branch, and nothing is checked or counted across it. REORG_TOO_DEEP or a fork
+    below the run's anchor stops the run (exit 4): a person decides (docs/libzync/REORG.md §11).
+  * ⛔ A STALLED INPUT RELEASES THE POD (A1 idled ~9.9 h, ~$5.8, with prep stopped). The node at or past the height the
+    run needs and no bundle for --input-timeout-min (45), or all such stalls past --idle-budget-min (120): harvest,
+    release, and stop.json says why. Waiting for a block the node does not have yet is not a stall.
+
     tip_engine.py plan                      # the measurement plan and its quoted cost; spends nothing
     tip_engine.py selftest                  # the decisions and the teardown paths, no network
     tip_engine.py run --live --budget-usd 15 --minutes 60 --tip-from <h> --bundles <dir>
@@ -326,6 +336,7 @@ def harvest_cmd(workdir="/workspace"):
     """Pack the run's evidence on the pod: every block's logs and proof file, the tip log, the boot log."""
     return (f"cd {workdir} && tar czf tip-harvest.tgz --ignore-failed-read tip.log boot.log boot.out sponsor-run.log "
             "gpu_smoke.log tip/*/*.log tip/*/times.tsv tip/*/state_*.json tip/*/range_*.bin tip/*/chain_*.bin "
+            "orphaned/*/tip.log orphaned/*/*/*.log orphaned/*/*/times.tsv orphaned/*/*/chain_*.bin orphaned/*/*/range_*.bin "
             "2>/dev/null; sha256sum tip-harvest.tgz | cut -c1-64")
 
 
@@ -402,20 +413,239 @@ def tip_command(cmd, run=subprocess.run):
 
 
 BLOCKS_LOG = "blocks.jsonl"
+REORGS_LOG = "reorgs.jsonl"
+STOP_FILE = "stop.json"
+
+# ⛔ A BOUNDED WAIT FOR INPUT (signet A1, 30.11.2026: prep stopped for a reorg at 05:22 and the pod idled until the day
+# cap at 15:15, ~9.9 h, ~$5.8 of $11.04). A wait is a STALL when the input should be there and is not: the node is at or
+# above the height the run needs (or its tip is unknown), or prep is held by a reorg marker. Waiting for a block the
+# node does not have yet is the tip run's job and never counts (signet's gaps run past 40 minutes several times a day).
+INPUT_TIMEOUT_S = 45 * 60               # one stall this long: harvest what is proved and release the pod
+IDLE_BUDGET_S = 120 * 60                # every stall of the run together
+
+
+def stall_verdict(stall_s, idle_s, input_timeout_s=INPUT_TIMEOUT_S, idle_budget_s=IDLE_BUDGET_S):
+    """Why the run stops for a lack of input, or None. `stall_s`: the current stall; `idle_s`: every stall of the run
+    so far, this one included."""
+    if input_timeout_s and stall_s >= input_timeout_s:
+        return (f"no input for {stall_s / 60:.0f} min (the input timeout is {input_timeout_s / 60:.0f} min): prep "
+                "produced no bundle the run could prove while the node was at or past the height it needed")
+    if idle_budget_s and idle_s >= idle_budget_s:
+        return (f"the run's stalls add up to {idle_s / 60:.0f} min (the idle budget is {idle_budget_s / 60:.0f} min)")
+    return None
+
+
+class ReorgStop(Exception):
+    """A reorg this run cannot follow (beyond prep's undo window, or below the run's anchor): stop, never guess."""
+
+
+def state_hash(state_dir, h):
+    """The block hash (display hex) of prep's state_<h>.json (fetch_block_rpc.state_hash), or None: absent, or a write
+    in progress (prep writes the states between save points in place)."""
+    try:
+        with open(os.path.join(state_dir, f"state_{int(h)}.json")) as f:
+            t = json.load(f)["tip_hash"]
+        return bytes(t)[::-1].hex() if len(t) == 32 else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+class ChainWatch:
+    """Which chain the run's proofs are on, against prep's own records (docs/libzync/REORG.md §4-5, §11, §19).
+
+    Every proved block h is remembered with the hash of prep's state_<h>.json when it was pushed (the state its proof
+    ends at: the pinned check here runs --check-end against it), and the run's anchor with state_<tip-from - 1>'s.
+    Headers chain by hash, so the newest proved block's state still carrying its hash means every proof below it is on
+    prep's chain; a different hash there is a reorg, however deep, and the fork is the highest proved block whose state
+    still agrees. The fetcher's `blocks/REORG` marker (its `fork`) and prep's `reorg/records/<E>.json` written during
+    the run say the same sooner. Above the fork every proof is orphaned: dropped, kept aside, and proved again on the
+    new branch from the fork. Never proved meanwhile: anything while a marker or prep's `REWIND` intent is there, a
+    block whose base state is not the proved chain's, or one whose state is still the orphaned branch's.
+
+    `blocks/REORG_TOO_DEEP` (beyond prep's undo window) or a fork below the anchor: ReorgStop. Without --state-dir there
+    is nothing to compare against, and the watch is off (the mainnet leaves path, as before)."""
+
+    def __init__(self, state_dir, blocks_dir, tip_from):
+        self.state_dir, self.blocks_dir, self.tip_from = state_dir, blocks_dir, int(tip_from)
+        self.hashes, self.orphaned, self.epoch, self.why = {}, {}, 0, ""
+        self.anchor = state_hash(state_dir, self.tip_from - 1) if state_dir else None
+        self.records_seen = set(self._records()) if state_dir else set()
+
+    @property
+    def on(self):
+        return bool(self.state_dir)
+
+    def _records(self):
+        d = os.path.join(self.state_dir, "reorg", "records")
+        try:
+            return {n for n in os.listdir(d) if re.match(r"^\d+\.json$", n)}
+        except OSError:
+            return set()
+
+    def marker(self):
+        """(name, body) of a reorg marker in the block directory, or None. An unreadable body is {}."""
+        for name in ("REORG_TOO_DEEP", "REORG"):
+            p = os.path.join(self.blocks_dir or "", name)
+            if self.blocks_dir and os.path.exists(p):
+                try:
+                    with open(p) as f:
+                        return name, json.load(f)
+                except (OSError, ValueError):
+                    return name, {}
+        return None
+
+    def fork(self, proven):
+        """The fork below the newest proved block, or None (no reorg reaches the proofs). ReorgStop when it cannot be
+        followed."""
+        if not self.on:
+            return None
+        cands, why = [], []
+        m = self.marker()
+        if m and m[0] == "REORG_TOO_DEEP":
+            raise ReorgStop(f"blocks/REORG_TOO_DEEP: {m[1].get('why') or 'beyond prep undo window'} (fork "
+                            f"{m[1].get('fork')}): docs/libzync/REORG.md §11, a person decides")
+        if m and isinstance(m[1].get("fork"), int):
+            cands.append(m[1]["fork"])
+            why.append(f"blocks/REORG fork {m[1]['fork']}")
+        for n in sorted(self._records() - self.records_seen):
+            try:
+                with open(os.path.join(self.state_dir, "reorg", "records", n)) as f:
+                    f_ = json.load(f).get("fork")
+            except (OSError, ValueError):
+                continue                    # half-written: read again next poll
+            self.records_seen.add(n)
+            if isinstance(f_, int):
+                cands.append(f_)
+                why.append(f"reorg/records/{n} fork {f_}")
+        mine = [h for h in proven if h in self.hashes]
+        if mine:
+            top = max(mine)
+            s = state_hash(self.state_dir, top)
+            if s is not None and s != self.hashes[top]:
+                f_ = next((h for h in sorted(mine, reverse=True)[1:]
+                           if state_hash(self.state_dir, h) == self.hashes[h]), None)
+                if f_ is None:
+                    f_ = self.tip_from - 1 if (self.anchor is not None and
+                                               state_hash(self.state_dir, self.tip_from - 1) == self.anchor) else -1
+                cands.append(f_)
+                why.append(f"state_{top}.json is {s[:16]}, the proof of {top} ends at {self.hashes[top][:16]}")
+        if not cands or not mine or min(cands) >= max(mine):
+            return None
+        f_ = min(cands)
+        if f_ < self.tip_from - 1:
+            raise ReorgStop(f"the reorg reaches below the run's anchor (state {self.tip_from - 1}; "
+                            f"{'; '.join(why)}): this chain cannot continue, a new run starts on the new branch")
+        self.why = "; ".join(why)
+        return f_
+
+    def drop(self, fork, proven):
+        """Forget every proof above `fork` (their states' hashes are the orphaned branch's). Returns them, sorted."""
+        self.epoch += 1
+        gone = sorted(h for h in proven if h > fork)
+        for h in gone:
+            if h in self.hashes:
+                self.orphaned.setdefault(h, set()).add(self.hashes.pop(h))
+        return gone
+
+    def ready(self, h):
+        """(True, the hash of state_<h>) when block h may be proved now, else (False, why)."""
+        if not self.on:
+            return True, None
+        m = self.marker()
+        if m:
+            return False, f"prep is stopped for a reorg (blocks/{m[0]}, fork {m[1].get('fork')})"
+        if os.path.exists(os.path.join(self.state_dir, "REWIND")):
+            return False, "prep is rewinding (out/REWIND)"
+        h = int(h)
+        want = self.anchor if h == self.tip_from else self.hashes.get(h - 1)
+        if want is None or state_hash(self.state_dir, h - 1) != want:
+            return False, f"state_{h - 1}.json is not the proved chain's"
+        s = state_hash(self.state_dir, h)
+        if s is None:
+            return False, f"no state_{h}.json yet"
+        if s in self.orphaned.get(h, ()):
+            return False, f"state_{h}.json is still the orphaned branch's"
+        return True, s
+
+
+def _write_stop(rundir, d):
+    try:
+        with open(os.path.join(rundir, STOP_FILE), "w") as fh:
+            json.dump(d, fh, indent=1)
+    except OSError as e:
+        log(f"could not write {STOP_FILE}: {e}")
 
 
 def run_blocks(*, runner, pod, bundles_dir, tip_from, max_blocks, deadline, rundir, gpus, clock, sleep,
-               verify_fn=None, workdir="/workspace", chain="leaves", tip_fn=None):
-    """Prove bundles in height order until max_blocks are done or the deadline passes. Returns [result dicts]. Each
-    leg goes to the run's ledger (tip_stage.record): seen -> staged (push), proved (pod), verified (local).
+               verify_fn=None, workdir="/workspace", chain="leaves", tip_fn=None, state_dir=None, blocks_dir=None,
+               input_timeout_s=INPUT_TIMEOUT_S, idle_budget_s=IDLE_BUDGET_S, status=None):
+    """Prove bundles in height order until max_blocks are done, the deadline passes, the input stalls (stall_verdict)
+    or a reorg cannot be followed (ChainWatch). Returns [result dicts] of the blocks on the chain the run ends on;
+    `status` (a dict) gets {"kind", "why"} of the stop. Each leg goes to the run's ledger (tip_stage.record): seen ->
+    staged (push), proved (pod), verified (local).
 
     Every block's times also go to blocks.jsonl (appended as it finishes): when the node first reported its height
     (`tip_fn`, polled while blocks prove too), when its bundle appeared, push, the pod's prove / pack / verify and the
-    host's own step times (times.tsv), the fetch and the pinned check here, and detect-to-verified."""
+    host's own step times (times.tsv), the fetch and the pinned check here, and detect-to-verified. A reorg goes to
+    reorgs.jsonl (the fork, the dropped heights); the dropped proofs are kept in orphaned/<n>/, here and on the pod."""
+    status = {} if status is None else status
     proven, results, seen_at, node_at = set(), [], {}, {}
+    watch = ChainWatch(state_dir, blocks_dir, tip_from)
+    if watch.on and watch.anchor is None:
+        log(f"⚠ no state_{int(tip_from) - 1}.json in {state_dir}: the anchor is unknown, so a reorg below the first "
+            "proof cannot be told from one above it; every proof waits for it")
     last_tip = [tip_fn() if tip_fn else None]
     if last_tip[0] is not None:
         log(f"node at {last_tip[0]} when the run starts (blocks up to it count as backlog: no detection time)")
+    stall_since, idle_s, last_wait = [None], [0.0], [None]
+
+    def stop(kind, why):
+        status.update(kind=kind, why=why, at=clock(), idle_s=round(idle_s[0], 1))
+        log(f"⛔ STOP ({kind}): {why}")
+        _write_stop(rundir, dict(status, proved=sorted(r["height"] for r in results if r.get("ok"))))
+
+    def unwind(fork):
+        """A reorg at `fork`: every proof above it is orphaned. Kept aside (the pod's tip/<h> to orphaned/<n>/, the
+        fetched proof here too), forgotten, and the blocks proved again from fork + 1 on the new branch."""
+        gone = watch.drop(fork, proven)
+        n = watch.epoch
+        log(f"⛔ REORG at {fork} ({watch.why}): the proofs of {gone} are on the orphaned branch; kept in orphaned/{n}/, "
+            f"proving again from {fork + 1}")
+        if gone:
+            # tip.log goes too: its TIPDONE lines of the dropped heights would answer for their next proofs
+            mv = " ".join(f"{workdir}/tip/{h}" for h in gone)
+            runner._ssh(pod, f"mkdir -p {workdir}/orphaned/{n} && mv -f {mv} {workdir}/orphaned/{n}/ 2>/dev/null; "
+                             f"mv -f {workdir}/tip.log {workdir}/orphaned/{n}/tip.log 2>/dev/null; exit 0", 60)
+        od = os.path.join(rundir, "orphaned", str(n))
+        os.makedirs(od, exist_ok=True)
+        for h in gone:
+            proven.discard(h)
+            seen_at.pop(h, None)
+            for name in (f"chain_{h}.bin", f"range_{h}.bin"):
+                p = os.path.join(rundir, name)
+                if os.path.isfile(p):
+                    shutil.move(p, os.path.join(od, name))
+        kept = [r for r in results if not (r.get("height", -1) > fork)]
+        dropped = [r for r in results if r.get("height", -1) > fork]
+        results[:] = kept
+        try:
+            with open(os.path.join(rundir, REORGS_LOG), "a") as fh:
+                fh.write(json.dumps({"n": n, "fork": fork, "dropped": gone, "why": watch.why, "at": clock(),
+                                     "dropped_results": dropped}) + "\n")
+        except OSError as e:
+            log(f"could not append {REORGS_LOG}: {e}")
+        tip_stage.record(rundir, fork, "reorg", 0, 0, ok=True, note=f"fork {fork}, dropped {gone}")
+
+    def follow():
+        """True when the run may go on; a reorg it can follow is unwound here."""
+        try:
+            f_ = watch.fork(proven)
+        except ReorgStop as e:
+            stop("reorg-too-deep", str(e))
+            return False
+        if f_ is not None:
+            unwind(f_)
+        return True
 
     def observe():
         now = clock()
@@ -430,12 +660,42 @@ def run_blocks(*, runner, pod, bundles_dir, tip_from, max_blocks, deadline, rund
             if t is not None and (last_tip[0] is None or t > last_tip[0]):
                 last_tip[0] = t
 
+    def waiting(h, why):
+        """One poll with nothing to prove. Returns False when the run must stop for a lack of input."""
+        now = clock()
+        want = max([int(tip_from)] + [x + 1 for x in proven])
+        held = h is not None              # a bundle is there but may not be proved yet (a reorg, prep's state)
+        stalled = held or last_tip[0] is None or last_tip[0] >= want
+        if stalled:
+            if stall_since[0] is None:
+                stall_since[0] = now
+                log(f"waiting for block {want}: {why}" + ("" if last_tip[0] is None else f" (node at {last_tip[0]})"))
+            elif last_wait[0] is not None:
+                idle_s[0] += now - last_wait[0]
+            last_wait[0] = now
+            v = stall_verdict(now - stall_since[0], idle_s[0], input_timeout_s, idle_budget_s)
+            if v is not None:
+                stop("stall", f"{v}; last: {why}")
+                return False
+        else:
+            stall_since[0] = last_wait[0] = None
+        sleep(POLL_S)
+        return True
+
     while len(results) < max_blocks and clock() < deadline:
         observe()
+        if not follow():
+            break
         h = next_bundle(seen_at.keys(), proven, tip_from)
-        if h is None:
-            sleep(POLL_S)
+        want = max([int(tip_from)] + [x + 1 for x in proven])
+        ok_, sh = watch.ready(h) if h is not None else (False, f"no leaf_{want}.bin yet")
+        if not ok_:
+            if not waiting(h, sh):
+                break
             continue
+        stall_since[0] = last_wait[0] = None
+        if watch.on:
+            watch.hashes[h] = sh          # the state this proof ends at; ChainWatch compares it from now on
         src = os.path.join(bundles_dir, f"leaf_{h}.bin")
         size = os.path.getsize(src)
         script = os.path.join(rundir, f"tip-{h}.sh")
@@ -457,6 +717,7 @@ def run_blocks(*, runner, pod, bundles_dir, tip_from, max_blocks, deadline, rund
             done = parse_tipdone(r.stdout, h) if r.returncode == 0 else None
         if done is None:
             results.append({"height": h, "ok": False, "why": "no TIPDONE before the deadline"})
+            status.update(kind="block-failed", why=f"block {h}: no TIPDONE before the deadline", at=clock())
             break
         t_done = clock()
         done["wait_s"] = round(t0 - seen_at.get(h, t0), 3)
@@ -468,6 +729,16 @@ def run_blocks(*, runner, pod, bundles_dir, tip_from, max_blocks, deadline, rund
         if chain == "linear":
             r = runner._ssh(pod, f"cat {workdir}/tip/{h}/times.tsv 2>/dev/null", 30)
             done["steps"] = parse_times(r.stdout if r.returncode == 0 else "", h)
+        proven.add(h)
+        done["branch"] = watch.epoch
+        if watch.on:
+            # ⛔ never check (or count) a proof across a fork: a reorg while it was proved orphans it before the check
+            n0 = watch.epoch
+            if not follow():
+                break
+            if watch.epoch != n0:
+                log(f"block {h}: proved on the orphaned branch (the reorg came while it was proved): not checked")
+                continue
         if verify_fn is not None and done["ok"]:
             name = f"chain_{h}.bin" if chain == "linear" else f"range_{h}.bin"
             got = os.path.join(rundir, name)
@@ -503,9 +774,19 @@ def run_blocks(*, runner, pod, bundles_dir, tip_from, max_blocks, deadline, rund
             + ("" if verify_fn is None else f", pinned check {done.get('verified_here')}")
             + ("" if done["detect_to_verified_s"] is None else
                f"; detect-to-verified {done['detect_to_verified_s']:.0f} s ({done['detected_by']})"))
-        proven.add(h)
         if not done["ok"] or (verify_fn is not None and not done.get("verified_here")):
+            n0 = watch.epoch
+            if watch.on and follow() and watch.epoch != n0:
+                continue                # the failure was the fork's (a reorg after the look above): proved again
+            if not status:
+                status.update(kind="block-failed", at=clock(), why=f"block {h} failed (rc {done.get('rc')}, pinned "
+                              f"check {done.get('verified_here')}): the next one would leave a gap behind it")
             break                       # ⛔ a failed block stops the run: the next one would leave a gap behind it
+    else:
+        if len(results) < max_blocks and not status:
+            status.update(kind="deadline", why="the run's time or budget cap", at=clock())
+    if not status and len(results) >= max_blocks:
+        status.update(kind="max-blocks", why=f"{max_blocks} blocks proved", at=clock())
     return results
 
 
@@ -515,7 +796,9 @@ SUMMARY_COLS = ("height", "step", "ok", "verified_here", "detected_by", "detect_
 
 
 def summarize(rundir, out=None):
-    """results.tsv from blocks.jsonl: one row per block, each step's seconds. Returns (path, rows)."""
+    """results.tsv from blocks.jsonl: one row per block of the chain the run ended on, each step's seconds. Returns
+    (path, rows). A row a later reorg orphaned (reorgs.jsonl: its fork below the row's height, at or after the row) is
+    left out; reorgs.jsonl keeps it."""
     rows = []
     try:
         with open(os.path.join(rundir, BLOCKS_LOG)) as fh:
@@ -524,6 +807,9 @@ def summarize(rundir, out=None):
                     rows.append(json.loads(line))
     except OSError:
         pass
+    reorgs = read_reorgs(rundir)
+    rows = [d for d in rows if not any(int(d.get("height", -1)) > r["fork"] and r.get("at", 0) >= d.get("verified_at", 0)
+                                       for r in reorgs)]
     path = out or os.path.join(rundir, "results.tsv")
     with open(path, "w") as fh:
         fh.write("\t".join(SUMMARY_COLS) + "\n")
@@ -543,8 +829,28 @@ def summarize(rundir, out=None):
     return path, rows
 
 
+def read_reorgs(rundir):
+    out = []
+    try:
+        with open(os.path.join(rundir, REORGS_LOG)) as fh:
+            for line in fh:
+                if line.strip():
+                    out.append(json.loads(line))
+    except (OSError, ValueError):
+        pass
+    return out
+
+
 def cmd_summary(rundir):
     path, rows = summarize(rundir)
+    for r in read_reorgs(rundir):
+        print(f"  reorg {r['n']}: fork {r['fork']}, proofs dropped {r['dropped']} (orphaned/{r['n']}/): {r.get('why')}")
+    try:
+        with open(os.path.join(rundir, STOP_FILE)) as fh:
+            st = json.load(fh)
+        print(f"  stopped: {st.get('kind')}: {st.get('why')}")
+    except (OSError, ValueError):
+        pass
     good = [r for r in rows if r.get("ok") and r.get("verified_here")]
     chained = [r for r in rows if (r.get("steps") or {}).get("step") == "recursive"]
     print(f"{path}: {len(rows)} block(s), {len(good)} proved and verified here under the pinned key, "
@@ -881,7 +1187,15 @@ def main(argv=None):
             p.add_argument("--tip-from", type=int, required=True, help="the first height to prove (never skipped)")
             p.add_argument("--max-blocks", type=int, default=6)
             p.add_argument("--bundles", required=True, help="directory where leaf_<h>.bin bundles appear")
-            p.add_argument("--state-dir", default=None, help="prep's state_<h>.json directory: --check-end here")
+            p.add_argument("--state-dir", default=None, help="prep's state_<h>.json directory (its out/): --check-end "
+                           "here, and the reorg watch (ChainWatch) compares the proofs against it")
+            p.add_argument("--blocks-dir", default=None, help="prep's block directory, for its REORG markers "
+                           "(default: <state-dir>/../blocks when it is there)")
+            p.add_argument("--input-timeout-min", type=float, default=INPUT_TIMEOUT_S / 60,
+                           help="one stall this long (the node at or past the needed height, no bundle to prove) "
+                           "harvests and releases the pod; 0 = none")
+            p.add_argument("--idle-budget-min", type=float, default=IDLE_BUDGET_S / 60,
+                           help="the run's stalls together; 0 = none")
             p.add_argument("--tip-cmd", default=None, help="a shell command printing the node's height (detection)")
             p.add_argument("--rundir", default=None)
             p.add_argument("--host", default=os.environ.get("HAZYNC_HOST", "hazync-host"),
@@ -1010,7 +1324,7 @@ def live_run(a, api, runner, rundir, vk, pin, clock=time.time, sleep=time.sleep,
     prefix = run_prefix()
     with open(os.path.join(rundir, "run_prefix.txt"), "w") as fh:
         fh.write(prefix + "\n")
-    name, pod_id, pod, results = prefix + "1", None, None, []
+    name, pod_id, pod, results, status = prefix + "1", None, None, [], {}
     started = clock()
     try:
         info = api.deploy(name, runner.ssh_pubkey, gpu_types=tuple(a.gpu_type), gpu_count=a.gpus, disk_gb=DISK_GB)
@@ -1051,7 +1365,12 @@ def live_run(a, api, runner, rundir, vk, pin, clock=time.time, sleep=time.sleep,
         results = run_blocks(runner=runner, pod=pod, bundles_dir=a.bundles, tip_from=a.tip_from,
                              max_blocks=a.max_blocks, deadline=deadline, rundir=rundir, gpus=a.gpus, clock=clock,
                              sleep=sleep, verify_fn=verify_fn, workdir=workdir, chain=chain,
-                             tip_fn=tip_command(getattr(a, "tip_cmd", None)))
+                             tip_fn=tip_command(getattr(a, "tip_cmd", None)), state_dir=state_dir,
+                             blocks_dir=blocks_dir_of(a), input_timeout_s=_minutes(a, "input_timeout_min",
+                                                                                   INPUT_TIMEOUT_S),
+                             idle_budget_s=_minutes(a, "idle_budget_min", IDLE_BUDGET_S), status=status)
+        if status.get("kind") in ("stall", "reorg-too-deep"):
+            log(f"releasing the pod: {status['why']}")
     finally:
         with _Teardown():
             if pod is not None and pod.ssh is not None:
@@ -1077,13 +1396,36 @@ def live_run(a, api, runner, rundir, vk, pin, clock=time.time, sleep=time.sleep,
                         f"~${pod.cost_per_hr * (clock() - pod.created) / 3600:.2f} (RunPod's bill is the record)")
             except Exception as e:                                      # noqa: BLE001
                 log(f"⛔⛔ could not release {prefix}*: {e} -- CHECK RUNPOD BY HAND")
+            if status and not os.path.isfile(os.path.join(rundir, STOP_FILE)):
+                _write_stop(rundir, status)
             try:
                 summarize(rundir)
             except Exception as e:                                      # noqa: BLE001
                 log(f"could not write results.tsv: {e}")
     good = [r for r in results if r.get("ok") and r.get("verified_here")]
-    log(f"{len(good)} of {len(results)} blocks proved and verified under the pinned key")
+    log(f"{len(good)} of {len(results)} blocks proved and verified under the pinned key"
+        + (f"; stopped: {status.get('kind')}" if status else ""))
+    if status.get("kind") == "reorg-too-deep":
+        return 4                        # a person decides (REORG.md §11), as prep's and the fetcher's exit 4
     return 0 if results and len(good) == len(results) else 1
+
+
+def blocks_dir_of(a):
+    """prep's block directory (its REORG / REORG_TOO_DEEP markers): --blocks-dir, else <state-dir>/../blocks when it
+    is there (prep's out/ and blocks/ are siblings, REORG.md §5), else None."""
+    d = getattr(a, "blocks_dir", None)
+    if d:
+        return d
+    sd = getattr(a, "state_dir", None)
+    if sd:
+        b = os.path.join(os.path.dirname(os.path.abspath(sd)), "blocks")
+        return b if os.path.isdir(b) else None
+    return None
+
+
+def _minutes(a, name, default_s):
+    v = getattr(a, name, None)
+    return default_s if v is None else float(v) * 60
 
 
 def rate_known(pod):
