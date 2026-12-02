@@ -1,0 +1,6 @@
+PROVE 333416 rc=0 602 s
+PACK rc=0 0 s
+333416	1	49.7	0.6	258.5	601.7	base	546306
+VERIFY hazync-host-signet rc=0 RANGE-OK lo=333416 hi=333416 in_tip=d401ea0cf3b8d4c1b8444754c22690dfd42ea482ff5daf86972bc48a8804eada out_tip=0e365aedca74df25f4f03acc12658ca4dae867fe937c4d684bfe34dc03a127cc out_leaves=164266460 range_work=0 in_bhash=1237fe09f4a2e0fb515a85ffb89b63692a6173ba7f5ae7f03833ffbb0c000000 out_bhash=f357e82201dbca9bc8998e9b7fe3f14eda29ea109796477bab5111bc04000000 image=4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c lineage=0000000000000000000000000000000000000000000000000000000000000000 anchored=0 end=board
+VERIFY hazync-host-x86_64-linux-gnu rc=0 REJECT profile 0xf5, this coordinator's image commits 0xf1
+VERIFY standalone rc=1 000000000000000000000000000000000000000000012d8618f7488 (node: 000000000000000000000000000000000000000000000000000012d8618f7488)   [ok] BEHIND 5: the proof's tip, block 333416 00000004bc1151ab7b47969710ea29da4ef1e37f9b8e99c89bcadb0122e857f3, is in your source's chain, whose tip is block 333421: the proof shows the chain to block 333416 and nothing after it SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed 
