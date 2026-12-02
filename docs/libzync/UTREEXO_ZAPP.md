@@ -1,11 +1,13 @@
 # zyncAPP: proven Utreexo roots for assumeutreexo (design and prototype, #723)
 
-Status (27.11.2026): engine (OpenVM) proofs. The base and a tip step are proved on the engine on CPU (a base after
+Status (02.12.2026): engine (OpenVM) proofs. The base and a tip step are proved on the engine on CPU (a base after
 block 100 and a step 100 -> 150, each over the engine chain's core proof of mainnet 1..200; engine/results/zapp_utreexo),
-and `zapp-utreexo`, its library and WASM check engine proofs only. No engine utreexo image is published yet (the Stage
-4 freeze): every check names the utreexo image, its verifying key and the core image. The prover and follower sections
-(§5's `zyncapp`, §10.5-10.6) describe the RISC Zero build, released in v0.27.0 as an early zAPP; they move to the engine
-with Stage 3. The measured and tested sections (§7, §8, §10.8, §10.9) are dated records of that build; the roots were
+and `zapp-utreexo`, its library and WASM check engine proofs only. The utreexo, utreexo-tip and core images were
+published with v1.0.0-beta.1 (a pre-release, 02.12.2026; [`reproduce/engine-release.tsv`](../../reproduce/engine-release.tsv))
+and are built into the checker with their keys: with no `--image`, `--base-image` or `--core-image` a proof is checked
+against them (zapps/utreexo/README.md). The prover and follower sections (§5's `zyncapp`, §10.5-10.6) describe the
+RISC Zero build, released in v0.27.0 as an early zAPP (§5 is the engine's); the engine follower is built and tested (engine/STAGE3.md 3.4)
+but not running: it waits for a real tip-step proof on a bigger box (engine/ROADMAP.md 3.4). The measured and tested sections (§7, §8, §10.8, §10.9) are dated records of that build; the roots were
 byte-identical to Floresta's own code at every H tested (1,999, 10,000, 100,000). Utreexo stays out of the Hazync core;
 this zAPP sits on top of it, like every zAPP.
 
@@ -185,10 +187,13 @@ What the host supplies: the block bytes, the tracked positions, each coin's stat
 function `judge_verified_statement`): the **caller names the network** (`--network`, default mainnet, as every zAPP; the
 WASM frame's network field), never the proof, and a proof of another network is FAIL (its network word and core
 profile must be that network's); the engine proof verifies under the utreexo image the caller names (`--image`)
-and its pinned key (`--vk`: the key file's SHA-256 is the pin; engine/VERIFIER.md), `done = 1` and `to = H`, `self_id` = that id, one root per set bit of `leaves`, zero lineage (one core
+(by default the published one, built in) and its pinned key (`--vk`: the key file's SHA-256 is the pin;
+engine/VERIFIER.md), `done = 1` and `to = H`, `self_id` = that id, one root per set bit of `leaves`, zero lineage (one core
 image since genesis: a handover lineage is refused, even the image's own), the core image, profile and anchor are
 that network's trusted ones (swiftsync-verify's `Image` table, used as a library), `max_time <= now + 7200`; any of
-these failing is FAIL. Below minimum work or the checkpoint, or under the unpinned built-in utreexo image, it is DEMO.
+these failing is FAIL. Below minimum work or the checkpoint it is PROVEN FROM GENESIS TO h (`_FROM_GENESIS`, exit 2;
+since 01.12.2026) under the published images or ones you built (`--own-image`), DEMO under an image you named, or
+under an unpinned built-in utreexo image.
 Otherwise the verdict (engine/VERIFIER.md "Verdicts", 28.11.2026; `zapp_utreexo::place_and_judge`) says where the proof
 sits in the node's chain: **block H from the node's own header chain** (`--expect`, or `--mempool` / `--bitcoin-cli`
 asked for block H) places the roots' block, and the node's tip source judges the core tip T (`--expect-tip` in the
@@ -199,17 +204,17 @@ must name their block T, and the node's chainwork at T is compared with the prov
 current tip and block H its block H; BEHIND n: T is in the node's chain n blocks below its tip (the roots for block H
 stand while block H stays in the node's chain: the normal case for a follower, whose H and T trail the tip); TIP
 UNCHECKED: block H or T not compared; NOT ON YOUR CHAIN: block H or T not in the node's chain. The core image is the
-caller's too (`--core-image`): no engine image is published yet, so there is no built-in one, and the checks and the
-verdict line say the checker does not know the code of an image it was given. A FAIL report carries no statement.
+published one, built in, unless the caller names another (`--core-image`); for an image it was given, the checks and
+the verdict line say the checker does not know its code. A FAIL report carries no statement.
 
 **The CLI's output.** Check lines and the verdict line on stdout (`ZAPP_UTREEXO_<VERDICT>: <network> Utreexo accumulator
-(Floresta's) after block <H> <hash> ...`), exit 0 CURRENT, 3 BEHIND, 4 TIP UNCHECKED, 5 NOT ON YOUR CHAIN, 2 DEMO, 1 FAIL
+(Floresta's) after block <H> <hash> ...`), exit 0 CURRENT, 3 BEHIND, 4 TIP UNCHECKED, 5 NOT ON YOUR CHAIN, 2 PROVEN FROM GENESIS or DEMO, 1 FAIL
 or a usage error (an unknown flag, a flag without its value, not exactly one proof). With `--json` or `--floresta`,
 stdout carries only that output (the checks go to stderr; `---` between the two when both are asked), and only on
-CURRENT or BEHIND, or on TIP UNCHECKED or DEMO with `--allow-demo` (never on NOT ON YOUR CHAIN); the JSON has `verdict`
-("current", "behind", "tip-unchecked", "demo"), `behind` (the block count under BEHIND, else null), `network` (the one
+CURRENT or BEHIND, or on TIP UNCHECKED, PROVEN FROM GENESIS or DEMO with `--allow-demo` (never on NOT ON YOUR CHAIN);
+the JSON has `verdict` ("current", "behind", "tip-unchecked", "from-genesis", "demo"), `behind` (the block count under BEHIND, else null), `network` (the one
 checked), `identity_checked` and `image_source` (`"caller"` for the id named with `--image`, whose code the checker
-does not know, and the verdict line says so; once an image is published, `"builtin-pinned"`), and the `--floresta`
+does not know, and the verdict line says so; `"builtin-pinned"` for the published image), and the `--floresta`
 source starts with a comment line naming the network.
 
 ## 5. Host and module layout
@@ -219,13 +224,15 @@ source starts with a comment line naming the network.
   one-shot SHA-512/256 for scripts of 0-300 bytes, the Empty rules, the state round trip.
 - `prover/zyncapps/methods/utreexo`: the guest. Its own image; it does not include `hints.rs`, so neither image moves
   the other (the block walk is a copy of the hints Deriver's).
-- `prover/zyncapps/host` (`zyncapp`): `utreexo-prove <block dir> <H> <core receipt | state_T.json> <out> [--split N]
-  [--execute] [--prof N] [--ref <utreexo-ref log>]` replays 1..T natively (the hints host's replay, copied into
-  `utreexo_host.rs` so this branch stands on main), derives the roots natively in the same runs, compares them with
-  `utreexo-ref`'s line for H, then executes or proves the runs; `UTREEXO_TAMPER=<case>` negative tests;
-  `utreexo-count <block_h.json ...>` the per-block cost model counts.
+- `prover/zyncapps/host` (`zyncapp`): `utreexo-prove <block dir> <H> <core .journal | state_T.json> <out> --stream
+  <file> [--signet] [--prof N] [--ref <utreexo-ref log>]` replays 1..T natively (`utreexo_host.rs`), derives the roots
+  natively, compares them with `utreexo-ref`'s line for H, and writes the guest's input stream; `hzengine prove` proves
+  it on the engine, with the core proof as its child (since CUTOVER C8; the RISC Zero form, with `--split` and
+  `--execute`, is in v0.27.1). `UTREEXO_TAMPER=<case>` negative tests; `utreexo-count <block_h.json ...>` the
+  per-block cost model counts.
 - `zapps/utreexo` (this zAPP's own module, the same layout as every zAPP): the check library `zapp_utreexo` and the CLI
-  `zapp-utreexo verify <proof.hze> --image <hex> --vk <key file> --vk-sha256 <the key file's pin> --core-image <hex> [--base-image <hex>] [--network mainnet|signet] [--expect H:hash] [--mempool | --mempool-url <base> | --bitcoin-cli "<cmd>"] [--expect-tip T:hash] [--json] [--floresta] [--allow-demo]`, using
+  `zapp-utreexo verify <proof.hze> [--image <hex> --vk <key file> --vk-sha256 <the key file's pin>] [--core-image <hex>] [--base-image <hex>] [--own-image] [--network mainnet|signet] [--expect H:hash] [--mempool | --mempool-url <base> | --bitcoin-cli "<cmd>"] [--expect-tip T:hash] [--json] [--floresta] [--allow-demo]` (with no `--image` / `--core-image` /
+  `--base-image`, the published images built in), using
   swiftsync-verify as a library (no Utreexo code in the core verifier crates). `zapps/utreexo/wasm`: the same checks as
   WebAssembly (raw ABI, `zapp-utreexo.js` glue, `build.sh` byte-reproducible with Rust 1.99.0 at a fixed stage path,
   `test.mjs`). `zapps/utreexo/tests/data/engine`: the engine proofs (base 100, step 150) with their keys and ids.
@@ -235,7 +242,8 @@ source starts with a comment line naming the network.
 
 ## 6. Distribution (proposal)
 
-One file per (network, H): the final run's succinct receipt (225 kB at H = 3, §8), plus the
+One file per (network, H): the final run's proof (an engine proof file, 274,387 bytes for the base at H = 100 in
+`zapps/utreexo/tests/data/engine/`; a RISC Zero succinct receipt was 225 kB at H = 3, §8), plus the
 `AssumeUtreexoValue` it proves, printed by `zapp-utreexo verify --floresta`. A node (or its packager) checks the receipt
 with the CLI, the WASM or a future Floresta-side verifier, and compares block H with its own headers. Heights: any H <= the
 core tip is valid, because each is proved; which ones to publish was §9's question 2; Floresta's answer (the latest, a few blocks below the tip) is §10.
@@ -637,8 +645,8 @@ leaves an unused state directory, which the retention removes.
 `zapp_utreexo::verify_utreexo_tip_on` (Rust library; the CLI `zapp-utreexo verify` routes a tip proof there by its
 journal's kind word):
 
-1. the file is an engine proof that **verifies under the tip image the node names** (`--image`) and its pinned key
-   (`--vk`);
+1. the file is an engine proof that **verifies under the tip image** (the published one, built in, or the one the node
+   names with `--image`) and its pinned key (`--vk`);
 2. kind 'ZU' 2; `self_id` = that id (every step was this image); `base_id` = the base image the node names
    (`--base-image`); `steps >= 1`,
    `base_height <= from < height`; one root per set bit of `leaves`; the network the CALLER names;
@@ -651,8 +659,9 @@ journal's kind word):
 6. then load: `Stump { leaves, roots }` with every 32-zero-byte root as `BitcoinNodeHash::Empty` (§1), and
    `mark_chain_as_assumed(stump, block_hash)` as for a compiled-in `AssumeUtreexoValue` (§2).
 
-CURRENT or BEHIND needs 1-4 (§4's verdicts). Until engine images are published, the node names all three images (ones it rebuilt or trusts) and the
-key; a published image will be built in and pinned (an unpinned built-in id caps the verdict at DEMO). `--json` adds `mode: "tip"`, `steps`, `from`, `base_height`, `base_image`; `--floresta`
+CURRENT or BEHIND needs 1-4 (§4's verdicts). The published images are built in and pinned (v1.0.0-beta.1); a node
+that rebuilt them names all three and the key (`--own-image` for a published image's verdicts; an unpinned built-in id
+caps the verdict at DEMO). `--json` adds `mode: "tip"`, `steps`, `from`, `base_height`, `base_image`; `--floresta`
 prints the same `AssumeUtreexoValue` source as for a base.
 
 ### 10.8 Measured (18.11.2026, hazync-coord, CPU, risc0 3.1.0 executor, no dev mode)

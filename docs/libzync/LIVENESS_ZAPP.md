@@ -2,8 +2,8 @@
 
 Status: built and tested 15.11.2026, independently reviewed the same day (no soundness break found) and released in
 v0.27.0 (#741, 20.11.2026) on RISC Zero; engine (OpenVM) core proofs only since 27.11.2026, node format 2. Verifier
-and host code only: no guest of its own. No engine image is published yet (the Stage 4 freeze), so the check names
-the core image and its key (`--image`, `--vk`). The privacy variant (§8) is an experiment, measured in execute mode only.
+and host code only: no guest of its own. The published core image and its key are built in
+(v1.0.0-beta.1, 02.12.2026; reproduce/engine-release.tsv); for one you rebuilt, name it and its key (`--image`, `--vk`). The privacy variant (§8) is an experiment, measured in execute mode only.
 
 ## 1. What it answers
 
@@ -85,7 +85,7 @@ current tip, and in it the coin with exactly these fields was in the stated stat
 codes are the core verifier's (engine/VERIFIER.md "Verdicts", 28.11.2026): 0 CURRENT; 3 BEHIND n (the tip is in your
 source's chain, n blocks below its tip: an `unspent` answer is as of the proof's tip, and a spend in the n blocks since
 is NOT covered; a `spent` answer stays true); 4 TIP UNCHECKED (no source, or a bare `--expect h:hash`: a block, not your tip height); 5 NOT ON YOUR CHAIN (the tip is not in your
-source's chain: do not rely on the answers); 2 DEMO; 1 FAIL. The C ABI returns the same codes (`ZAPP_LIVENESS_*`),
+source's chain: do not rely on the answers); 2 PROVEN FROM GENESIS TO h or DEMO; 1 FAIL. The C ABI returns the same codes (`ZAPP_LIVENESS_*`),
 the WASM module the same names ("current", "behind" with `behind`, "tip-unchecked", "not-on-your-chain", "from-genesis" (with `proven_to`), "demo",
 "fail"), and a fact is `ok` there only under "current" (29.11.2026): under any other verdict a fact that holds is
 `ok: false` with `holds_at` (the proof's height) and `behind` (engine/VERIFIER.md "Facts under a verdict"). A

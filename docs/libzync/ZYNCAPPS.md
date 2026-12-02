@@ -5,8 +5,8 @@ Status (27.11.2026): eight zAPP modules (§9). Five guests of their own are in `
 have no guest. Every guest is proved on the engine (OpenVM) and every verifier checks engine proofs only
 (engine/ROADMAP.md 2.3, 2.5). `headers` (the header chain from genesis, ROADMAP K1): the whole chain 0..975,278 in one
 engine proof, 266.2 s on one RTX PRO 6000 Blackwell Workstation Edition (99.5 min on RISC Zero; its MMR root equal to
-RISC Zero's; engine/results/zapp_headers). No engine image is published yet (the Stage 4 freeze), so every check names
-the images and keys. Until 27.11.2026 the zAPPs ran on RISC Zero (released in v0.27.0, images in
+RISC Zero's; engine/results/zapp_headers). Every image was published with v1.0.0-beta.1 (02.12.2026,
+reproduce/engine-release.tsv) and is built into its checker with its key. Until 27.11.2026 the zAPPs ran on RISC Zero (released in v0.27.0, images in
 `reproduce/LIBZYNC_IDS`); that chain's proofs are checked with v0.27.1's verifiers. hazync.org `/zapp/` (Coin check)
 checks counting-trie balance and history facts (§2, §8) in the browser. The `coin` guest (version 2) was built and
 tested on RISC Zero laptop images only (`3f503000`); it has no engine build. The core facts in §2 exist in
@@ -195,8 +195,9 @@ byte-identical (`./build.sh`, sha256 in `swiftsync-verify-wasm/README.md`). Ever
 | `zapps/corecheck/` | not a zAPP: the core proof check a zAPP resting on a core proof makes first (the image and key named, the proof verified by the core verifier, its tip judged against the caller's `expect`: CURRENT, BEHIND n, TIP UNCHECKED or NOT ON YOUR CHAIN); no CLI code, so a zAPP's library, C ABI and WASM module may use it |
 
 Every zAPP reader gives the core verifier's verdicts (28.11.2026, engine/VERIFIER.md "Verdicts"): CURRENT 0, FAIL 1,
-DEMO 2, BEHIND n 3, TIP UNCHECKED 4, NOT ON YOUR CHAIN 5, as exit code, C ABI code and WASM `verdict`
-(`current`, `fail`, `demo`, `behind` with `behind`: n, `tip-unchecked`, `not-on-your-chain`); there is no OK. Each
+PROVEN FROM GENESIS TO h 2 (since 01.12.2026), DEMO 2, BEHIND n 3, TIP UNCHECKED 4, NOT ON YOUR CHAIN 5, as exit code,
+C ABI code and WASM `verdict` (`current`, `fail`, `from-genesis` with `proven_to`: h, `demo`, `behind` with `behind`:
+n, `tip-unchecked`, `not-on-your-chain`); there is no OK. Each
 reader's BEHIND reason says what staleness means for its statement.
 
 | zAPP | module | CLI | WASM glue | C ABI |
