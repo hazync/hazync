@@ -1,0 +1,88 @@
+name, driver_version, compute_cap
+NVIDIA A40, 595.112.07, 8.6
+---ldd
+	linux-vdso.so.1 (0x00007ffcba075000)
+	libcuda.so.1 => /lib/x86_64-linux-gnu/libcuda.so.1 (0x0000748e99c00000)
+	libstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6 (0x0000748e999d4000)
+	libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x0000748e9f3c0000)
+	libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x0000748e998ed000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x0000748e996c4000)
+	/lib64/ld-linux-x86-64.so.2 (0x0000748ea4dde000)
+	libpthread.so.0 => /lib/x86_64-linux-gnu/libpthread.so.0 (0x0000748e9f3b9000)
+	libdl.so.2 => /lib/x86_64-linux-gnu/libdl.so.2 (0x0000748e9f3b4000)
+	librt.so.1 => /lib/x86_64-linux-gnu/librt.so.1 (0x0000748e9f3af000)
+---engine.env
+export HAZYNC_ENGINE=/workspace/hazync-engine-x86_64-linux-gnu-cuda HAZYNC_ENGINE_KEYS=/workspace/keys-core
+export HAZYNC_ENGINE_VK=/workspace/keys-core/vk.bin HAZYNC_ENGINE_VK_PIN=550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753
+export LD_LIBRARY_PATH=/usr/local/cuda-12.9/targets/x86_64-linux/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+---gpu_smoke.log
+  libzync: ECMH COLLECT (no bundle)
+segmentation max memory: 11 GiB
+  engine: /workspace/hazync-engine-x86_64-linux-gnu-cuda serving keys /workspace/keys-core; work dir lz_leaf_1/engine/s0
+execute: 0.8 s, guest exit 2 (no journal)
+  undo: block 1 inputs 0 hash e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 (guest == host)
+execute: 0.6 s, cost 3354410, instructions 82932, journal 100 bytes sha256 d607382af284e73b54cf71e7a240acd9913a091d1cd1b48c037c38d208f62b28
+segpar: instance at 0.45 s
+segpar: metered execution at 0.61 s
+segpar: 1 segments, runs [(0, 1)] (0 on workers, the last here)
+segpar: initial memory tree at 1.21 s
+segpar: stdin written at 1.21 s
+segpar: own run 0..1 done at 1.84 s
+segpar: app proof assembled, app VM released at 3.24 s
+segpar: leaf/internal aggregation at 3.83 s
+segpar: deferral proofs at 3.83 s
+segpar: wrap at 3.98 s
+segpar: deferral merkle proofs at 3.98 s
+prove: 4.0 s
+journal sha256 d607382af284e73b54cf71e7a240acd9913a091d1cd1b48c037c38d208f62b28
+  engine: b1_trie proved in 4.6 s (0 children verified in-guest)
+  libzync: 36 bytes of ECMH hints, no hints file
+execute: 0.1 s, journal 1212 bytes
+segpar: instance at 0.45 s
+swiftsync: adds=1 subs=0 collect=false acc_x_top_word=f63eedab
+undo: block 1 inputs 0 hash e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+segpar: metered execution at 0.61 s
+segpar: 1 segments, runs [(0, 1)] (0 on workers, the last here)
+segpar: initial memory tree at 1.21 s
+segpar: stdin written at 1.21 s
+swiftsync: adds=1 subs=0 collect=false acc_x_top_word=f63eedab
+undo: block 1 inputs 0 hash e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+segpar: own run 0..1 done at 2.18 s
+segpar: app proof assembled, app VM released at 3.55 s
+segpar: leaf/internal aggregation at 4.14 s
+segpar: deferral proofs at 5.75 s
+segpar: wrap at 5.89 s
+segpar: deferral merkle proofs at 5.89 s
+prove: 5.9 s
+journal sha256 99754346f9ac701c2fceb657f477a1996a839030fc79fe147a7a2d79a2a0ff9c
+  engine: b1_agg proved in 7.3 s (1 children verified in-guest)
+  block 1: 0 chunks, proved in 16.4 s (base on anchor), forest 1 live_set 1  [16 s total]
+LZ_PROVE_RANGE_DONE 1..=1 in 16 s; final proof lz_leaf_1/block_1.ovm
+  engine: packed lz_leaf_1/block_1.ovm -> range_1.bin (274327 bytes, image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2)
+leaf engine proof for block 1 -> range_1.bin
+RANGE-OK lo=1 hi=1 in_tip=852c5c7e009317c2dd232dcf9b1a9e2babd58df324add461a6ff61824f390167 out_tip=9fee6bf3d71d15c14944878636d3b19a6693f48462eb02c808a24cb865d998f1 out_leaves=1 range_work=0 in_bhash=6fe28c0ab6f1b372c1a6a246ae63f74f931e8365e15a089c68d6190000000000 out_bhash=4860eb18bf1b1620e37e9490fc8a427514416fd75159ab86688e9a8300000000 image=b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 lineage=0000000000000000000000000000000000000000000000000000000000000000 anchored=1
+---ls
+/usr/local/cuda-12.9/targets/x86_64-linux/lib:
+total 724
+drwxr-xr-x 2 root root     57 Dec  2 12:49 .
+drwxr-xr-x 3 root root     17 Dec  2 12:49 ..
+lrwxrwxrwx 1 root root     20 May 12  2025 libcudart.so.12 -> libcudart.so.12.9.79
+-rw-r--r-- 1 root root 741088 May 12  2025 libcudart.so.12.9.79
+
+/workspace:
+total 316184
+drwxr-xr-x 1 root root      4096 Dec  2 12:49 .
+drwxr-xr-x 1 root root       122 Dec  2 12:48 ..
+-rw-r--r-- 1 root root      3850 Dec  2 12:49 boot.sh
+-rw-r--r-- 1 root root       352 Dec  2 12:49 engine.env
+-rw-r--r-- 1 root root    230569 Dec  2 12:49 gpu_smoke.log
+-rwxr-xr-x 1 root root 290707400 Dec  2 12:49 hazync-engine-x86_64-linux-gnu-cuda
+lrwxrwxrwx 1 root root        28 Dec  2 12:49 hazync-host -> hazync-host-x86_64-linux-gnu
+-rwxr-xr-x 1 root root  23007784 Dec  2 12:49 hazync-host-x86_64-linux-gnu
+-rw-r--r-- 1 root root   9642932 Dec  2 12:49 hazync-keys-core.tar.gz
+-rwxr-xr-x 1 root root     25272 Dec  2 12:49 hazync-run-workers.sh
+-rwxr-xr-x 1 root root    120105 Dec  2 12:49 hazync-worker
+drwxr-xr-x 2 root root       157 Dec  2 12:49 keys-core
+-rw-r--r-- 1 root root      1214 Dec  2 12:49 leaf_1.bin
+drwxr-xr-x 2 root root        55 Dec  2 12:49 smoke
+-rw-r--r-- 1 root root       455 Dec  2 12:49 want.txt
