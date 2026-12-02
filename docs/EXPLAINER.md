@@ -1,11 +1,8 @@
 # Hazync, in plain English
 
-> This page describes **Hazync v2** (the libzync engine), current since release v0.24.0. The version written for
-> Hazync v1 is kept as a record in [`history/EXPLAINER.md`](history/EXPLAINER.md).
->
-> **27.11.2026:** Hazync is moving to a new proving engine, OpenVM. The idea below is unchanged; the program that
-> makes the proofs is new, and the chain will be proved again from the first block on it. The board is paused while
-> that happens. The status lines near the end describe the released RISC Zero build.
+> This page describes **Hazync v2** (libzync) on its new proving engine, OpenVM, first released in v1.0.0-beta.1
+> (a test release, 02.12.2026). The version written for Hazync v1 is kept as a record in
+> [`history/EXPLAINER.md`](history/EXPLAINER.md).
 
 *No jargon. No maths background needed. If you have ever wondered "how does my Bitcoin wallet actually know the
 money is real?", this is for you. It explains what Hazync is, why it matters, what is finished and what is not.*
@@ -84,7 +81,7 @@ and signatures, the transaction checks, the difficulty rules) and the same crypt
 *that* inside the proof machine. There is no "did we translate it faithfully?" gap there, because there is no
 translation.
 
-We have to be exact about the rest, because "it's all Core's code" would not be true. Hazync v2 adds pieces of
+I have to be exact about the rest, because "it's all Core's code" would not be true. Hazync v2 adds pieces of
 its own:
 
 - the **bookkeeping of coins**: a running log of every coin and whether it has been spent;
@@ -94,10 +91,11 @@ its own:
   machine than checking them one at a time;
 - the **joining** of proofs: proving many blocks separately, on many machines, then stitching the proofs together.
 
-These are ours, not Core's. That makes them exactly where we most want other people to look
+These are ours, not Core's. That makes them exactly where I most want other people to look
 ([`EXTERNAL_REVIEW.md`](EXTERNAL_REVIEW.md)). Bitcoin Core's own test cases for scripts and transactions (22,666 of
 them) have been run through a v2 build, and it agreed with Core on every one; details, including which build, are in
-[`libzync/LIBZYNC.md`](libzync/LIBZYNC.md) §5.
+[`libzync/LIBZYNC.md`](libzync/LIBZYNC.md) §5. The new engine gives the same verdict as that build on every one of
+them ([`../engine/results/core_vectors/`](../engine/results/core_vectors/RESULTS.md)).
 
 ## What v2 changed
 
@@ -109,28 +107,44 @@ less proving work than v1 (19.9 times on block 200,000; 9.5 times across eight b
 v2 also makes the summary at the end of a proof useful to other tools: small separate programs, called **zAPPs**,
 can take a Hazync proof and answer one question with it.
 
+## The new engine
+
+The program that makes the proofs is a "zero-knowledge virtual machine": it runs Core's code and produces the proof
+that it ran correctly. Until November 2026 Hazync used one called RISC Zero; it now uses one called OpenVM. The code
+inside, and what a proof says, are the same. What changed is speed: on the same graphics card and the same block,
+the new engine is 10 to 15 times faster on real blocks (block 976,379: 53 seconds instead of 669 on an RTX PRO 6000),
+and 21 times faster on the whole header chain. Faster proving means cheaper proving, and that is what decides how
+soon the whole history can be proved.
+
+Because the program changed, its fingerprint changed, and a proof names the program that made it. So the chain is
+being proved again from the first block on the new engine. The earlier RISC Zero proofs stay checkable with the last
+release that read them (v0.27.1).
+
 ## What zAPPs are
 
 A zAPP is a small program that starts from a Hazync proof and proves one specific answer, so you can check the
-answer without trusting whoever gave it to you. Eight are released (v0.27.0). The two with pages on hazync.org:
+answer without trusting whoever gave it to you. Eight are released, each with a command-line tool and a module a web
+page can use, besides the coin check of the main proof. The two with pages on hazync.org:
 
 - **Header chain.** Every Bitcoin block has a short header, and the headers link together into a chain carrying all
   of Bitcoin's proof of work. Hazync has proved the whole header chain, from the first block to block 975,278, in
-  one proof: about an hour and a half on one graphics card, a 227 KB file that your web browser checks. The proof also
+  one proof: under five minutes on one graphics card with the new engine (277 seconds), a file of about 320 KB that
+  your web browser checks. The proof also
   keeps a compact list of every block, so you can check that a block, or a payment in it, is on that chain. See
   [hazync.org/headers](https://hazync.org/headers/).
 - **Coin check.** Give it an output script and it tells you the balance there and its history: every coin it
   received, and the block each spent one was spent in. Each answer is checked against the chain proof in your browser. Today the demo runs against a proof of Bitcoin's first 200 blocks. See
   [hazync.org/zapp](https://hazync.org/zapp/).
 
-The other six, each with a command-line tool and a module a web page can use:
+The others:
 
 - **For people who run a node:** checks that a Bitcoin Core `assumevalid` setting, or a UTXO snapshot made by Core,
   matches the proven chain; a proven SwiftSync hints file; and proven Utreexo roots for the Floresta node. The last two
   are early: real proofs so far only for the first few blocks.
 - **For wallets, bridges and Lightning:** that a coin is still unspent (coin liveness); a balance statement signed by
   whoever holds the coins; and that a deposit is buried a given number of blocks deep on a chain where every block was
-  fully checked, which a light wallet cannot show.
+  fully checked, which a light wallet cannot show; and, for a shop taking a payment before it confirms, that the
+  payment follows Bitcoin's rules and spends only coins that are still unspent.
 
 More are planned. What a zAPP may rely on, and how to build one, is in [`libzync/ZYNCAPPS.md`](libzync/ZYNCAPPS.md).
 
@@ -138,24 +152,24 @@ More are planned. What a zAPP may rely on, and how to build one, is in [`libzync
 
 **Working:**
 
-- The v2 program, first published as release v0.24.0, with its fingerprint reproducible from source. The board
-  proves under the image from release v0.26.0 (`46666b6f`, unchanged in v0.26.1 and v0.27.0), which adds each block's undo data.
+- The program on the new engine, published in v1.0.0-beta.1 (02.12.2026), with its fingerprint reproducible from
+  source. It is a test release: proofs made with it do not count toward the public chain.
 - Real proofs from it: Bitcoin's first 200 blocks from the very beginning, checked by the published checker.
 - The whole header chain in one proof, checkable in a browser.
-- The public board at [hazync.org](https://hazync.org/), which switched to v2 on 12 November 2026 and restarted
-  from the first block, then restarted from the first block again on 16.11.2026 under v0.26.0's image. Volunteers' graphics cards prove blocks one by one, and the proofs are joined together.
-- Proving on Windows graphics cards as well as Linux. On Windows the app installs in one step, updates itself, and
-  proves on the processor, slowly, when there is no NVIDIA card.
+- Proving on Windows and Linux, on graphics cards from a GTX 1080 Ti to an RTX PRO 6000, and on the processor alone,
+  slowly. On Windows there is an installer.
 
 **Not done yet:**
 
-- **A proof of every block in Bitcoin's history.** The method works; it needs a lot of graphics-card time, and the
-  board has only just started its v2 run. Until a proof reaches block 970,000, the checker will call board proofs a
-  demo.
-- **Keeping up with new blocks as they are mined.** Not running yet in v2.
-- **A professional security audit.** Our own review rounds have found and fixed real bugs (listed in the open in
-  [`libzync/LIBZYNC.md`](libzync/LIBZYNC.md) §5), but nobody has been paid to audit Hazync independently, and that
-  is not the same thing. Nobody should rely on a Hazync proof for money until that has happened.
+- **A proof of every block in Bitcoin's history.** The method works; it needs a lot of graphics-card time. The
+  public board at [hazync.org](https://hazync.org/) starts proving it from the first block on the new engine at
+  release 1.0.0, with volunteers' graphics cards proving blocks one by one and the proofs joined together. Until a
+  proof reaches block 970,000, the checker says how far it has got: "proven from genesis to" that block.
+- **Keeping up with new blocks as they are mined.** Not running yet on the new engine; it is tested before 1.0.0.
+- **A professional security audit.** My own review rounds have found and fixed real bugs (listed in the open in
+  [`libzync/LIBZYNC.md`](libzync/LIBZYNC.md) §5 and [`../engine/reviews/`](../engine/reviews/)), but nobody has been
+  paid to audit Hazync independently, and that is not the same thing. Nobody should rely on a Hazync proof for money
+  until that has happened.
 
 ## Why this matters
 
@@ -169,8 +183,12 @@ If Hazync is finished:
 
 ## How you can help
 
-- **Lend a graphics card.** The board splits the work into one job per block. [`../CONTRIBUTING.md`](../CONTRIBUTING.md)
-  explains how to join, and [hazync.org](https://hazync.org/) shows your work landing.
+- **Try the test release.** Prove a block or check a proof with
+  [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) and tell me how it went, above all on
+  a graphics card I have not tested.
+- **Lend a graphics card, from 1.0.0.** The board splits the work into one job per block.
+  [`../CONTRIBUTING.md`](../CONTRIBUTING.md) explains how to join, and [hazync.org](https://hazync.org/) shows your
+  work landing.
 - **Break it.** If you know cryptography or Bitcoin's internals, try to make the proof say "valid" for something
   Bitcoin would reject. [`EXTERNAL_REVIEW.md`](EXTERNAL_REVIEW.md) says where to start, and
   [`../SECURITY.md`](../SECURITY.md) how to report it privately.
@@ -181,5 +199,5 @@ If Hazync is finished:
 
 *The deeper versions: [`SOUNDNESS.md`](SOUNDNESS.md) is the exact security claim, [`libzync/LIBZYNC.md`](libzync/LIBZYNC.md)
 the technical overview of the v2 engine, [`../SECURITY.md`](../SECURITY.md) how to report a flaw, and
-[`../CONTRIBUTING.md`](../CONTRIBUTING.md) how to join the proving run. We keep the caveats in writing on purpose:
+[`../CONTRIBUTING.md`](../CONTRIBUTING.md) how to join the proving run. I keep the caveats in writing on purpose:
 a project like this is only worth anything if its claims are true.*

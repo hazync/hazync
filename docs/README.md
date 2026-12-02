@@ -1,19 +1,24 @@
 # Hazync documentation
 
-Bitcoin Core's own consensus code, executed inside a zkVM (OpenVM on the engine branch; RISC Zero for the released images), so that a block's validity can be **proven once
-and verified by anyone** without re-executing it. **Hazync v2** is the libzync engine (`libzync/`, the guest in
-`prover/methods/guest`), on RISC Zero 3.1.0 since release v0.24.0: published images mainnet `46666b6f` (v0.26.0,
-unchanged in v0.27.0: a new chain from genesis whose block leaves commit each block's undo data,
-[`libzync/UNDO.md`](libzync/UNDO.md)), signet `01a80f17`, and the header-chain zyncAPP `de54b94f` (v0.27.0, with an MMR
-of every block hash; `2db34e12` before), with the other zyncAPPs' images in [`../reproduce/LIBZYNC_IDS`](../reproduce/LIBZYNC_IDS). The
-public board ran it from 2026-11-12 until 26.11.2026.
+Bitcoin Core's own consensus code, executed inside a zkVM, so that a block's validity can be **proven once and
+verified by anyone** without re-executing it. **Hazync v2** is libzync (`libzync/`, the guest in
+`prover/methods/guest`), proved on the engine, OpenVM v2.1.0 ([`../engine/ENGINE.md`](../engine/ENGINE.md)), since
+release v1.0.0-beta.1 (a pre-release, 02.12.2026): published images core mainnet `b65280b6`, core signet `4d7e85ba`
+and the header-chain zyncAPP `77d89201`, with the other zyncAPPs' images and every image's key pin in
+[`../reproduce/engine-release.tsv`](../reproduce/engine-release.tsv). The engine chain is proved again from genesis,
+on the public board from 1.0.0; proofs made with the beta do not count toward it.
 
-**The move to OpenVM (27.11.2026, branch `engine/openvm`).** The same guest source is proved on OpenVM v2.1.0, the
-verifiers check engine proofs only, and the chain will be proved again from genesis; the board is paused until then.
-Start with [`../engine/ENGINE.md`](../engine/ENGINE.md) (the engine), [`../engine/VERIFIER.md`](../engine/VERIFIER.md)
-(what a verifier checks on an engine proof), [`../engine/ROADMAP.md`](../engine/ROADMAP.md) (what is done and left),
-[`../engine/HANDOVER.md`](../engine/HANDOVER.md) (across OpenVM versions) and [`../engine/CUTOVER.md`](../engine/CUTOVER.md)
-(how RISC Zero left the verifiers). RISC Zero proofs are checked with v0.27.1's verifiers.
+For the engine, start with [`../engine/ENGINE.md`](../engine/ENGINE.md) (the engine),
+[`../engine/VERIFIER.md`](../engine/VERIFIER.md) (what a verifier checks on an engine proof, and its verdicts),
+[`../engine/ROADMAP.md`](../engine/ROADMAP.md) (what is done and left), [`../engine/HANDOVER.md`](../engine/HANDOVER.md)
+(across OpenVM versions) and [`../engine/CUTOVER.md`](../engine/CUTOVER.md) (how RISC Zero left the verifiers).
+
+**Hazync v2 on RISC Zero** (3.1.0, releases v0.24.0 to v0.27.1) is the record before it: published images mainnet
+`46666b6f` (v0.26.0 to v0.27.1: a chain from genesis whose block leaves commit each block's undo data,
+[`libzync/UNDO.md`](libzync/UNDO.md)), signet `01a80f17`, and the header-chain zyncAPP `de54b94f` (v0.27.0, with an MMR
+of every block hash; `2db34e12` before), with the other zyncAPPs' images in [`../reproduce/LIBZYNC_IDS`](../reproduce/LIBZYNC_IDS).
+The public board ran it from 2026-11-12 until 26.11.2026 and stays up read-only; its proofs are checked with
+v0.27.1's verifiers. Many pages below still describe that board, and say so at the top.
 
 **Hazync v1**, the original per-signature CORE guest (`37987b85`, last release v0.22.1), is documented in
 [`history/`](history/README.md) and its code is in [`../history/`](../history/README.md). Those pages are the record
@@ -26,7 +31,8 @@ of the past and are not kept current.
 | [`../README.md`](../README.md) | what Hazync is and where it stands |
 | [`EXPLAINER.md`](EXPLAINER.md) | Hazync v2 in plain words |
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | prove blocks on your GPU (Linux, Windows natively or via WSL2), verify a proof |
-| [`RELEASE_NOTES_v0.27.1.md`](RELEASE_NOTES_v0.27.1.md) | the current release: the Linux GPU prover fixed (a clean build), every release proved on real GPUs first, Linux verifiers on glibc 2.34; images unchanged |
+| [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) | the current release, a pre-release (02.12.2026): the OpenVM engine, 10-15x faster on real blocks, every zyncAPP, Linux and Windows; its notes are on the release page. [releases/latest](https://github.com/hazync/hazync/releases/latest) stays on v0.27.1 until 1.0.0 |
+| [`RELEASE_NOTES_v0.27.1.md`](RELEASE_NOTES_v0.27.1.md) | the last RISC Zero release: the Linux GPU prover fixed (a clean build), every release proved on real GPUs first, Linux verifiers on glibc 2.34; images unchanged |
 | [`RELEASE_NOTES_v0.27.0.md`](RELEASE_NOTES_v0.27.0.md) | six zyncAPPs, the header-chain MMR, reorg handling P1–P6, a stricter verifier, the self-updating Windows app; image unchanged |
 | [`RELEASE_NOTES_v0.26.1.md`](RELEASE_NOTES_v0.26.1.md) | the Windows CPU prover, Pascal cards, coordinator fixes; image unchanged |
 | [`RELEASE_NOTES_v0.26.0.md`](RELEASE_NOTES_v0.26.0.md) | undo data in every block's proof, image `46666b6f`; the board proves again from genesis |
@@ -47,9 +53,9 @@ of the past and are not kept current.
 | [`libzync/HANDOVER.md`](libzync/HANDOVER.md) | the block forest, and how a new image continues a chain |
 | [`libzync/ZYNCAPPS.md`](libzync/ZYNCAPPS.md) | zyncAPPs: separate guests that answer one question from a core proof |
 | [`libzync/ZAPP_TESTING.md`](libzync/ZAPP_TESTING.md) | how the zyncAPPs were tested before v0.27.0: fuzzing, mutants, the regtest chain |
-| [`libzync/HINTS_ZAPP.md`](libzync/HINTS_ZAPP.md), [`libzync/ASSUME_ZAPPS.md`](libzync/ASSUME_ZAPPS.md), [`libzync/LIVENESS_ZAPP.md`](libzync/LIVENESS_ZAPP.md), [`libzync/STATEMENT_ZAPP.md`](libzync/STATEMENT_ZAPP.md), [`libzync/DEPOSIT_ZAPP.md`](libzync/DEPOSIT_ZAPP.md), [`libzync/UTREEXO_ZAPP.md`](libzync/UTREEXO_ZAPP.md) | the zyncAPPs released in v0.27.0: SwiftSync hints, assumevalid / assumeutxo, coin liveness, balance statement, deposit proof, Utreexo roots |
+| [`libzync/HINTS_ZAPP.md`](libzync/HINTS_ZAPP.md), [`libzync/ASSUME_ZAPPS.md`](libzync/ASSUME_ZAPPS.md), [`libzync/LIVENESS_ZAPP.md`](libzync/LIVENESS_ZAPP.md), [`libzync/STATEMENT_ZAPP.md`](libzync/STATEMENT_ZAPP.md), [`libzync/DEPOSIT_ZAPP.md`](libzync/DEPOSIT_ZAPP.md), [`libzync/UTREEXO_ZAPP.md`](libzync/UTREEXO_ZAPP.md) | the zyncAPPs first released in v0.27.0 (on the engine in v1.0.0-beta.1): SwiftSync hints, assumevalid / assumeutxo, coin liveness, balance statement, deposit proof, Utreexo roots; the zero-confirmation zyncAPP, new with the engine, is [`../zapps/zeroconf/README.md`](../zapps/zeroconf/README.md) |
 | [`libzync/UNDO.md`](libzync/UNDO.md) | the per-block undo-data commitment (v0.26.0 images) |
-| [`libzync/REORG.md`](libzync/REORG.md), [`libzync/ZAPP_FOLLOWER.md`](libzync/ZAPP_FOLLOWER.md) | reorg handling for the board (P1–P6, released in v0.27.0, automatic rewinds off) and the zAPP follower |
+| [`libzync/REORG.md`](libzync/REORG.md), [`libzync/ZAPP_FOLLOWER.md`](libzync/ZAPP_FOLLOWER.md) | reorg handling for the RISC Zero board (P1–P6, released in v0.27.0, automatic rewinds off) and the zAPP follower; both move to the engine with the board |
 | [`libzync/PROOF_BUNDLE.md`](libzync/PROOF_BUNDLE.md) | the proof bundle format |
 | [`libzync/ROADMAP.md`](libzync/ROADMAP.md) | the RISC Zero roadmap as it stood (superseded by [`../engine/ROADMAP.md`](../engine/ROADMAP.md)) |
 
@@ -68,12 +74,12 @@ of the past and are not kept current.
 | [`RUN_YOUR_OWN_COORDINATOR.md`](RUN_YOUR_OWN_COORDINATOR.md) | standing up your own Hazync v2 proof party |
 | [`COORDINATOR.md`](COORDINATOR.md) | the coordinator: running your own, sponsorship, the sponsor bot |
 | [`COORDINATOR_REFERENCE.md`](COORDINATOR_REFERENCE.md) | every coordinator route and setting, and the worker CLI, **generated from the code** (`scripts/gen-coordinator-reference.py`) |
-| [`OPERATIONS.md`](OPERATIONS.md) | the operator's manual: §0 the live Hazync v2 board, §3 board workers (both boards); the rest is the Hazync v1 fleet's reference (topology, multi-card fleets, tip runs) |
+| [`OPERATIONS.md`](OPERATIONS.md) | the operator's manual: §0 the Hazync v2 board on RISC Zero (stopped 26.11.2026, read-only), §3 board workers (both boards, and the engine worker); the rest is the Hazync v1 fleet's reference (topology, multi-card fleets, tip runs) |
 | [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md) | builds, image ids and reproducibility, cutting a release |
 | [`../coordinator/deploy/RUNBOOK.md`](../coordinator/deploy/RUNBOOK.md) | the public board's own box, day to day |
 | [`libzync/PREP_MEMORY.md`](libzync/PREP_MEMORY.md) | where prep's memory goes on the board box, and the settings that keep a from-genesis run inside it |
 | [`../coordinator/deploy/libzync/SWITCH.md`](../coordinator/deploy/libzync/SWITCH.md) | how the board moved from Hazync v1 to v2 on 2026-11-12 |
-| [`../coordinator/deploy/headers/README.md`](../coordinator/deploy/headers/README.md) | the header-chain follower that keeps the header proof at the tip |
+| [`../coordinator/deploy/headers/README.md`](../coordinator/deploy/headers/README.md) | the RISC Zero header-chain follower; the engine's (live since 01.12.2026) is in `../coordinator/deploy/engine/` and [`../engine/results/headers_follow_live/`](../engine/results/headers_follow_live/RESULTS.md) |
 | [`../coordinator/deploy/headers-api/README.md`](../coordinator/deploy/headers-api/README.md) | the untrusted path service behind the website's block and transaction check |
 | [`../prover/README.md`](../prover/README.md) | the prover: layout, build, host commands |
 | [`../swiftsync-verify/README.md`](../swiftsync-verify/README.md) | the standalone verifier: verdicts, options, test vectors |
