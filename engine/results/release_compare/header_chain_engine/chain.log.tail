@@ -1,0 +1,36 @@
+] round: 10
+INFO              │  │     ┝━ LogupZerocheck::sumcheck_polys_batch_eval [ 186µs | 0.23% ] round: 11
+INFO              │  │     ┝━ LogupZerocheck::sumcheck_polys_batch_eval [ 160µs | 0.19% ] round: 12
+INFO              │  │     ┝━ LogupZerocheck::sumcheck_polys_batch_eval [ 138µs | 0.17% ] round: 13
+INFO              │  │     ┕━ ｉ [info]: GPU mem: used=+0 B, current=398.1 MiB, peak=682.5 MiB, in pool=22.6 GiB (prover.logup_zerocheck_prover)
+INFO              │  ┕━ ｉ [info]: GPU mem: used=+72 B, current=398.1 MiB, peak=682.5 MiB, in pool=22.6 GiB (prover.rap_constraints)
+INFO              ┕━ prover.openings [ 19.4ms | 0.00% / 23.44% ] phase: "prover"
+INFO                 ┝━ prover.openings.stacked_reduction [ 4.80ms | 0.01% / 5.81% ] phase: "prover"
+INFO                 │  ┝━ prover.openings.stacked_reduction.round0 [ 923µs | 1.12% ] phase: "prover"
+INFO                 │  │  ┕━ ｉ [info]: GPU mem: used=+8.4 MiB, current=406.4 MiB, peak=407.3 MiB, in pool=22.6 GiB (prover.stacked_reduction_new:stacked_reduction_sumcheck round 0)
+INFO                 │  ┝━ prover.openings.stacked_reduction.mle_rounds [ 3.87ms | 4.68% ] phase: "prover"
+INFO                 │  ┕━ ｉ [info]: GPU mem: used=+0 B, current=398.1 MiB, peak=497.7 MiB, in pool=22.6 GiB (prover.stacked_reduction_new)
+INFO                 ┝━ prover.openings.whir [ 14.6ms | 13.83% / 17.63% ] phase: "prover"
+INFO                 │  ┝━ ｉ [info]: GPU mem: used=+16.0 MiB, current=414.1 MiB, peak=497.7 MiB, in pool=22.6 GiB (prover.prove_whir_opening:before_whir_rounds)
+INFO                 │  ┝━ merkle_tree [ 1.52ms | 1.84% ]
+INFO                 │  │  ┕━ ｉ [info]: GPU mem: used=+8.0 MiB, current=439.6 MiB, peak=497.7 MiB, in pool=22.6 GiB (prover.merkle_tree)
+INFO                 │  ┝━ rs_code_matrix [ 557µs | 0.67% ]
+INFO                 │  │  ┕━ ｉ [info]: GPU mem: used=+464.0 MiB, current=903.6 MiB, peak=903.6 MiB, in pool=22.6 GiB (prover.rs_code_matrix)
+INFO                 │  ┝━ rs_code_matrix [ 16.4µs | 0.02% ]
+INFO                 │  │  ┕━ ｉ [info]: GPU mem: used=+16.0 MiB, current=858.8 MiB, peak=858.8 MiB, in pool=22.6 GiB (prover.rs_code_matrix)
+INFO                 │  ┝━ batch_open_rows [ 55.1µs | 0.03% / 0.07% ]
+INFO                 │  │  ┝━ opened_rows_d2h [ 16.8µs | 0.02% ]
+INFO                 │  │  ┕━ opened_rows_d2h [ 10.8µs | 0.01% ]
+INFO                 │  ┝━ ｉ [info]: GPU mem: used=+444.7 MiB, current=842.8 MiB, peak=858.9 MiB, in pool=22.6 GiB (prover.prove_whir_opening:after_initial_whir_round)
+INFO                 │  ┝━ merkle_tree [ 959µs | 1.16% ]
+INFO                 │  │  ┕━ ｉ [info]: GPU mem: used=+4.0 MiB, current=381.4 MiB, peak=858.9 MiB, in pool=22.6 GiB (prover.merkle_tree)
+INFO                 │  ┝━ batch_open_rows [ 16.7µs | 0.01% / 0.02% ]
+INFO                 │  │  ┕━ opened_rows_d2h [ 9.34µs | 0.01% ]
+INFO                 │  ┝━ batch_open_rows [ 14.9µs | 0.01% / 0.02% ]
+INFO                 │  │  ┕━ opened_rows_d2h [ 8.87µs | 0.01% ]
+INFO                 │  ┕━ ｉ [info]: GPU mem: used=-76.8 MiB, current=321.2 MiB, peak=858.9 MiB, in pool=22.6 GiB (prover.prove_whir_opening)
+INFO                 ┕━ ｉ [info]: GPU mem: used=-76.8 MiB, current=321.2 MiB, peak=321.2 MiB, in pool=22.6 GiB (prover.openings)
+segpar: wrap at 266.60 s
+segpar: deferral merkle proofs at 266.60 s
+prove: 266.8 s
+journal sha256 20bb754bde3542a970abd49053ba5aeec82fb91123c58910325e4a8c780058d5
