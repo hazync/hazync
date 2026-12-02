@@ -14,32 +14,29 @@ open: the status below, the round-by-round record in [`docs/libzync/LIBZYNC.md`]
 **Independent review is explicitly invited**; if you find a way to make an invalid block prove valid, that is the
 finding that matters most.
 
-> **27.11.2026 (branch `engine/openvm`):** the prover is moving from RISC Zero to OpenVM v2.1.0, and the chain will
-> be proved again from genesis on it ([`engine/ROADMAP.md`](engine/ROADMAP.md)). The verifiers on this branch check
-> engine proofs only; RISC Zero proofs are checked with v0.27.1's. The ids and figures below are the released RISC
-> Zero build's until the engine images are published (Stage 4) and the release that ships them rewrites this page; the supported-versions table changes with that release.
-
-This page covers **Hazync v2** (the libzync engine): published images mainnet `46666b6f`, signet `01a80f17` and the
-header-chain zyncAPP `de54b94f` ([`reproduce/LIBZYNC_IDS`](reproduce/LIBZYNC_IDS); v0.24.0 to v0.26.1 shipped `2db34e12`), release
-v0.27.0, RISC Zero 3.1.0. The core images are unchanged since v0.26.0, and both start their chains at genesis; the verifier keeps v0.24.0-v0.25.0's `8888d59c` so its receipts still verify.
-What a proof rests on is set out in [`docs/SOUNDNESS.md`](docs/SOUNDNESS.md), and how to review it in
+This page covers the **Hazync engine** (v1.0.0-beta.1 and later): Hazync's prover running on **OpenVM v2.1.0**,
+which replaced RISC Zero on 26.11.2026. The chain is proved again from genesis on it. The published images and their
+pinned keys are [`reproduce/engine-release.tsv`](reproduce/engine-release.tsv); the core mainnet image is `b65280b6`
+under key `550a26cf`. What a proof rests on is set out in [`docs/SOUNDNESS.md`](docs/SOUNDNESS.md), what the verifier
+checks and what its verdicts mean in [`engine/VERIFIER.md`](engine/VERIFIER.md), and how to review it in
 [`docs/EXTERNAL_REVIEW.md`](docs/EXTERNAL_REVIEW.md).
 
 The property that makes this worth reviewing: the prover runs **real Bitcoin Core v28 consensus code**
-(`interpreter.cpp`, `SignatureHash`, `CheckTransaction`, merkle, PoW and retarget) and libsecp256k1 0.5.1 inside a
-RISC Zero zkVM, so there is no reimplementation of script validation to diverge from Core. What is NOT Core's code,
-and is therefore where a soundness bug is most likely: the batch check of each chunk's signature equations, the
-block-level rules the aggregate applies from the chunks' facts, the coin log, the counting trie and the joins.
-[`docs/libzync/LIBZYNC.md`](docs/libzync/LIBZYNC.md) §6 says exactly who decides what, and
-[`docs/libzync/CONSENSUS_RULES.md`](docs/libzync/CONSENSUS_RULES.md) goes through Core's rules one by one.
+(`interpreter.cpp`, `SignatureHash`, `CheckTransaction`, merkle, PoW and retarget) and libsecp256k1 0.5.1 inside the
+zkVM, so there is no reimplementation of script validation to diverge from Core. What is NOT Core's code, and is
+therefore where a soundness bug is most likely: the batch check of each chunk's signature equations, the block-level
+rules the aggregate applies from the chunks' facts, the coin log, the counting trie and the joins, and, new with the
+engine, the layer that runs all of this on OpenVM ([`engine/REVIEW_SCOPE.md`](engine/REVIEW_SCOPE.md): 1,616 lines
+plus 382 lines of patches). [`docs/libzync/LIBZYNC.md`](docs/libzync/LIBZYNC.md) §6 says exactly who decides what,
+and [`docs/libzync/CONSENSUS_RULES.md`](docs/libzync/CONSENSUS_RULES.md) goes through Core's rules one by one.
 
 ## Supported versions
 
 | release | engine | status |
 |---|---|---|
-| v0.27.0 (latest) | Hazync v2, image `46666b6f`, RISC Zero 3.1.0 | supported: the public board runs it, from genesis |
-| v0.26.0, v0.26.1 | Hazync v2, image `46666b6f`, RISC Zero 3.1.0 | supported: the same image, so the board accepts its proofs |
-| v0.24.0, v0.25.0 | Hazync v2, image `8888d59c`, RISC Zero 3.1.0 | supported for verifying: its proofs are the board's blocks 1..1999 |
+| v1.0.0-beta.1 (pre-release) | the engine, OpenVM v2.1.0, core image `b65280b6` | supported for testing; proofs made with it do not count toward the public chain, which the board proves from genesis at 1.0.0 |
+| v0.27.1 (latest full release) | Hazync v2, image `46666b6f` ([`reproduce/LIBZYNC_IDS`](reproduce/LIBZYNC_IDS)), RISC Zero 3.1.0 | supported for verifying RISC Zero proofs only; RISC Zero proving stopped on 26.11.2026 |
+| v0.24.0 to v0.27.0 | Hazync v2, images `8888d59c` / `46666b6f`, RISC Zero 3.1.0 | not maintained; use v0.27.1 to verify their proofs |
 | v0.23.0 | Hazync v2, image `863c9ce3`, RISC Zero 3.0.5 | **withdrawn**: do not deploy; 3.1.0 verifiers refuse its proofs |
 | v0.22.1 and earlier | Hazync v1, image `37987b85` (since v0.21.0) | not maintained; v0.22.1 still verifies v1 proofs |
 
@@ -57,17 +54,18 @@ defenwycke <defenwycke@icloud.com>
 777FE81F 8CC077FD 3D08055E 852C2B31 90F5B928
 ```
 
-From a release's assets, download the binary **keeping its asset filename** (`hazync-host-x86_64-linux-gnu`) plus `SHA256SUMS.txt` and `SHA256SUMS.txt.asc`, then:
+From a release's assets, download the binary **keeping its asset filename** (here the verifier, `hazync-verify-x86_64-linux-gnu`) plus `SHA256SUMS.txt` and `SHA256SUMS.txt.asc`, then. A pre-release is not `latest`, so name its tag in the links:
 
 ```bash
 command -v gpg || sudo apt install -y gnupg   # a minimal Ubuntu (container, cloud image) has no gpg; as root, drop sudo
-curl -LO https://github.com/hazync/hazync/releases/latest/download/hazync-host-x86_64-linux-gnu
-curl -LO https://github.com/hazync/hazync/releases/latest/download/SHA256SUMS.txt
-curl -LO https://github.com/hazync/hazync/releases/latest/download/SHA256SUMS.txt.asc
+TAG=v1.0.0-beta.1
+curl -LO https://github.com/hazync/hazync/releases/download/$TAG/hazync-verify-x86_64-linux-gnu
+curl -LO https://github.com/hazync/hazync/releases/download/$TAG/SHA256SUMS.txt
+curl -LO https://github.com/hazync/hazync/releases/download/$TAG/SHA256SUMS.txt.asc
 curl -s https://github.com/defenwycke.gpg | gpg --import   # the key, from the account that publishes
                                                            # the releases (see "second source" below)
 gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt   # must report a GOOD signature from the key above
-sha256sum -c --ignore-missing SHA256SUMS.txt      # → hazync-host-x86_64-linux-gnu: OK
+sha256sum -c --ignore-missing SHA256SUMS.txt      # → hazync-verify-x86_64-linux-gnu: OK
 ```
 
 **The second source is `https://github.com/defenwycke.gpg`.** A fingerprint published in the same
@@ -100,55 +98,64 @@ one above. If you want the warning to go away, sign the key locally (`gpg --lsig
 852C2B3190F5B928`) — but check the fingerprint against a second source first, because that is the step
 the warning is asking you to think about.
 
-`--ignore-missing` matters: the manifest covers **every** published asset (in v0.24.0: the Linux CPU and CUDA
-hosts, the Windows CUDA host zip, the x86-64 and aarch64 verifiers, the WASM verifier and its JavaScript glue, the
-worker CLI, the fleet launcher and the coordinator script; `scripts/release-assets.txt` is the list), so a plain
+`--ignore-missing` matters: the manifest covers **every** published asset (in v1.0.0-beta.1, 49 of them: the
+Linux and Windows hosts, the engine (hzengine) for Linux and Windows on CPU and CUDA, the x86-64 and aarch64
+verifiers, every zyncAPP's CLI and browser module, the key files of each published image, the Windows installer, the
+worker and the scripts; `scripts/release-assets.txt` is the list), so a plain
 `sha256sum -c` reports `FAILED open or read` and exits non-zero for each one you didn't download. That is the
 command complaining about a missing file, not about a bad checksum — but it looks alarming, so use the flag and
 check only what you fetched. (The flag cannot tell you that the file you meant to check is absent; to catch that
 too, pipe only the lines you want to `sha256sum -c -`, as [`CONTRIBUTING.md`](CONTRIBUTING.md) does.)
 
-(If you saved the binary as `host` per the quick-start, `sha256sum -c` won't find it by name — either keep the asset filename as above, or run `sha256sum host` and compare the digest to the matching line in `SHA256SUMS.txt` by eye.)
+(If you saved a binary under another name, `sha256sum -c` won't find it — either keep the asset filename as above, or run `sha256sum <file>` and compare the digest to the matching line in `SHA256SUMS.txt` by eye.)
 
 A good signature plus a matching checksum means the binary is the maintainer's published build. Note
 that the *stronger* guarantee is reproducibility, not the signature: anyone can rebuild the guest and
-confirm its image id matches the published one in `reproduce/LIBZYNC_IDS` (rebuilt by
-`reproduce/libzync.Dockerfile`), and any proof verifies against that id regardless of who built the host. The
+confirm its image id and key pin match the published ones in `reproduce/engine-release.tsv` (rebuilt by
+`reproduce/engine-ids.sh` in `reproduce/engine.Dockerfile`; CI rebuilds and compares them), and any proof verifies
+against that image and key regardless of who built the prover. The verifiers, hzengine, the Linux host and the
+browser modules rebuild byte for byte too (`reproduce/*.expected`). The
 signature adds provenance on top of that.
 
 ## Status
 
-**No commissioned professional audit has happened, and no external audit of libzync.** That is the first thing
-wanted before anyone relies on a proof for money.
+**No commissioned professional audit has happened, and no external audit of the engine or libzync.** That is the
+first thing wanted before anyone relies on a proof for money.
 
-- **The proof system beneath it.** v0.24.0 moves to **RISC Zero 3.1.0**, which fixes soundness bugs in the zkVM's
-  proof system (an rv32im trace could hold two executions; `sys_read` words were not range-checked; the recursion
-  circuit's `BIT_AND_ELEM` decompositions were not unique; Groth16 claim handling; the Poseidon S-box). None was in
-  Hazync's own code, but a proof is only as sound as what checks it. **v0.23.0, built on 3.0.5, is withdrawn**, and
-  3.1.0 verifiers refuse every 3.0.x receipt; a test vector checks this with v0.23.0's real proof of blocks 1..200
-  ([`docs/RELEASE_NOTES_v0.24.0.md`](docs/RELEASE_NOTES_v0.24.0.md)).
-- **Review so far.** Fifteen cold review rounds by fresh reviewers given the code, not the author's conclusions,
-  each finding fixed and retested: [`docs/libzync/LIBZYNC.md`](docs/libzync/LIBZYNC.md) §5. Among what they found
-  and fixed: an `is_base` value that skipped verifying the previous proof, the BIP68 version compared as signed, a
-  join digest that admitted only one tree shape, and a verifier that accepted a dev-mode receipt.
-- **Testing.** Core's own `script_tests`, `tx_valid` and `tx_invalid` with every flag variant agree with the guest
-  (22,666 / 22,666); a rig of blocks built to hit each rule agrees with Bitcoin Core 28.0 (96/96); mainnet and
-  signet from genesis match independent reference implementations of the coin log and block forest; every
-  tampered join, handover and trie fact tried is refused. Sources: LIBZYNC.md §5.
-- **Known limits.** [`docs/libzync/LIBZYNC.md`](docs/libzync/LIBZYNC.md) §7, kept current.
+- **The proof system beneath it.** The engine is **OpenVM v2.1.0** (STARK backend, about 100 bits of security for
+  every key of the published images by stark-backend's own calculator: `engine/results/security_params`). OpenVM's
+  own audits cover earlier versions; whether they hold for v2.1.0's changes since is asked of OpenVM and is a gate
+  for 1.0.0 ([`engine/RELEASE_PLAN.md`](engine/RELEASE_PLAN.md)). None of our patches to OpenVM touches a
+  constraint, a key or a verifier check ([`engine/OPENVM_PATCHES.md`](engine/OPENVM_PATCHES.md)). An OpenVM key must
+  be pinned: the image id does not bind it, so every verifier checks the key against the published SHA-256.
+- **Review so far.** Five cold review rounds of the engine code (27-29.11.2026, [`engine/reviews/`](engine/reviews/))
+  and a further independent round (30.11.2026), each finding assessed and fixed or recorded. Round 1 found and fixed
+  a batch-signature forgery introduced by the port; round 4 found and fixed a binding hole in how proofs of proofs
+  are checked (details are withheld until the upstream disclosure is complete); round 5 found no way to prove a false
+  statement or get a false CURRENT. The product code the engine runs had fifteen rounds before it:
+  [`docs/libzync/LIBZYNC.md`](docs/libzync/LIBZYNC.md) §5. More rounds run during the beta.
+- **Testing.** Core's own script and transaction vectors run identically on the engine and the previous prover
+  (`engine/results/core_vectors`); the same blocks give the same results on both (edge blocks, a rig of blocks built
+  to hit each rule); every tampered proof, key, journal and handover tried is refused; the release itself proves real
+  blocks on real Linux and Windows GPUs before it is published. A long fuzz campaign runs on the released code.
+- **Known limits.** [`docs/libzync/LIBZYNC.md`](docs/libzync/LIBZYNC.md) §7 and [`engine/VERIFIER.md`](engine/VERIFIER.md).
 
 ## Where an hour of review is worth most
 
-1. The batch signature check (`prover/methods/guest/src/batch_ecdsa.rs` and its callers): a hint that makes an
-   invalid signature pass, or the edge cases of x = r + n.
-2. The aggregate's block rules from chunk facts: fees, weight, sigops, BIP30/34/68, and that every input is covered
+1. The batch signature check on OpenVM's secp256k1 extension (`engine/guest/batch_ecdsa_ovm.rs`, `msm_ovm.rs` and
+   the lift-x patch): a hint that makes an invalid signature pass, or the edge cases of x = r + n.
+2. The compat layer that runs the guest on OpenVM (`engine/platform`): that verifying a proof inside the guest binds
+   exactly the proof it names, and that the committed journal is what the public values say.
+3. The aggregate's block rules from chunk facts: fees, weight, sigops, BIP30/34/68, and that every input is covered
    exactly once.
-3. The coin log and the counting trie ([`docs/libzync/COINLOG.md`](docs/libzync/COINLOG.md)): a missing or spent
-   coin that opens as unspent, or a trie fact that verifies with the wrong answer.
-4. Joins and handovers ([`docs/libzync/HANDOVER.md`](docs/libzync/HANDOVER.md)): two proofs joined that do not meet,
-   or a handover that changes what a chain states.
-5. The verifiers (`swiftsync-verify`, its WASM and FFI builds): a receipt accepted that does not say what the verdict
-   claims.
+4. The coin log and the counting trie ([`docs/libzync/COINLOG.md`](docs/libzync/COINLOG.md)), and node format 2: a
+   missing or spent coin that opens as unspent, or a trie fact that verifies with the wrong answer.
+5. Joins and handovers ([`engine/HANDOVER.md`](engine/HANDOVER.md)): two proofs joined that do not meet, or a
+   handover that changes what a chain states.
+6. The verifiers (`engine/verify-core`, `swiftsync-verify`, each zyncAPP's verify, their WASM builds): a proof
+   accepted that does not say what the verdict claims, or a key accepted that is not the pinned one.
+
+[`engine/REVIEW_SCOPE.md`](engine/REVIEW_SCOPE.md) maps every engine file on the soundness path.
 
 Hazync v1's review record (the original CORE guest `37987b85`, audit rounds 1-11 and its status table) is kept in
 [`docs/history/SECURITY_CORE.md`](docs/history/SECURITY_CORE.md) and
