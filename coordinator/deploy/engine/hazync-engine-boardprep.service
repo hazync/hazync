@@ -1,0 +1,49 @@
+[Unit]
+Description=Hazync engine board pass: a leaf bundle for EVERY block from genesis to X-1 in node format 2, paced by the engine board's proving (PREP proposal 02.12.2026, option A1)
+After=bitcoind.service hazync-engine-boardfetch.service
+Wants=hazync-engine-boardfetch.service
+OnFailure=hazync-alert@%n.service
+
+[Service]
+Type=simple
+# The RISC Zero board pass (deploy/libzync/libzync-board-prep.service) on the engine's host_lz: the same runner and host
+# as hazync-engine-prep, its OWN directories. LZ_ROOT on /srv/bulk (blocks/, leaves/, bin/); cl/ trie/ out/ are symlinks
+# to /var/lib/hazync-engine-boardprep on vda (the write-hot stores, gotcha_hazync_proof_bulk_volume_write_cap). The
+# engine coordinator reads its bundles (HAZYNC_BRIDGE_OUT=/srv/bulk/hazync-engine-board/leaves), its states
+# (HAZYNC_LZ_STATE_DIR=/var/lib/hazync-engine-boardprep/out) and its blocks (HAZYNC_LZ_BLOCKS_DIR).
+Environment=LZ_ROOT=/srv/bulk/hazync-engine-board
+# X - 1: from X = 978,500 on the bundles come from the tip run (hazync-engine-prep, HAZYNC_PREP_LEAF_FROM=978500);
+# X must agree with the coordinator's HAZYNC_LZ_TIP_FROM
+Environment=LZ_HI=978499
+# SAVE_EVERY as the main prep's, so the two runs' stores can be compared byte for byte at a save point (the trie's slot
+# layout depends on the flush cadence). No HAZYNC_PREP_HISTORY (history.bin is the main run's, for the zAPPs). No trie
+# cache: the pass is paced by proving, not racing. MIN_FREE_GB above the main prep's 200 on the same vda: this pass
+# stops at the floor first.
+Environment=HAZYNC_PREP_SAVE_EVERY=1000 HAZYNC_PREP_REPORT_EVERY=1000 HAZYNC_PREP_MIN_FREE_GB=300
+# at most this many leaf bundles waiting to be proved: the pass pauses until the engine board's pruner removes proven
+# ones. With no board yet it writes ~5,000 bundles and waits (expected); ≤ ~47 GB at 500k heights (ESTIMATE)
+Environment=HAZYNC_PREP_LEAF_WINDOW=5000
+# a rewind (REORG.md §5, P4) waits for the engine coordinator's ack, which it writes here (it runs as hazync and cannot
+# write this run's out/); the same directory as the coordinator's HAZYNC_LZ_REORG_ACK_DIR
+Environment=HAZYNC_REORG_ACK_DIR=/var/lib/hazync-engine-board/reorg-acks
+ExecStart=/bin/sh -c 'exec "$LZ_ROOT/bin/libzync-prep-run.sh"'
+# exit 3 = the free-space floor or a refusal to clear stores; 4 = a reorg: a person decides (the unit fails and alerts)
+Restart=on-failure
+RestartPreventExitStatus=3 4
+RestartSec=30
+# the main prep (the tip run) comes first: both are at the lowest nice and the idle I/O class, so this pass also takes a
+# small share of CPU and I/O weight against it (default 100)
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=10
+IOWeight=10
+# ⚠ The trie's free-slot lists grow with height (docs/libzync/PREP_MEMORY.md): at SAVE_EVERY 1000 the save-point peak
+# passes 14 GB around 640-650k (ESTIMATE) and the pass would be killed at every save point for ever: raise both caps
+# before it gets there (it moves only as fast as the board proves)
+MemoryHigh=10G
+MemoryMax=14G
+# if the box runs out, kill this pass first (the main prep has 500): it resumes from its newest save point by itself
+OOMScoreAdjust=800
+
+[Install]
+WantedBy=multi-user.target
