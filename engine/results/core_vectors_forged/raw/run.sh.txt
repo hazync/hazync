@@ -1,0 +1,8 @@
+#!/bin/bash
+# run.sh <name> [--sig X]: one host core-vectors run on all base cases, work files kept
+n=$1; shift
+for v in $(compgen -e | grep '^HAZYNC_'); do unset "$v"; done
+export HAZYNC_ENGINE=$CI/hosts/hzengine HAZYNC_ENGINE_KEYS=$CI/hosts/keys/core-selftest HAZYNC_CV_WORK=$RUN/w_$n
+rm -rf $RUN/w_$n
+( time $CI/hosts/host_m core-vectors $CI/hosts/core_vectors_base.json 500 "$@" ) > $RUN/$n.log 2>&1
+echo "exit $?" >> $RUN/$n.log
