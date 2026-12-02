@@ -92,6 +92,48 @@ pub fn decode_prefix(b: &[u8]) -> (Vec<Rec>, usize, bool) {
     (out, good, true)
 }
 
+/// A record's fixed header: height, hash, value, n_flips, n_appends (with the undo flag).
+pub const HEADER_LEN: usize = 52;
+
+/// The height in a record's header and the record's whole length in bytes, read from the header alone. A record's body
+/// is fixed-size fields only, so this length is exactly what `decode_one_inner` consumes: scanning headers finds the
+/// same prefix as decoding every record, without holding the records (the host's `hist_append` scans a ~40 GB
+/// `history.bin` this way on every restart; reading and decoding it whole took ~60 GB and hung a 62 GB box, 02.12.2026).
+pub fn header_len(h: &[u8; HEADER_LEN]) -> (u32, u64) {
+    let height = u32::from_le_bytes(h[0..4].try_into().unwrap());
+    let nf = u32::from_le_bytes(h[44..48].try_into().unwrap()) as u64;
+    let na = u32::from_le_bytes(h[48..52].try_into().unwrap());
+    let (na, has_undo) = ((na & !UNDO_FLAG) as u64, na & UNDO_FLAG != 0);
+    (height, HEADER_LEN as u64 + 16 * nf + 32 * na + if has_undo { 32 } else { 0 })
+}
+
+/// `decode_prefix`'s answer from headers only: (records in the longest whole contiguous prefix, its length in bytes,
+/// whether what follows is a TORN record), plus each record's start offset. `read_at(off, buf)` fills `buf` from offset
+/// `off` and returns how many bytes it read (fewer only at the end of the file); `size` is the file's length.
+pub fn scan_prefix(size: u64, mut read_at: impl FnMut(u64, &mut [u8]) -> usize) -> (u64, u64, bool, Vec<u64>) {
+    let (mut n, mut good, mut starts) = (0u64, 0u64, Vec::new());
+    while good < size {
+        let mut h = [0u8; HEADER_LEN];
+        let got = read_at(good, &mut h);
+        if got < HEADER_LEN {
+            // a short tail: torn, unless the height it starts with is already the wrong one (as decode_all_one)
+            let wrong = got >= 4 && u32::from_le_bytes(h[0..4].try_into().unwrap()) != n as u32;
+            return (n, good, !wrong, starts);
+        }
+        let (height, len) = header_len(&h);
+        if height != n as u32 {
+            return (n, good, false, starts);
+        }
+        if good + len > size {
+            return (n, good, true, starts);
+        }
+        starts.push(good);
+        n += 1;
+        good += len;
+    }
+    (n, good, true, starts)
+}
+
 /// Err(true): the bytes ran out mid-record; Err(false): a record that is not the next height.
 fn decode_all_one(b: &[u8], want: u32) -> Result<(Rec, usize), bool> {
     let r = decode_one_inner(b);
@@ -262,6 +304,31 @@ mod tests {
         bad[recs[0].encode().len()] ^= 1; // record 1's height
         let (p, _, torn) = decode_prefix(&bad);
         assert_eq!((p.len(), torn), (1, false), "a corrupt record in the middle is not a torn tail");
+
+        // scan_prefix (headers only) gives decode_prefix's answer on every case, and each record's start
+        let scan = |b: &[u8]| scan_prefix(b.len() as u64, |off, buf| {
+            let o = off as usize;
+            let k = buf.len().min(b.len().saturating_sub(o));
+            buf[..k].copy_from_slice(&b[o..o + k]);
+            k
+        });
+        let mut cases: Vec<Vec<u8>> = alloc::vec![bytes.clone(), bad.clone(), Vec::new()];
+        for cut in [1usize, 3, 4, 30, 51, 52, 53, recs[3].encode().len() - 1] {
+            cases.push(bytes[..bytes.len() - cut].to_vec());
+        }
+        let mut wrong_tail = bytes[..bytes.len() - recs[3].encode().len()].to_vec();
+        wrong_tail.extend_from_slice(&9u32.to_le_bytes()); // a short tail whose height is not the next one
+        cases.push(wrong_tail);
+        for (i, c) in cases.iter().enumerate() {
+            let (p, good, torn) = decode_prefix(c);
+            let (n, sgood, storn, starts) = scan(c);
+            assert_eq!((n as usize, sgood as usize, storn), (p.len(), good, torn), "case {i}");
+            let mut off = 0u64;
+            for (k, r) in p.iter().enumerate() {
+                assert_eq!(starts[k], off, "case {i}: start of record {k}");
+                off += r.encode().len() as u64;
+            }
+        }
 
         let tip = replay(&back, 3, 3).unwrap();
         let (roots, n) = (tip.log.roots(), tip.log.len());
