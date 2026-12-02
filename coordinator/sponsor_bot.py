@@ -1463,7 +1463,9 @@ class SshRunner:
             tag, published_at = http_retry(_latest, "GET the latest release tag")
         else:
             published_at = ""
-        if not re.fullmatch(r"v\d+\.\d+\.\d+", tag or ""):
+        # a release tag, or a pre-release (v1.0.0-beta.N / -rc.N, scripts/release.sh): the real-pod boot test refused
+        # v1.0.0-beta.1 here (engine/results/pod_boot_real, 02.12.2026), so the bot could not boot a beta's pods
+        if not re.fullmatch(r"v\d+\.\d+\.\d+(-(beta|rc)\.\d+)?", tag or ""):
             raise SystemExit(f"sponsor_bot: could not resolve a release tag (got {tag!r})")
         self.release = tag
         base = f"https://github.com/hazync/hazync/releases/download/{tag}/"

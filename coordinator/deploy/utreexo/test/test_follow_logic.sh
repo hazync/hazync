@@ -418,7 +418,7 @@ t "a published copy whose re-check is TIP UNCHECKED (4) is not published (Fable 
   "$? $(grep -c 'the published proof does not verify' "$W/65.log") $(jv | cut -d' ' -f1)"
 ALLOW_DEMO=1 STUB_VERDICT=genesis MAX_STEP=2 "$F" > "$W/66.log" 2>&1
 # (two steps on from the case above, whose step was installed but not published)
-t "a PROVEN FROM GENESIS step (exit 2, 01.12.2026) with ALLOW_DEMO=1 is published as demo" "0 $((P6 + 10)) demo" "$? $(jv)"
+t "a PROVEN FROM GENESIS step (exit 2, 01.12.2026) with ALLOW_DEMO=1 is published as from_genesis (02.12.2026)" "0 $((P6 + 10)) from_genesis" "$? $(jv)"
 
 # settings: a bad FOREST_KEEP or WITNESS_SOURCE is refused before anything runs
 FOREST_KEEP=0 "$F" > "$W/28.log" 2>&1; t "FOREST_KEEP=0 is refused" "1 1" "$? $(grep -c 'FOREST_KEEP must be' "$W/28.log")"

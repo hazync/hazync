@@ -114,6 +114,8 @@ jobs:
           python test_schedule.py --control
           python test_schedule_flow.py
           python test_schedule_flow.py --control
+          python test_pump_keeps_reading.py
+          python test_pump_keeps_reading.py --control
 
       - name: The prover and the worker, from the release, checked against its SHA256SUMS
         env:

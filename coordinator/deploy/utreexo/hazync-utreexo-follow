@@ -244,9 +244,13 @@ checker () {
     while IFS= read -r line; do
       # exit 2 (the follower's DEMO) is the reader's PROVEN FROM GENESIS line since 01.12.2026 for its own published
       # chain below the minimum work (ZAPP_UTREEXO_FROM_GENESIS), its DEMO line before
-      if [[ "$line" == "ZAPP_UTREEXO_$v:$pre"* ]] || { [ "$v" = CURRENT ] && [[ "$line" == "ZAPP_UTREEXO_OK:$pre"* ]]; } \
-         || { [ "$v" = DEMO ] && [[ "$line" == "ZAPP_UTREEXO_FROM_GENESIS:$pre"* ]]; }; then
+      if [[ "$line" == "ZAPP_UTREEXO_$v:$pre"* ]] || { [ "$v" = CURRENT ] && [[ "$line" == "ZAPP_UTREEXO_OK:$pre"* ]]; }; then
         echo "$v $t $tx"; return 0
+      fi
+      # the reader's PROVEN FROM GENESIS line is reported as such (logs, latest.json's verdict_here "from_genesis"),
+      # not as "demo" (beta.2, 02.12.2026); it is acted on exactly as DEMO was: only with ALLOW_DEMO=1
+      if [ "$v" = DEMO ] && [[ "$line" == "ZAPP_UTREEXO_FROM_GENESIS:$pre"* ]]; then
+        echo "FROM_GENESIS $t $tx"; return 0
       fi
     done <<< "$out"
     log "the check exited $rc ($v) without its line for block $h $x"

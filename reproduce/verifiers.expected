@@ -27,13 +27,16 @@
 # Re-recorded 01.12.2026 for PROVEN FROM GENESIS (freeze/genesis-verdict: every reader's verdict text moved): ONE machine,
 # hazync-coord, a fresh clone of 286a9e90 (DOCKER_CPUS=4, CARGO_BUILD_JOBS=4, cores 0-7); a fresh clone of 512320a6 built
 # the nine CLIs that commit did not change byte for byte the same. CI's verifiers-reproducible (the second machine) is PENDING.
+# Re-recorded 02.12.2026 for the beta.1 review's fixes (fix/beta2-review c17f2aba: the utreexo library's published-key
+# rule, the deposit's validated height): hazync-zapp-utreexo and hazync-zapp-deposit only, ONE machine, hazync-coord (a
+# fresh clone, reproduce/verifiers-release.sh, cores 0-7); CI's verifiers-reproducible is the second machine.
 hazync-verify-x86_64-linux-gnu 9f69b6033699f281a5ceed495bce9ab83cebb007a1758308c3902625b7311ee3
 hazync-verify-aarch64 32a568000458f777792b1fc4c9d9b0d87f802f78aee0fdcd098a3ce709bc5dc7
 hazync-zapp-assume-x86_64-linux-gnu faf155b5610cc3c53e426a12dc9ae470d74a7c78488d68bc7913e52a8d8169de
-hazync-zapp-deposit-x86_64-linux-gnu d3b91e338e7afd7e50458b8478b676acb69462e42e64aa33dbfbc12c27598676
+hazync-zapp-deposit-x86_64-linux-gnu 6ec9e882b3c80ddfb1e05555431cc9fcd359d112c94998d7281adf0c0c06dc23
 hazync-zapp-headers-x86_64-linux-gnu bafe7ddb8baa60fbec4943cd0ce6c5e5351e45700abfd7515f57f56167589388
 hazync-zapp-hints-x86_64-linux-gnu 0564615466f167f7d7329b242d28a094eb73871f3148f4d35ac5626b2ed04fa7
 hazync-zapp-liveness-x86_64-linux-gnu c181d05105d4024d45a78339ee8c17bc04f28196c2b43aa460fa5815364a1687
 hazync-zapp-statement-x86_64-linux-gnu 7b60959d768ef80c61f3ae885f47c9df923eb218a06f42026908fdbda0d0fc48
-hazync-zapp-utreexo-x86_64-linux-gnu 221f2d2bcdcf57f6c2199f2365a3e40eb7495111c9653d22f3fca18d4ded1785
+hazync-zapp-utreexo-x86_64-linux-gnu 4e3211d706172fd024ea6f685264ed1da81697e0a6053d2741456979097194b0
 hazync-zapp-zeroconf-x86_64-linux-gnu 64803346edd14387e78b994603435100f2c6b509c2b6d984812e4455bf9e467b
