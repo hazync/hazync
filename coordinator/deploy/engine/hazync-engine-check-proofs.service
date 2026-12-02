@@ -1,0 +1,37 @@
+# Integrity check 2 on the engine board: every stored proof still hashes to the file that was accepted and still
+# verifies to its record. Nightly, at the lowest CPU and I/O priority. NOT INSTALLED until the engine board goes live.
+# The libzync board's deploy/libzync/hazync-lz-check-proofs.service on the engine board (engine/BOARD_ENGINE.md, "Open").
+# What differs, and why:
+#  - the host is the engine coordinator's (/opt/hazync-engine/bin/host): its `verify-any <proof> <lo> --check-end`
+#    reads HZE1 proofs only under HAZYNC_ENGINE_VK + HAZYNC_ENGINE_VK_PIN, so board.env is the EnvironmentFile (the
+#    coordinator's: one key, one pin). check-proofs.py passes its environment to the host unchanged.
+#  - database, proofs, leaves and the coordinator URL (port 8920) are the engine coordinator's
+#    (hazync-engine-coordinator.service). The leaves are the engine prep's, as the coordinator's HAZYNC_BRIDGE_OUT.
+#  - no tip run (REORG.md §19, D1): the engine coordinator has none, so HAZYNC_LZ_TIP_FROM / _TIP_STATE_DIR are unset.
+#    CHECK_PROOFS_COORD stays: the check refuses to run (exit 2) if the coordinator ever reports a tip run this unit
+#    does not know.
+#  - no HAZYNC_LZ_STATE_DIR: the engine coordinator sets none yet (its every-block board pass is not written,
+#    BOARD_ENGINE.md "the board at scale"). Until then the state before a range comes from its leaf bundle only, as at
+#    the coordinator; add the coordinator's value here when it gets one, or a range whose bundle was pruned fails.
+[Unit]
+Description=Hazync engine board integrity: stored proofs still hash and verify to their records
+OnFailure=hazync-alert@%n.service
+
+[Service]
+Type=oneshot
+User=hazync
+Environment=HAZYNC_LIBZYNC=1
+Environment=COORD_DB=/var/lib/hazync-engine-board/coordinator.db
+Environment=COORD_PROOFS=/var/lib/hazync-engine-board/proofs
+Environment=HAZYNC_HOST=/opt/hazync-engine/bin/host
+Environment=HAZYNC_BRIDGE_OUT=/srv/bulk/hazync-engine-prep/leaves
+Environment=CHECK_PROOFS_COORD=http://127.0.0.1:8920
+Environment=CHECK_PROOFS_WORKERS=4
+# HAZYNC_ENGINE_VK + HAZYNC_ENGINE_VK_PIN; a missing file stops the run (no unpinned check)
+EnvironmentFile=/etc/hazync-engine/board.env
+ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/check-proofs.py
+Nice=19
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStartSec=4h

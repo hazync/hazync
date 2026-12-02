@@ -57,6 +57,8 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName=Hazync
 UninstallDisplayIcon={app}\Hazync.exe
+; the setup program's own icon: the same logo (tools/win-gui/hazync.ico, make_icon.py)
+SetupIconFile=..\hazync.ico
 ; the app (and its workers) must be closed before files are replaced
 CloseApplications=yes
 ; ⛔ and before anything is DELETED ([InstallDelete] runs outside the Restart Manager's file list): the app holds this

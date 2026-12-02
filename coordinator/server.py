@@ -1017,6 +1017,18 @@ def sync_from_peers(limit=200):
             if parse_any_range(rid) is None:
                 rejected += 1
                 continue
+            # ...and it must be THE spelling of the range the peer says it proves (beta.1 review, 02.12.2026): the id
+            # was taken as given, so {id: '500', lo: 1, hi: 2} with a real proof of 1..2 was stored as range '500'
+            # (submit for block 500 then answered "already proven", /api/proof/500 served the proof of 1..2). The
+            # rule submit applies through range_id_refusal.
+            try:
+                plo, phi = int(v["lo"]), int(v["hi"])
+            except (KeyError, TypeError, ValueError):
+                rejected += 1
+                continue
+            if plo < 1 or phi < plo or rid != canonical_range_id(plo, phi):
+                rejected += 1
+                continue
             if rid in have:
                 continue
             try:
@@ -1082,6 +1094,11 @@ def coverage_and_held(c, now):
     # sponsor is paying.
     for sp in _sponsor_pending(c, now):
         held.update(range(sp["lo"], sp["hi"] + 1))
+    # A PARKED range (record_submission_failure: MAX_ATTEMPTS block-implicating failures) is held until an operator
+    # un-parks it (deploy/hazync-unpark.py). It was in neither set, so claim()'s scan, its #281 re-offer and pick()
+    # handed it straight back out, and parking never held (beta.1 review, 02.12.2026).
+    for r in c.execute("SELECT lo, hi FROM ranges WHERE status='failed'"):
+        held.update(range(r["lo"], r["hi"] + 1))
     return proven, held
 
 def pick(body):
@@ -4970,9 +4987,17 @@ def claim(body):
             if h is None:
                 c.close()
                 return 409, {"error": "nothing available to claim"}
-        c.execute("INSERT OR REPLACE INTO ranges(id,lo,hi,status,assignee,handle,claimed_at,claim_nonce,claim_signed,"
-                  "claim_ip) VALUES(?,?,?,'claimed',?,?,?,?,?,?)", (str(h), h, h, pk, handle, now, nonce, int(signed),
-                                                                    ip or None))
+        # An UPSERT, not INSERT OR REPLACE (beta.1 review, 02.12.2026): REPLACE deleted the row, so every claim set
+        # attempts and env_failures back to 0 and failures never added up across claims: a block that always fails at
+        # submit was claimed, failed and re-claimed for ever, never reaching MAX_ATTEMPTS. The failure-tracking columns
+        # now survive a claim (hazync-unpark.py resets them); every other column is reset exactly as REPLACE did,
+        # including a VERIFIED row's receipt_sha / verified_at (#339: a #281 re-offer must be able to land).
+        c.execute("INSERT INTO ranges(id,lo,hi,status,assignee,handle,claimed_at,claim_nonce,claim_signed,claim_ip) "
+                  "VALUES(?,?,?,'claimed',?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET lo=excluded.lo, hi=excluded.hi, "
+                  "status='claimed', assignee=excluded.assignee, handle=excluded.handle, claimed_at=excluded.claimed_at, "
+                  "claim_nonce=excluded.claim_nonce, claim_signed=excluded.claim_signed, claim_ip=excluded.claim_ip, "
+                  "receipt_sha=NULL, verified_at=NULL, last_beat=NULL",
+                  (str(h), h, h, pk, handle, now, nonce, int(signed), ip or None))
         # A contributor may claim long before they ever submit — and if their worker cannot finish,
         # they never submit at all. That is the case this whole thing exists to diagnose, so the
         # version is recorded HERE as well, on a row that may not exist until their first proof.

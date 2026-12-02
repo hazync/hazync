@@ -1,0 +1,33 @@
+[Unit]
+Description=Hazync engine board: copy the genesis-anchored spine to Backblaze B2 (second copy) under spine-b65280b6/ (verified first, never overwritten); NOT INSTALLED until the engine board goes live
+After=network-online.target hazync-engine-coordinator.service
+Wants=network-online.target
+OnFailure=hazync-alert@%n.service
+
+# The libzync board's deploy/libzync/hazync-lz-offsite-spine-b2.service on the engine board (engine/BOARD_ENGINE.md,
+# "Open"). What differs, and why:
+#  - --method-id is the published core mainnet image b65280b6 (reproduce/engine-release.tsv), not the libzync 46666b6f.
+#    hazync-offsite-proofs.py uses it ONLY as the bucket prefix (spine-<first 8>/): the engine spine lands beside the
+#    RISC Zero one, never on it (that prefix is append-only).
+#  - the spine, the script and the host are the engine coordinator's (/var/lib/hazync-engine-board,
+#    /opt/hazync-engine), as in hazync-engine-coordinator.service.
+#  - --verify is hazync-engine-verify-spine (this directory's .sh, installed to /usr/local/sbin): the engine host's
+#    `verify-any <spine> 1`, which reads an HZE1 proof only under the board's pinned key. The key and its pin come from
+#    board.env (EnvironmentFile, inherited by the wrapper); without them the host refuses and nothing is uploaded.
+#  - the bucket, the keys file, --depth 6 and the node tip file are the libzync unit's: the same node, the same stores.
+[Service]
+# REORG.md §9 (P5): --depth 6 uploads only what is 6 blocks below the node's tip (/var/lib/hazync/node_tip); a stale tip
+# file uploads nothing and fails the unit.
+Type=oneshot
+# HAZYNC_ENGINE_VK + HAZYNC_ENGINE_VK_PIN for the verify-spine wrapper; a missing file stops the run (no unpinned check)
+EnvironmentFile=/etc/hazync-engine/board.env
+Environment=HAZYNC_HOST=/opt/hazync-engine/bin/host
+# Root only for reading the root-only key file. The copy is verified with the engine host (genesis-anchored) first.
+ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/deploy/hazync-offsite-proofs.py spine --keys /etc/hazync/backup/b2.keys --bucket hazync-backup --spine /var/lib/hazync-engine-board/spine --method-id b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --depth 6 --tip-file /var/lib/hazync/node_tip --verify /usr/local/sbin/hazync-engine-verify-spine
+TimeoutStartSec=5min
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/hazync-engine-board/spine /opt/hazync-engine

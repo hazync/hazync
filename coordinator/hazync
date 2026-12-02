@@ -452,6 +452,15 @@ def bundle_name(data, h):
     magic) as leaf_<h>.bin; the original bridge's JSON bundle is bundle_<h>.json."""
     return f"leaf_{h}.bin" if data[:6] == b"LZLEAF" else f"bundle_{h}.json"
 
+def drop_bundles(lo, hi):
+    """Delete the bundles fetch_bundles wrote for [lo..hi] (beta.1 review: the cache grew with every block proved)."""
+    for h in range(lo, hi + 1):
+        for f in (f"bundle_{h}.json", f"leaf_{h}.bin"):
+            try:
+                os.remove(os.path.join(BUNDLES, f))
+            except OSError:
+                pass
+
 BUNDLE_MISS = ""      # why fetch_bundles last returned False, for the message when there is no replay to fall back to
 BUNDLE_UNREADABLE = False   # ...and whether that was a file the board served that this worker cannot read
 
@@ -459,14 +468,23 @@ def fetch_bundles(lo, hi):
     # Fetch an archive-node bundle for every block in [lo..hi]. Returns True iff all are available (the
     # bridge path — prove with NO replay); False if any block is missing or only a legacy per-block witness
     # exists, in which case the caller falls back to the replay path. A bundle carries in_roots + witness.
+    #
+    # ⛔ ALWAYS FETCHED, NEVER TAKEN FROM AN EARLIER RUN (beta.1 review, 02.12.2026). A file already here used to be
+    # proved as it was: after a reorg the board serves the NEW branch's block at the same height, but a worker that had
+    # fetched the old one proved the orphaned block again, got 409 reorged, and held the claim for CLAIM_TTL; the same
+    # for every worker carrying the file. (A re-baseline needed every cache purged by hand for the same reason.) The
+    # files are deleted once the range is proved (drop_bundles), so the cache no longer grows with every block proved.
     global BUNDLE_MISS, BUNDLE_UNREADABLE
     BUNDLE_MISS, BUNDLE_UNREADABLE = "", False
     os.makedirs(BUNDLES, exist_ok=True)
     for h in range(lo, hi + 1):
         bf = os.path.join(BUNDLES, f"bundle_{h}.json")
         lf = os.path.join(BUNDLES, f"leaf_{h}.bin")
-        if os.path.exists(bf) or os.path.exists(lf):
-            continue
+        for old in (bf, lf):
+            try:
+                os.remove(old)
+            except FileNotFoundError:
+                pass
         try:
             data = get(f"/api/witness/{h}")
             # a libzync coordinator serves prep's leaf bundle (binary, LZLEAF magic), which a libzync host proves
@@ -1087,8 +1105,8 @@ def cmd_prove(args, claimed=False, submit_leaves=False):
         _fold_and_save(parts, out, work, env)
         print("receipt:", out)
     finally:
-        pass
         shutil.rmtree(work, ignore_errors=True)          # drop the range_*/fold_* intermediates
+        drop_bundles(start, hi)                          # and the inputs fetched for it (fetched fresh every run)
 
 def _fold_conc():
     # Folds WITHIN a tree level are mutually independent (nothing at level N depends on anything else at
@@ -1214,6 +1232,7 @@ def _post_receipt(rng, receipt, sk, pub, handle):
         # the chain moved under this block (a reorg): the proof is of a block the board no longer proves. Not this
         # worker's fault, and nothing was counted against it: the next claim is the new chain's block
         print(f"\u2713 range {rng}: the chain reorganised under it, so the board no longer needs this proof \u2014 nothing to do.")
+        REORGED.add(rng)            # cmd_run hands a claimed block back, so the new chain's block is not held (beta.1 review)
         return True, ""
     if res.get("retry"):
         return False, UNSENT + err
@@ -1224,6 +1243,7 @@ def _post_receipt(rng, receipt, sk, pub, handle):
 # RCPTDIR/.unsent/, and the next `hazync run` sends it again before it claims (a tip block's proof is expensive; review
 # round 3, LOW 5).
 UNSENT = "UNSENT: "
+REORGED = set()   # ranges whose proof the board answered `reorged` (a reorg under them): cmd_run releases their claim
 UNSENT_DIR = RCPTDIR / ".unsent"
 
 
@@ -1720,9 +1740,19 @@ def cmd_run(args):
             print(release_claim(rng, nonce, sk, pub)[1], flush=True)
             _restore_handlers(_old)
             sys.exit(128 + int(_STOP["pending"]))
+    REORGED.discard(rng)            # only THIS run's answer for the block decides a release
     try:
         cmd_prove([rng], claimed=claimed, submit_leaves=bool(args) and _hi2 > _lo2)
         cmd_submit([rng])
+    except SystemExit:
+        # beta.1 review (02.12.2026): the board answered `reorged` (a reorg under the block while it was proved). The
+        # block at this height is now the new chain's, and this claim held it for CLAIM_TTL with no proof coming:
+        # give it back so any worker can prove it now. Only a reorged answer releases (the 39,318 rule otherwise).
+        if claimed and rng in REORGED:
+            _ignore_stops()
+            print(f"handing block {rng} back to the board: the chain reorganised under it", flush=True)
+            print(release_claim(rng, nonce, sk, pub)[1], flush=True)
+        raise
     except (_StopRequested, KeyboardInterrupt) as e:
         if not claimed:
             raise

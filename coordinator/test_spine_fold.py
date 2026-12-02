@@ -433,6 +433,39 @@ try:
 finally:
     server.PEERS = _orig_peers
 
+# beta.1 review (02.12.2026): a peer's range id must be the canonical spelling of the lo..hi it claims. A real peer over
+# a socket offers {id: '500', lo: 1, hi: 2} (a real proof of 1..2 under a wrong id) and {id: '3-4', lo: 3, hi: 4}.
+import http.server as _hs, json as _json, threading as _th
+_offered = [{"id": "500", "lo": 1, "hi": 2, "handle": "p"}, {"id": "3-4", "lo": 3, "hi": 4, "handle": "p"},
+            {"id": "07", "lo": 7, "hi": 7, "handle": "p"}]
+_fetched = []
+class _Peer(_hs.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        if self.path == "/api/vranges":
+            body = _json.dumps({"vranges": _offered}).encode()
+        else:
+            _fetched.append(self.path); body = b"receipt"
+        self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+_peer = _hs.ThreadingHTTPServer(("127.0.0.1", 0), _Peer)
+_th.Thread(target=_peer.serve_forever, daemon=True).start()
+_orig_verify = server.verify_receipt
+try:
+    server.PEERS = [f"http://127.0.0.1:{_peer.server_address[1]}"]
+    server.verify_receipt = lambda receipt, rng: (True, "", {"lo": rng["lo"], "hi": rng["hi"], "in_tip": "00", "out_tip": "11"})
+    r = server.sync_from_peers()
+    _c = server.db()
+    _ids = {x["id"] for x in _c.execute("SELECT id FROM vranges WHERE id IN ('500','3-4','07','7')")}
+    _c.close()
+    check("500" not in _ids and "/api/proof/500" not in _fetched,
+          f"a peer id that is not the canonical spelling of its range is refused before its proof is fetched ({r})")
+    check("07" not in _ids and "7" in _ids, "a single block is stored under its canonical id from lo ('7'), whatever id the peer sent")
+    check("3-4" in _ids and (r["adopted"], r["rejected"]) == (2, 1), f"a canonical wide id is adopted after our own verification ({r})")
+finally:
+    server.PEERS = _orig_peers
+    server.verify_receipt = _orig_verify
+    _peer.shutdown()
+
 # ---------------------------------------------------------------------------------------------
 # Bulk bundle sync (#69) — the endpoint that makes seeding a new coordinator from a peer possible.
 #
