@@ -33,6 +33,10 @@ echo "canonical METHOD_ID: $CANON  (short $CANON8)"
 # Superseded ids are the documented lineage inside the comments — legitimate to mention historically.
 KNOWN=$(grep -oE '\b[0-9a-f]{8}\b' "$CANON_FILE" | sort -u)
 
+# The engine's published images and key pins (reproduce/engine-release.tsv, since v1.0.0-beta.1, 02.12.2026). Check 2
+# accepts them as ids; they are NOT added to KNOWN, which checks 7 and 8 read as "superseded RISC Zero ids".
+ENGINE_KNOWN=$(grep -vE '^\s*(#|$)' reproduce/engine-release.tsv 2>/dev/null | awk '{print substr($3,1,8); print substr($4,1,8)}' | sort -u)
+
 # DATED HISTORICAL RECORDS are exempt from the currency checks (7 and 8), and the CORE design's rebaseline-id.sh
 # (now history/scripts/) never rewrote them either. A dated record states what was true when it was written:
 # an overnight log naming that night's container id, a release body naming the id it shipped. Demanding the
@@ -52,12 +56,22 @@ HISTORY_RE='^(history/|docs/history/|docs/RELEASE_NOTES_|CHANGELOG\.md$)'
 # reproduce/METHOD_ID's id until that re-baseline.
 LZ_MAIN=$(grep -oE 'libzync-product mainnet METHOD_ID [0-9a-f]{64}' reproduce/LIBZYNC_IDS | grep -oE '[0-9a-f]{64}$')
 [ ${#LZ_MAIN} -eq 64 ] || bad "reproduce/LIBZYNC_IDS has no 'libzync-product mainnet METHOD_ID <64 hex>' line"
-for f in SECURITY.md README.md; do
-    [ -f "$f" ] || { bad "$f is missing: it must state the published libzync id"; continue; }
-    if grep -q "${LZ_MAIN:-unset}" "$f"; then note "ok   $f states the published libzync mainnet id"; elif [ "$f" = README.md ]; then
-        bad "$f never states the published libzync mainnet id ${LZ_MAIN:0:8} (reproduce/LIBZYNC_IDS)"; else
-        grep -q "reproduce/LIBZYNC_IDS" "$f" && note "ok   $f points at reproduce/LIBZYNC_IDS" || bad "$f names neither the libzync id nor reproduce/LIBZYNC_IDS"; fi
-done
+# 02.12.2026 (v1.0.0-beta.1): the engine's images are published. README.md states the engine's core mainnet image
+# (reproduce/engine-release.tsv) as the current program; reproduce/LIBZYNC_IDS and METHOD_ID stay RISC Zero's (the
+# stopped board, docs/OPERATIONS.md, the deploy units of check 9) until the board moves to the engine at 1.0.0.
+ENGINE_CORE=$(awk '$1 == "core" && $2 == "mainnet" {print $3}' reproduce/engine-release.tsv 2>/dev/null)
+if [ ${#ENGINE_CORE} -ne 64 ]; then
+    bad "reproduce/engine-release.tsv has no 'core mainnet <64 hex>' line"
+elif grep -q "$ENGINE_CORE" README.md 2>/dev/null; then
+    note "ok   README.md states the published engine core mainnet image ${ENGINE_CORE:0:8} (reproduce/engine-release.tsv)"
+else
+    bad "README.md never states the published engine core mainnet image ${ENGINE_CORE:0:8} (reproduce/engine-release.tsv)"
+fi
+f=SECURITY.md
+if [ ! -f "$f" ]; then bad "$f is missing: it must state the published libzync id"
+elif grep -q "${LZ_MAIN:-unset}" "$f"; then note "ok   $f states the published libzync mainnet id"
+elif grep -q "reproduce/LIBZYNC_IDS" "$f"; then note "ok   $f points at reproduce/LIBZYNC_IDS"
+else bad "$f names neither the libzync id nor reproduce/LIBZYNC_IDS"; fi
 f=docs/OPERATIONS.md
 {
     [ -f "$f" ] || { bad "$f is missing: it must state the canonical id"; }
@@ -75,6 +89,9 @@ f=docs/OPERATIONS.md
 while IFS= read -r hit; do
     f=${hit%%:*}; rest=${hit#*:}; ln=${rest%%:*}; tok=${rest##*:}
     [ "$tok" = "$CANON8" ] && continue
+    # an engine image id or key pin PUBLISHED by the engine release (reproduce/engine-release.tsv) is a real id of the
+    # engine's own lineage, not reproduce/METHOD_ID's (RISC Zero's); docs that describe the released engine name them
+    grep -qx "$tok" <<<"$ENGINE_KNOWN" && continue
     # a commit of this repo is not a guest id (a line on an image id often names the commit it was built at)
     git cat-file -e "$tok^{commit}" 2>/dev/null && continue
     if ! grep -qx "$tok" <<<"$KNOWN"; then
