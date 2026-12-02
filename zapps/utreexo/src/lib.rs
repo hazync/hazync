@@ -38,6 +38,21 @@ pub fn published_key(name: &str) -> Option<EngineKey<'static>> {
     Some(EngineKey { bytes: k.bytes, pin: hex32(k.pin_hex)? })
 }
 
+/// A published utreexo / utreexo-tip id takes only its own key (Fable f2 #3: a published id never vouches for a caller's
+/// key). Enforced here, in the library, as hints, headers, zeroconf and corecheck do (beta.1 review, 02.12.2026): it was
+/// only in the CLI and WASM, so a Rust caller handing a forged key with a published id got the published image's
+/// uncapped verdicts. Err names the refusal.
+pub(crate) fn published_id_takes_own_key(image_hex: &str, key: &EngineKey) -> Result<(), String> {
+    let lid = image_hex.trim().to_lowercase();
+    let name = if lid == UTREEXO_IMAGE_ID { "utreexo" } else if lid == UTREEXO_TIP_IMAGE_ID { "utreexo-tip" } else { return Ok(()) };
+    match published_key(name) {
+        Some(k) if k.pin == key.pin => Ok(()),
+        Some(k) => Err(format!("the {name} image {lid} is the published one: only its own key (pin {}) is taken, not one pinned {}",
+                               hex(&k.pin), hex(&key.pin))),
+        None => Err(format!("the built-in {name} key is not its published pin's")),
+    }
+}
+
 /// The core image a call names: empty for the network's published core image (its key built in), else that id.
 pub(crate) fn core_image(network: &str, core_image_hex: &str) -> Result<&'static Image, String> {
     let net = NETWORKS.contains(&network).then(|| Image::by_network(network)).flatten()
@@ -201,6 +216,10 @@ pub fn verify_utreexo_on_own(network: &str, receipt: &[u8], image_hex: &str, key
         rep.check(false, format!("the utreexo image id is 32 bytes of hex ({image_hex})"));
         return rep;
     };
+    if let Err(e) = published_id_takes_own_key(image_hex, key) {
+        rep.check(false, e);
+        return rep;
+    }
     let Some(journal) = proven_journal(&mut rep.checks, receipt, &id, &format!("the utreexo image {image_hex}"), key) else {
         return rep;
     };
@@ -418,6 +437,31 @@ mod tests {
         assert!(published_key("hints").is_none());
         assert_eq!(image_source(&hex32(UTREEXO_IMAGE_ID).unwrap()), IMAGE_BUILTIN_PINNED);
         assert_eq!(image_source(&[0xab; 32]), IMAGE_CALLER);
+    }
+
+    /// A published id takes only its own key, in the library itself (beta.1 review, 02.12.2026): a caller's key with the
+    /// published utreexo or utreexo-tip id is refused before the proof is read, by both entry points; the built-in key
+    /// passes the rule, and a caller-named id is left to the caller's own pin.
+    #[test]
+    fn published_id_takes_only_its_own_key() {
+        let forged = EngineKey { bytes: b"a key that came with the proof", pin: [7u8; 32] };
+        for id in [UTREEXO_IMAGE_ID, UTREEXO_TIP_IMAGE_ID] {
+            let e = published_id_takes_own_key(id, &forged).expect_err("a forged key for a published id");
+            assert!(e.contains("only its own key"), "{e}");
+            assert!(published_id_takes_own_key(&id.to_uppercase(), &forged).is_err(), "case does not dodge it");
+        }
+        for name in ["utreexo", "utreexo-tip"] {
+            let k = published_key(name).unwrap();
+            let id = if name == "utreexo" { UTREEXO_IMAGE_ID } else { UTREEXO_TIP_IMAGE_ID };
+            assert!(published_id_takes_own_key(id, &k).is_ok(), "{name}: its own key");
+        }
+        assert!(published_id_takes_own_key(&"ab".repeat(32), &forged).is_ok(), "a caller-named id: the caller's pin");
+        let r = verify_utreexo_on_own("mainnet", b"not a proof", UTREEXO_IMAGE_ID, &forged, "", 0, None, None, false);
+        assert_eq!(r.verdict, Verdict::Fail);
+        assert!(r.checks.iter().any(|(ok, w)| !ok && w.contains("only its own key")), "{:?}", r.checks);
+        let t = verify_utreexo_tip_on_own("mainnet", b"not a proof", UTREEXO_TIP_IMAGE_ID, &forged, "", "", 0, None, None, false);
+        assert_eq!(t.report.verdict, Verdict::Fail);
+        assert!(t.report.checks.iter().any(|(ok, w)| !ok && w.contains("only its own key")), "{:?}", t.report.checks);
     }
 
     #[test]
