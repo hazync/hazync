@@ -952,6 +952,10 @@ jobs:
         run: |
           cd coordinator
           if python3 test_sponsor_engine.py --control; then echo "the control passed: the test cannot fail"; exit 1; fi
+      - name: Sponsor bot engine pods POSITIVE CONTROL (the boot prints CUDART_OK without the ldd check — must FAIL)
+        run: |
+          cd coordinator
+          if python3 test_sponsor_engine.py --control-ldd; then echo "the control passed: the test cannot fail"; exit 1; fi
       - name: Worker on an engine host (test_worker_engine.py)
         run: cd coordinator && python3 test_worker_engine.py
       - name: Worker on an engine host POSITIVE CONTROL (must FAIL)

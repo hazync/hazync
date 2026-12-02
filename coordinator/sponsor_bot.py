@@ -1239,12 +1239,16 @@ echo "MID=$(./hazync-host-cuda method-id 2>&1 | grep -oE '[0-9a-f]{64}' | head -
 """
 
 
-# The engine pod (ENGINE). The release ships hzengine linked against the CUDA 12.9 runtime (libcudart.so.12: OpenVM's
-# cuda-builder links `cudart` dynamically) and not the runtime itself, and the pod image carries CUDA 12.4's: the boot
-# installs NVIDIA's cuda-cudart-12-9 package (the image has NVIDIA's apt repository) unless 12.9's runtime is already
-# there, and points LD_LIBRARY_PATH at it. Any 12.x driver runs it (CUDA minor-version compatibility) for the GPU
-# generations the release build compiled for; the smoke below proves that on this very card before anything is claimed.
-# engine.env is what every later command on the pod sources (the smoke, the worker runs).
+# The engine pod (ENGINE). The release's hzengine links the CUDA 12.9 runtime STATICALLY (reproduce/hzengine-release.sh;
+# engine/BOARD_ENGINE.md): it NEEDS only the driver's libcuda.so.1 plus libstdc++/libgcc_s/libc, and the real-pod boot of
+# 02.12.2026 (engine/results/pod_boot_real, NVIDIA A40) showed exactly that in `ldd`, no libcudart. So the boot installs no
+# CUDA runtime (it used to apt-get cuda-cudart-12-9, which hzengine never loaded) and engine.env adds no runtime
+# directory to LD_LIBRARY_PATH.
+# What the pod must supply is checked instead: `ldd` on hzengine resolves every library and finds the driver's
+# libcuda.so.1, else CUDART_BAD and the boot stops before the smoke. CUDART_OK is printed by that check. The driver a
+# static 12.9 runtime needs is the one a shared 12.9 runtime needs too (any 12.x driver, CUDA minor-version
+# compatibility), so dropping the install loses no card or driver; the smoke below proves the card before anything is
+# claimed. engine.env is what every later command on the pod sources (the smoke, the worker runs).
 BOOT_SH_ENGINE = r"""#!/bin/bash
 # Written by sponsor_bot.py (ENGINE): the release's CPU host + hzengine (CUDA) + the core image's key files.
 W=/workspace; mkdir -p $W /root/.hazync; cd $W || exit 1
@@ -1273,15 +1277,16 @@ chmod +x hazync-worker hazync-run-workers.sh hazync-host-x86_64-linux-gnu hazync
 rm -rf keys-core && mkdir keys-core && tar -xzf hazync-keys-core.tar.gz -C keys-core || { echo "KEYS_BAD the key tarball does not unpack"; exit 4; }
 [ "$(sha256sum keys-core/vk.bin 2>/dev/null | cut -c1-64)" = "@VK_PIN@" ] || { echo "KEYS_BAD keys-core/vk.bin is not the pinned key"; exit 4; }
 echo KEYS_OK
-CL=/usr/local/cuda-12.9/targets/x86_64-linux/lib
-[ -e $CL/libcudart.so.12 ] || { apt-get install -y -qq cuda-cudart-12-9 >/dev/null 2>&1 || { apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq cuda-cudart-12-9 >/dev/null 2>&1; }; }
-# no NVIDIA repository on the image (engine/scripts/pod/setup.sh installs its keyring first for the same reason)
-[ -e $CL/libcudart.so.12 ] || { curl -fsSL -o cuda-keyring.deb https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb && dpkg -i cuda-keyring.deb >/dev/null 2>&1 && apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq cuda-cudart-12-9 >/dev/null 2>&1; }
-[ -e $CL/libcudart.so.12 ] || { echo CUDART_BAD; exit 5; }
+# hzengine carries its CUDA runtime (static): the pod supplies the driver. Every library it names must resolve, the
+# driver's libcuda.so.1 among them (a GPU-less image or a missing driver mount fails here, not in the smoke).
+L=$(ldd ./hazync-engine-x86_64-linux-gnu-cuda 2>&1) || { echo "CUDART_BAD ldd cannot read hzengine: $(head -1 <<<"$L" | cut -c1-120)"; exit 5; }
+M=$(grep 'not found' <<<"$L" | head -1)
+[ -z "$M" ] || { echo "CUDART_BAD hzengine: $(echo $M | cut -c1-120)"; exit 5; }
+grep -q 'libcuda\.so\.1 => /' <<<"$L" || { echo "CUDART_BAD hzengine does not resolve the driver's libcuda.so.1"; exit 5; }
 echo CUDART_OK
 # HAZYNC_ENGINE_VK / _PIN: every verify-any on this pod (the smoke, tip_engine's per-block check) checks proofs under the
 # pinned key (engine_backend.rs board_key); never an unpinned key directory (review R3-6 #4)
-printf 'export HAZYNC_ENGINE=%s HAZYNC_ENGINE_KEYS=%s\nexport HAZYNC_ENGINE_VK=%s HAZYNC_ENGINE_VK_PIN=%s\nexport LD_LIBRARY_PATH=%s${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\n' "$W/hazync-engine-x86_64-linux-gnu-cuda" "$W/keys-core" "$W/keys-core/vk.bin" "@VK_PIN@" "$CL" > engine.env
+printf 'export HAZYNC_ENGINE=%s HAZYNC_ENGINE_KEYS=%s\nexport HAZYNC_ENGINE_VK=%s HAZYNC_ENGINE_VK_PIN=%s\n' "$W/hazync-engine-x86_64-linux-gnu-cuda" "$W/keys-core" "$W/keys-core/vk.bin" "@VK_PIN@" > engine.env
 . ./engine.env
 ln -sf hazync-host-x86_64-linux-gnu hazync-host
 @SMOKE@

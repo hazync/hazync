@@ -414,9 +414,10 @@ block 1 from `leaf_1.bin`, which the bot ships and the pruner keeps, and `verify
 `RANGE-OK lo=1 hi=1`); program ID vs `/api/meta`. Heights then run
 one after another; progress is read from the coordinator. With `HAZYNC_SPONSOR_ENGINE=1` (an engine board, also
 `HAZYNC_LIBZYNC=1`) the boot takes the release's CPU host, the CUDA `hzengine` and `hazync-keys-core.tar.gz` from the
-signed manifest, installs the CUDA 12.9 runtime if missing, and requires SHA_OK, KEYS_OK, CUDART_OK, GPU_OK and the
-engine image id; tested on a simulated pod only (`coordinator/test_sponsor_engine.py`), not yet on a real one
-(engine/BOARD_ENGINE.md).
+signed manifest and requires SHA_OK, KEYS_OK, CUDART_OK, GPU_OK and the engine image id. It installs no CUDA runtime:
+`hzengine` links it statically, so CUDART_OK means `ldd hzengine` resolves every library and the driver's
+`libcuda.so.1`. Tested on a simulated pod (`coordinator/test_sponsor_engine.py`) and once on a real A40
+(02.12.2026, engine/results/pod_boot_real; engine/BOARD_ENGINE.md).
 
 **Cost log** (`SPONSOR_BOT_DB`, default `bot.db`): `sponsor_work` (one row per block: sponsorship, height,
 pod, GPU, price, times, seconds, estimated dollars, outcome `proven`/`stalled`/`failed`/`cancelled`; seconds
