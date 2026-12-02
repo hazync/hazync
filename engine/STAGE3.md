@@ -72,7 +72,9 @@ Left: GPUs and the board's scale (pod image, 3.3's data), an engine-to-engine ha
   history and trie checked to be the proven chain at its tip; `/proof`, `/key`; swiftsync-verify/test_serve.sh 13 checks
   on engine200). The headers follower on HZE1 (hdrtool.py `stream-after`, hzengine prove + pack, zapp-headers under the
   pinned key; unit coordinator/deploy/engine/hazync-engine-headers-follow.*): test_follow.sh with REAL CPU proofs of
-  runs 975,279..975,300 / ..975,315 after the engine base 0..975,278, 22 checks; `--fixtures` the same in 12 s. The
+  runs 975,279..975,300 / ..975,315 after the engine base 0..975,278, 22 checks; `--fixtures` the same in 12 s. **LIVE
+  01.12.2026 on hazync-proof** (published headers image 77d89201, release CPU hzengine): first catch-up 3,070 headers in
+  679 s, 13.6G peak; timer enabled; engine/results/headers_follow_live. The
   utreexo tip follower on HZE1 with the statement check before the `.pending` commit (run_ci.sh: 113 logic checks, 12
   controls incl. two new); its real step proof does not fit the laptop (killed at a 7G cap), so test_follow.sh ran with
   `--execute` (real zyncapp + real `hzengine execute` with real children, the real base proof; 18 checks). Left: a real

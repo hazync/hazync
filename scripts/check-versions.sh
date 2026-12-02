@@ -111,9 +111,12 @@ done < <(git ls-files '*.md' '*.html' | while read -r f; do
 # ── 4. the documented "current release" must be the newest tag ────────────────────────────────────
 # Skipped when tags are unavailable (shallow clone), rather than failing on missing data.
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ -n "$(git tag -l 'v*' 2>/dev/null)" ]; then
-    NEWEST=$(git tag -l 'v*' | sort -V | tail -1)
-    claimed=$(grep -ohE 'current release is \*\*(v[0-9]+\.[0-9]+\.[0-9]+)\*\*' docs/OPERATIONS.md 2>/dev/null \
-              | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+    # Pre-releases (v1.0.0-beta.N, -rc.N; scripts/release.sh) sort BEFORE their release: plain `sort -V` puts
+    # v1.0.0 before v1.0.0-beta.1, so compare with the suffix's '-' as '~' (which sort -V orders first).
+    vsort() { sed 's/-/~/' | sort -V | sed 's/~/-/'; }
+    NEWEST=$(git tag -l 'v*' | vsort | tail -1)
+    claimed=$(grep -ohE 'current release is \*\*(v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?)\*\*' docs/OPERATIONS.md 2>/dev/null \
+              | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?' | head -1)
     if [ -n "$claimed" ]; then
         # AHEAD is legitimate; BEHIND is the bug. Requiring exact equality made the check fail in both
         # directions, so there was no way to stage a release: updating the doc first failed (doc ahead
@@ -122,7 +125,7 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ -n "$(git tag -l 'v*
         #
         # A doc naming a version NEWER than the newest tag is a release in preparation. A doc naming an
         # OLDER one is finding #2 above — PROVING said v0.9.1 after v0.10.0 shipped — and still fails.
-        newer=$(printf '%s\n%s\n' "$claimed" "$NEWEST" | sort -V | tail -1)
+        newer=$(printf '%s\n%s\n' "$claimed" "$NEWEST" | vsort | tail -1)
         if [ "$claimed" = "$NEWEST" ]; then
             note "ok   docs/OPERATIONS.md current release ($claimed) == newest tag"
         elif [ "$newer" = "$claimed" ]; then
