@@ -1,0 +1,4 @@
+
+thread 'main' (15587) panicked at host/src/lz.rs:891:9:
+HAZYNC_LEAF_PREV: /workspace/tip/333218/chain_333218.bin's state at 333218 is not the bundle's S(333218) (tip fefb6ff4057f3f2de79ef6757190d9ab3fb4e64b32745d8cae71f9870b000000 vs f733bea9c4cbdea00f5cbf9ab5cd1956f93591d51125d9891ab9dd2c00000000): not the chain prep cut the witnesses on
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
