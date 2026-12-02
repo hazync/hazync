@@ -96,7 +96,7 @@ fn a_coinbase_deposit_needs_maturity() {
     let tip = make_bundle("mainnet", CORE, &[HDR.to_vec()], Some(HIST), &block_170(), 170, &cb, &lines(PATH_200), None).unwrap();
     let a = DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0, TIP.1)), ..ask(cb) };
     let r = run(&tip, &a);
-    assert_eq!(r.verdict, Verdict::FromGenesis(4031), "{:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
+    assert_eq!(r.verdict, Verdict::FromGenesis(200), "{:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
     assert!(r.checks.iter().any(|c| c.0 && c.1.starts_with("coinbase maturity") && c.1.contains("3862 as of tip")), "{:?}", r.checks);
     refused(&b_core(&cb), &ask(cb), "coinbase not mature");
     let t = run(&b_core(&id(T170)), &ask(id(T170)));
@@ -107,7 +107,7 @@ fn a_coinbase_deposit_needs_maturity() {
 fn bound_to_the_header_chain_splits_the_depth() {
     let a = DepositAsk { vout: Some(0), amount: Some(1_000_000_000), min_depth: 6, expect_tip: Some(format!("{}:{}", TIP.0, TIP.1)), ..ask(id(T170)) };
     let r = run(&b_tip(), &a);
-    assert_eq!(r.verdict, Verdict::FromGenesis(4031), "4,032 headers are below Core's minimum work: {:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
+    assert_eq!(r.verdict, Verdict::FromGenesis(200), "4,032 headers are below Core's minimum work: {:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
     assert!(r.checks.iter().any(|c| c.0 && c.1.starts_with("BINDING")));
     let s = r.statement.unwrap();
     assert_eq!((s.tip_height, disp(&s.tip_hash).as_str()), TIP);
@@ -115,13 +115,13 @@ fn bound_to_the_header_chain_splits_the_depth() {
     assert_eq!(s.headers_image.as_deref(), Some(HDR_ID.trim()));
     // the depth asked counts every confirmation; the validated depth only those at or below the core tip
     refused(&b_tip(), &DepositAsk { min_depth: 3863, ..a.clone() }, "depth: 3862 confirmation(s)");
-    assert_eq!(run(&b_tip(), &DepositAsk { min_validated_depth: 31, ..a.clone() }).verdict, Verdict::FromGenesis(4031));
+    assert_eq!(run(&b_tip(), &DepositAsk { min_validated_depth: 31, ..a.clone() }).verdict, Verdict::FromGenesis(200));
     refused(&b_tip(), &DepositAsk { min_validated_depth: 32, ..a.clone() }, "validated depth: 31");
     // header runs without a key: the published headers image's (the fixture's is it, 01.12.2026), by its id or by none:
     // the same statement; another id without its key is refused
     for hid in [HDR_ID.trim(), ""] {
         let r = verify_deposit(&b_tip(), &a, "mainnet", core_img(), hid, None, now());
-        assert_eq!(r.verdict, Verdict::FromGenesis(4031), "{hid:?}: {:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
+        assert_eq!(r.verdict, Verdict::FromGenesis(200), "{hid:?}: {:?}", r.checks.iter().filter(|c| !c.0).collect::<Vec<_>>());
         assert!(r.checks.iter().any(|c| c.0 && c.1.contains("headers: the headers image") && c.1.contains("is the published one")), "{:?}", r.checks);
     }
     let r = verify_deposit(&b_tip(), &a, "mainnet", core_img(), &"ab".repeat(32), None, now());
@@ -237,14 +237,14 @@ fn network_identity_and_freshness() {
     // UNCHECKED, 29.11.2026): it leaves DEMO
     refused(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0, "00".repeat(32))), ..a.clone() }, "NOT ON YOUR CHAIN");
     refused(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}@4040", TIP.0, "00".repeat(32))), ..a.clone() }, "NOT ON YOUR CHAIN");
-    assert_eq!(run(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0 - 1, TIP.1)), ..a.clone() }).verdict, Verdict::FromGenesis(4031));
+    assert_eq!(run(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}", TIP.0 - 1, TIP.1)), ..a.clone() }).verdict, Verdict::FromGenesis(200));
     refused(&b_tip(), &DepositAsk { expect_tip: Some("@4000".into()), ..a.clone() }, "NOT ON YOUR CHAIN");
     refused(&b_tip(), &DepositAsk { expect_tip: Some("4031".into()), ..a.clone() }, "tip source");
     // a tip in the source's chain leaves DEMO
-    assert_eq!(run(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}@4040", TIP.0, TIP.1)), ..a.clone() }).verdict, Verdict::FromGenesis(4031));
+    assert_eq!(run(&b_tip(), &DepositAsk { expect_tip: Some(format!("{}:{}@4040", TIP.0, TIP.1)), ..a.clone() }).verdict, Verdict::FromGenesis(200));
     // the tip's block time (4,031: 2009) against this clock
     refused(&b_tip(), &DepositAsk { max_tip_age: Some(60), ..a.clone() }, "is within 60 s");
-    assert_eq!(run(&b_tip(), &DepositAsk { max_tip_age: Some(100 * 365 * 86_400), ..a.clone() }).verdict, Verdict::FromGenesis(4031));
+    assert_eq!(run(&b_tip(), &DepositAsk { max_tip_age: Some(100 * 365 * 86_400), ..a.clone() }).verdict, Verdict::FromGenesis(200));
 }
 
 /// Review (11-15): a DEMO chain is a cheap difficulty-1 fork, so its statement is withheld unless asked for and is never

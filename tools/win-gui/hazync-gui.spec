@@ -92,8 +92,9 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    # ⚠ No icon yet: the brand asset is an SVG and Windows wants .ico. brand.py draws the logo
-    # inside the window; converting it for the taskbar is a small follow-up, not a blocker.
+    # The logo as Hazync.exe's icon (Explorer, the taskbar, Alt-Tab): hazync.ico, drawn from the favicon's
+    # geometry by make_icon.py (brand.py keeps the SVG). Embedded in the exe, so the installer's shortcuts take it too.
+    icon=os.path.join(os.getcwd(), "hazync.ico"),
 )
 
 coll = COLLECT(

@@ -301,7 +301,7 @@ fn verify_main(a: Vec<String>) -> ! {
                 (Verdict::TipUnchecked, true) => println!("SWIFTSYNC_VERIFY_{t}: ACCEPTED (--no-require-identity): {what}; chain identity NOT checked: you compare the tip yourself"),
                 (Verdict::TipUnchecked, _) => println!("SWIFTSYNC_VERIFY_{t}: NOT accepted ({no_id}): {what}"),
                 (Verdict::NotOnYourChain, _) => println!("SWIFTSYNC_VERIFY_{t}: NOT accepted ({not_on}): {what}"),
-                (Verdict::FromGenesis(g), _) => println!("SWIFTSYNC_VERIFY_{t}: NOT accepted (the tip proof is a chain PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint): {what}"),
+                (Verdict::FromGenesis(g), _) => println!("SWIFTSYNC_VERIFY_{t}: NOT accepted (the chain is PROVEN FROM GENESIS TO {g}, fully validated; the tip proof is not yet at Core's minimum chainwork and the checkpoint): {what}"),
                 _ if rep.image_capped => println!("SWIFTSYNC_VERIFY_DEMO: NOT accepted ({}): {what}", swiftsync_verify::CAPPED_REASON),
                 _ => println!("SWIFTSYNC_VERIFY_DEMO: NOT accepted (below Core's minimum chain work or the checkpoint): {what}"),
             }

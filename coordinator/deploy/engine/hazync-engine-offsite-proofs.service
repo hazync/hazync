@@ -1,0 +1,35 @@
+[Unit]
+Description=Hazync engine board: mirror new proof files to Cloudflare R2 under proofs-b65280b6/ (append-only), then check nothing is missing; NOT INSTALLED until the engine board goes live
+After=network-online.target hazync-engine-coordinator.service
+Wants=network-online.target
+OnFailure=hazync-alert@%n.service
+
+# The libzync board's deploy/libzync/hazync-lz-offsite-proofs.service on the engine board (engine/BOARD_ENGINE.md,
+# "Open"). What differs, and why:
+#  - --method-id is the published core mainnet image b65280b6 (reproduce/engine-release.tsv), not the libzync 46666b6f.
+#    hazync-offsite-proofs.py uses it ONLY as the bucket prefix (proofs-<first 8>/): the engine's HZE1 files land beside
+#    the RISC Zero receipts, never among them (that prefix is append-only).
+#  - the proofs directory and the script are the engine coordinator's (/var/lib/hazync-engine-board/proofs,
+#    /opt/hazync-engine), as in hazync-engine-coordinator.service.
+#  - no key: the copy hashes and uploads files, it verifies nothing (no board.env).
+#  - the bucket, the keys file, --depth 6, the node tip file and the limits are the libzync unit's.
+[Service]
+# REORG.md §9 (P5): --depth 6 uploads only what is 6 blocks below the node's tip (/var/lib/hazync/node_tip); a proof or
+# head of a branch a deeper reorg orphans is covered by a marker (reorgs/<E>.json), its successor goes to r<E>/. A stale
+# tip file uploads nothing and fails the unit.
+Type=oneshot
+# Root only for reading the root-only key file; the proofs directory is world-readable.
+ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/deploy/hazync-offsite-proofs.py copy --keys /etc/hazync/backup/r2.keys --bucket hazync-proofs --proofs /var/lib/hazync-engine-board/proofs --method-id b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --depth 6 --tip-file /var/lib/hazync/node_tip --threads 8 --bwlimit-mbit 64
+# The check fails the unit (and so alerts) if any proof older than the grace period is still not in the store.
+# 30 min grace: a proof written just after the copy listed the directory is caught by the next hourly run.
+ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/deploy/hazync-offsite-proofs.py check --keys /etc/hazync/backup/r2.keys --bucket hazync-proofs --proofs /var/lib/hazync-engine-board/proofs --method-id b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --depth 6 --tip-file /var/lib/hazync/node_tip --min-age 1800
+# A stalled run becomes a failed unit before the next firing, not a silently stuck one (hazync#123).
+TimeoutStartSec=45min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/hazync-engine-board/proofs /opt/hazync-engine

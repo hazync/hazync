@@ -56,6 +56,8 @@ import theme  # noqa: E402
 import winpower  # noqa: E402
 
 POLL_MS = 150
+# a worker log past this size is moved to <log>.1 when the worker next starts (one old log kept; beta.1 review, 02.12.2026)
+WORKER_LOG_ROTATE_BYTES = 64 * 1024 * 1024
 
 # The segment-size list. ⛔ ONLY 21 AND 22 ARE MEASURED: one prove at 21 peaked near 22 GB, one at 22
 # near 40.6 GB (prover/host/src/main.rs). Below 21 each step roughly halves it -- an estimate, so "about".
@@ -2477,42 +2479,79 @@ class App(tk.Tk):
         return f"{len(self.workers) - folds} proving, {folds} folding"
 
     def _pump(self, w):
+        """The ONLY reader of a worker's stdout pipe: it must keep reading until the worker's output ends, whatever goes
+        wrong around it (beta.1 review, 02.12.2026). It used to end on any exception, a failed log write included (a
+        full disk): nobody read the pipe after that, the worker blocked on its next line with its block claimed, and the
+        window showed it running. Now a log that cannot be written stops being SAVED (said once) and a line that cannot
+        be handled is skipped (said once); the reading goes on. The log is rotated once it passes
+        WORKER_LOG_ROTATE_BYTES, so it no longer grows across every session."""
+        fh = None
         try:
-            with open(w.log_path, "a", encoding="utf-8", errors="replace") as fh:
-                for line in w.popen.stdout:
-                    fh.write(line)
-                    fh.flush()
-                    # ⚠ Handed to the main thread: reading it updates the Home page, and every
-                    # widget call is a Tk call.
-                    self.results.put((self._on_worker_line, (w, line)))
-                    kind = supervisor.interesting_line(line)
-                    # ⚠ Remembered on the WORKER, not globally: with several workers running, one
-                    # card's hard failure must not make another worker's ordinary exit look like a
-                    # GPU fault. _explained below is deliberately global (say it once), but this
-                    # decides whether to invite a retry, so it has to be per worker.
-                    if kind == "cuda-error":
-                        w.saw_cuda_error = True
-                    if "no cuda-capable device" in line.lower():
-                        w.no_device = True      # see _reap: a UUID pin the driver did not resolve
-                    peak = ""
-                    if w.job == "run":
-                        # ⭐ each block's peak GPU memory (stats.BlockPeaks): reset as a block is claimed, and written
-                        # on the line where it finishes or first fails, so an out-of-memory case is measured data.
-                        # ⚠ The bookkeeping always runs; only showing the text waits for a card to have been read.
-                        peak = self._peaks.on_line(self._stats_key(w), kind, (w.env or {}).get("HAZYNC_SEG_PO2"),
-                                                   show=self._stats_gpu())
-                    if kind:
-                        self.q.put((kind, f"[{w.job} {w.index}] {line.rstrip()}{peak}"))
-                        # ⭐ A known failure gets its plain-language meaning right underneath,
-                        # once — every one of these cost real time to diagnose the first time.
-                        if kind in ("cuda-error", "abort", "oom") and kind not in self._explained:
-                            why = supervisor.explain(line)
-                            if why:
-                                self._explained.add(kind)
-                                self.q.put(("sys", f"  ⇒ {why}"))
+            try:
+                if os.path.getsize(w.log_path) > WORKER_LOG_ROTATE_BYTES:
+                    os.replace(w.log_path, str(w.log_path) + ".1")
+            except OSError:
+                pass                    # no log yet, or it cannot be rotated: appended to as before
+            fh = open(w.log_path, "a", encoding="utf-8", errors="replace")
+        except OSError as e:
+            self.q.put(("sys", f"[{w.job} {w.index}] its log cannot be written ({e}): output shown, not saved"))
+        said = False
+        try:
+            for line in w.popen.stdout:
+                if fh is not None:
+                    try:
+                        fh.write(line)
+                        fh.flush()
+                    except OSError as e:
+                        self.q.put(("sys", f"[{w.job} {w.index}] its log could not be written ({e}): still reading its "
+                                           "output, no longer saving it"))
+                        try:
+                            fh.close()
+                        except OSError:
+                            pass
+                        fh = None
+                try:
+                        # ⚠ Handed to the main thread: reading it updates the Home page, and every
+                        # widget call is a Tk call.
+                        self.results.put((self._on_worker_line, (w, line)))
+                        kind = supervisor.interesting_line(line)
+                        # ⚠ Remembered on the WORKER, not globally: with several workers running, one
+                        # card's hard failure must not make another worker's ordinary exit look like a
+                        # GPU fault. _explained below is deliberately global (say it once), but this
+                        # decides whether to invite a retry, so it has to be per worker.
+                        if kind == "cuda-error":
+                            w.saw_cuda_error = True
+                        if "no cuda-capable device" in line.lower():
+                            w.no_device = True      # see _reap: a UUID pin the driver did not resolve
+                        peak = ""
+                        if w.job == "run":
+                            # ⭐ each block's peak GPU memory (stats.BlockPeaks): reset as a block is claimed, and written
+                            # on the line where it finishes or first fails, so an out-of-memory case is measured data.
+                            # ⚠ The bookkeeping always runs; only showing the text waits for a card to have been read.
+                            peak = self._peaks.on_line(self._stats_key(w), kind, (w.env or {}).get("HAZYNC_SEG_PO2"),
+                                                       show=self._stats_gpu())
+                        if kind:
+                            self.q.put((kind, f"[{w.job} {w.index}] {line.rstrip()}{peak}"))
+                            # ⭐ A known failure gets its plain-language meaning right underneath,
+                            # once — every one of these cost real time to diagnose the first time.
+                            if kind in ("cuda-error", "abort", "oom") and kind not in self._explained:
+                                why = supervisor.explain(line)
+                                if why:
+                                    self._explained.add(kind)
+                                    self.q.put(("sys", f"  ⇒ {why}"))
+                except Exception as e:  # noqa: BLE001  one line's handling never stops the reading
+                    if not said:
+                        said = True
+                        self.q.put(("sys", f"[{w.job} {w.index}] a line of its output could not be handled ({e}); "
+                                           "still reading"))
         except Exception as e:
             self.q.put(("sys", f"[{w.job} {w.index}] stopped reading output: {e}"))
         finally:
+            if fh is not None:
+                try:
+                    fh.close()
+                except OSError:
+                    pass
             # review of 59575b40, L2: results are FIFO, so when this arrives every line before it has been applied —
             # including "claimed block N", which decides whether a stopped worker's block is handed back
             self.results.put((self._pump_done, w))
