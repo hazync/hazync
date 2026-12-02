@@ -1,5 +1,11 @@
 # Release tooling for the engine release (ROADMAP 3.6; 28.11.2026)
 
+> **Since 02.12.2026 this page is the record of the prep.** v1.0.0-beta.1 was cut with this tooling and published as a
+> pre-release on 02.12.2026 (49 assets, signed by release-sign.yml run 46837668787). `reproduce/engine-release.tsv`
+> exists since the Stage 4 freeze (01.12.2026) and the checks below read it; the "Still to write" list was done for
+> that release, apart from the board on the engine (ROADMAP 3.2, at 1.0.0). The current flow is
+> docs/BUILD_AND_RELEASE.md, "The engine release driver".
+
 Prep only: nothing is tagged, released or uploaded. The asset list is a PROPOSAL for the user to go through (the rule:
 no release without discussing its contents). The user's decisions it follows are in RELEASE_PLAN.md ("Decided",
 27.11.2026): full package (every zAPP CLI and wasm module, in the signed manifest), Windows in, v1.0.0 if the reviews

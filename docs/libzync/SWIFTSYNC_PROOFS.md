@@ -62,9 +62,10 @@ one it prints the tip hash to compare).
 1. P verifies against M under K: K's SHA-256 equals the pin you hold for M (OpenVM's verifier trusts the key it is
    given, and the image id does not bind every key field, so the key is pinned; engine/VERIFIER.md), M =
    SHA-256(exe ‖ vm) is recomputed from K, the STARK verifies, and the proof's public values are SHA-256 of P's
-   journal. No engine image is published yet (the Stage 4 freeze): the built-in table (`IMAGES` in
-   `swiftsync-verify/src/lib.rs`) holds each network's parameters but no image, so a reader gives M and K
-   (`--image`, `--vk`) from an image they rebuilt or trust.
+   journal. The published images are built in (v1.0.0-beta.1, 02.12.2026; reproduce/engine-release.tsv): the table (`IMAGES` in
+   `swiftsync-verify/src/lib.rs`) holds each network's image, its parameters and its key, pinned; a reader who
+   rebuilt an image gives M and K (`--image`, `--vk`, `--vk-sha256`, and `--own-image` for a published image's
+   verdicts).
 2. Decode the journal as `ChainState` J and check `J.kind == 0xC4A10012`, `J.version >= 2` and `J.self_id == M`. M is
    the **newest** image: after a handover the proof verifies against the image that continued the chain.
 3. `J.anchor_id == dsha256(genesis ChainState journal for the network)` (the genesis state's own `anchor_id` is zero, so
@@ -92,12 +93,13 @@ one it prints the tip hash to compare).
 3a. **Minimum work.** `J.cum_work` must be at least Bitcoin Core v32.1's `nMinimumChainWork` for the network (mainnet
    `0x…0145ec036acc5ba740052af1a0`, at its assumevalid block 966,143; default signet `0x…1090e9dc1520`, block 321,295;
    v0.26.0 on: before it, Core v28's `0x…88e186b70e0862c193ec44d6` / `0x…25dbd66e58f`). Below it the proof is a valid chain from genesis but no
-   evidence it is the network's chain (a low-work fork costs little to mine): the verdict is DEMO (exit 2), never CURRENT.
+   evidence it is the network's chain (a low-work fork costs little to mine): the verdict is PROVEN FROM GENESIS TO h
+   under a published image or one you built (`--own-image`), DEMO otherwise (both exit 2), never CURRENT.
 3b. **Checkpoint.** A libzync image pins one block (`prover/methods/guest/src/checkpoint.rs`): mainnet 970,000 =
    `000000000000000000014e6a…f29b5a07`, signet 325,000 = `000000057a36…e306fcd4`; none on regtest. The guest refuses any
    other block at that height, so a proof at or above it shows that its chain contains the checkpoint: a fork must
    branch after it and carry the work of that stretch of the real chain. Below the checkpoint height the verdict is at
-   best DEMO, as for low work (step 3a). The checkpoint is fixed by the image id; the tip itself still needs step 7.
+   best PROVEN FROM GENESIS TO h, as for low work (step 3a). The checkpoint is fixed by the image id; the tip itself still needs step 7.
 4.–6. **Coin commitments match the profile** (these steps checked design B's hints file; retired). The image keeps
    its coins in the coin log (profile bit 4; a design-B image is refused). Without bit 6, `live_set == 0` and
    `live_hash` is zero; without bit 5, `trie_root` is zero. Nothing is closed at a height: the coin log is sound at
@@ -117,8 +119,9 @@ one it prints the tip hash to compare).
    proof check.)
 9. `J.profile` equals the profile of the image you accept (bit 1 set means scripts and signatures were **not**
    checked). M still has to be the image you trust: rebuild it from the published source commit and compare with the
-   published id, and take K from that build. The reproducible container build of the engine images is the Stage 4
-   work (engine/ROADMAP.md 4.1).
+   published id, and take K from that build. The reproducible container build of the engine images is
+   `reproduce/engine.Dockerfile` with `reproduce/engine-ids.sh` (engine/ROADMAP.md 4.1); the published ids and key
+   pins are in `reproduce/engine-release.tsv`.
 10. (Retired: the hints file's canonical encoding, design B.)
 11. `J.max_time <= now + 7200`, with `now` from your own clock (Core's `MAX_FUTURE_BLOCK_TIME`).
 12. `J.block_leaves == J.height + 1`, and `J.block_roots` has a root exactly at each set bit of `J.block_leaves`.
@@ -132,8 +135,11 @@ one it prints the tip hash to compare).
 - `BEHIND` (exit 3): as CURRENT, but the source's chain is n blocks further on (the line says n): a stale proof;
 - `TIP_UNCHECKED` (exit 4): as CURRENT, but no source placed the tip (step 7 not run, or `--expect` above it);
 - `NOT_ON_YOUR_CHAIN` (exit 5): every other check passed, but the tip is not in the source's chain;
-- `DEMO` (exit 2): every check passed, but the proof is checked against a supplied anchor (`--anchor`), or is below
-  the minimum work or the checkpoint height;
+- `FROM_GENESIS` (exit 2, PROVEN FROM GENESIS TO h, since 01.12.2026): every check passed on a genesis-anchored proof
+  under a published image (or one you built, `--own-image`), below the minimum work or the checkpoint height: how far
+  the public re-prove from genesis has come;
+- `DEMO` (exit 2): every check passed, but the proof is checked against a supplied anchor (`--anchor`), or under an
+  image you named that is not a published one, below the minimum work or the checkpoint height;
 - `FAIL` (exit 1): any failed check, including an unreadable or malformed proof, key or anchor, or a failed source.
 
 These replace `OK` (exit 0 for any genesis-anchored proof with enough work, its tip compared or not) since 28.11.2026.

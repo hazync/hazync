@@ -1,5 +1,5 @@
 /* test.c: the C ABI on the vectors (../swiftsync-verify/vectors): the engine chain's proof of mainnet 1..200 under its
- * image id and pinned key (no engine image is published yet, so every call gives both), its one-change copies, bundles,
+ * image id and pinned key (the published core image; the published-default cases give neither), its one-change copies, bundles,
  * and refusals. ../swiftsync-verify/vectors/README.md describes every case.
  *   cc -O2 -Iinclude test.c target/release/libswiftsync_verify.a -lpthread -ldl -lm -o test && ./test */
 #include <stdio.h>

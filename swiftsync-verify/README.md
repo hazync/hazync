@@ -16,8 +16,9 @@ The RISC Zero chain's proofs are checked with v0.27.1's verifier, the last RISC 
 ```sh
 cargo build --release --manifest-path swiftsync-verify/Cargo.toml
 V=swiftsync-verify/vectors/mainnet_1_200_engine
-swiftsync-verify/target/release/swiftsync-verify --network mainnet --image $(cat $V.image_id) --vk $V.vk --vk-sha256 <the key file's pin> $V.hze
-swiftsync-verify/target/release/swiftsync-verify --network mainnet --image <hex> --vk key.bin --vk-sha256 <the key file's pin> --mempool --trie fact.json proof.hze
+swiftsync-verify/target/release/swiftsync-verify --network mainnet $V.hze
+swiftsync-verify/target/release/swiftsync-verify --network mainnet --mempool --trie fact.json proof.hze
+swiftsync-verify/target/release/swiftsync-verify --network mainnet --image <hex> --vk key.bin --vk-sha256 <the key file's pin> proof.hze
 ```
 
 The first line is the engine chain's proof of mainnet 1..200: `SWIFTSYNC_VERIFY_FROM_GENESIS`, exit 2 (PROVEN FROM
@@ -40,16 +41,17 @@ chain but NOT your tip height, so it gives TIP UNCHECKED at best, never CURRENT 
 `--mempool` ask for both themselves. A fact's line is `[ok]` only under CURRENT; under any other verdict a fact that
 holds is `[NOT CURRENT: holds at block H]` (engine/VERIFIER.md "Facts under a verdict").
 
-**The image and its key.** No engine image is published yet: the records go in at the Stage 4 freeze. Until then every
-call gives `--image <hex>` (the image id, SHA-256(exe || vm)) and `--vk <key file> --vk-sha256 <the key file's pin>` (its verifying key). OpenVM's
-verifier trusts the key it is given, so the key is pinned by YOU: `--vk-sha256` is the key file's SHA-256 from the
-image's record or your own build (`vk.sha256`), a key that does not hash to it is refused, and every check runs under
-exactly those bytes. The image id alone adds no security: it does not bind the key, so a key that came with the
-proof, unpinned, proves nothing (review R1-6 #1, 27.11.2026). Without them the verifier fails with "no engine image is published for <network> yet: give the image id
-and its key". A reader rebuilds the image and takes the key from that build.
+**The image and its key.** The network's published images (reproduce/engine-release.tsv, released in v1.0.0-beta.1
+on 02.12.2026: core mainnet `b65280b6`, core signet `4d7e85ba`) are built in, each with its verifying key and the key's
+pin, so with no `--image` a proof is checked against the published image of `--network`. For an image you rebuilt,
+give `--image <hex>` (SHA-256(exe || vm)) and `--vk <key file> --vk-sha256 <the key file's pin>`. OpenVM's verifier
+trusts the key it is given, so the key is pinned by YOU: `--vk-sha256` is the key file's SHA-256 from your own build
+(`vk.sha256`), a key that does not hash to it is refused, and every check runs under exactly those bytes. The image
+id alone adds no security: it does not bind the key, so a key that came with the proof, unpinned, proves nothing
+(review R1-6 #1, 27.11.2026). An `--image` with no key of its own is refused ("--image needs --vk").
 
 **An image you name caps the verdict at DEMO** (decided 29.11.2026, review R3-4 M1; engine/VERIFIER.md "Caller-named
-images"): an `--image` that is not one of the verifier's published records (none is until the Stage 4 freeze) is one
+images"): an `--image` that is not one of the verifier's published records is one
 this checker does not know the code of, so a valid chain under it is at most DEMO (CURRENT, BEHIND and TIP UNCHECKED
 become DEMO; FAIL and NOT ON YOUR CHAIN stay), and the report says so. `--own-image` states that you built it yourself:
 the verdicts are then those of a published image ("an image you built yourself (--own-image): verdicts as for a

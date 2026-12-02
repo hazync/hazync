@@ -4,9 +4,12 @@ The format (what a handover is, the lineage digest, what a verifier checks) is i
 [libzync/HANDOVER.md](libzync/HANDOVER.md). This page is how to move the live board from image **O** to image **N** at
 block **H**, so every proof O made stays in the chain.
 
-> **27.11.2026:** written for the RISC Zero board (§2-§5 use its `host` commands and receipts). The engine's handover
-> across OpenVM versions is engine/HANDOVER.md (rehearsed v2.0.2 -> v2.1.0 on block 200); this runbook is rewritten
-> for it when the board moves to the engine (engine/ROADMAP.md 3.2). §1's rule holds for both.
+> **27.11.2026, updated 02.12.2026:** written for the RISC Zero board (§2-§5 use its `host` commands and receipts), a
+> record now: that board's proving stopped on 26.11.2026. The engine's handover across OpenVM versions is
+> [engine/HANDOVER.md](../engine/HANDOVER.md) (rehearsed v2.0.2 -> v2.1.0 on block 200); its handover-verifier image
+> is published in v1.0.0-beta.1 (`handover-verifier` in `reproduce/engine-release.tsv`, keys in
+> `hazync-keys-handover-verifier.tar.gz`), and no engine handover has been made on a published chain. This runbook is rewritten for the engine
+> when the board moves to it at 1.0.0 (engine/ROADMAP.md 3.2). §1's rule holds for both.
 
 ## 1. The rule: only non-soundness upgrades
 

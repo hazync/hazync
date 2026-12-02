@@ -1,23 +1,27 @@
 # Join the Hazync Proof Party
 
-> **The board runs Hazync v2** (the libzync engine, on RISC Zero 3.1.0) since 12 November 2026, and proves the chain
-> again from genesis under image `46666b6f` (release [v0.26.0](https://github.com/hazync/hazync/releases/tag/v0.26.0),
-> whose block leaves commit each block's undo data, [`docs/libzync/UNDO.md`](docs/libzync/UNDO.md); v0.26.1 and v0.27.0
-> carry the same image, and the [latest release](https://github.com/hazync/hazync/releases/latest) is the one to take).
+> **The board ran Hazync v2** (libzync, on RISC Zero 3.1.0) from 12 November 2026 until its proving stopped on
+> 26.11.2026 (below), proving the chain again from genesis under image `46666b6f` (release [v0.26.0](https://github.com/hazync/hazync/releases/tag/v0.26.0),
+> whose block leaves commit each block's undo data, [`docs/libzync/UNDO.md`](docs/libzync/UNDO.md); v0.26.1, v0.27.0 and
+> v0.27.1 carry the same image, and v0.27.1 is the one to take for it).
 > `8888d59c` (v0.24.0, v0.25.0) ran it before. What it proves and how: [`docs/libzync/LIBZYNC.md`](docs/libzync/LIBZYNC.md).
 > Hazync v1 (the original CORE guest `37987b85`) is no longer proved; its last release is v0.22.1, which still
 > verifies v1 proofs, and its documents are in [`docs/history/`](docs/history/README.md). Release v0.23.0 is
 > **withdrawn**: do not use it (see [`CHANGELOG.md`](CHANGELOG.md)).
 
-> **The engine (28.11.2026).** This guide is for the board above, the RISC Zero chain's. Its proving stopped on
-> 26.11.2026 (engine/ROADMAP.md 5.4): the pass that prepares new blocks to prove is off, and the board stays up,
-> read-only, until the move to the engine. Hazync now proves on OpenVM (the engine: [`engine/ENGINE.md`](engine/ENGINE.md));
-> the code on the `engine/openvm` branch is engine only (CUTOVER C8, [`engine/C8_PLAN.md`](engine/C8_PLAN.md)). The
-> next release ships the engine provers and verifiers and moves the board to it, from genesis on its own image; this
-> guide is rewritten with it. Until then: v0.27.1 is the last RISC Zero release, and its verifiers keep checking the
-> board's proofs. What changes for a contributor, as built and tested on the branch: the worker and launcher stay;
-> proving is `hzengine` (CPU, or CUDA 12.9), driven by the product host, with the image's key files
-> ([`engine/BOARD_ENGINE.md`](engine/BOARD_ENGINE.md)); a block is proved on all the GPUs of one machine.
+> **The engine (updated 02.12.2026).** This guide is for the board above, the RISC Zero chain's, and is kept as its
+> record. That board's proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4): the pass that prepares new blocks to
+> prove is off, and the board stays up, read-only, until the move to the engine, so nothing below can be claimed now.
+> Hazync now proves on OpenVM v2.1.0 (the engine: [`engine/ENGINE.md`](engine/ENGINE.md)). The engine's first release,
+> [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) (a pre-release, 02.12.2026), ships its
+> provers (`hazync-engine-*`, Linux and Windows, CPU and CUDA), verifiers, zyncAPPs and image keys: try it, but proofs
+> made with the beta do not count toward the public chain. At 1.0.0 the board opens on the engine and proves the chain
+> from genesis on its own image (core `b65280b6`, [`reproduce/engine-release.tsv`](reproduce/engine-release.tsv)), and
+> this guide is rewritten for it. Until then v0.27.1 is the last RISC Zero release, its verifiers keep checking this
+> board's proofs, and the [latest release](https://github.com/hazync/hazync/releases/latest) link stays on it. What
+> changes for a contributor, as built and tested: the worker and launcher stay; proving is `hzengine` (CPU, or CUDA
+> 12.9), driven by the product host, with the image's key files ([`engine/BOARD_ENGINE.md`](engine/BOARD_ENGINE.md));
+> a block is proved on all the GPUs of one machine.
 
 You prove one block of Bitcoin's history on your own machine, sign it, and submit it. Your name goes on the board at https://hazync.org/, and the proof is public for anyone to download and check. This guide takes you from nothing to your first proof.
 
@@ -42,10 +46,12 @@ Blackwell card under Windows, or use the WSL2 route below, which runs the Linux 
 
 The installer, or two routes by hand that prove on an NVIDIA card.
 
-> On the engine (the next release; ROADMAP 2.9): `hzengine.exe` (CUDA, sm_61 to sm_120) has proved the whole header
-> chain on one GTX 1080 Ti under Windows in 3,894.2 s and block 976,379 across six of them in 405.6 s, both verified on
-> Linux (engine/results/pascal_1080ti). The app and the installer below are still the RISC Zero release's; their
-> engine form is not released yet (engine/WINDOWS_TEST.md).
+> On the engine (v1.0.0-beta.1): the beta's own Windows build proved block 976,379 in 103.0 s and the whole header
+> chain in 407.1 s on an RTX PRO 6000 Blackwell Server Edition under Windows, every proof verified on Linux (the
+> release notes); earlier builds of `hzengine.exe` (CUDA, sm_61 to sm_120) proved on GTX 1080 Ti cards
+> (engine/results/pascal_1080ti). The beta ships the engine installer and zips (`hazync-setup-x86_64-windows.exe`,
+> `hazync-engine-x86_64-windows-cuda.zip`, `-cpu.zip`) on its release page. The [latest release](https://github.com/hazync/hazync/releases/latest)
+> link and the app's updater stay on v0.27.1, the RISC Zero app described below, until 1.0.0.
 
 **Most people: the installer.** Download `hazync-setup-x86_64-windows.exe` from the
 [latest release](https://github.com/hazync/hazync/releases/latest) (its sha256 is in the PGP-signed `SHA256SUMS.txt`)
@@ -385,15 +391,15 @@ curl -fLOJ https://api.hazync.org/api/spine/proof     # -J: lands as hazync-spin
 ```
 
 (Check the verifier binary itself first with the SHA256 + PGP steps in [`SECURITY.md`](SECURITY.md#verifying-releases).
-The board's proofs are RISC Zero receipts, so take v0.27.1's verifier, the last RISC Zero release: the next
-release's verifier reads engine proofs only.)
+The board's proofs are RISC Zero receipts, so take v0.27.1's verifier, the last RISC Zero release: from v1.0.0-beta.1
+the verifier reads engine proofs only.)
 
 The verifier has three answers. `SWIFTSYNC_VERIFY_OK` (exit 0): a proof from genesis with Bitcoin's minimum chain
 work. **`SWIFTSYNC_VERIFY_FROM_GENESIS` (exit 2, "PROVEN FROM GENESIS TO h"; DEMO before 01.12.2026): every check
 passed, but the chain proved so far is below the minimum work — every early board proof answers this, and it is not a
 failure.** `SWIFTSYNC_VERIFY_FAIL` (exit 1): refused. Add
-`--mempool` or `--expect <height>:<hash>@<your tip height>` to compare the proven tip with the real chain; (the engine verifier, from the
-next release, replaces OK with CURRENT 0, BEHIND 3, TIP UNCHECKED 4 and NOT ON YOUR CHAIN 5 by what that source says:
+`--mempool` or `--expect <height>:<hash>@<your tip height>` to compare the proven tip with the real chain; (the engine verifier, from
+v1.0.0-beta.1, replaces OK with CURRENT 0, BEHIND 3, TIP UNCHECKED 4 and NOT ON YOUR CHAIN 5 by what that source says:
 engine/VERIFIER.md "Verdicts");
 [`swiftsync-verify/README.md`](swiftsync-verify/README.md) has every option. The same verifier runs in a browser
 (`hazync-verify.wasm`) and on hazync.org.
