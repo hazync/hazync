@@ -141,7 +141,10 @@ def main():
             run(3, real_open, log_path=big)
         finally:
             hazync_gui.WORKER_LOG_ROTATE_BYTES = keep
-        check(os.path.getsize(big + ".1") == 100 and os.path.getsize(big) == len("line 0\nline 1\nline 2\n"),
+        # compared as text: on Windows the log is written in text mode, \n as \r\n, so its size in bytes differs
+        with real_open(big, encoding="utf-8") as fh:
+            new = fh.read()
+        check(os.path.getsize(big + ".1") == 100 and new == "line 0\nline 1\nline 2\n",
               "a log past the limit is rotated to .1, and the new one holds this run's lines")
     else:
         check(False, "rotation (the old pump has none)")
