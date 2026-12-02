@@ -20,6 +20,14 @@ Environment=PUBLISH=
 ExecStart=/opt/hazync-engine-headers/bin/hazync-headers-follow
 Nice=19
 IOSchedulingClass=idle
+# Hard limits (01.12.2026): Nice alone did not protect the box. A run started by the timer beside the engine prep
+# (host_lz, 39 GB, busy) put hazync-proof at load 46 on 16 cores, and sshd gave no banner for about 20 minutes
+# (zyncapp at 784% CPU, hzengine at 161%). At most 4 cores, and the lowest cgroup weights, so the prep and the box's
+# services always win. The catch-up of 3,070 headers averaged about 5 cores (56.5 CPU-min in 679 s); a 10-minute
+# run proves a block or two, so 4 cores is ample.
+CPUQuota=400%
+CPUWeight=10
+IOWeight=10
 # Measured on a laptop CPU (28.11.2026, 16 threads): a run of 22 headers proved in 208.2 s with a peak RSS of 3.4 GiB
 # (coordinator/deploy/headers/README.md). Longer runs are not measured on the engine; the RISC Zero unit's 24G stays
 MemoryMax=24G
