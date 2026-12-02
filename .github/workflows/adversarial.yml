@@ -631,6 +631,12 @@ jobs:
           cd coordinator
           python3 test_worker_reorged.py --control-retry
           python3 test_worker_reorged.py --control-reorged
+      - name: A worker proves the board's current inputs, keeps none, and hands back a block a reorg took (beta.1 review)
+        run: cd coordinator && python3 test_worker_fresh_bundles.py
+      - name: Fresh-bundles POSITIVE CONTROL (a cached leaf trusted, a reorged claim kept — must be caught)
+        run: |
+          cd coordinator
+          python3 test_worker_fresh_bundles.py --control
       - name: The prep runner never clears stores that a save point it cannot see may belong to (REORG.md §19, review HIGH 1)
         run: cd coordinator && python3 test_prep_runner.py
       - name: Prep-runner POSITIVE CONTROL (the refusal taken out - must FAIL)
@@ -684,6 +690,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_parking.py --control
+      - name: A parked block stays parked, and failures add up across claims (beta.1 review)
+        run: cd coordinator && python3 test_parking_holds.py
+      - name: Parking-holds POSITIVE CONTROL (counters reset on claim, parked not held — must be caught)
+        run: |
+          cd coordinator
+          python3 test_parking_holds.py --control
       - name: A failed submission is recorded and classified (hazync#460)
         # ⛔ MAX_ATTEMPTS, MAX_ENV_FAILURES, is_env_failure() and four DB columns formed a complete
         # design for failed blocks and NONE of it ran: zero callers, columns only ever SELECTed.

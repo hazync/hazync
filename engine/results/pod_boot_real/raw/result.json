@@ -1,0 +1,21 @@
+{
+ "started_utc": "2026-12-02T12:48:51Z",
+ "pod": "n7evim4rneqvot",
+ "gpu": "NVIDIA A40",
+ "cost_per_hr": 0.59,
+ "ssh_ready_s": 18,
+ "boot_s": 32,
+ "boot_rc": 0,
+ "markers": {
+  "SHA_OK": true,
+  "KEYS_OK": true,
+  "CUDART_OK": true,
+  "GPU_OK": true
+ },
+ "mid": "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+ "boot_accepted": true,
+ "terminated_confirmed": true,
+ "wall_s": 58,
+ "cost_usd_est": 0.0095,
+ "left_pods": []
+}

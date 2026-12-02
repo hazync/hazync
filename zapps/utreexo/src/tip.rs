@@ -111,6 +111,10 @@ pub fn verify_utreexo_tip_on_own(network: &str, receipt: &[u8], tip_image_hex: &
         rep_check(&mut rep, false, format!("the tip and base image ids are 32 bytes of hex ({tip_image_hex}, {base_image_hex})"));
         return fail(rep);
     };
+    if let Err(e) = crate::published_id_takes_own_key(tip_image_hex, key) {
+        rep_check(&mut rep, false, e);
+        return fail(rep);
+    }
     let Some(journal) = crate::proven_journal(&mut rep.checks, receipt, &id, &format!("the utreexo tip image {tip_image_hex}"), key) else {
         return fail(rep);
     };
