@@ -293,7 +293,10 @@ pub(crate) fn prep_block(prev: &ChainState, j: &serde_json::Value, smt: &mut Smt
     let (trie_root, trie_replaced) = {
         let mut g = crate::trie::TS.lock().unwrap();
         let ts = g.as_mut().expect("trie store not initialised");
-        let r = ts.apply(&marks, &ins).unwrap_or_else(|e| panic!("prep: block {height}: the trie store refused the update: {e:?}"));
+        // one walk for the whole block (libzync trie_batch.rs: the same root, each touched node written once) unless
+        // HAZYNC_TRIE_BATCH=0, which keeps the walk per key
+        let r = if std::env::var("HAZYNC_TRIE_BATCH").as_deref() == Ok("0") { ts.apply(&marks, &ins) } else { ts.apply_batched(&marks, &ins) };
+        let r = r.unwrap_or_else(|e| panic!("prep: block {height}: the trie store refused the update: {e:?}"));
         ts.height = height as u64;
         ts.hash = tip_hash;
         // Z1 (docs/libzync/ZAPP_FOLLOWER.md §4): this block's root in trie/roots.log, for a fact reader at this height
