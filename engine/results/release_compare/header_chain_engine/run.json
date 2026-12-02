@@ -1,0 +1,46 @@
+{
+ "card": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+ "prefix": "hz-e200-tpd0s21acd-",
+ "image": "77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe",
+ "key_pin": "856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb",
+ "hzengine": "5c055f5839f99fdace651b3873c443595dc3f8bbeb6b71e68ca456cc9d1ff211",
+ "host": "e16e828965f2fd36a602c3dedf3bbb9ffec718cd7e2952884bf1e9c8b498dfc0",
+ "events": [
+  [
+   1796117042.9,
+   "create"
+  ],
+  [
+   1796117044.5,
+   "rented edz5krppur0hsq at $2.79/hr: 54 min"
+  ],
+  [
+   1796117072.3,
+   "uploaded"
+  ],
+  [
+   1796117073.8,
+   "proving"
+  ],
+  [
+   1796117376.0,
+   "chain done: rc=0 277s"
+  ],
+  [
+   1796117377.5,
+   "harvested"
+  ],
+  [
+   1796117384.2,
+   "end"
+  ]
+ ],
+ "pod_id": "edz5krppur0hsq",
+ "usd_hr": 2.79,
+ "created": 1796117044.529794,
+ "deadline": 1796120334.529794,
+ "released": 1796117384.2421653,
+ "usd_spent_est": 0.2633,
+ "release": "released ['edz5krppur0hsq']",
+ "outcome": "chain done: rc=0 277s"
+}

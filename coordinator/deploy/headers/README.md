@@ -35,6 +35,8 @@ the release that switches it; its unit `hazync-headers-follow.service` here is t
   (`/var/lib/hazync-engine-headers`, `/opt/hazync-engine-headers/bin`), the image in `/etc/hazync-engine/headers.env`,
   no publish target. NOT INSTALLED. Install: the script, `hdrtool.py`, `zapp-headers` and `hzengine` (the release's, CPU
   or CUDA) into the bin dir, the image's key dir, `headers.env`, then `--set-base` with the base proof and its hash.
+  `headers.env` is `coordinator/deploy/engine/headers.env` (the published image, and `HZ_SEG_MEM_GB=4`: hzengine's CPU
+  segment cap reads MemAvailable, not the unit's MemoryMax, so on a big box it would plan a peak above 24G).
 - **Test.** `test/test_follow.sh <zapp-headers> <hzengine> <header-chain key dir>`: the real prover, against a fake
   bitcoin-cli over real mainnet headers 975,278..975,315 (`test/headers_975278_975315.txt`) with the engine base of
   0..975,278: 22 checks (base install, a wrong hash and a non-HZE1 base refused, publish, the published pair verified
