@@ -1,0 +1,29 @@
+[16:39:11] 130000: 1 chunks, 10 inputs, chunk engine cost 31313830, 104 s
+[16:41:28] 741000: 1 chunks, 670 inputs, chunk engine cost 1535691693, 136 s
+[16:45:26] 962000: 4 chunks, 8006 inputs, chunk engine cost 16320434709, 230 s
+[16:49:37] 976379: 5 chunks, 8130 inputs, chunk engine cost 16342837352, 238 s
+[16:49:37] build: 0 failure(s)
+#!/bin/bash
+# the release comparison bundle: hzengine (CUDA release), keys.tgz (published core), prove_loop.sh, export/h<h>/, rblocks/
+set -euo pipefail
+W=/root/rc-agent; B=$W/bundle; rm -rf $B; mkdir -p $B/export $B/rblocks
+cp /root/793-agent/H1/hazync-engine-x86_64-linux-gnu-cuda $B/hzengine
+(cd /root/gate/blocks/keys && tar czf $B/keys.tgz sdk.pk agg.vk openvm.toml guest.vmexe baseline.json image.json vk.bin)
+cp $W/repo/engine/bench/era/prove_loop.sh $B/
+for h in 130000 741000 962000 976379; do
+  [ -f $W/x/$h.meta ] || { echo "no finished export for $h"; exit 1; }
+  cp -r $W/x/$h $B/export/h$h
+done
+cp /tmp/rbm/rblocks/block_130000.json /tmp/rbm/rblocks/block_741000.json /tmp/rbm/rblocks/block_962000.json $B/rblocks/
+# 976379: the builder JSON in the 24.11 shape the RISC Zero host proved from (no epoch_start/prev_*, times ascending)
+python3 - $W/blocks/block_976379.json $B/rblocks/block_976379.json <<PY
+import json,sys
+b=json.load(open(sys.argv[1]))
+for k in ("epoch_start","prev_bits","prev_time"): b.pop(k,None)
+b["recent_times"]=sorted(b["recent_times"])
+json.dump(b,open(sys.argv[2],"w"))
+PY
+cp $W/txcounts.txt $B/rblocks/hz_txcounts.txt
+echo "h130000 h741000 h962000 h976379" > $B/names.txt
+tar czf $W/rc_bundle.tgz -C $B .
+sha256sum $W/rc_bundle.tgz; du -h $W/rc_bundle.tgz
