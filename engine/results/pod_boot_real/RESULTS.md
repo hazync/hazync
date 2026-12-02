@@ -67,4 +67,4 @@ smoke with the release's CPU hzengine on the laptop took 474 s to the same `RANG
    of the four types within $0.50 for 25 minutes, `create_pod` with sponsor_bot's IMAGE, `boot_files()` copied by
    SshRunner's own scp, `bash /workspace/boot.sh` once over SshRunner's ssh options, `boot_accepted()`, a harvest
    (nvidia-smi, ldd, engine.env, gpu_smoke.log), then `terminate_confirmed` in a finally. The account listed 0 pods
-   afterwards. Log: [raw/run.log](raw/run.log), summary: [raw/result.json](raw/result.json) (INFO trace lines dropped).
+   afterwards. Log: [raw/run_log.txt](raw/run_log.txt), summary: [raw/result.json](raw/result.json) (INFO trace lines dropped).
