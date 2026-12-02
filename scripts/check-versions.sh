@@ -300,6 +300,24 @@ done
 [ "$npins" -gt 0 ] || bad "no image pin (HAZYNC_METHOD_ID= / --method-id) found in coordinator/deploy/{libzync,watchdog}/*.service: the check read nothing"
 [ "$fail" -eq "$prev_fail" ] && note "ok   the board's deploy units pin the published libzync mainnet id ${LZ_MAIN:0:8} ($npins pins)"
 
+# ── 9b. the engine board's deploy units pin the published core mainnet image ─────────────────────────────────────
+# The same check for coordinator/deploy/engine (check-spine's HAZYNC_METHOD_ID, the offsite units' --method-id, whose
+# first 8 hex name the append-only bucket prefix), against reproduce/engine-release.tsv's `core mainnet` line.
+prev_fail=$fail
+ENG_CORE=$(awk '$1 == "core" && $2 == "mainnet" { print $3 }' reproduce/engine-release.tsv 2>/dev/null)
+[ ${#ENG_CORE} -eq 64 ] || bad "reproduce/engine-release.tsv has no 'core mainnet <64 hex id> <pin>' line"
+npins=0
+for f in coordinator/deploy/engine/*.service; do
+    [ -f "$f" ] || continue
+    while read -r id; do
+        [ -n "$id" ] || continue
+        npins=$((npins + 1))
+        [ "$id" = "${ENG_CORE:-unset}" ] || bad "$f pins image ${id:0:8}, not the published core mainnet id ${ENG_CORE:0:8} (reproduce/engine-release.tsv)"
+    done < <(grep -vE '^\s*#' "$f" | grep -oE '(HAZYNC_METHOD_ID=|--method-id )[0-9a-f]{64}' | grep -oE '[0-9a-f]{64}')
+done
+[ "$npins" -gt 0 ] || bad "no image pin (HAZYNC_METHOD_ID= / --method-id) found in coordinator/deploy/engine/*.service: the check read nothing"
+[ "$fail" -eq "$prev_fail" ] && note "ok   the engine board's deploy units pin the published core mainnet id ${ENG_CORE:0:8} ($npins pins)"
+
 if [ "$fail" -ne 0 ]; then
     echo
     echo "Version/id drift detected. If this was an intentional re-baseline, update reproduce/METHOD_ID"
