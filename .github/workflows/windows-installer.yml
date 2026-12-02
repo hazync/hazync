@@ -181,6 +181,15 @@ jobs:
           else
             echo "::error::$tag has no SHA256SUMS.txt"; exit 1
           fi
+          # ⭐ WHAT THIS INSTALLER PACKS, BY HASH (beta.1 review, 02.12.2026). On a first signing nothing above checked these
+          # downloads, and the sign job cannot look inside the installer: an asset swapped on the release while this job
+          # downloaded it and restored before sign ran would be packed, then signed. The list goes into the installer's
+          # artifact, and release-sign.yml's sign job refuses unless every file named here is, byte for byte, the asset
+          # it signs. (Written here, before anything is unpacked: these are the exact bytes the steps below pack.)
+          mkdir -p ../out
+          # shellcheck disable=SC2086  # $files: plain asset names
+          python -c "import hashlib,sys; [print(hashlib.sha256(open(f,'rb').read()).hexdigest()+'  '+f) for f in sys.argv[1:]]" $files > ../out/installer-inputs.sha256
+          cat ../out/installer-inputs.sha256
           unzip_to() { python -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$1" "$2"; }
           if [ -n "${ENGINE_ZIP:-}" ] && [ -f "$ENGINE_ZIP" ]; then
             # prover\ = host.exe (the driver) + hzengine.exe + cudart64_12.dll + keys\ (the layout the app finds:
@@ -390,4 +399,5 @@ jobs:
           path: |
             out/hazync-setup-x86_64-windows.exe
             out/hazync-setup-x86_64-windows.exe.sha256
+            out/installer-inputs.sha256
           retention-days: 30

@@ -7,7 +7,7 @@ files, so the selection can be tested with fake JSON (scripts/test-release-drive
 
   select     --runs RUNS --artifacts-dir DIR --commit SHA --repo OWNER/REPO --workflow PATH --want NAME[,NAME...]
              [--forbid-suffix SUFFIX] [--title-contains TEXT] [--events push,workflow_dispatch]
-             [--jobs-dir DIR --job NAME]
+             [--jobs-dir DIR --job NAME] [--only-run ID]
       RUNS: the workflow's runs (the API's {"workflow_runs": [...]} or one run object per line); DIR/<run id>.json: that
       run's artifacts (the API's {"artifacts": [...]} or one per line); DIR/<run id>.jobs.json: its jobs (--job). A run
       counts only when ALL of these hold, newest run first, and the first that does is printed:
@@ -103,6 +103,8 @@ def cmd_select(a):
         rid = r.get("id")
         if r.get("head_sha") != a.commit:
             continue                                     # another commit's run: not even mentioned
+        if a.only_run and str(rid) != a.only_run:
+            continue                                     # --only-run: that run alone, under every rule below
         if (r.get("path") or "").split("@")[0] != a.workflow:
             skip(r, f"ran {r.get('path')!r}, not {a.workflow}"); continue
         if (r.get("repository") or {}).get("full_name") != a.repo or (r.get("head_repository") or {}).get("full_name") != a.repo:
@@ -271,6 +273,9 @@ def main():
     x.add_argument("--events", default="push,workflow_dispatch")
     x.add_argument("--jobs-dir")
     x.add_argument("--job")
+    # one run alone (release-sign.yml's windows-provenance job re-derives the zip of EVERY qualifying run of the commit,
+    # not only the newest: a release staged from an older qualifying run must still match one of them)
+    x.add_argument("--only-run", default="")
     x = s.add_parser("unpack")
     for k in ("--zip", "--digest", "--out"):
         x.add_argument(k, required=True)

@@ -13,6 +13,12 @@
 # check run of any name); every page of check runs is read (one page of 100 was); and a job in FULL_REQUIRED counts only
 # from a run of a FULL event (its push run is a sample).
 #
+# beta.1 review (02.12.2026): github-actions itself posts a check run of any name that a workflow file DEFINES, and for a
+# pull_request event that file comes from the merge of the PR's head with its BASE, which a writer can make a branch of
+# their own (one workflow whose jobs are named like REQUIRED and run `true`). Only a check run whose workflow run is
+# WORKFLOW (adversarial.yml) on a TRUSTED event counts: push, schedule, workflow_dispatch, where the workflow file is the
+# commit's own. A pull_request run (green or red) is not read at all.
+#
 #   scripts/release-ci-gate.sh <sha> [owner/repo]     exit 0 = green, 1 = not green, 2 = could not read
 #   CI_GATE_JSON=<file>                               read {"check_runs": [...], "workflow_runs": [{"check_suite_id",
 #                                                     "event"}...]} from a file (tests), not the API
@@ -35,6 +41,8 @@ REQUIRED="reproducible-image-id soundness-suite libzync-hosts hzengine-reproduci
 # adversarial on main at that commit.
 FULL_REQUIRED="libzync-vectors[8]"
 FULL_EVENTS="schedule workflow_dispatch"
+TRUSTED_EVENTS="push schedule workflow_dispatch"
+WORKFLOW=".github/workflows/adversarial.yml"
 
 TMPD=$(mktemp -d) || exit 2
 trap 'rm -rf "$TMPD"' EXIT
@@ -50,7 +58,7 @@ else
     if gh api --paginate "repos/$REPO/commits/$SHA/check-runs?per_page=100" --jq '.check_runs[]' \
            > "$TMPD/cr.ndjson" 2>/dev/null \
        && gh api --paginate "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100" \
-              --jq '.workflow_runs[] | {check_suite_id, event}' > "$TMPD/wr.ndjson" 2>/dev/null; then
+              --jq '.workflow_runs[] | {check_suite_id, event, path}' > "$TMPD/wr.ndjson" 2>/dev/null; then
         python3 - "$TMPD" <<'PY' 2>/dev/null || : > "$TMPD/in.json"
 import json, sys
 d = sys.argv[1]
@@ -59,15 +67,20 @@ json.dump({"check_runs": rows(f"{d}/cr.ndjson"), "workflow_runs": rows(f"{d}/wr.
 PY
     fi
 fi
-out=$(REQUIRED="$REQUIRED" FULL_REQUIRED="$FULL_REQUIRED" FULL_EVENTS="$FULL_EVENTS" python3 - "$TMPD/in.json" <<'PY'
+out=$(REQUIRED="$REQUIRED" FULL_REQUIRED="$FULL_REQUIRED" FULL_EVENTS="$FULL_EVENTS" TRUSTED_EVENTS="$TRUSTED_EVENTS" \
+      WORKFLOW="$WORKFLOW" python3 - "$TMPD/in.json" <<'PY'
 import json, os, re, sys
 try:
     d = json.load(open(sys.argv[1]))
     runs = d["check_runs"]
-    events = {w["check_suite_id"]: w.get("event") for w in d.get("workflow_runs") or []}
+    trusted_ev = set(os.environ["TRUSTED_EVENTS"].split())
+    # a check suite counts only when its workflow run is WORKFLOW on a trusted event (header: beta.1 review)
+    events = {w["check_suite_id"]: w.get("event") for w in d.get("workflow_runs") or []
+              if w.get("event") in trusted_ev and (w.get("path") or "").split("@")[0] == os.environ["WORKFLOW"]}
 except Exception:
     print("UNREADABLE"); sys.exit(0)
-runs = [r for r in runs if isinstance(r, dict) and (r.get("app") or {}).get("slug") == "github-actions"]
+runs = [r for r in runs if isinstance(r, dict) and (r.get("app") or {}).get("slug") == "github-actions"
+        and (r.get("check_suite") or {}).get("id") in events]
 def newest(rs):   # a re-run adds a check run with the same name: the newest attempt is the one that counts
     latest = {}
     for r in rs:

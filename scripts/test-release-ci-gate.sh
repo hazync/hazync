@@ -18,7 +18,8 @@ FULL=$(sed -n 's/^FULL_REQUIRED="\(.*\)"$/\1/p' scripts/release-ci-gate.sh)
 fails=0
 check() { if [ "$1" = 1 ]; then echo "  ok   $2"; else echo "  FAIL $2"; fails=$((fails+1)); fi; }
 # fixture <file> <name:status:conclusion:id[:suite[:app]]>...  (every required job success, then the overrides, then
-# extras). Check suite 1 is a push run, 2 workflow_dispatch, 3 schedule, 4 pull_request; the full-run jobs
+# extras). Check suite 1 is a push run, 2 workflow_dispatch, 3 schedule, 4 pull_request (all adversarial.yml), 5 a
+# pull_request run of another workflow file, 6 a push run of another workflow file; the full-run jobs
 # (FULL_REQUIRED) are in suite 2, the rest in suite 1; every run is GitHub Actions' unless the sixth field names an app.
 fixture() {
     local f=$1; shift
@@ -48,8 +49,11 @@ for e in extra:
         if status == "drop": continue
         rid = runs.get(name, {}).get("id", 1)
     out.append(run(name, status, concl, rid, suite, app))
-wr = [{"check_suite_id": 1, "event": "push"}, {"check_suite_id": 2, "event": "workflow_dispatch"},
-      {"check_suite_id": 3, "event": "schedule"}, {"check_suite_id": 4, "event": "pull_request"}]
+A = ".github/workflows/adversarial.yml"
+wr = [{"check_suite_id": 1, "event": "push", "path": A}, {"check_suite_id": 2, "event": "workflow_dispatch", "path": A},
+      {"check_suite_id": 3, "event": "schedule", "path": A}, {"check_suite_id": 4, "event": "pull_request", "path": A},
+      {"check_suite_id": 5, "event": "pull_request", "path": ".github/workflows/x.yml"},
+      {"check_suite_id": 6, "event": "push", "path": ".github/workflows/x.yml"}]
 json.dump({"total_count": len(out), "check_runs": out, "workflow_runs": wr}, open(f, "w"))
 PY
 }
@@ -66,7 +70,7 @@ run "$T/bare" >/dev/null; check "$([ $? = 1 ] && echo 1)" "a run named just libz
 fixture "$T/rerun_ok" "libzync-chain:completed:failure:replace" "libzync-chain:completed:success:999"
 run "$T/rerun_ok" >/dev/null; check "$([ $? = 0 ] && echo 1)" "failed, then re-run green: the newest attempt counts (green)"
 fixture "$T/rerun_bad" "libzync-chain:completed:failure:999";    run "$T/rerun_bad" >/dev/null; check "$([ $? = 1 ] && echo 1)" "green, then re-run red: the newest attempt counts (refused)"
-python3 -c 'import json,sys;json.dump({"total_count":1,"check_runs":[{"name":"windows-prove","status":"completed","conclusion":"success","id":5,"app":{"slug":"github-actions"},"check_suite":{"id":1}}],"workflow_runs":[{"check_suite_id":1,"event":"push"}]},open(sys.argv[1],"w"))' "$T/win"
+python3 -c 'import json,sys;json.dump({"total_count":1,"check_runs":[{"name":"windows-prove","status":"completed","conclusion":"success","id":5,"app":{"slug":"github-actions"},"check_suite":{"id":1}}],"workflow_runs":[{"check_suite_id":1,"event":"push","path":".github/workflows/adversarial.yml"}]},open(sys.argv[1],"w"))' "$T/win"
 run "$T/win" >/dev/null; check "$([ $? = 1 ] && echo 1)" "only windows-prove green (the main suite never ran): refused"
 echo 'gh: HTTP 502' > "$T/junk"
 run "$T/junk" >/dev/null; check "$([ $? = 2 ] && echo 1)" "an unreadable answer is refused (exit 2), not 'continuing'"
@@ -103,6 +107,18 @@ fixture "$T/app" "soundness-suite:drop::replace" "soundness-suite:completed:succ
 run "$T/app" >/dev/null; check "$([ $? = 1 ] && echo 1)" "a green soundness-suite posted by another GitHub App does not count: refused"
 fixture "$T/app2" "soundness-suite:completed:failure:replace" "soundness-suite:completed:success:995:1:some-app"
 run "$T/app2" >/dev/null; check "$([ $? = 1 ] && echo 1)" "... nor does it outvote GitHub Actions' failed run: refused"
+# beta.1 review (02.12.2026): a pull_request run's workflow file comes from the merge with the PR's BASE, which a writer
+# can make a branch of their own: such runs never count, green or red, and neither does another workflow file's run
+fixture "$T/pr-outvote" "soundness-suite:completed:failure:replace" "soundness-suite:completed:success:995:5"
+run "$T/pr-outvote" >/dev/null; check "$([ $? = 1 ] && echo 1)" "a green soundness-suite from a PR run of another workflow file does not outvote the failed push run: refused"
+fixture "$T/pr-adv" "soundness-suite:completed:failure:replace" "soundness-suite:completed:success:995:4"
+run "$T/pr-adv" >/dev/null; check "$([ $? = 1 ] && echo 1)" "... nor from a PR run of adversarial.yml (its file is the merge's, not the commit's): refused"
+fixture "$T/other-wf" "soundness-suite:completed:failure:replace" "soundness-suite:completed:success:995:6"
+run "$T/other-wf" >/dev/null; check "$([ $? = 1 ] && echo 1)" "... nor from a push run of another workflow file: refused"
+fixture "$T/pr-only" "dependency-audit:drop::replace" "dependency-audit:completed:success:995:4"
+run "$T/pr-only" >/dev/null; check "$([ $? = 1 ] && echo 1)" "a job green only on a PR run: refused (no trusted run)"
+fixture "$T/pr-red" "libzync-chain:completed:failure:999:4"
+run "$T/pr-red" >/dev/null; check "$([ $? = 0 ] && echo 1)" "a newer red PR run does not replace the push run's verdict (green)"
 out=$(run "$T/running"); check "$(echo "$out" | grep -q 'libzync-chain: in_progress' && echo 1)" "the refusal names the job and its state ($out)"
 
 if [ "$CONTROL" = 1 ]; then
