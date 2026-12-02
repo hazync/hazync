@@ -3079,3 +3079,9 @@ fn find_root(dir: &std::path::Path, height: u64, hash: &[u8; 32]) -> Result<Opti
         .find(|e| u32::from_le_bytes(e[..4].try_into().unwrap()) as u64 == height && &e[4..36] == hash)
         .map(|e| (u64::from_le_bytes(e[36..44].try_into().unwrap()), e[44..76].try_into().unwrap())))
 }
+
+// The batched apply (`TrieStore::apply_batched`), host only. Declared HERE, at the end, and only with `std`, so nothing
+// above moves for the builds that compile this file without `std` (the WASM verifier, the guests).
+#[cfg(feature = "std")]
+#[path = "trie_batch.rs"]
+mod batch;
