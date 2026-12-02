@@ -170,6 +170,31 @@ impl TrieStore {
     }
 }
 
+/// The order a flush leaves the free list in (`put` pops from the END): the 4 KiB pages holding the most free slots
+/// first, a page's slots in ascending address order, ties broken by the lower page first. Every slot is still reused
+/// before the file grows (only the order changes), but a block's new records land in as few pages as the free list
+/// allows: the pages it dirties, which the disk then writes back, are the cost. HAZYNC_TRIE_FREE_ORDER=ascending keeps
+/// the old order (every slot in ascending address order). Layout only: no root or lookup depends on it.
+pub(super) fn order_free(all: &mut Vec<R>) {
+    all.sort_unstable_by(|a, b| b.cmp(a));
+    if std::env::var("HAZYNC_TRIE_FREE_ORDER").as_deref() == Ok("ascending") { return; }
+    let page = |r: R| (r - 1) / (4096 / RECORD as u64);
+    // runs of one page (descending addresses), each with its count of free slots
+    let mut runs: Vec<(usize, u64, usize, usize)> = Vec::new();
+    let mut i = 0;
+    while i < all.len() {
+        let p = page(all[i]);
+        let j = i + all[i..].partition_point(|&r| page(r) == p);
+        runs.push((j - i, p, i, j));
+        i = j;
+    }
+    // popped last = first in this order: fewest slots, then the higher page; the densest, lowest page ends the list
+    runs.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+    let mut out = Vec::with_capacity(all.len());
+    for &(_, _, s, e) in &runs { out.extend_from_slice(&all[s..e]); }
+    *all = out;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -407,12 +432,48 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// order_free: a permutation of the free list; popped from the end, the densest page comes first, its slots in
+    /// ascending order, then the next densest (ties: the lower page); HAZYNC_TRIE_FREE_ORDER=ascending is not tested here
+    /// (an env var would leak into the parallel tests).
+    #[test]
+    fn order_free_pops_dense_pages_first() {
+        let mut r = Rng(99);
+        // page p (64 slots: r = 64p+1 ..= 64p+64) holds p % 7 free slots
+        let mut all: Vec<R> = Vec::new();
+        for p in 0..50u64 { for k in 0..p % 7 { all.push(64 * p + 1 + 9 * k + r.below(9)); } }
+        let mut sorted = all.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(sorted.len(), all.len());
+        let mut v = all.clone();
+        order_free(&mut v);
+        let mut back = v.clone();
+        back.sort_unstable();
+        assert_eq!(back, sorted, "a permutation");
+        let popped: Vec<R> = v.iter().rev().copied().collect();
+        let pg = |x: R| (x - 1) / 64;
+        let mut seen = alloc::collections::BTreeSet::new();
+        let mut last: Option<(usize, u64)> = None;
+        let mut i = 0;
+        while i < popped.len() {
+            let p = pg(popped[i]);
+            assert!(seen.insert(p), "page {p} comes back once, whole");
+            let j = i + popped[i..].iter().take_while(|&&x| pg(x) == p).count();
+            assert!(popped[i..j].windows(2).all(|w| w[0] < w[1]), "ascending in a page");
+            let n = j - i;
+            if let Some((ln, lp)) = last { assert!(n < ln || (n == ln && p > lp), "densest first, then the lower page"); }
+            last = Some((n, p));
+            i = j;
+        }
+        assert_eq!(pg(popped[0]), 6, "the first page with 6 free slots");
+    }
+
     // ---- the synthetic measurement (not a test: `cargo test --release --lib trie_bench -- --ignored --nocapture`)
 
     /// A counting arena with DiskArena's slot policy: freed slots are held until a flush, then reused in the order the
     /// flush leaves them (`put` pops from the end). Records every slot written.
     #[derive(Clone, Default)]
-    struct Cnt { nodes: Vec<Node>, free: Vec<R>, pending: Vec<R>, log: std::sync::Arc<std::sync::Mutex<Vec<R>>> }
+    struct Cnt { nodes: Vec<Node>, free: Vec<R>, pending: Vec<R>, log: std::sync::Arc<std::sync::Mutex<Vec<R>>>, dense: bool }
     impl Arena for Cnt {
         fn get(&self, r: R) -> Node { self.nodes[(r - 1) as usize] }
         fn put(&mut self, n: Node) -> R {
@@ -425,8 +486,8 @@ mod tests {
         fn durable(&mut self, _: R, _: bool, _: u64, _: &[u8; 32]) -> Result<(), alloc::string::String> {
             let mut all = core::mem::take(&mut self.free);
             all.append(&mut self.pending);
-            // as DiskArena::durable: ascending address order (pop from the end)
-            all.sort_unstable_by(|a, b| b.cmp(a));
+            // as DiskArena::durable: the page-dense order (order_free), or the old ascending address order
+            if self.dense { order_free(&mut all) } else { all.sort_unstable_by(|a, b| b.cmp(a)) }
             self.free = all;
             Ok(())
         }
@@ -435,8 +496,9 @@ mod tests {
     fn pages(rs: &[R]) -> usize { let mut p: Vec<u64> = rs.iter().map(|r| ((r - 1) * RECORD as u64) >> 12).collect(); p.sort_unstable(); p.dedup(); p.len() }
 
     /// Synthetic: a trie warmed by `apply` (the live history's method) with spends and a flush every 10 blocks, so its
-    /// free list is scattered as on a long-running disk store; then the same measured blocks on two copies of that
-    /// arena, `apply` against `apply_batched`. Per block: records written (puts), distinct 4 KiB pages they fall in,
+    /// free list is scattered as on a long-running disk store; then the same measured blocks on copies of that arena:
+    /// `apply` and `apply_batched`, each with the old ascending free order and with `order_free`'s page-dense order.
+    /// Per block: records written (puts), distinct 4 KiB pages they fall in,
     /// slots freed, apply wall time; per flush interval: distinct pages. HZ_BENCH_COINS / _BLOCKS / _MARKS / _INS.
     #[test]
     #[ignore]
@@ -474,21 +536,25 @@ mod tests {
             log.lock().unwrap().clear();
         }
         warm.flush().unwrap();
-        let arena: Cnt = {
-            // the warm arena, copied out of the store (it is the only Box<dyn Arena> of this type here)
-            let a: &dyn Arena = &*warm.a;
-            let a = unsafe { &*(a as *const dyn Arena as *const Cnt) };
-            a.clone()
-        };
+        let root = warm.root;
+        // the warm arena, taken out of the store (a Cnt: the only arena type this test puts there)
+        let arena: Cnt = *unsafe { Box::from_raw(Box::into_raw(core::mem::replace::<Box<dyn Arena + Send>>(&mut warm.a, Box::new(MemArena::default()))) as *mut Cnt) };
+        let live = arena.nodes.len() - arena.free.len();
+        let pages_free = pages(&arena.free);
         std::println!("SYNTHETIC trie bench (in-memory counting arena with DiskArena's slot policy; NOT the live box)");
-        std::println!("warm: {} unspent coins, {} addresses, {blk} blocks, {} live nodes, {} free slots, {:.1}s",
-                      unspent.len(), addrs.len(), warm.nodes(), arena.free.len(), t.elapsed().as_secs_f64());
+        std::println!("warm: {} unspent coins, {} addresses, {blk} blocks, {live} live nodes, {} free slots in {pages_free} pages \
+                       ({:.1} per page holding one), {:.1}s",
+                      unspent.len(), addrs.len(), arena.free.len(), arena.free.len() as f64 / pages_free as f64, t.elapsed().as_secs_f64());
         let measured: Vec<Blk> = (0..blocks).map(|i| gen(&mut r, &mut unspent, &mut addrs, blk + i as u32, nm, ni)).collect();
         let mut roots = Vec::new();
-        for (name, batched) in [("apply (per key)", false), ("apply_batched", true)] {
+        let arms = [("apply, ascending free", false, false), ("apply, dense free", false, true),
+                    ("batched, ascending free", true, false), ("batched, dense free", true, true)];
+        for (name, batched, dense) in arms {
             let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-            let mut st = TrieStore::with_arena(true, Box::new(Cnt { log: log.clone(), ..arena.clone() }));
-            st.root = warm.root;
+            let mut a = Cnt { log: log.clone(), dense, ..arena.clone() };
+            if dense { order_free(&mut a.free); }
+            let mut st = TrieStore::with_arena(true, Box::new(a));
+            st.root = root;
             let (mut puts, mut pg, mut freed, mut secs, mut ivl_pages, mut ivl) = (0usize, 0usize, 0u64, 0f64, Vec::new(), Vec::new());
             let len0 = arena.nodes.len();
             let mut rs = Vec::new();
@@ -507,13 +573,13 @@ mod tests {
             }
             let n = measured.len() as f64;
             let a: &Cnt = unsafe { &*(&*st.a as *const dyn Arena as *const Cnt) };
-            std::println!("{name:>16}: {:.0} records/block ({:.1} MB), {:.0} distinct 4 KiB pages/block ({:.1} MB), {:.0} slots freed/block, \
+            std::println!("{name:>24}: {:.0} records/block ({:.1} MB), {:.0} distinct 4 KiB pages/block ({:.1} MB), {:.0} slots freed/block, \
                            {:.0} pages per {every}-block flush interval, {:.1} ms/block apply, arena grew {} records",
                           puts as f64 / n, puts as f64 * 64.0 / n / 1e6, pg as f64 / n, pg as f64 * 4096.0 / n / 1e6, freed as f64 / n,
                           ivl_pages.iter().sum::<usize>() as f64 / ivl_pages.len().max(1) as f64, secs * 1e3 / n, a.nodes.len() - len0);
             roots.push(rs);
         }
-        assert_eq!(roots[0], roots[1], "the two methods' roots differ");
+        assert!(roots.iter().all(|r| *r == roots[0]), "the arms' roots differ");
         std::println!("roots identical for all {} measured blocks; {} marks + {} inserts per block", blocks, nm, ni);
     }
 
