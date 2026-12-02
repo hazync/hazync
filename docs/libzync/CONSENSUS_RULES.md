@@ -99,7 +99,10 @@ libsecp path: **1,420 / 1,420 agree, 0 differ**, the exact `ScriptError` for eve
 (`experimental/libzync-bench/core_vectors/RESULT_c10e10_base.txt`). Through the BATCHED signature path that chunks use (c10e11): with honest hints the
 same 1,420 / 1,420 and the same ScriptError codes; with forged hints (every verify claimed valid with an R that passes
 the per-signature check, the opposite parity, or every other verify forged) no case Core rejects passes
-(`core_vectors/RESULT_c10e11_sig6.txt`). The 22,666 flag variants: see ROADMAP I1.
+(`core_vectors/RESULT_c10e11_sig6.txt`). Those batched-path runs were on a RISC Zero image. On the engine, the batch and
+the direct check are exercised by the rig's `sig_*`, `multisig_*` and `taproot_*` cases (`engine/results/rig_core28`) and
+the host tests `engine/guest/msm-test` and `batch-test`; a forged-hint run of Core's vectors on the engine is not done
+yet. The 22,666 flag variants: see ROADMAP I1.
 
 ### Where Core catches an exception, the guest aborts
 
@@ -149,7 +152,7 @@ Paths: `agg_lite.rs`, `main.rs`, `script_flags.rs`, `batch_ecdsa.rs` are in `pro
 `tx_verify.cpp`, `transaction.h`, `chain.h` and `chainparams.cpp` are Core's.
 
 **How a result takes effect.** A chunk folds every per-transaction result into `all_valid` (`main.rs`)
-and commits it (). The aggregate requires it (`agg_lite.rs`), gathers its own flags (`main.rs`) and asserts
+and commits it (`main.rs`). The aggregate requires it (`agg_lite.rs`), gathers its own flags (`main.rs`) and asserts
 them all (`main.rs`). A failed assert means no receipt. Every chunk result is tied to the block by height, block
 hash, MTP and time (`agg_lite.rs`), and to the block's transactions by the merkle root and witness commitment.
 A release libzync image accepts only modes 4, 5, 17, 18, 19 and 20 (`main.rs`): chunk, aggregate, the trie update
@@ -169,7 +172,7 @@ aggregate (or a join of two of them). The older transcriptions still in `verify_
 | `time-timewarp-attack` | Testnet4 and regtest only (`enforce_BIP94`). `validation.cpp:4188-4193` | **Core lifted**, compiled and dead: `enforce_BIP94 = false` on mainnet and signet (`chainparams.cpp:103`) | N-A | read only |
 | `prev-blk-not-found` | The parent is known. `validation.cpp:4307` | **Rust** `main.rs`: `hashPrevBlock` equals the verified previous state's tip | SAME | read only |
 | `bad-prevblk` | The parent is not invalid. `validation.cpp:4312` | **Rust** `main.rs`: the previous state is a verified receipt, so an invalid parent has no receipt to build on | SAME | read only |
-| `bad-signet-blksig` | Signet: the block solution satisfies the challenge. `validation.cpp:4012-4013`, `signet.cpp:124` | **Core** `signet.cpp` through glue `hz_check_signet`, `verify_input.cpp`; called `agg_lite.rs` | SAME on signet, no such rule on mainnet. Non-coinbase transactions are placeholders with their txid seeded from the list the merkle check binds; `signet.cpp:57-64` reads only `GetHash()` from them. The signature runs through libsecp's own path: the aggregate installs no batch hints (`install` is called only at `main.rs`) | read only |
+| `bad-signet-blksig` | Signet: the block solution satisfies the challenge. `validation.cpp:4012-4013`, `signet.cpp:124` | **Core** `signet.cpp` through glue `hz_check_signet`, `verify_input.cpp`; called `agg_lite.rs` | SAME on signet, no such rule on mainnet. Non-coinbase transactions are placeholders with their txid seeded from the list the merkle check binds; `signet.cpp:57-64` reads only `GetHash()` from them. The aggregate installs no batch hints (`install` is called only at `main.rs`), so the signature takes the direct check of the Signatures section (`batch_ecdsa_ovm.rs`, `msm_ovm.rs`) | read only |
 
 ## Block structure: `CheckBlock`, `ContextualCheckBlock`
 
@@ -242,21 +245,37 @@ height, coinbase flag and MTP. Each input belongs to exactly one run, so the run
 
 ## Signatures
 
-Each check is hooked in libsecp after its own parsing and range checks (`patches/libzync/0102`). If the hook returns 0, libsecp
-verifies as usual (**Core patched**). If it returns 1, the check joins the chunk's batch, `finish()` runs before the chunk
-commits (`main.rs`), and a failure clears `all_valid`. In collect mode no check joins a batch: every one runs in libsecp.
+This section describes the engine (OpenVM) build. Each check is hooked in libsecp after its own parsing and range checks
+(`engine/guest/secp-0201-openvm-batch-liftx.patch`, at the call sites of the RISC Zero build's `patches/libzync/0102`).
+The hook (`engine/guest/batch_ecdsa_ovm.rs`) returns one of three answers:
 
-**The hint cannot change a result.** A hint can send a signature to libsecp, or make the batch fail. Valid bit 0, a
-missing hint, or a hint failing the tests below means libsecp decides. Valid bit 1 on a signature libsecp would reject
-means the batch equation fails. The weights are 128-bit, drawn from a hash of every (u1, u2, Q, R) in the batch
-(`batch_ecdsa.rs`), so a false equation passes with probability about 2^-128 per attempt. The result of
-each coprocessor point operation is asserted canonical (`batch_ecdsa.rs`).
+- **1, valid, deferred:** the signature has a valid hint whose R passes the tests below. It joins the chunk's batch;
+  `finish()` runs before the chunk commits (`main.rs`), and a failure clears `all_valid`.
+- **1 or 2, decided directly:** there is no hint, or its valid bit is 0. The guest computes u1·G + u2·Q itself on
+  OpenVM's curve chip (`engine/guest/msm_ovm.rs`), applies libsecp's acceptance test to the result (`accept_r`), and
+  returns 1 (valid) or 2 (invalid). R at infinity is invalid. libsecp's own group equation does not run.
+- **0, libsecp decides:** the public key cannot be read as field elements, or a hinted R is not a curve point other
+  than the identity, or fails the acceptance test. libsecp then verifies as usual (**Core patched**).
 
-| check | libsecp accepts when | batch accepts when (`batch_ecdsa.rs`) | status | Tested |
+In collect mode no check joins a batch and the hook returns 0, so every one runs in libsecp.
+
+**The hint cannot change a result.** A hint can only choose between the batch and libsecp, or make the batch fail. A
+valid bit 1 on a signature libsecp would reject means the batch equation fails. The weights are 128-bit, drawn from a
+hash of the batch's count, every kind and every (u1, u2, Q, R) (`batch_ecdsa_ovm.rs`), so a false equation passes with
+probability about 2^-128 per attempt.
+
+**What the direct check rests on.** On the direct path the verdict is the guest's own, not libsecp's, and a wrong
+"invalid" would matter as much as a wrong "valid" (`<sig> <pk> CHECKSIG NOT`). Its correctness rests on the invariants
+listed at the top of `msm_ovm.rs`: OpenVM leaves some curve operations unconstrained (addition of points with equal x,
+doubling the identity, division of 0 by 0), and the code never reaches those cases. `engine/guest/msm-test` checks
+`msm_ovm.rs` against RustCrypto's k256 on inputs reaching every guarded branch. Scalars and the curve chip's outputs are
+asserted reduced before they are compared or hashed (`batch_ecdsa_ovm.rs`).
+
+| check | libsecp accepts when | batch or direct check accepts when (`batch_ecdsa_ovm.rs`) | status | Tested |
 |---|---|---|---|---|
-| ECDSA | r, s ≠ 0 and x(u1·G + u2·Q) mod n == r (`ecdsa_impl.h`, including the `r + n` case). Core normalises s first | computes u1, u2 from the same scalars; R on the curve with canonical coordinates (); `x(R) mod n == r` (); u1·G + u2·Q == R in the batch | SAME. x < p < 2n makes `mod n` the same two cases libsecp tests. R at infinity has no affine hint, so it falls to libsecp, which rejects | `sig_p2wpkh`, `sig_p2wpkh_bad`, `sig_high_s`, `sig_not_der`, `sig_zero_r`, `sig_p2pkh`, `sig_p2pkh_other_key`, `multisig_ok`, `multisig_order`, `sig_must_fail`, `sig_must_fail_but_good` |
-| BIP340 Schnorr | s < n, r_x < p, x on the curve; s·G − e·P has even y and x == r_x | Hook after those checks, with libsecp's own e; `rx == r` and even y () | SAME | `taproot_key`, `taproot_key_bad`, `taproot_script`, `taproot_script_bad_sig` |
-| BIP341 tweak | t < n; P + t·G has x == the output key and the committed parity | t ≥ n, x ≥ p or a bad parity value skip the hook (`0102`); `rx == r` and parity () | SAME | `taproot_tweak_parity`, `taproot_script` |
+| ECDSA | r, s ≠ 0 and x(u1·G + u2·Q) mod n == r (`ecdsa_impl.h`, including the `r + n` case). Core normalises s first | computes u1, u2 from the same scalars; R on the curve with canonical coordinates (`batch_ecdsa_ovm.rs`); `x(R) mod n == r` (`batch_ecdsa_ovm.rs`); u1·G + u2·Q == R in the batch | SAME. x < p < 2n makes `mod n` the same two cases libsecp tests. R at infinity has no affine hint, so it falls to libsecp, which rejects | `sig_p2wpkh`, `sig_p2wpkh_bad`, `sig_high_s`, `sig_not_der`, `sig_zero_r`, `sig_p2pkh`, `sig_p2pkh_other_key`, `multisig_ok`, `multisig_order`, `sig_must_fail`, `sig_must_fail_but_good` |
+| BIP340 Schnorr | s < n, r_x < p, x on the curve; s·G − e·P has even y and x == r_x | Hook after those checks, with libsecp's own e; `rx == r` and even y (`batch_ecdsa_ovm.rs`) | SAME | `taproot_key`, `taproot_key_bad`, `taproot_script`, `taproot_script_bad_sig` |
+| BIP341 tweak | t < n; P + t·G has x == the output key and the committed parity | t ≥ n, x ≥ p or a bad parity value skip the hook (`secp-0201`); `rx == r` and parity (`batch_ecdsa_ovm.rs`) | SAME | `taproot_tweak_parity`, `taproot_script` |
 
 ## Soft-fork activation
 
