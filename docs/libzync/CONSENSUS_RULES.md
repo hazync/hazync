@@ -101,8 +101,10 @@ same 1,420 / 1,420 and the same ScriptError codes; with forged hints (every veri
 the per-signature check, the opposite parity, or every other verify forged) no case Core rejects passes
 (`core_vectors/RESULT_c10e11_sig6.txt`). Those batched-path runs were on a RISC Zero image. On the engine, the batch and
 the direct check are exercised by the rig's `sig_*`, `multisig_*` and `taproot_*` cases (`engine/results/rig_core28`) and
-the host tests `engine/guest/msm-test` and `batch-test`; a forged-hint run of Core's vectors on the engine is not done
-yet. The 22,666 flag variants: see ROADMAP I1.
+the host tests `engine/guest/msm-test` and `batch-test`. Core's 1,420 base vectors through the engine's batched path
+(OpenVM execute mode, 02.12.2026, branch `test/engine-forged-hints`, `engine/results/core_vectors_forged`): honest hints
+1,420 / 1,420; with forged hints (claimed valid, opposite parity, R.x = r + n, every other verify forged) no case Core
+rejects passes and no verdict differs from libsecp's; forged hints only make cases Core accepts fail. The 22,666 flag variants: see ROADMAP I1.
 
 ### Where Core catches an exception, the guest aborts
 
