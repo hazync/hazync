@@ -80,6 +80,17 @@ class Core:
         return r.stdout.strip()
 
     def submit(self, b):
+        # submitblock REPAIRS a block before validating it (rpc/mining.cpp -> UpdateUncommittedBlockStructures): a
+        # coinbase with a witness commitment and an empty witness is given the default 32-byte nonce. Core would then be
+        # judging other bytes than the guest gets, so such a block is judged in proposal mode (TestBlockValidity on
+        # these bytes, no repair; it skips PoW, so PoW is checked here first) and is never connected.
+        cb = b.vtx[0] if b.vtx else None
+        if cb is not None and commit_index(cb) is not None and not (cb.wit.vtxinwit and cb.wit.vtxinwit[0].scriptWitness.stack):
+            b.rehash()
+            if b.sha256 > (0x7fffff << (8 * 29)):
+                return "high-hash (proposal)"
+            r = self.cli("getblocktemplate", json.dumps({"mode": "proposal", "data": b.serialize().hex()}))
+            return "proposal-accepted" if r in ("", "null") else f"{r.strip(chr(34))} (proposal)"
         try:
             got = self.cli("submitblock", b.serialize().hex())
         except RuntimeError as e:
@@ -161,6 +172,16 @@ class Chain:
                     self.utxo[(t.sha256, n)] = Coin(o.nValue, o.scriptPubKey, h, fl, self.mtp(h - 1), k, s)
         self.times.append(b.nTime)
         self.tip, self.height = b.sha256, h
+
+
+def commit_index(cb):
+    """Core's GetWitnessCommitmentIndex: the LAST output that is OP_RETURN 0x24 aa21a9ed..., or None."""
+    r = None
+    for i, o in enumerate(cb.vout):
+        s = bytes(o.scriptPubKey)
+        if len(s) >= 38 and s[:6] == b"\x6a\x24\xaa\x21\xa9\xed":
+            r = i
+    return r
 
 
 def unspendable(spk):
@@ -863,6 +884,9 @@ def run_case(root, core, base, tipj, idx, rng, stats):
         jsons.append((h, j))
         v = core.submit(b)
         verdicts.append(v)
+        if v == "proposal-accepted":   # valid, judged unconnected: accept, no coin comparison, the case ends here
+            coins.append("unconnected")
+            break
         if v != "accept":
             coins.append(None)
             break
@@ -880,7 +904,7 @@ def run_case(root, core, base, tipj, idx, rng, stats):
     lied = any(x[3] for x in blocks[:len(verdicts)])
     for i, ((h, _), v) in enumerate(zip(jsons, verdicts)):
         g_ok = states[i] is not None
-        c_ok = v == "accept"
+        c_ok = v in ("accept", "proposal-accepted")
         if os.environ.get("FUZZ_CONTROL") == "verdict" and i == 0:   # comparator control: Core's first verdict inverted
             c_ok = not c_ok
         if c_ok and not g_ok:
@@ -899,6 +923,8 @@ def run_case(root, core, base, tipj, idx, rng, stats):
                 stats["host_refused_both_reject"] += 1
             break
         # both accept: the coins
+        if coins[i] == "unconnected":
+            break
         R, I, bad, total, txouts = coins[i]
         if os.environ.get("FUZZ_CONTROL") == "coins" and I:   # comparator control: Core's list loses one coin
             I = dict(list(I.items())[1:])
@@ -915,7 +941,9 @@ def run_case(root, core, base, tipj, idx, rng, stats):
             findings.append(("COINS-DIFFER", h, f"spent core-only/guest-only {dR}; created sym-diff {dI}"))
     stats["cases"] += 1; stats["blocks"] += len(verdicts)
     for v in verdicts:
-        stats["core_accept" if v == "accept" else "core_reject"] += 1
+        stats["core_accept" if v in ("accept", "proposal-accepted") else "core_reject"] += 1
+        if "proposal" in v:
+            stats["judged_by_proposal"] = stats.get("judged_by_proposal", 0) + 1
     stats["secs_guest"] += secs
     rec = {"name": name, "seed": A.seed, "worker": A.worker, "muts": g.muts, "env": g.env, "core": verdicts,
            "guest_rc": rc, "guest_accepted": [s is not None for s in states], "why": why, "in_guest": in_guest,
