@@ -1730,14 +1730,21 @@ pub(crate) fn hist_append(out: &str, rec: &libzync::history::Rec) {
         // from the record headers (libzync::history::scan_prefix), never read whole: at block 536,000 the file is ~40 GB,
         // and reading and decoding it in memory took ~60 GB on every restart and hung hazync-proof (62 GB, no swap;
         // 02.12.2026). The same prefix and the same bytes kept: the file is truncated in place to a record boundary.
-        use std::os::unix::fs::FileExt as _;
+        // A positioned read on both platforms (std has no portable one): unix read_at, windows seek_read. The scan's
+        // handle is its own, so seek_read moving its cursor touches nothing else (appends below open their own handle).
+        fn read_at(f: &std::fs::File, buf: &mut [u8], off: u64) -> std::io::Result<usize> {
+            #[cfg(unix)]
+            { use std::os::unix::fs::FileExt as _; f.read_at(buf, off) }
+            #[cfg(windows)]
+            { use std::os::windows::fs::FileExt as _; f.seek_read(buf, off) }
+        }
         let file = std::fs::OpenOptions::new().read(true).write(true).open(&path).ok();
         let size = file.as_ref().and_then(|f| f.metadata().ok()).map(|m| m.len()).unwrap_or(0);
         let (n, good, torn, starts) = libzync::history::scan_prefix(size, |off, buf| {
             let Some(f) = file.as_ref() else { return 0 };
             let mut got = 0;
             while got < buf.len() {
-                match f.read_at(&mut buf[got..], off + got as u64) {
+                match read_at(f, &mut buf[got..], off + got as u64) {
                     Ok(0) => break,
                     Ok(k) => got += k,
                     Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
