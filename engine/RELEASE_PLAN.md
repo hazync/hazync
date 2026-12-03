@@ -195,3 +195,30 @@ reader to reproduce the ids.
     **Done (7e4f6a93, pin 8fbda136 on two machines)**, the CLI too.
   - Decided 29.11.2026 ("as exact as possible"): a bare `--expect h:hash` never gives CURRENT; facts are `ok: true`
     only under CURRENT, with `holds_at` / `behind` otherwise. **Done (a43232e8)**.
+
+## From the beta.1 review (02.12.2026)
+
+A whole-project review of v1.0.0-beta.1 (3f300611): ten area reviewers, each critical or high finding put to a skeptic.
+No finding in the soundness code (the OpenVM layer, batch signatures and SHA, block rules, coin log and trie, joins and
+handover, the verifier and its verdicts). Findings, and where each stands:
+
+- **Release integrity (fixed, branch fix/signing-inputs):**
+  - (high, confirmed) on a first signing the installer packed the release's assets as downloaded, unchecked: an asset
+    swapped and restored around build-installer was packed and signed. windows-installer.yml now writes
+    installer-inputs.sha256 (every packed input) into the installer's artifact; sign refuses unless the installer it
+    signs is this run's build and every packed input is, byte for byte, the asset it signs. beta.1 checked after the
+    fact: the packed key files equal the signed tarball's, the packed executables the signed zips' sizes.
+  - the three Windows zips were signed after an "exactly one hzengine.exe" check only. A read-only windows-provenance
+    job re-derives the zip of every qualifying CI run of the gated commit (windows-engine.sh / windows-host.sh fetch,
+    CI_ONLY_RUN / ci_artifacts.py select --only-run); sign refuses a zip that is none of them. beta.1's three zips are
+    byte for byte the re-derived ones.
+  - the release CI gate read github-actions check runs from pull_request runs, whose workflow file comes from the merge
+    with the PR's base (a branch a writer controls). Only adversarial.yml runs on push, schedule or workflow_dispatch
+    count now; beta.1 still gates green on those.
+- **The board (before the 1.0.0 restart):** parked ranges handed out again (claim()'s INSERT OR REPLACE resets
+  attempts); a worker's cached leaf reused after a reorg (409 reorged read as success, the block held for CLAIM_TTL);
+  the engine coordinator unit without HAZYNC_LZ_STATE_DIR (reorg handling off, folds and spine steps refused once leaves
+  are pruned); sync_from_peers trusting a peer's range id; the worker's bundle cache unbounded.
+- **beta.2:** zapp_utreexo's library entry points take any key for the published utreexo ids (the CLI and WASM check
+  it); the deposit verdict's PROVEN FROM GENESIS names the header tip, not the validated height; the Windows app stops
+  reading a worker's output after a failed log write (the worker then blocks).

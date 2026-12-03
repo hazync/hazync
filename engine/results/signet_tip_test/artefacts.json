@@ -1,0 +1,26 @@
+{
+ "network": "signet",
+ "image": "4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c",
+ "key_pin": "b85307ad21a9f8270b880b3818102b0500c42c6e841c167d4bd4de5ce9f28956",
+ "engine_bin": "/root/hz-beta1/dist/hazync-engine-x86_64-linux-gnu-cuda",
+ "host_bin": "/root/signet-tip-test/dist/hazync-host-signet",
+ "keys": "/root/signet-tip-test/keys-core-signet",
+ "sha256": {
+  "hzengine": "5c055f5839f99fdace651b3873c443595dc3f8bbeb6b71e68ca456cc9d1ff211",
+  "hazync-host": "ef0ea48c1f12fc0e4c358749d368eec89a81548241d5db9ec7a0c03d0f634c37",
+  "keys.tgz": "69816120ed8eb1f33246eb95d15e2346dd83a2b367a55e18f23117e732e652f1",
+  "leaf": "3cb4fd6cc7f68ba4f932991dd8ec1601d05193b7b641754df74f71933b1e63fc"
+ },
+ "cuda_arch": [
+  "61",
+  "70",
+  "75",
+  "80",
+  "86",
+  "89",
+  "90",
+  "120"
+ ],
+ "host_genesis_tip": "3b67ead0618b7786b001525b68c7b088405d6a577292838361cc07e5bb938827",
+ "smoke_height": 333418
+}

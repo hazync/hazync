@@ -3,8 +3,8 @@
 Status: design APPROVED 2026-11-14; built (§10: what exists, measured, tested) on the U0 undo commitment (UNDO.md), and
 released in v0.27.0 (20.11.2026) on RISC Zero (images `1894f12e`, then `11c72c44`). On the engine (OpenVM) since
 26.11.2026: proved end to end for H = 200 over the engine chain's core proof of mainnet 1..200 (engine/results/zapp_hints:
-237.1 s on CPU), and the verifier checks engine proofs only. No engine hints image is published yet (the Stage 4
-freeze), so a check names the hints image, its key and the core image. Treat it as early.
+237.1 s on CPU), and the verifier checks engine proofs only. The hints and core images were
+published with v1.0.0-beta.1 (02.12.2026) and are built into the checker with their keys. Treat it as early.
 
 SwiftSync was originally proposed by Ruben Somsen; the hints file and block-undo formats are specified in the SwiftSync
 BIP drafts
@@ -169,7 +169,8 @@ wrap, so no trusted setup: nodes verify with our library, CLI, WASM or C ABI). S
   for block H and for block T and their tip height. Exit 0 CURRENT (the core tip is your current tip, block H yours),
   3 BEHIND n (the core proof is n blocks behind your tip: the file for block H stands while block H stays in your
   chain), 4 TIP UNCHECKED (block H or the core tip not compared with your chain), 5 NOT ON YOUR CHAIN (block H or the
-  core tip not in it), 2 DEMO (below minimum work or the checkpoint, or the format not compared), 1 FAIL. `--network` (default mainnet) is YOUR node's, compared with the proof's; `--format` is the
+  core tip not in it), 2 PROVEN FROM GENESIS TO h (below minimum work or the checkpoint, under the published images; since
+  01.12.2026) or DEMO (an image you named, or the format not compared), 1 FAIL. `--network` (default mainnet) is YOUR node's, compared with the proof's; `--format` is the
   hints format your node reads, compared with the file's: a genuine file in the other bit order would be misread and
   the sync it was meant to save would fail at its end, so without `--format` the verdict is at most DEMO. The verdict
   line names the network, says when the undo hashes were not checked (no `--undo`), and, as every reader does for an
@@ -268,8 +269,9 @@ by a proof. Proving the core further on CPU (~16 min a block here) was not attem
   or cut short. (The RISC Zero runs at
   H = 2 and 3, 15.11.2026, are in git history.)
 
-**Image ids.** No engine hints image is published yet: a caller names it (`--image`) and its key (`--vk`), and
-`zapp-hints` has no built-in hints id until the Stage 4 freeze pins one (`hintsImageId()` in the WASM glue returns ""). The RISC Zero ids (`1894f12e…`, then
+**Image ids.** The published hints image (reproduce/engine-release.tsv) is built into `zapp-hints` and its WASM
+module with its key (`hintsImageId()` in the WASM glue returns it); a caller who rebuilt it names it (`--image`) and its
+key (`--vk`). The RISC Zero ids (`1894f12e…`, then
 `11c72c44…`) are v0.27.x's.
 
 **Not done.** A proof over a chain with Core's minimum work (the engine chain re-proved); a cost for modern blocks; signet (the code takes `--signet`,

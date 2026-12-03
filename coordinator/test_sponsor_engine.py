@@ -4,10 +4,14 @@ and how its work runs.
 
   1. release_files(): the CPU product host, hzengine (CUDA), the core image's key tarball, the worker and run-workers;
      the RISC Zero board's list is unchanged;
-  2. the engine boot script parses, and RUN on a simulated pod (fake curl serving a local "release", fake nvidia-smi,
-     apt-get and CUDA runtime, a fake host that proves only with the engine's environment) it prints SHA_OK, KEYS_OK,
-     CUDART_OK, GPU_OK and the engine image id, and writes engine.env with the binary, the keys and the runtime path;
-     a release whose host does not match want.txt prints SHA_BAD, and a pod with no CUDA 12.9 runtime CUDART_BAD;
+  2. the engine boot script parses, and RUN on a simulated pod (fake curl serving a local "release", fake nvidia-smi
+     and ldd, a fake host that proves only with the engine's environment) it prints SHA_OK, KEYS_OK, CUDART_OK, GPU_OK
+     and the engine image id, and writes engine.env with the binary and the keys; a release whose host does not match
+     want.txt prints SHA_BAD. hzengine links the CUDA runtime statically (engine/results/pod_boot_real: the real pod's
+     ldd shows only the driver's libcuda.so.1), so the boot installs NO CUDA runtime (apt-get, dpkg and the keyring
+     download never run) and puts no runtime directory on LD_LIBRARY_PATH; CUDART_OK now means hzengine's ldd
+     resolves every library and the driver's libcuda.so.1, and a pod where it does not (driver missing, any library
+     not found, ldd failing) prints CUDART_BAD and stops before the smoke;
   3. the work list a pod runs sources engine.env and runs the worker with the CPU host as HAZYNC_HOST;
   4. review R3-6 (28.11.2026): a file that does not match want.txt is NEVER executed and the boot stops non-zero (#1); a
      stale bad file on the pod is fetched again; a key file that is not the controller's pin is refused (KEYS_BAD); the
@@ -17,6 +21,7 @@ and how its work runs.
 
   python3 test_sponsor_engine.py            # must PASS
   python3 test_sponsor_engine.py --control  # the engine pod gets the RISC Zero boot; MUST FAIL
+  python3 test_sponsor_engine.py --control-ldd  # the boot prints CUDART_OK without checking hzengine's ldd; MUST FAIL
 """
 import hashlib
 import io
@@ -28,6 +33,7 @@ import tarfile
 import tempfile
 
 CONTROL = "--control" in sys.argv
+CONTROL_LDD = "--control-ldd" in sys.argv
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ.update(HAZYNC_LIBZYNC="1", HAZYNC_SPONSOR_ENGINE="1")
 sys.path.insert(0, HERE)
@@ -36,6 +42,8 @@ import sponsor_bot  # noqa: E402
 if CONTROL:
     sponsor_bot.ENGINE = False
     print("CONTROL: the engine pod gets the RISC Zero board's files and boot -- the checks below MUST fail")
+if CONTROL_LDD:
+    print("CONTROL: the engine boot prints CUDART_OK without checking hzengine's ldd -- the CUDART_BAD checks MUST fail")
 
 fails = 0
 
@@ -63,18 +71,34 @@ def write_exec(path, body):
     os.chmod(path, os.stat(path).st_mode | stat.S_IEXEC)
 
 
-def simulate(tamper_host=False, no_runtime=False, stale_bad=False, wrong_pin=False):
-    """Run the engine boot script on a fake pod. Returns (stdout, the pod dir, runtime dir, exit code, trace)."""
+# What `ldd hazync-engine-x86_64-linux-gnu-cuda` printed on the real pod (engine/results/pod_boot_real/raw, NVIDIA A40)
+LDD_REAL = """\tlinux-vdso.so.1 (0x00007ffcba075000)
+\tlibcuda.so.1 => /lib/x86_64-linux-gnu/libcuda.so.1 (0x0000748e99c00000)
+\tlibstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6 (0x0000748e999d4000)
+\tlibgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x0000748e9f3c0000)
+\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x0000748e998ed000)
+\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x0000748e996c4000)
+\t/lib64/ld-linux-x86-64.so.2 (0x0000748ea4dde000)
+"""
+# ...and on a pod without the driver mounted
+LDD_NO_DRIVER = LDD_REAL.replace("libcuda.so.1 => /lib/x86_64-linux-gnu/libcuda.so.1 (0x0000748e99c00000)",
+                                 "libcuda.so.1 => not found")
+# ...a build that dlopens or does not name the driver at all: everything resolves, but no libcuda.so.1
+LDD_NO_CUDA = "".join(l + "\n" for l in LDD_REAL.splitlines() if "libcuda" not in l)
+
+
+def simulate(tamper_host=False, ldd=LDD_REAL, ldd_rc=0, stale_bad=False, wrong_pin=False):
+    """Run the engine boot script on a fake pod. Returns (stdout, the pod dir, the install trace, exit code, trace)."""
     T = tempfile.mkdtemp(prefix="sp_eng_")
-    pod, rel, fbin, cuda = (os.path.join(T, d) for d in ("pod", "release", "bin", "cuda"))
-    for d in (pod, rel, fbin, cuda):
+    pod, rel, fbin = (os.path.join(T, d) for d in ("pod", "release", "bin"))
+    for d in (pod, rel, fbin):
         os.makedirs(d)
-    cl = os.path.join(cuda, "targets", "x86_64-linux", "lib")
-    # the "release": a host that proves only with the engine's environment (hzengine, keys, the runtime on the path)
+    installs = os.path.join(T, "installs")
+    # the "release": a host that proves only with the engine's environment (hzengine, the keys)
     trace = os.path.join(T, "host_ran")
     write_exec(os.path.join(rel, "hazync-host-x86_64-linux-gnu"), f"""#!/bin/bash
 echo "$*" >> {trace}
-need() {{ [ -x "$HAZYNC_ENGINE" ] && [ -s "$HAZYNC_ENGINE_KEYS/agg.vk" ] && [ -e "{cl}/libcudart.so.12" ] && case ":$LD_LIBRARY_PATH:" in *":{cl}:"*) true ;; *) false ;; esac; }}
+need() {{ [ -x "$HAZYNC_ENGINE" ] && [ -s "$HAZYNC_ENGINE_KEYS/agg.vk" ]; }}
 case "$1" in
   method-id) need && echo "METHOD_ID {ENG_ID}" || echo "METHOD_ID {'00' * 32}" ;;
   prove-range-bridge) need || {{ echo "no engine environment" >&2; exit 1; }}; echo proof > range_1.bin ;;
@@ -108,40 +132,51 @@ esac
     if wrong_pin:
         pin = hashlib.sha256(b"another key\n").hexdigest()
     open(os.path.join(pod, "leaf_1.bin"), "wb").write(b"LZLEAF02")
-    # fake tools: curl copies from the local release; nvidia-smi names a card; apt-get "installs" the runtime
+    # fake tools: curl copies from the local release (and logs any NVIDIA download); nvidia-smi names a card; ldd answers
+    # for hzengine as given; apt-get and dpkg only log that they ran (the boot must install nothing)
     write_exec(os.path.join(fbin, "curl"), f"""#!/bin/bash
 out=""; url=""
 while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift 2 ;; -*) shift ;; *) url=$1; shift ;; esac; done
+case "$url" in *nvidia.com*) echo "curl $url" >> {installs} ;; esac
 [ -f "{rel}/$(basename "$url")" ] || exit 22
 cp "{rel}/$(basename "$url")" "$out"
 """)
     write_exec(os.path.join(fbin, "nvidia-smi"), "#!/bin/bash\necho 'NVIDIA RTX A6000'\n")
-    write_exec(os.path.join(fbin, "apt-get"),
-               "#!/bin/bash\n" + ("exit 100\n" if no_runtime else
-                                  f'case "$*" in *cuda-cudart-12-9*) mkdir -p {cl} && touch {cl}/libcudart.so.12 ;; esac\n'))
+    write_exec(os.path.join(fbin, "apt-get"), f'#!/bin/bash\necho "apt-get $*" >> {installs}\n')
+    write_exec(os.path.join(fbin, "dpkg"), f'#!/bin/bash\necho "dpkg $*" >> {installs}\n')
     write_exec(os.path.join(fbin, "ldconfig"), "#!/bin/bash\n")
-    write_exec(os.path.join(fbin, "dpkg"), "#!/bin/bash\n" + ("exit 1\n" if no_runtime else ""))
-    script = sponsor_bot.boot_script("v9.9.9", vk_pin=pin).replace("W=/workspace", f"W={pod}") \
-        .replace("/usr/local/cuda-12.9", cuda)
+    open(os.path.join(T, "ldd.out"), "w").write(ldd)
+    write_exec(os.path.join(fbin, "ldd"), f'#!/bin/bash\ncat {T}/ldd.out\nexit {int(ldd_rc)}\n')
+    script = sponsor_bot.boot_script("v9.9.9", vk_pin=pin).replace("W=/workspace", f"W={pod}")
+    if CONTROL_LDD:     # the driver check made vacuous: only the CUDART_OK line is left
+        script = "\n".join(l for l in script.splitlines()
+                           if not (l.startswith("L=$(ldd") or l.startswith("M=$(grep") or l.startswith('[ -z "$M" ]')
+                                   or l.startswith("grep -q 'libcuda"))) + "\n"
+        assert "ldd" not in script
     sp = os.path.join(T, "boot.sh")
     open(sp, "w").write(script)
     r = subprocess.run(["bash", sp], capture_output=True, text=True, timeout=120,
                        env=dict(os.environ, PATH=f"{fbin}:{os.environ['PATH']}"))
     ran = open(trace).read() if os.path.exists(trace) else ""
-    return r.stdout + r.stderr, pod, cl, r.returncode, ran
+    inst = open(installs).read() if os.path.exists(installs) else ""
+    return r.stdout + r.stderr, pod, inst, r.returncode, ran
 
 
 PIN = hashlib.sha256(b"vk.bin key bytes\n").hexdigest()
 # 2. the boot script
 boot = sponsor_bot.boot_script("v9.9.9", vk_pin=PIN)
 check(subprocess.run(["bash", "-n"], input=boot, text=True).returncode == 0, "the engine boot script parses")
-out, pod, cl, rc, _ = simulate()
+out, pod, inst, rc, _ = simulate()
 for marker in ("SHA_OK", "KEYS_OK", "CUDART_OK", "GPU_OK", f"MID={ENG_ID}"):
     check(marker in out.splitlines(), f"a simulated engine pod prints {marker[:20]} (a whole line)")
 check(sponsor_bot.boot_accepted(out, ENG_ID), "the controller accepts that boot")
 env = open(os.path.join(pod, "engine.env")).read() if os.path.exists(os.path.join(pod, "engine.env")) else ""
-check(f"HAZYNC_ENGINE={pod}/hazync-engine-x86_64-linux-gnu-cuda" in env and f"HAZYNC_ENGINE_KEYS={pod}/keys-core" in env
-      and f"LD_LIBRARY_PATH={cl}" in env, "engine.env names hzengine, the unpacked keys and the CUDA 12.9 runtime")
+check(f"HAZYNC_ENGINE={pod}/hazync-engine-x86_64-linux-gnu-cuda" in env and f"HAZYNC_ENGINE_KEYS={pod}/keys-core" in env,
+      "engine.env names hzengine and the unpacked keys")
+check(rc == 0 and inst == "" and "cuda-cudart" not in boot and "cuda-keyring" not in boot,
+      f"the boot installs no CUDA runtime: no apt-get, dpkg or NVIDIA download ran (hzengine's runtime is static) {inst[:80]!r}")
+check(env != "" and "LD_LIBRARY_PATH" not in env and "cuda-12.9" not in env,
+      "engine.env puts no CUDA runtime directory on LD_LIBRARY_PATH")
 check(f"HAZYNC_ENGINE_VK={pod}/keys-core/vk.bin" in env and f"HAZYNC_ENGINE_VK_PIN={PIN}" in env,
       "⛔ engine.env carries the pinned key (HAZYNC_ENGINE_VK + _PIN) for every verify-any on the pod (R3-6 #4)")
 out_bad, _, _, rc_bad, ran_bad = simulate(tamper_host=True)
@@ -166,9 +201,15 @@ try:
     check(False, "an engine boot without the pin is refused")
 except ValueError:
     check(True, "an engine boot without the pin is refused")
-out_nort, _, _, _, _ = simulate(no_runtime=True)
-check("CUDART_BAD" in out_nort and "GPU_OK" not in out_nort,
-      "a pod with no CUDA 12.9 runtime prints CUDART_BAD and does not pass the smoke")
+for what, kw in (("the driver's libcuda.so.1 is not found", dict(ldd=LDD_NO_DRIVER)),
+                 ("hzengine resolves no libcuda.so.1 at all", dict(ldd=LDD_NO_CUDA)),
+                 ("a library other than the driver is not found",
+                  dict(ldd=LDD_REAL.replace("/lib/x86_64-linux-gnu/libstdc++.so.6 (0x0000748e999d4000)", "not found"))),
+                 ("ldd cannot read hzengine", dict(ldd="\tnot a dynamic executable\n", ldd_rc=1))):
+    o, _, _, rc_x, ran_x = simulate(**kw)
+    check(any(l.startswith("CUDART_BAD") for l in o.splitlines()) and "CUDART_OK" not in o.splitlines() and rc_x == 5
+          and "prove-range-bridge" not in ran_x and not sponsor_bot.boot_accepted(o, ENG_ID),
+          f"⛔ {what}: CUDART_BAD, exit 5, no smoke, the controller refuses")
 
 # 3. the work list
 class FakePod:
@@ -230,7 +271,7 @@ check(str(pin_case(two_vk=True)).startswith("EXIT"), "⛔ a tarball with two vk.
 check(pin_case(op_pin=PIN) == PIN and str(pin_case(op_pin="00" * 32)).startswith("EXIT"),
       "an operator pin (SPONSOR_BOT_ENGINE_VK_PIN) must agree with the release's key")
 
-print(f"{'CONTROL: ' if CONTROL else ''}{fails} failure(s)")
+print(f"{'CONTROL: ' if CONTROL or CONTROL_LDD else ''}{fails} failure(s)")
 # non-zero on any failure, the control included: CI's control step is `if ... --control; then exit 1` (it inverted
 # before, so a control that failed as it must exited 0 and that CI step went red)
 sys.exit(1 if fails else 0)

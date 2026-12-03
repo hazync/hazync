@@ -1,0 +1,17 @@
+  image id given on the command line: 4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c
+  verifying key "/root/signet-tip-test/keys-core-signet/vk.bin" matches the pin you gave (b85307ad21a9f8270b880b3818102b0500c42c6e841c167d4bd4de5ce9f28956)
+  [ok] engine proof verifies against image 4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c (signet) under the pinned key b85307ad21a9f8270b880b3818102b0500c42c6e841c167d4bd4de5ce9f28956
+  [ok] the core image 4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c is the published one, built into this checker
+  [ok] journal is a ChainState v2 committed by this image (kind, version, self_id)
+  [ok] profile 0xf5 == 0xf5 (libzync, scripts checked, signet, coin log, counting trie, live-coin hash, node format 2)
+  [ok] time-too-new: largest block time 1796216965 <= this clock 1796218348 + 7200 s
+  [ok] block forest has one leaf per block (333417 leaves at height 333416)
+  [ok] lineage 0000000000000000000000000000000000000000000000000000000000000000 is this image's (0 handover(s) stated)
+  [FAIL] anchor_id is the GIVEN anchor at height 333415 -- NOT genesis
+  [ok] the image keeps its coins in the coin log (design B, the hints-file images, is retired)
+  [ok] cum_work 0x000000000000000000000000000000000000000000000000000012d8618f7488 >= Core's nMinimumChainWork 0x00000000000000000000000000000000000000000000000000001090e9dc1520
+  [ok] height 333416 >= the image's checkpoint height 325000: the chain contains the pinned checkpoint block
+  [ok] your node's tip is block 333421; its block 333416 is 00000004bc1151ab7b47969710ea29da4ef1e37f9b8e99c89bcadb0122e857f3
+  [ok] your node's chainwork at it equals the proven cum_work 000000000000000000000000000000000000000000000000000012d8618f7488 (node: 000000000000000000000000000000000000000000000000000012d8618f7488)
+  [ok] BEHIND 5: the proof's tip, block 333416 00000004bc1151ab7b47969710ea29da4ef1e37f9b8e99c89bcadb0122e857f3, is in your source's chain, whose tip is block 333421: the proof shows the chain to block 333416 and nothing after it
+SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed

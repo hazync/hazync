@@ -97,6 +97,75 @@ jobs:
             || { echo "::error::the release CI gate did not pass on ${COMMIT:0:12}: refusing"; exit 1; }
           echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
 
+  windows-provenance:
+    # The Windows zips' provenance, re-derived from CI, for the sign job to compare (beta.1 review, 02.12.2026). The
+    # three zips (hzengine CUDA and CPU, the driver host) are fetched by release.sh from CI runs of the release commit and
+    # checked there, before publishing; sign checked only that a zip held one hzengine.exe, so a zip replaced on the
+    # release after publishing was signed. This job never reads the release: for EVERY qualifying run of the gated
+    # commit it re-derives the zip from that run's artifact (scripts/windows-engine.sh / windows-host.sh fetch, which
+    # write the same bytes for the same artifact) and outputs the hashes; sign refuses a zip that is none of them.
+    # Read only.
+    needs: release-gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      allowed: ${{ steps.derive.outputs.allowed }}
+      legacy: ${{ steps.derive.outputs.legacy }}
+    steps:
+      - name: Resolve and validate tag
+        id: tag
+        env:
+          RAW_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          if [[ ! "$RAW_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+            echo "::error::refusing: '$RAW_TAG' is not a vMAJOR.MINOR.PATCH release tag"
+            exit 1
+          fi
+          echo "tag=$RAW_TAG" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+      - name: Re-derive each qualifying run's Windows zips
+        id: derive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMIT: ${{ needs.release-gate.outputs.commit }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::release-gate gave no commit"; exit 1; }
+          [ "$(git rev-parse HEAD)" = "$COMMIT" ] || { echo "::error::the tag moved since release-gate"; exit 1; }
+          # A tag from before this check (its scripts cannot pick one run) is re-signed as before: its tree is fixed,
+          # so no new tag can be made legacy.
+          if ! grep -q 'only-run' scripts/ci_artifacts.py 2>/dev/null; then
+            echo "::warning::this tag's scripts predate the per-run provenance check: Windows zips checked as before"
+            echo "legacy=1" >> "$GITHUB_OUTPUT"; echo "allowed=" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          runs() { gh api --paginate "repos/$REPO/actions/workflows/$1/runs?head_sha=$COMMIT&status=success&per_page=100" \
+                     --jq '.workflow_runs[].id' || { echo "::error::cannot list $1 runs: refusing"; exit 1; }; }
+          eng=$(runs engine-windows.yml) || exit 1
+          host=$(runs windows-prove.yml) || exit 1
+          mkdir -p zips; allowed=""
+          for r in $eng; do
+            for z in hazync-engine-x86_64-windows-cuda.zip hazync-engine-x86_64-windows-cpu.zip; do
+              rm -rf zips/*
+              if CI_ONLY_RUN="$r" bash scripts/windows-engine.sh fetch "$COMMIT" "zips/$z" >/dev/null 2>&1; then
+                allowed="$allowed $z=$(sha256sum "zips/$z" | cut -c1-64)"; echo "engine-windows run $r: $z ok"
+              else echo "engine-windows run $r: $z does not qualify"; fi
+            done
+          done
+          for r in $host; do
+            z=hazync-host-x86_64-windows-cpu.zip; rm -rf zips/*
+            if CI_ONLY_RUN="$r" bash scripts/windows-host.sh fetch "$COMMIT" "zips/$z" >/dev/null 2>&1; then
+              allowed="$allowed $z=$(sha256sum "zips/$z" | cut -c1-64)"; echo "windows-prove run $r: $z ok"
+            else echo "windows-prove run $r: $z does not qualify"; fi
+          done
+          echo "allowed:$allowed"
+          echo "legacy=" >> "$GITHUB_OUTPUT"
+          echo "allowed=${allowed# }" >> "$GITHUB_OUTPUT"
+
   prior-signature:
     # What the release's EXISTING manifest signs, if it has one (a re-sign), read once and verified before anything
     # trusts it (Fable f3 #8, #13). Outputs the signed sha256 of hazync-verify-aarch64 and of the installer ("" when no
@@ -399,7 +468,7 @@ jobs:
     #
     # The step that writes the manifest now also asserts the count, so a future reordering fails loudly
     # rather than shipping an unsigned artifact again.
-    needs: [release-gate, attach-aarch64-verifier, attach-installer]
+    needs: [release-gate, prior-signature, windows-provenance, attach-aarch64-verifier, attach-installer]
     runs-on: ubuntu-latest
     # ⛔ Fable f3 #1: the signing key is an ENVIRONMENT secret of `release`, which has a required reviewer (the owner)
     # and a deployment rule; this job waits for that approval before any step runs (header of this file).
@@ -498,6 +567,56 @@ jobs:
             [ -s ../prev/SHA256SUMS.txt ] || { echo "::error::the previous SHA256SUMS.txt is empty: refusing"; exit 1; }
           fi
           ls -la ../prev
+
+      # The installer this run built, with the list of what it packed (windows-installer.yml writes it): compared below.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hazync-setup-x86_64-windows
+          path: installer-build
+      - name: The Windows zips are CI's, and the installer packs exactly what is signed
+        # beta.1 review (02.12.2026), two gaps in what this job signs:
+        #  1. the three Windows zips were signed after only an "exactly one hzengine.exe" check: each must now be the zip
+        #     windows-provenance re-derived from a qualifying CI run of the gated commit;
+        #  2. on a FIRST signing the installer packs the release's assets as they were when build-installer downloaded
+        #     them, unchecked, and this job cannot look inside it: an asset swapped and restored in between was packed and
+        #     signed. The installer signed must be the one this run built, and every file it packed
+        #     (installer-inputs.sha256) must be, byte for byte, the asset signed here, which the checks below tie to the
+        #     tag's records. A re-sign keeps an installer already signed (windows-installer.yml checked its inputs
+        #     against that signed manifest).
+        env:
+          ALLOWED: ${{ needs.windows-provenance.outputs.allowed }}
+          LEGACY: ${{ needs.windows-provenance.outputs.legacy }}
+          SIGNED_INSTALLER: ${{ needs.prior-signature.outputs.installer }}
+        run: |
+          bad=0
+          for z in hazync-engine-x86_64-windows-cuda.zip hazync-engine-x86_64-windows-cpu.zip hazync-host-x86_64-windows-cpu.zip; do
+            [ -f "dist/$z" ] || continue
+            if [ "$LEGACY" = 1 ]; then echo "::warning::$z: the tag predates the provenance check"; continue; fi
+            h=$(sha256sum "dist/$z" | cut -c1-64)
+            if tr ' ' '\n' <<< "$ALLOWED" | grep -qx "$z=$h"; then echo "$z: the zip of a qualifying CI run of the commit (${h:0:16})"
+            else echo "::error::$z (${h:0:16}) is not the zip of any qualifying CI run of the commit: refusing"; bad=1; fi
+          done
+          inst=hazync-setup-x86_64-windows.exe
+          if [ -n "$SIGNED_INSTALLER" ]; then
+            echo "$inst: already signed ($SIGNED_INSTALLER), kept; its inputs were checked against that manifest"
+          elif [ -f "dist/$inst" ]; then
+            [ -f "installer-build/$inst" ] && [ -s installer-build/installer-inputs.sha256 ] \
+              || { echo "::error::this run's installer build or its installer-inputs.sha256 is missing: refusing"; exit 1; }
+            [ "$(sha256sum "dist/$inst" | cut -c1-64)" = "$(sha256sum "installer-build/$inst" | cut -c1-64)" ] \
+              || { echo "::error::the release's $inst is not the one this run built: refusing"; bad=1; }
+            n=0
+            while read -r want f; do
+              [ -n "$f" ] || continue
+              [[ "$f" =~ ^hazync-[A-Za-z0-9._-]+$ ]] || { echo "::error::installer-inputs.sha256 names '$f'"; bad=1; continue; }
+              got=$(sha256sum "dist/$f" 2>/dev/null | cut -c1-64)
+              if [ -n "$got" ] && [ "$got" = "$want" ]; then echo "$inst packs $f = the asset signed (${want:0:16})"; n=$((n+1))
+              else echo "::error::$inst packs a $f (${want:0:16}) that is not the asset signed (${got:-missing}): refusing"; bad=1; fi
+            done < installer-build/installer-inputs.sha256
+            grep -q '  hazync-worker$' installer-build/installer-inputs.sha256 \
+              || { echo "::error::installer-inputs.sha256 does not name hazync-worker: refusing"; bad=1; }
+            echo "$n packed input(s) checked"
+          fi
+          [ "$bad" = 0 ] || exit 1
 
       - name: Write SHA256SUMS over the binaries
         env:

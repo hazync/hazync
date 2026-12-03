@@ -1726,24 +1726,43 @@ pub(crate) fn hist_append(out: &str, rec: &libzync::history::Rec) {
     let path = format!("{out}/history.bin");
     let mut g = HIST_N.lock().unwrap();
     if g.is_none() {
-        let b = std::fs::read(&path).unwrap_or_default();
-        // The longest whole prefix (a torn last append is cut off), then cut back to this run's start height.
-        let (r, good, torn) = libzync::history::decode_prefix(&b);
-        if good < b.len() && !torn {
+        // The longest whole prefix (a torn last append is cut off), then cut back to this run's start height. Scanned
+        // from the record headers (libzync::history::scan_prefix), never read whole: at block 536,000 the file is ~40 GB,
+        // and reading and decoding it in memory took ~60 GB on every restart and hung hazync-proof (62 GB, no swap;
+        // 02.12.2026). The same prefix and the same bytes kept: the file is truncated in place to a record boundary.
+        use std::os::unix::fs::FileExt as _;
+        let file = std::fs::OpenOptions::new().read(true).write(true).open(&path).ok();
+        let size = file.as_ref().and_then(|f| f.metadata().ok()).map(|m| m.len()).unwrap_or(0);
+        let (n, good, torn, starts) = libzync::history::scan_prefix(size, |off, buf| {
+            let Some(f) = file.as_ref() else { return 0 };
+            let mut got = 0;
+            while got < buf.len() {
+                match f.read_at(&mut buf[got..], off + got as u64) {
+                    Ok(0) => break,
+                    Ok(k) => got += k,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(e) => panic!("{path}: {e}"),
+                }
+            }
+            got
+        });
+        if good < size && !torn {
             // Corruption inside the file, not a torn tail: keep it for inspection, write no history this run.
-            eprintln!("  history.bin: a corrupt record after {} good ones (not a torn write); no zyncAPP history for this run", r.len());
+            eprintln!("  history.bin: a corrupt record after {n} good ones (not a torn write); no zyncAPP history for this run");
             *g = Some(None);
             return;
         }
-        if good < b.len() {
-            eprintln!("  history.bin: {} trailing bytes are not a whole record (a torn write): cut off", b.len() - good);
+        if good < size {
+            eprintln!("  history.bin: {} trailing bytes are not a whole record (a torn write): cut off", size - good);
         }
-        let keep = (rec.height as usize).min(r.len());
-        if keep < r.len() || good < b.len() {
-            let cut: Vec<u8> = r[..keep].iter().flat_map(|x| x.encode()).collect();
-            write_atomic(&path, &cut);
+        let keep = (rec.height as u64).min(n);
+        if keep < n || good < size {
+            let cut = if keep < n { starts[keep as usize] } else { good };
+            let f = file.as_ref().unwrap_or_else(|| panic!("{path}: cannot open to cut it back"));
+            f.set_len(cut).unwrap_or_else(|e| panic!("{path}: {e}"));
+            f.sync_all().unwrap_or_else(|e| panic!("{path}: {e}"));
         }
-        *g = Some(Some(keep as u64));
+        *g = Some(Some(keep));
     }
     let Some(Some(n)) = *g else { return };
     if n != rec.height as u64 {

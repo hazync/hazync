@@ -1,17 +1,22 @@
 # Hazync on Windows — a GUI for the prover
 
-A window that runs the prover, for people who do not use a terminal. It drives Hazync v2 (the libzync engine):
-the canonical image it checks for is v0.26.0's mainnet `46666b6f…` (`supervisor.py`, `CANONICAL_METHOD_ID`).
+A window that runs the prover, for people who do not use a terminal. With the engine's parts beside `host.exe`
+(§ "On the engine") it drives the engine and checks the published core image and key pin (`supervisor.py`,
+`CANONICAL_ENGINE_IMAGE_ID` and `CANONICAL_ENGINE_VK_PIN`, the records of
+[`reproduce/engine-release.tsv`](../../reproduce/engine-release.tsv)); a `host.exe` with nothing beside it is a RISC
+Zero host, checked against v0.26.0's mainnet `46666b6f…` (`CANONICAL_METHOD_ID`).
 
-> **The engine (28.11.2026).** Everything below but § "On the engine" is the RISC Zero app as released up to v0.27.1.
-> The engine path (host.exe drives, hzengine.exe proves) is in the code and its headless tests (`test_engine.py`), and
-> is NOT released yet: the Windows prover joins the next release (ROADMAP 2.9). Measured with `hzengine.exe` on Windows,
-> outside the app: the whole header chain on one GTX 1080 Ti in 3,894.2 s and block 976,379 across six in 405.6 s,
-> both verified on Linux (engine/results/pascal_1080ti). Still to do before the release (engine/WINDOWS_TEST.md): the
-> app on a real card, the segment-size controls (RISC Zero's table; the engine takes `HZ_SEG_MEM_GB`), the CPU
-> sentence and `CPU_BLOCK1_S` (RISC Zero's block-1 figure). `CANONICAL_ENGINE_IMAGE_ID` and the key pin are the published
-> core record since the Stage 4 freeze (01.12.2026: b65280b6 / 550a26cf; test_engine.py checks them against
-> reproduce/engine-release.tsv).
+> **The engine (02.12.2026).** v1.0.0-beta.1 (a pre-release, 02.12.2026) ships the installer with the engine:
+> `hazync-setup-x86_64-windows.exe`, `hazync-engine-x86_64-windows-cuda.zip` and `-cpu.zip` (hzengine.exe), and the
+> Windows driver host `hazync-host-x86_64-windows-cpu.zip`. Install the beta from its release page: the installed app
+> does not update itself to a beta, and "latest" (what the updater reads) stays v0.27.1, the RISC Zero app, until
+> 1.0.0. Everything below but § "On the engine" describes the RISC Zero app as released up to v0.27.1, kept as written.
+> Measured, the release's own Windows CUDA build on an RTX PRO 6000 Blackwell Server Edition under Windows: block 170 in
+> 18.5 s, block 976,379 in 103.0 s, the whole header chain in 407.1 s, every proof verified on Linux under the published
+> keys (the v1.0.0-beta.1 release notes); earlier builds proved on GTX 1080 Ti cards (engine/results/pascal_1080ti).
+> Still RISC Zero's in the app: the segment-size controls (the engine takes `HZ_SEG_MEM_GB`), and the CPU sentence and
+> `CPU_BLOCK1_S` (RISC Zero's block-1 figure; engine/WINDOWS_TEST.md step 5). There is no board to prove for until
+> 1.0.0: beta proofs are tests.
 
 ```
 python hazync_gui.py

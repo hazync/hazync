@@ -65,6 +65,7 @@ case "${1:-}" in
     SHA="${2:?usage: $0 fetch <commit-sha> <out.zip>}"; OUT="${3:?out.zip}"
     [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "want a full 40-hex commit sha, got '$SHA'"
     kind_of "$OUT"
+    [ -z "${CI_ONLY_RUN:-}" ] || [[ "$CI_ONLY_RUN" =~ ^[0-9]+$ ]] || die "CI_ONLY_RUN must be a run id, got '$CI_ONLY_RUN'"
     W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
     mkdir -p "$W/arts"
     # CI_RUNS_JSON / CI_ARTIFACTS_DIR / CI_ARTIFACT_ZIPS: the tests' fake API (scripts/test-release-driver.sh)
@@ -82,7 +83,7 @@ for l in open(sys.argv[1]):
                 || rm -f "$W/arts/$r.json"
         done
     fi
-    sel=$(python3 scripts/ci_artifacts.py select --runs "$W/runs.json" --artifacts-dir "$W/arts" --commit "$SHA" \
+    sel=$(python3 scripts/ci_artifacts.py select ${CI_ONLY_RUN:+--only-run "$CI_ONLY_RUN"} --runs "$W/runs.json" --artifacts-dir "$W/arts" --commit "$SHA" \
             --repo "$REPO_SLUG" --workflow "$WF" --want hzengine-windows-x86_64-cuda,hzengine-windows-x86_64-cpu \
             --forbid-suffix=-nonrelease) \
         || die "no engine-windows run of ${SHA:0:12} a release can take (above). Dispatch one on the release commit:

@@ -15,8 +15,8 @@ runs the prover.
 > v1 (CORE) board; where v2 differs it says so. The generated settings and endpoint list is
 > [`../docs/COORDINATOR_REFERENCE.md`](../docs/COORDINATOR_REFERENCE.md).
 
-> **Engine note (28.11.2026).** That board is the RISC Zero chain's; its proving stopped on 26.11.2026
-> (engine/ROADMAP.md 5.4) and it stays up read-only until the cutover (ROADMAP 6.3). On this branch the host is engine
+> **Engine note (28.11.2026, updated 02.12.2026).** That board is the RISC Zero chain's; its proving stopped on 26.11.2026
+> (engine/ROADMAP.md 5.4) and it stays up read-only until the cutover at 1.0.0 (ROADMAP 6.3). The host is engine
 > only (CUTOVER C8, [`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)), and this server needs no code change for it: every
 > proof operation is a host command (`prove-range-bridge`, `fold-range`, `verify-any`, `method-id`), which the host
 > answers on the engine, with `HAZYNC_ENGINE` + `HAZYNC_ENGINE_KEYS` to prove and `HAZYNC_ENGINE_VK` +
@@ -24,7 +24,8 @@ runs the prover.
 > where this page says "receipt". Dry run: mainnet 1..8 on hazync-coord's CPU through the real coordinator and worker,
 > 8 leaves (414-432 s each) and 7 folds (271 s each), the spine to [1..8], check-proofs 15/15
 > (engine/results/board_dryrun). The engine board's unit is `deploy/engine/hazync-engine-coordinator.service` (port
-> 8920, not installed): it is what the next release deploys. Gone with C8: the host's `seg-serve` / `seg-connect`, which
+> 8920, not installed): it is what 1.0.0 deploys (v1.0.0-beta.1, 02.12.2026, released the engine's
+> provers and verifiers; the board does not move on a beta). Gone with C8: the host's `seg-serve` / `seg-connect`, which
 > `hazync run --distributed` (mode 6) drove, and the RISC Zero segment ladder (`seg-po2` answers `engine`).
 
 ```

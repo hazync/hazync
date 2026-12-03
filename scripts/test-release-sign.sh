@@ -350,7 +350,8 @@ with open(f"{g}/cr.ndjson", "w") as f:
         if n != drop:
             f.write(json.dumps({"name": n, "status": "completed", "conclusion": "success", "id": 100 + i,
                                 "check_suite": {"id": 2 if n in fl else 1}, "app": {"slug": "github-actions"}}) + "\n")
-open(f"{g}/wr.ndjson", "w").write('{"check_suite_id": 1, "event": "push"}\n{"check_suite_id": 2, "event": "workflow_dispatch"}\n')
+open(f"{g}/wr.ndjson", "w").write('{"check_suite_id": 1, "event": "push", "path": ".github/workflows/adversarial.yml"}\n'
+                                  '{"check_suite_id": 2, "event": "workflow_dispatch", "path": ".github/workflows/adversarial.yml"}\n')
 PY
 }
 gstep() {   # gstep <script> [VAR=value...]: run one step in $G with the stub gh; its output file is $G/out
@@ -428,6 +429,41 @@ import sys, yaml
 j = yaml.safe_load(open(sys.argv[1]))["jobs"]
 print(1 if all("release-gate" in (j[n].get("needs") or []) for n in ("sign", "build-aarch64-verifier", "build-installer", "prior-signature")) else 0)' "$WF")" \
       "sign, both builds and prior-signature wait for release-gate"
+
+# beta.1 review (02.12.2026): the Windows zips are CI's (windows-provenance), and a first signing's installer packs exactly
+# the assets signed (installer-inputs.sha256). The step runs over a fake dist/ and installer-build/.
+check "$(python3 -c '
+import sys, yaml
+j = yaml.safe_load(open(sys.argv[1]))["jobs"]
+p = j["windows-provenance"]
+print(1 if {"prior-signature", "windows-provenance"} <= set(j["sign"].get("needs") or []) and "release-gate" in (p.get("needs") or [])
+      and p.get("permissions") == {"contents": "read", "actions": "read"} else 0)' "$WF")" \
+      "sign waits for windows-provenance and prior-signature; windows-provenance is read-only and gated"
+WZ=$(step sign "The Windows zips are CI's, and the installer packs exactly what is signed")
+wz() {   # wz <label> <want rc> <mutation>: a correct first signing, mutated, then the step
+    local d="$T/wz"; rm -rf "$d"; mkdir -p "$d/dist" "$d/installer-build"
+    for f in hazync-engine-x86_64-windows-cuda.zip hazync-engine-x86_64-windows-cpu.zip hazync-host-x86_64-windows-cpu.zip \
+             hazync-worker hazync-keys-core.tar.gz; do echo "$f bytes" > "$d/dist/$f"; done
+    echo INSTALLER > "$d/dist/hazync-setup-x86_64-windows.exe"; cp "$d/dist/hazync-setup-x86_64-windows.exe" "$d/installer-build/"
+    (cd "$d/dist" && sha256sum hazync-engine-x86_64-windows-cuda.zip hazync-host-x86_64-windows-cpu.zip hazync-keys-core.tar.gz \
+        hazync-worker hazync-engine-x86_64-windows-cpu.zip) > "$d/installer-build/installer-inputs.sha256"
+    local allowed="" z; for z in "$d"/dist/*.zip; do allowed="$allowed $(basename "$z")=$(sha256sum "$z" | cut -c1-64)"; done
+    local rc=0
+    (cd "$d" && ALLOWED="$allowed" LEGACY="" SIGNED_INSTALLER="" bash --noprofile --norc -c "$3"'
+'"$WZ") > "$d/log" 2>&1 || rc=$?
+    check "$([ "$rc" = "$2" ] && echo 1)" "$1"
+}
+wz "windows: CI's zips and an installer packing exactly the signed assets pass" 0 ":"
+wz "windows: a zip that is no CI run's (swapped on the release) is refused" 1 "echo x >> dist/hazync-engine-x86_64-windows-cuda.zip"
+wz "windows: an installer that packed a worker since restored on the release is refused" 1 \
+   "sed -i 's/^[0-9a-f]*  hazync-worker\$/$(printf %064d 0)  hazync-worker/' installer-build/installer-inputs.sha256"
+wz "windows: an installer on the release that is not the one this run built is refused" 1 "echo OTHER > dist/hazync-setup-x86_64-windows.exe"
+wz "windows: a first signing without installer-inputs.sha256 is refused" 1 "rm installer-build/installer-inputs.sha256"
+wz "windows: an inputs list that does not name the worker is refused" 1 \
+   "grep -v hazync-worker installer-build/installer-inputs.sha256 > x; mv x installer-build/installer-inputs.sha256"
+wz "windows: a re-sign keeps an already signed installer (its inputs were checked against that manifest)" 0 \
+   "export SIGNED_INSTALLER=abc; rm installer-build/installer-inputs.sha256"
+wz "windows: a tag from before the check (legacy) is signed as before" 0 "export LEGACY=1 ALLOWED="
 
 if [ "$CONTROL" = 1 ]; then
     if [ "$fails" -ge 4 ]; then echo "CONTROL OK: $fails checks fail on the workflow without the fix, as they must"; exit 0; fi

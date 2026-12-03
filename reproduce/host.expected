@@ -30,4 +30,8 @@
 # 23,007,784 bytes) and both HOST_BUILD records equal but for the commit line (image 5fff9a7e..., rustc 1.99.1, the same
 # apt packages and lock; smoke OK). Image cache reused (the Dockerfile is unchanged since the --no-cache build above).
 # CI's host-reproducible job, on a GitHub runner, is the second machine.
-hazync-host-x86_64-linux-gnu e16e828965f2fd36a602c3dedf3bbb9ffec718cd7e2952884bf1e9c8b498dfc0
+# Re-recorded 02.12.2026 for the history.bin fix (PR #810: hist_append scans record headers instead of reading the file
+# whole; prover/host/src/lz.rs): TWO machines, equal: CI's host-reproducible on a GitHub runner (run 46959557460, this
+# integration branch at e976f5a4) and a fresh clone of the same commit on hazync-coord (reproduce/host-release.sh, cores
+# 0-7); same image 5fff9a7e, same lock, smoke OK. Before it e16e8289 (v1.0.0-beta.1).
+hazync-host-x86_64-linux-gnu a1df4e6d037203c034a21e0248f203033ba8fc422a4f4781aed63aca52ccaaa1

@@ -25,9 +25,10 @@ Every other attempt rewrites Bitcoin's consensus rules in a language a prover ca
 rewrite then has to match Bitcoin Core **exactly, in every edge case, forever** — including the bugs
 Core can never fix because they're now consensus. Nobody can prove that about a rewrite.
 
-Hazync doesn't rewrite them. **Hazync v2** (the libzync engine, current since release v0.24.0) compiles **Bitcoin Core's actual C++** — the real
+Hazync doesn't rewrite them. **Hazync v2** (libzync) compiles **Bitcoin Core's actual C++** — the real
 `interpreter.cpp`, the real `SignatureHash`, the real `libsecp256k1` — to RISC-V and runs it inside a
-zero-knowledge VM. Around that code it adds only what a proof needs: one batch check of each chunk's
+zero-knowledge VM: OpenVM v2.1.0 since release v1.0.0-beta.1 ([`engine/ENGINE.md`](engine/ENGINE.md)), RISC Zero
+before it. Around that code it adds only what a proof needs: one batch check of each chunk's
 signatures, an append-only **coin log** that makes a missing or double spend unprovable at every block, a
 **counting trie** that answers questions by script (balance, history, "no such coin"), and **joins** that fold
 independently proved blocks into one proof.
@@ -38,103 +39,99 @@ Core's rules one by one.
 
 ## The program
 
-> **27.11.2026 (branch `engine/openvm`):** the prover is moving from RISC Zero to OpenVM v2.1.0, and the chain will
-> be proved again from genesis on it ([`engine/ROADMAP.md`](engine/ROADMAP.md)). The verifiers on this branch check
-> engine proofs only; RISC Zero proofs are checked with v0.27.1's. The ids and figures below are the released RISC
-> Zero build's until the engine images are published (Stage 4) and the release that ships them rewrites this page.
-
-A proof names the exact program that produced it. The published Hazync v2 images, built on RISC Zero 3.1.0
-(the core unchanged since release [v0.26.0](https://github.com/hazync/hazync/releases/tag/v0.26.0); the newest release
-is always [releases/latest](https://github.com/hazync/hazync/releases/latest), v0.27.1 on 21.11.2026), are
+A proof names the exact program that produced it. The published images, built on OpenVM v2.1.0 and first released in
+[v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) (a pre-release, 02.12.2026), are
 
 ```
-mainnet  46666b6f7e3d1c1c3fa599a9bcf12209e0730d6a2fb747b8bf30fac667e43c1c
-signet   01a80f17469dfd75869534ffdbf3105e55438afc77329e818eca7044b4129be7
-headers  de54b94f40d750c746aafd8f306988791a074e424e81e411702312d4c528bf07   (the header-chain zyncAPP, with the MMR)
+core         b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2   mainnet
+core-signet  4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c   signet
+headers      77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe   (the header-chain zyncAPP, with the MMR)
 ```
 
-v0.26.0's images commit each block's undo data in its block-forest leaf ([`docs/libzync/UNDO.md`](docs/libzync/UNDO.md)),
-and the board proves the chain again from genesis under them; the verifier keeps v0.24.0's `8888d59c…` so its receipts
-still verify. The other zyncAPPs' images are in [`reproduce/LIBZYNC_IDS`](reproduce/LIBZYNC_IDS) too,
-and the build is reproducible: [`reproduce/libzync.Dockerfile`](reproduce/libzync.Dockerfile) gives
-the same ids bit for bit, and CI rebuilds them on
-every change. A proof made by any other program is a proof of something else — that is what stops
-"trust us" from creeping back in.
+The other zyncAPPs' images, and the SHA-256 of each image's verifying key (OpenVM's verifier trusts the key it is
+given, so every reader pins it), are in [`reproduce/engine-release.tsv`](reproduce/engine-release.tsv). The build is
+reproducible: [`reproduce/engine.Dockerfile`](reproduce/engine.Dockerfile) with
+[`reproduce/engine-ids.sh`](reproduce/engine-ids.sh) gives the same ids bit for bit, and CI rebuilds them. A proof made
+by any other program is a proof of something else — that is what stops "trust us" from creeping back in.
+
+The chain proved on RISC Zero (published mainnet image `46666b6f`, release v0.26.0 to v0.27.1, the last on RISC
+Zero) stopped on 26.11.2026. Its proofs stay checkable with v0.27.1's verifier; the engine's verifiers check engine
+proofs only. The engine chain starts again from genesis.
 
 ## Where it actually stands
 
-Honest, because overclaiming here would be the whole problem again. Every figure below was measured;
-the sources are under [`experimental/libzync-bench/`](experimental/libzync-bench/)
-([`docs/libzync/LIBZYNC.md`](docs/libzync/LIBZYNC.md) §4 lists every figure and where it comes from).
+Honest, because overclaiming here would be the whole problem again. Every figure below was measured; the release
+notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) and
+[`engine/results/`](engine/results/) are the sources.
 
 **Works today**
 
-- **The public board proves Hazync v2.** [hazync.org](https://hazync.org/) switched to it on 12 November 2026 and
-  restarted from genesis under `8888d59c`, and from genesis again under v0.26.0's `46666b6f` on 16.11.2026 (the undo-data
-  commitment, [`docs/libzync/UNDO.md`](docs/libzync/UNDO.md)): anyone with an NVIDIA card, or slowly with a CPU, claims a block, proves it and submits it,
-  and proved blocks are joined into one genesis-anchored proof ([`CONTRIBUTING.md`](CONTRIBUTING.md)). Its first
-  proving run, on 4× RTX PRO 6000, proved 1,287 blocks in 2 h 32 min of proving (about 510 an hour), $27.13 in all,
-  about $0.021 a block on these early, nearly empty blocks
-  ([`RESULT_board_run_2026-11-12.txt`](experimental/libzync-bench/RESULT_board_run_2026-11-12.txt))
-- **The whole header chain in one proof:** genesis to block 975,278 under the headers zyncAPP `de54b94f`, with a
-  Merkle Mountain Range of every block hash, 99.5 min on one RTX PRO 6000, a 227 KB receipt. A follower on the board's
-  server keeps it at the tip, and [hazync.org/headers](https://hazync.org/headers/) checks on your device that a block,
-  or a transaction in it, is on that chain
-- A real proof of mainnet from **genesis to block 200** by the published image: 3,074 s on one RTX PRO 6000 (RISC
-  Zero 3.1.0), one 227 KB receipt that verifies in a browser
+- **v1.0.0-beta.1, the engine's first release** (a pre-release: the [releases/latest](https://github.com/hazync/hazync/releases/latest)
+  link and the Windows app's updater stay on v0.27.1 until 1.0.0). Provers for Linux and Windows, CPU and CUDA, every
+  verifier and zyncAPP as a command-line tool and a browser module, the image keys; all signed.
+- **10-15x faster than v0.27.1 on real blocks**, same card and block, both provers on the same pod: block 976,379 in
+  53.4 s against 669.2 s on an RTX PRO 6000, 134.1 s against 1,559.0 s on an RTX A6000 (the release notes have the
+  full table).
+- **The whole header chain in one proof:** genesis to block 975,278 under the headers image `77d89201`, with a Merkle
+  Mountain Range of every block hash, in 277 s on one RTX PRO 6000 (5,969.5 s on v0.27.1), a 323 KB proof file. A
+  follower on my server keeps an engine header proof within a block or two of the tip
+  ([`engine/results/headers_follow_live/`](engine/results/headers_follow_live/RESULTS.md)); serving it publicly comes
+  with 1.0.0.
+- A real proof of mainnet from **genesis to block 200** by the published core image: 2,887 s on one A40, a 275 KB
+  proof file ([`engine/results/engine200_b65280b6/`](engine/results/engine200_b65280b6/README.md)). Until a proof
+  passes the checkpoint (block 970,000) a verifier reads it as **PROVEN FROM GENESIS TO h**
+  ([`engine/VERIFIER.md`](engine/VERIFIER.md) "Verdicts").
 - **zyncAPPs**, separate programs that answer one question from a core proof
   ([`docs/libzync/ZYNCAPPS.md`](docs/libzync/ZYNCAPPS.md)): a **coin check** that verifies the proof on your own device
   and refuses a server that alters one word of an answer; **assumevalid / assumeutxo** checkers for a Core node;
   **coin liveness** (an outpoint is unspent, e.g. a Lightning funding output); a **balance statement** signed with
   BIP-322; **deposit proofs** (a transaction buried N deep on a fully validated chain, which SPV cannot give); proven
-  **SwiftSync hints** files; and proven **Utreexo roots** for Floresta. The last two are early: real proofs so far
-  only at low heights
-- On real mainnet state, eight blocks from 200,000 to 300,000 on one card: **9.5x fewer proven cycles** and
-  **7.0x less card time** than Hazync v1, the original per-signature design; up to 19.9x fewer cycles and 15.1x
-  less card time on block 200,000
-  ([`results/CYCLES_REAL_STATE.md`](experimental/libzync-bench/results/CYCLES_REAL_STATE.md))
-- Proving on **Linux and on Windows**. The Windows app installs in one step (`hazync-setup-x86_64-windows.exe`), with
-  the GPU prover and a CPU prover for machines without an NVIDIA card, and updates itself from PGP-signed releases.
-  The Windows CUDA host proved mainnet blocks 170 and 400,000 on an RTX PRO 6000, verified again on Linux
-  ([`experimental/libzync-bench/windows/`](experimental/libzync-bench/windows/), measured on the v0.23.0 build), and a
-  GTX 1050 Ti (Pascal, 4 GB) proves too
-- Blocks proved independently and **joined**: the joined proof equals the linear one exactly
-- Reproducible builds, confirmed by an independent CI runner
+  **SwiftSync hints** files; proven **Utreexo roots** for Floresta; and **zero-confirmation** checks (a transaction is
+  consensus-valid for the next block and spends only unspent coins). Each ships with the published images built in
+- Bitcoin Core's 22,666 script and transaction test vectors give the same verdict on the engine as on the RISC Zero
+  build, every one ([`engine/results/core_vectors/`](engine/results/core_vectors/RESULTS.md))
+- Proving on **Linux and on Windows**, on GPUs from a GTX 1080 Ti to an RTX PRO 6000 Blackwell. The beta's own Windows
+  build proved block 976,379 in 103.0 s and the whole header chain in 407.1 s on an RTX PRO 6000 Blackwell Server
+  Edition under Windows, every proof verified on Linux
+- Blocks proved independently and **joined** into one proof, and a chain carried from one OpenVM version to the next
+  without re-proving (tested from v2.0.2 to v2.1.0, [`engine/HANDOVER.md`](engine/HANDOVER.md))
+- Reproducible builds: every Linux binary, browser module and image rebuilds byte for byte from source
 
 **Not yet**
 
-- **No independent audit.** The parts that are not Core's code (the coin log, the trie, the batch
-  signature check, the aggregate) are where review matters most
-- **No proof of the whole chain's blocks yet** (the header chain is proved, above). The board is proving them
-  from genesis; a prep pass on our server writes the state before each block, a little ahead of the provers
-- Following the chain's tip with Hazync v2 is not running yet. Reorg handling for it is built and deployed, with
-  automatic rewinds off until the board follows the tip ([`docs/libzync/REORG.md`](docs/libzync/REORG.md))
+- **No independent audit.** Five review rounds of my own on the engine code found and fixed real bugs
+  ([`engine/reviews/`](engine/reviews/)), and OpenVM's changes since its own audit are still to review. The parts that
+  are not Core's code (the coin log, the trie, the batch signature check, the aggregate) are where review matters most
+- **No proof of the whole chain's blocks on the engine yet** (the header chain is proved, above). The board opens at
+  1.0.0 and proves the chain from genesis in public; proofs made with the beta do not count toward it
+- Following the chain's tip with the core proof is not running yet: tip following on signet and mainnet comes before
+  1.0.0. Reorg handling is designed for it ([`docs/libzync/REORG.md`](docs/libzync/REORG.md))
 
 ## How you can help
 
-1. **Prove blocks.** Every proved block moves the board towards a proof of the whole chain.
-   - **Windows:** download [`hazync-setup-x86_64-windows.exe`](https://github.com/hazync/hazync/releases/latest)
-     from the latest release (its sha256 is in the PGP-signed `SHA256SUMS.txt`), install, press Start. No admin
-     rights, Python or git needed, and the app updates itself.
-   - **Linux, or Windows through WSL2:** [`CONTRIBUTING.md`](CONTRIBUTING.md), step 1.
-   - An NVIDIA card is best; without one the CPU prover still proves, slowly (mainnet block 1 in about 24 min on 4 vCPUs).
-2. **Try to break it.** The most valuable finding is a block Hazync calls valid and Bitcoin Core would not.
+1. **Try the beta.** Download [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) (every
+   sha256 is in the PGP-signed `SHA256SUMS.txt`), prove a block or check a proof, and tell me in an issue how it went,
+   above all on cards and systems I have not tested. On Windows, `hazync-setup-x86_64-windows.exe` installs it with no
+   admin rights, Python or git. An NVIDIA card is best; without one the CPU prover still proves, slowly.
+2. **Prove blocks, from 1.0.0.** At 1.0.0 the board at [hazync.org](https://hazync.org/) opens and every proved block
+   moves it towards a proof of the whole chain: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+3. **Try to break it.** The most valuable finding is a block Hazync calls valid and Bitcoin Core would not.
    [`SECURITY.md`](SECURITY.md) says how to report one.
-3. **Review the parts that are not Core's code**: the coin log, the trie, the batch signature check, the aggregate.
+4. **Review the parts that are not Core's code**: the coin log, the trie, the batch signature check, the aggregate.
    [`docs/EXTERNAL_REVIEW.md`](docs/EXTERNAL_REVIEW.md) is a guide for an outside reviewer.
-4. **Use a zyncAPP and say what you need.** If you build a wallet, a bridge, a Lightning node or a light client, tell us
+5. **Use a zyncAPP and say what you need.** If you build a wallet, a bridge, a Lightning node or a light client, tell me
    which question you would want proved, on [Delving Bitcoin](https://delvingbitcoin.org/t/running-cores-real-consensus-code-inside-a-zkvm/2811)
    or in an issue.
-5. **Help pay for GPU time.** Proving costs real money: [what it costs and how to help](https://hazync.org/donate/).
+6. **Help pay for GPU time.** Proving costs real money: [what it costs and how to help](https://hazync.org/donate/).
 
 | | |
 |---|---|
 | **In plain words** | [`docs/EXPLAINER.md`](docs/EXPLAINER.md) |
-| **What it proves and how** | [`docs/libzync/LIBZYNC.md`](docs/libzync/LIBZYNC.md) |
-| **The proof statement, and what a verifier checks** | [`docs/libzync/SWIFTSYNC_PROOFS.md`](docs/libzync/SWIFTSYNC_PROOFS.md) |
-| **What is built and what is open** | [`docs/libzync/ROADMAP.md`](docs/libzync/ROADMAP.md) |
+| **What it proves and how** | [`docs/libzync/LIBZYNC.md`](docs/libzync/LIBZYNC.md), and the engine: [`engine/ENGINE.md`](engine/ENGINE.md) |
+| **The proof statement, and what a verifier checks** | [`docs/libzync/SWIFTSYNC_PROOFS.md`](docs/libzync/SWIFTSYNC_PROOFS.md), the verdicts: [`engine/VERIFIER.md`](engine/VERIFIER.md) |
+| **What is built and what is open** | [`engine/ROADMAP.md`](engine/ROADMAP.md) |
 | **Prove blocks on your GPU** | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
-| **The current release** | [releases/latest](https://github.com/hazync/hazync/releases/latest) (v0.27.0 on 20.11.2026: [`docs/RELEASE_NOTES_v0.27.0.md`](docs/RELEASE_NOTES_v0.27.0.md)), and every release in [`CHANGELOG.md`](CHANGELOG.md) |
+| **The current release** | [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) (pre-release, 02.12.2026); [releases/latest](https://github.com/hazync/hazync/releases/latest) is v0.27.1, the last RISC Zero release, until 1.0.0. Every release: [`CHANGELOG.md`](CHANGELOG.md) |
 | **Every document** | [`docs/README.md`](docs/README.md) |
 | **Discussion** | [Delving Bitcoin](https://delvingbitcoin.org/t/running-cores-real-consensus-code-inside-a-zkvm/2811) |
 
@@ -143,7 +140,8 @@ superseded by Hazync v2. Its last release is [v0.22.1](https://github.com/hazync
 still verifies v1 proofs; its board reached frontier 144,769 and is kept read-only as the record. Its documents are
 in [`docs/history/`](docs/history/README.md) and its code in [`history/`](history/README.md). Release v0.23.0, the
 first with libzync, is **withdrawn**: it was built on RISC Zero 3.0.5, whose soundness bugs 3.1.0 fixes
-([`CHANGELOG.md`](CHANGELOG.md)).
+([`CHANGELOG.md`](CHANGELOG.md)). Hazync v2 on RISC Zero ran the public board from 12.11.2026 to 26.11.2026, under
+`8888d59c` and then `46666b6f`; that board stays up read-only as its record.
 
 ## Licence
 

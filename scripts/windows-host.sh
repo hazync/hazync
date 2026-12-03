@@ -51,6 +51,7 @@ case "${1:-}" in
     SHA="${2:?usage: $0 fetch <commit-sha> <out.zip>}"; OUT="${3:?out.zip}"
     [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "want a full 40-hex commit sha, got '$SHA'"
     name_ok "$OUT"
+    [ -z "${CI_ONLY_RUN:-}" ] || [[ "$CI_ONLY_RUN" =~ ^[0-9]+$ ]] || die "CI_ONLY_RUN must be a run id, got '$CI_ONLY_RUN'"
     W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
     mkdir -p "$W/arts"
     if [ -n "${CI_RUNS_JSON:-}" ]; then    # the tests' fake API
@@ -69,7 +70,7 @@ for l in open(sys.argv[1]):
                 || rm -f "$W/arts/$r.jobs.json"
         done
     fi
-    sel=$(python3 scripts/ci_artifacts.py select --runs "$W/runs.json" --artifacts-dir "$W/arts" --commit "$SHA" \
+    sel=$(python3 scripts/ci_artifacts.py select ${CI_ONLY_RUN:+--only-run "$CI_ONLY_RUN"} --runs "$W/runs.json" --artifacts-dir "$W/arts" --commit "$SHA" \
             --repo "$REPO_SLUG" --workflow "$WF" --want "$ART" --events workflow_dispatch \
             --title-contains "RELEASE BUILD" --job prove) \
         || die "no windows-prove RELEASE BUILD of ${SHA:0:12} a release can take (above). Dispatch one on the release commit:
