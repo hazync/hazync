@@ -1,0 +1,5 @@
+22:09:47 first chunk line after 4773 s:   libzync: inputs 0..1524: 19100 pubkey hints, signatures COLLECT (no bundle entry)
+    PID     ELAPSED     TIME   RSS COMMAND
+2207001    01:23:41 00:00:00  6080 python3
+2207016    01:23:41 01:10:16 1149044 host_reg
+2764012       00:01 00:00:11 261492 hzengine

@@ -27,6 +27,10 @@ then given to the engine guest through the command a prover runs (`libzync-prove
   minutes on one RTX PRO 6000** (265-332 s at the two rates above).
 - **Execute time:** the heavy chunks executed at 7.3-8.2 G cost/s on this laptop (MEASURED); one execution of the full
   block's chunks would be ~3.0-3.4 days (ESTIMATED), and dev mode runs each chunk three times (collect, hinted, dev).
+- **At the host's defaults the host plans for 80 minutes first (MEASURED):** 4,773 s wall (70 min of host CPU) before
+  the first chunk (16 chunks of 1,524 inputs), against ~2-3 min with a count split. Its cost model deserialises the
+  transaction and its whole prevouts per input (`chunks.rs` cost_features / predicted_sig_ops / executed_script), so
+  it is quadratic in the transaction's prevouts. Stopped there: that chunk carries the same 162 MB of prevouts.
 - Core 28.0 accepted the full block in **1,009 s** here (16 threads, shared laptop; 506 s on hazync-coord's 16 cores
   in RESULT.md).
 
@@ -74,7 +78,8 @@ proofs' sum (the hinted executions, which are what is proved); the collect pass 
 
 The full block (`full_none`: 24,377 heavy inputs, 999,707 bytes, weight 3,998,720) and two blocks of the same shape
 with 6,000 / 12,000 heavy inputs then light ones (`none_k6000`, `none_k12000`). Core 28.0 accepted all three (1,009.25
-s, 233.35 s, 504.39 s). The guest runs below are `HAZYNC_CHUNKS=<inputs> HAZYNC_CHUNK_PACK=count` (one input per chunk;
+s, 233.35 s, 504.39 s). The host at its defaults (`full_none_default`, no HAZYNC_CHUNKS) printed its first chunk, inputs 0..1524 of 16, after
+4,773 s (`logs/f2timer.out`; then stopped). The guest runs below are `HAZYNC_CHUNKS=<inputs> HAZYNC_CHUNK_PACK=count` (one input per chunk;
 the full block at 24,376 gives two) and were stopped once the first chunk's collect run had ended: the rest of each
 block was not run.
 
@@ -121,7 +126,8 @@ fitting rows: (126.73 G − 115.55 G) / 39.9 MB).
 - Proofs (dev mode proves nothing; the metering image skips in-guest verification of children).
 - The full block's later chunks and its aggregate: not run (each chunk runs out of memory first; at 3 days per
   execution pass the whole block would not have been run here anyway).
-- The host's own time on the full block at its defaults: `full_none_default` (below).
+- What the host does after its default chunks run out of memory: not run. From the source (lz.rs, the #794 re-split),
+  it re-splits each chunk by cost until single inputs, which also run out of memory (measured above), and then fails.
 - The exact chunk input size of full_none: not printed before the guest stopped; ~164 MB is the two measured inputs'
   slope (6,645 more bytes of input per heavy prevout in place of a light one) carried to 24,377.
 
@@ -132,7 +138,7 @@ fitting rows: (126.73 G − 115.55 G) / 39.9 MB).
 | worst.py, timed.py | the chain and the cases (69002ab3's, adapted as above); timed.py unchanged |
 | run.sh, hostrun.sh | the guest stage on the engine; the host on one case with chosen settings |
 | parse.py | one row per engine execution: name, wall, cost, instructions, heap, input bytes |
-| watch.sh, stamp.sh, f2timer.sh | the memory/disk watcher, a line-change timestamper, the default-path timer |
+| watch.sh, stamp.sh, f2timer.sh, f2timer2.sh | the memory/disk watcher, a line-change timestamper, the default-path timer (the first, 45 min cap, replaced by the second, 2 h) |
 | logs/run1..5.out | worst.py's output: chain, Core verdicts and times, guest verdicts with TIMED lines |
 | logs/<case>.log, logs/<case>_executions.tsv | each case's host output (INFO lines dropped) and its executions |
 | logs/engine/ | the guest's own log of the first chunk of the full block (1 and 2 inputs) and of k6000 / k12000 |
