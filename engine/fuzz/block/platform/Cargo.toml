@@ -1,0 +1,23 @@
+# The engine platform (engine/platform/risc0-zkvm, linked as `risc0_zkvm`) for a NATIVE build of the engine guest
+# (../README.md): the same guest API, its input and journal through files, env::verify accepting as the metering image's
+# does (bench-noverify) and logging each child it was given. Never part of an image.
+[package]
+name = "hazync-native-platform"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "risc0_zkvm"
+
+[dependencies]
+serde = { version = "1", default-features = false, features = ["alloc"] }
+bytemuck = { version = "1", features = ["derive"] }
+libc = "0.2"
+realsha2 = { package = "sha2", version = "0.10", features = ["compress"] }
+openvm-algebra-guest = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0" }
+k256 = { git = "https://github.com/openvm-org/openvm.git", tag = "v2.1.0", package = "k256" }
+
+[features]
+# the metering image's feature: natively every env::verify accepts anyway (see src/lib.rs)
+bench-noverify = []
