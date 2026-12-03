@@ -33,7 +33,7 @@ from test_framework.blocktools import add_witness_commitment, create_block, crea
 from test_framework.messages import (COIN, MAX_MONEY, COutPoint, CTransaction, CTxIn, CTxInWitness, CTxOut, hash256,  # noqa: E402
                                      ser_uint256, uint256_from_str, CBlock, from_hex)
 from test_framework.key import ECKey, compute_xonly_pubkey, generate_privkey, sign_schnorr, tweak_add_privkey  # noqa: E402
-from test_framework.script import (CScript, CScriptOp, LegacySignatureHash, OP_0, OP_1, OP_CHECKMULTISIG, OP_CHECKSIG,  # noqa: E402
+from test_framework.script import (CScript, CScriptOp, LegacySignatureHash, OP_0, OP_1, OP_2, OP_3, OP_CHECKMULTISIG, OP_CHECKSIG,  # noqa: E402
                                    OP_CHECKLOCKTIMEVERIFY, OP_CHECKSEQUENCEVERIFY, OP_DROP, OP_DUP, OP_ENDIF, OP_EQUAL,
                                    OP_EQUALVERIFY, OP_HASH160, OP_IF, OP_RETURN, OP_TRUE, SIGHASH_ALL, SIGHASH_DEFAULT,
                                    SegwitV0SignatureHash, TaprootSignatureHash, hash160, sha256, taproot_construct)
@@ -240,6 +240,14 @@ def make_output(kind, value):
     if kind == "p2tr":
         p = generate_privkey(); x, _ = compute_xonly_pubkey(p); info = taproot_construct(x)
         return CTxOut(value, info.scriptPubKey), (kind, (tweak_add_privkey(p, info.tweak).hex(),))
+    if kind == "tap_script":   # a one-leaf tree, leaf <key> OP_CHECKSIG, spent by its script path
+        p = generate_privkey(); x, _ = compute_xonly_pubkey(p); lk = generate_privkey()
+        return CTxOut(value, tap_leaf_info(x, lk).scriptPubKey), (kind, (lk.hex(), x.hex()))
+    if kind in ("multisig", "p2wsh_multi"):   # 2-of-3, bare or in P2WSH
+        ks = [new_key() for _ in range(3)]
+        ms = CScript([OP_2] + [pub for _, pub in ks] + [OP_3, OP_CHECKMULTISIG])
+        spk = ms if kind == "multisig" else CScript([OP_0, sha256(bytes(ms))])
+        return CTxOut(value, spk), (kind, tuple(k.get_bytes().hex() + ":" + pub.hex() for k, pub in ks))
     if kind == "heavy_p2sh":
         return CTxOut(value, CScript([OP_HASH160, hash160(bytes(HEAVY)), OP_EQUAL])), (kind, None)
     if kind == "heavy_p2wsh":
@@ -255,7 +263,20 @@ def make_output(kind, value):
     raise ValueError(kind)
 
 
-SPENDABLE = ["anyone", "p2sh_true", "p2wsh_true", "p2pkh", "p2wpkh", "p2tr"]
+SPENDABLE = ["anyone", "p2sh_true", "p2wsh_true", "p2pkh", "p2wpkh", "p2tr", "tap_script", "multisig", "p2wsh_multi"]
+
+
+def tap_leaf_info(x, lk):
+    lx, _ = compute_xonly_pubkey(lk)
+    return taproot_construct(x, [("l", CScript([lx, OP_CHECKSIG]))])
+
+
+def ms_keys(sec):
+    out = []
+    for e in sec:
+        kh, pub = e.split(":")
+        k = ECKey(); k.set(bytes.fromhex(kh), True); out.append((k, bytes.fromhex(pub)))
+    return out
 
 
 def sign_tx(t, coins):
@@ -278,6 +299,9 @@ def sign_tx(t, coins):
             key = ECKey(); key.set(bytes.fromhex(c.sec[0]), True)
             h, _ = LegacySignatureHash(CScript(c.spk), t, i, SIGHASH_ALL)
             t.vin[i].scriptSig = CScript([key.sign_ecdsa(h) + bytes([SIGHASH_ALL]), bytes.fromhex(c.sec[1])])
+        elif k == "multisig":
+            ks = ms_keys(c.sec); h, _ = LegacySignatureHash(CScript(c.spk), t, i, SIGHASH_ALL)
+            t.vin[i].scriptSig = CScript([OP_0] + [ks[j][0].sign_ecdsa(h) + bytes([SIGHASH_ALL]) for j in (0, 2)])
     for i, c in enumerate(coins):
         k = c.kind
         if k == "p2wpkh":
@@ -287,6 +311,15 @@ def sign_tx(t, coins):
         elif k == "p2tr":
             m = TaprootSignatureHash(t, spent, SIGHASH_DEFAULT, i)
             t.wit.vtxinwit[i].scriptWitness.stack = [sign_schnorr(bytes.fromhex(c.sec[0]), m)]
+        elif k == "tap_script":
+            lk, x = bytes.fromhex(c.sec[0]), bytes.fromhex(c.sec[1]); info = tap_leaf_info(x, lk); leaf = info.leaves["l"]
+            m = TaprootSignatureHash(t, spent, SIGHASH_DEFAULT, i, scriptpath=True, leaf_script=leaf.script, leaf_ver=leaf.version)
+            cbk = bytes([leaf.version + info.negflag]) + info.internal_pubkey + leaf.merklebranch
+            t.wit.vtxinwit[i].scriptWitness.stack = [sign_schnorr(lk, m), bytes(leaf.script), cbk]
+        elif k == "p2wsh_multi":
+            ks = ms_keys(c.sec); ms = CScript([OP_2] + [pub for _, pub in ks] + [OP_3, OP_CHECKMULTISIG])
+            hsh = SegwitV0SignatureHash(ms, t, i, SIGHASH_ALL, c.value)
+            t.wit.vtxinwit[i].scriptWitness.stack = [b""] + [ks[j][0].sign_ecdsa(hsh) + bytes([SIGHASH_ALL]) for j in (0, 2)] + [bytes(ms)]
     if not any(w.scriptWitness.stack for w in t.wit.vtxinwit):
         t.wit.vtxinwit = []
     t.rehash()
@@ -517,6 +550,41 @@ def m_sig(g, h, txs, tc, fees):
     return txs, tc, fees, None
 
 
+def m_tapms(g, h, txs, tc, fees):
+    """A taproot script-path or 2-of-3 multisig spend (bare or P2WSH), signed, then valid or broken one way."""
+    ks = [k for k, c in g.c.utxo.items() if c.kind in ("tap_script", "multisig", "p2wsh_multi")]
+    if not ks: return None
+    k = g.r.choice(ks); co = g.c.utxo[k]
+    t = CTransaction(); t.version = 2; t.vin = [CTxIn(COutPoint(*k), b"", SEQ_FINAL)]; t.vout = [CTxOut(co.value - 100, ANYONE)]
+    sign_tx(t, [co])
+    w = g.r.choice(["valid", "valid", "sig_flip", "parity", "leaf", "cb_short", "order", "dummy", "one_sig", "extra"])
+    if co.kind == "tap_script":
+        st = t.wit.vtxinwit[0].scriptWitness.stack
+        if w == "sig_flip": e = bytearray(st[0]); e[g.r.randrange(64)] ^= 1; st[0] = bytes(e)
+        elif w == "parity": st[2] = bytes([st[2][0] ^ 1]) + st[2][1:]
+        elif w == "leaf": st[1] = bytes(st[1][:-1]) + bytes([0xad])   # OP_CHECKSIGVERIFY: the tree no longer commits to it
+        elif w == "cb_short": st[2] = st[2][:-1]
+        elif w == "extra": st.insert(0, b"\x01")
+        else: w = "valid" if w not in ("valid",) else w
+    else:
+        bare = co.kind == "multisig"
+        items = list(CScript(t.vin[0].scriptSig)) if bare else list(t.wit.vtxinwit[0].scriptWitness.stack)
+        sigs = items[1:3]
+        if w == "sig_flip": e = bytearray(sigs[0]); e[g.r.randrange(8, len(e) - 1)] ^= 1; sigs[0] = bytes(e)
+        elif w == "order": sigs = sigs[::-1]
+        elif w == "one_sig": sigs = sigs[:1]
+        elif w == "dummy": items[0] = b"\x01" if not bare else 1
+        elif w == "extra": sigs = sigs + [sigs[0]]
+        else: w = "valid"
+        items = [items[0]] + sigs + items[3:]
+        if bare:
+            t.vin[0].scriptSig = CScript([OP_0 if x == 0 or x == b"" else (OP_1 if x == 1 else x) for x in items])
+        else:
+            t.wit.vtxinwit[0].scriptWitness.stack = [x if isinstance(x, bytes) else b"" for x in items]
+    t.rehash(); txs.append(t); tc.append([co]); g.muts[-1] += f":{co.kind}:{w}"
+    return txs, tc, fees + 100, None
+
+
 def m_64byte(g, h, txs, tc, fees):
     ks = g.pick(g.c.utxo, 1, lambda k, c: c.kind == "anyone" and not (c.flags & 1 and c.height + 100 > h) and not c.flags & 2)
     if not ks: return None
@@ -666,9 +734,12 @@ def m_empty(g, h, txs, tc, fees):
     return [], [], 0, None
 
 
-MUTATORS = [m_dup_input, m_double_spend, m_spend_missing, m_spend_spent, m_spend_immature, m_spend_own_coinbase, m_spend_later,
+MUTATORS = [m_tapms, m_dup_input, m_double_spend, m_spend_missing, m_spend_spent, m_spend_immature, m_spend_own_coinbase, m_spend_later,
             m_value, m_coinbase_value, m_locktime, m_bip68, m_scripts, m_sig, m_64byte, m_split, m_bip30, m_sigops, m_weight,
             m_merkle, m_commitment, m_coinbase_shape, m_header, m_shuffle, m_duplicate_tx, m_empty]
+if os.environ.get("FUZZ_ONLY"):   # self-tests: only these mutators (comma-separated names without m_)
+    MUTATORS = [m for m in MUTATORS if m.__name__[2:] in os.environ["FUZZ_ONLY"].split(",")]
+    assert MUTATORS, "FUZZ_ONLY names no mutator"
 LIE_FIELDS = ["value", "coin_height", "coin_is_coinbase", "coin_mtp", "spk"]
 
 
@@ -683,7 +754,12 @@ def sigop_cost(b, g):
             made[(t.sha256, n)] = o
     cost = 0
     for ti, t in enumerate(b.vtx):
-        leg = sum(S(o.scriptPubKey).GetSigOpCount(False) for o in t.vout) + sum(S(x.scriptSig).GetSigOpCount(False) for x in t.vin)
+        def cnt(x, acc=False):   # a script that does not parse (a mangled scriptSig): 0 here, this only aims the padding
+            try:
+                return S(x).GetSigOpCount(acc)
+            except Exception:  # noqa: BLE001
+                return 0
+        leg = sum(cnt(o.scriptPubKey) for o in t.vout) + sum(cnt(x.scriptSig) for x in t.vin)
         cost += 4 * leg
         if ti == 0:
             continue
@@ -691,16 +767,19 @@ def sigop_cost(b, g):
             k = (x.prevout.hash, x.prevout.n)
             spk = coins[k].spk if k in coins else (bytes(made[k].scriptPubKey) if k in made else b"")
             if len(spk) == 23 and spk[0] == OP_HASH160 and spk[-1] == OP_EQUAL:
-                items = list(S(x.scriptSig))
+                try:
+                    items = list(S(x.scriptSig))
+                except Exception:  # noqa: BLE001
+                    items = []
                 if items and isinstance(items[-1], bytes):
-                    cost += 4 * S(items[-1]).GetSigOpCount(True)
+                    cost += 4 * cnt(items[-1], True)
                     spk = items[-1]
             if len(spk) == 22 and spk[0] == 0 and spk[1] == 20:
                 cost += 1
             elif len(spk) == 34 and spk[0] == 0 and spk[1] == 32:
                 st = t.wit.vtxinwit[i].scriptWitness.stack if i < len(t.wit.vtxinwit) else []
                 if st:
-                    cost += S(st[-1]).GetSigOpCount(True)
+                    cost += cnt(st[-1], True)
     return cost
 
 
@@ -1004,7 +1083,7 @@ def build_base(root, core):
             t = CTransaction(); t.version = 2; t.vin = [CTxIn(COutPoint(*o), b"", SEQ_FINAL) for o in xs]; t.vout = [CTxOut(v // 600, ANYONE)] * 600; t.rehash(); b = mk(h, [t])
         elif 204 <= h <= 209:   # coins of every kind
             txs = []
-            plan = (["p2pkh", "p2wpkh", "p2tr"] * 8 + ["p2sh_true", "p2wsh_true"] * 4 + [f"cltv:{random.randint(200, 240)}" for _ in range(6)]
+            plan = (["tap_script", "multisig", "p2wsh_multi"] * 4 + ["p2pkh", "p2wpkh", "p2tr"] * 8 + ["p2sh_true", "p2wsh_true"] * 4 + [f"cltv:{random.randint(200, 240)}" for _ in range(6)]
                     + [f"csv:{random.randint(1, 40)}" for _ in range(6)] + ["heavy_p2sh"] * 3 + ["heavy_p2wsh"] * 11)
             for o in mature(4):
                 v = c.utxo[o].value // len(plan)
