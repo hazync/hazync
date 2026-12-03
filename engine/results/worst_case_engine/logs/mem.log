@@ -1,0 +1,1418 @@
+19:09:08 used_mb=1400 swap_used_mb=129 c_free_gb=55 peak_used_mb=1400
+19:09:13 used_mb=1399 swap_used_mb=129 c_free_gb=55 peak_used_mb=1400
+19:09:18 used_mb=1400 swap_used_mb=129 c_free_gb=55 peak_used_mb=1400
+19:09:23 used_mb=1402 swap_used_mb=129 c_free_gb=55 peak_used_mb=1402
+19:09:27 used_mb=1400 swap_used_mb=129 c_free_gb=55 peak_used_mb=1402
+19:09:32 used_mb=1400 swap_used_mb=129 c_free_gb=55 peak_used_mb=1402
+19:09:37 used_mb=1394 swap_used_mb=129 c_free_gb=55 peak_used_mb=1402
+19:09:42 used_mb=1402 swap_used_mb=129 c_free_gb=55 peak_used_mb=1402
+19:09:47 used_mb=1418 swap_used_mb=129 c_free_gb=55 peak_used_mb=1418
+19:09:52 used_mb=1506 swap_used_mb=129 c_free_gb=55 peak_used_mb=1506
+19:09:55 used_mb=1549 swap_used_mb=129 c_free_gb=55 peak_used_mb=1549
+19:10:00 used_mb=1588 swap_used_mb=129 c_free_gb=55 peak_used_mb=1588
+19:10:05 used_mb=1596 swap_used_mb=129 c_free_gb=55 peak_used_mb=1596
+19:10:10 used_mb=1782 swap_used_mb=129 c_free_gb=55 peak_used_mb=1782
+19:10:16 used_mb=2007 swap_used_mb=129 c_free_gb=55 peak_used_mb=2007
+19:10:21 used_mb=2252 swap_used_mb=129 c_free_gb=55 peak_used_mb=2252
+19:10:26 used_mb=2159 swap_used_mb=129 c_free_gb=55 peak_used_mb=2252
+19:10:29 used_mb=2354 swap_used_mb=129 c_free_gb=54 peak_used_mb=2354
+19:10:34 used_mb=2609 swap_used_mb=129 c_free_gb=54 peak_used_mb=2609
+19:10:39 used_mb=3731 swap_used_mb=129 c_free_gb=54 peak_used_mb=3731
+19:10:44 used_mb=4240 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:10:49 used_mb=2949 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:10:54 used_mb=2883 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:10:58 used_mb=2850 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:11:03 used_mb=2881 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:11:08 used_mb=2925 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:11:13 used_mb=2978 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:11:18 used_mb=2953 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:11:23 used_mb=2882 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:11:28 used_mb=2938 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:11:32 used_mb=2990 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:11:37 used_mb=2866 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:11:42 used_mb=2907 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:11:47 used_mb=2928 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:11:52 used_mb=2933 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:11:57 used_mb=2899 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:01 used_mb=2888 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:06 used_mb=2973 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:11 used_mb=2846 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:16 used_mb=2910 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:21 used_mb=2957 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:26 used_mb=2859 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:29 used_mb=2899 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:34 used_mb=2859 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:39 used_mb=2894 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:44 used_mb=2981 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:49 used_mb=2874 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:54 used_mb=2894 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:12:59 used_mb=2839 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:13:03 used_mb=2898 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:13:08 used_mb=2951 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:13:13 used_mb=2882 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:13:18 used_mb=2906 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:13:23 used_mb=2816 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:13:28 used_mb=2948 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:13:32 used_mb=2942 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:13:37 used_mb=3014 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:13:42 used_mb=2879 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:13:47 used_mb=2939 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:13:52 used_mb=2878 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:13:57 used_mb=2897 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:02 used_mb=2801 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:06 used_mb=2917 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:11 used_mb=2869 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:16 used_mb=2880 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:21 used_mb=2970 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:26 used_mb=2894 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:31 used_mb=2911 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:34 used_mb=2881 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:39 used_mb=3015 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:44 used_mb=3047 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:49 used_mb=2791 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:54 used_mb=2996 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:14:59 used_mb=2959 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:15:04 used_mb=2928 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:15:08 used_mb=3033 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:15:13 used_mb=3087 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:15:18 used_mb=2990 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:15:23 used_mb=2972 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:15:28 used_mb=2992 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:15:33 used_mb=2925 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:15:37 used_mb=2887 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:15:42 used_mb=2870 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:15:47 used_mb=3056 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:15:52 used_mb=3024 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:15:57 used_mb=2992 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:02 used_mb=2953 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:05 used_mb=2951 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:10 used_mb=2938 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:15 used_mb=2929 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:20 used_mb=3068 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:25 used_mb=3004 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:30 used_mb=2957 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:35 used_mb=2962 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:39 used_mb=2941 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:44 used_mb=3050 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:49 used_mb=2946 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:54 used_mb=2948 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:16:59 used_mb=2981 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:17:04 used_mb=2954 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:17:08 used_mb=2911 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:17:13 used_mb=2923 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:17:18 used_mb=2826 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:17:23 used_mb=3047 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:17:28 used_mb=2964 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:17:33 used_mb=2982 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:17:38 used_mb=2947 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:17:42 used_mb=2934 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:17:47 used_mb=2986 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:17:52 used_mb=3088 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:17:57 used_mb=3013 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:02 used_mb=2961 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:07 used_mb=2948 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:10 used_mb=2950 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:15 used_mb=2971 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:20 used_mb=2901 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:25 used_mb=2943 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:30 used_mb=2913 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:35 used_mb=2969 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:40 used_mb=3058 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:44 used_mb=2972 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:49 used_mb=3013 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:54 used_mb=3021 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:18:59 used_mb=2973 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:19:04 used_mb=2965 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:19:09 used_mb=2978 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:19:13 used_mb=2949 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:19:18 used_mb=2945 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:19:23 used_mb=2952 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:19:28 used_mb=2934 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:19:33 used_mb=2915 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:19:38 used_mb=2921 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:19:41 used_mb=2934 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:19:46 used_mb=3061 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:19:51 used_mb=3076 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:19:56 used_mb=3023 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:01 used_mb=2980 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:06 used_mb=2961 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:12 used_mb=2940 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:15 used_mb=2945 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:20 used_mb=2979 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:25 used_mb=3460 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:30 used_mb=3060 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:35 used_mb=3050 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:40 used_mb=2992 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:44 used_mb=2966 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:49 used_mb=3021 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:54 used_mb=2955 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:20:59 used_mb=3093 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:21:04 used_mb=3009 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:21:09 used_mb=2968 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:21:14 used_mb=2974 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:21:18 used_mb=2950 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:21:23 used_mb=2916 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:21:28 used_mb=2931 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:21:33 used_mb=2898 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:21:38 used_mb=3015 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:21:43 used_mb=3011 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:21:46 used_mb=3038 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:21:51 used_mb=3023 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:21:56 used_mb=2992 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:01 used_mb=2962 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:07 used_mb=2965 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:12 used_mb=2947 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:17 used_mb=2942 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:20 used_mb=2899 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:25 used_mb=2904 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:30 used_mb=3074 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:35 used_mb=2958 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:40 used_mb=2984 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:45 used_mb=2983 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:49 used_mb=2955 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:54 used_mb=2962 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:22:59 used_mb=2960 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:23:04 used_mb=2914 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:23:09 used_mb=3095 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:23:14 used_mb=3012 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:23:18 used_mb=2996 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:23:23 used_mb=2992 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:23:28 used_mb=2982 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:23:33 used_mb=2951 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:23:38 used_mb=2938 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:23:43 used_mb=2880 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:23:48 used_mb=3014 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:23:51 used_mb=3017 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:23:56 used_mb=3055 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:01 used_mb=2999 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:06 used_mb=3012 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:11 used_mb=2990 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:16 used_mb=2946 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:20 used_mb=2906 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:25 used_mb=3083 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:30 used_mb=3045 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:35 used_mb=2974 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:40 used_mb=2966 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:45 used_mb=2929 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:50 used_mb=2913 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:54 used_mb=2909 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:24:59 used_mb=2933 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:25:04 used_mb=3065 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:25:09 used_mb=3072 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:25:14 used_mb=3023 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:25:19 used_mb=2992 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:25:23 used_mb=3000 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:25:28 used_mb=2977 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:25:33 used_mb=2937 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:25:38 used_mb=2949 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:25:43 used_mb=2930 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:25:48 used_mb=3053 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:25:53 used_mb=3107 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:25:56 used_mb=2953 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:01 used_mb=2928 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:06 used_mb=3045 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:11 used_mb=3053 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:16 used_mb=2983 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:21 used_mb=2989 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:25 used_mb=2968 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:30 used_mb=2964 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:35 used_mb=2968 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:40 used_mb=2957 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:45 used_mb=2901 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:50 used_mb=2983 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:54 used_mb=2977 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:26:59 used_mb=2959 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:27:04 used_mb=2939 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:27:09 used_mb=2930 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:27:14 used_mb=2932 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:27:19 used_mb=2914 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:27:24 used_mb=2911 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:27:28 used_mb=2914 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:27:33 used_mb=2908 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:27:38 used_mb=2957 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:27:43 used_mb=3082 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:27:48 used_mb=3038 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:27:53 used_mb=3014 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:27:56 used_mb=2981 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:01 used_mb=3020 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:06 used_mb=3060 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:11 used_mb=2948 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:16 used_mb=3004 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:21 used_mb=2977 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:26 used_mb=2936 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:30 used_mb=2953 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:35 used_mb=2891 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:40 used_mb=2880 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:45 used_mb=3073 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:50 used_mb=3008 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:55 used_mb=3010 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:28:59 used_mb=3004 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:29:04 used_mb=2957 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:29:09 used_mb=2963 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:29:14 used_mb=2985 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:29:19 used_mb=2969 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:29:24 used_mb=2950 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:29:29 used_mb=2952 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:29:32 used_mb=2942 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:29:37 used_mb=3098 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:29:42 used_mb=2962 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:29:47 used_mb=3134 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:29:52 used_mb=3035 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:29:57 used_mb=2994 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:30:01 used_mb=3102 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:30:06 used_mb=3051 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:30:11 used_mb=3031 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:30:16 used_mb=3005 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:30:21 used_mb=3001 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:30:26 used_mb=3136 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:30:30 used_mb=3130 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:30:35 used_mb=1701 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:30:40 used_mb=1686 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:30:45 used_mb=1729 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:30:50 used_mb=1788 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:30:55 used_mb=1780 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:00 used_mb=1772 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:04 used_mb=1764 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:09 used_mb=1761 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:14 used_mb=1757 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:19 used_mb=1758 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:24 used_mb=1757 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:29 used_mb=1758 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:32 used_mb=1755 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:37 used_mb=1690 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:42 used_mb=1690 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:47 used_mb=1688 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:52 used_mb=1687 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:31:57 used_mb=1687 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:32:02 used_mb=1687 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:32:06 used_mb=1686 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:32:11 used_mb=1687 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:32:16 used_mb=1690 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:32:21 used_mb=1692 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:32:26 used_mb=1692 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:32:31 used_mb=1701 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:32:35 used_mb=1697 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:32:40 used_mb=1696 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:32:45 used_mb=1697 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:32:50 used_mb=1698 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:32:55 used_mb=1697 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:00 used_mb=1723 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:05 used_mb=1726 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:08 used_mb=1716 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:13 used_mb=1723 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:18 used_mb=1715 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:23 used_mb=1720 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:28 used_mb=1716 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:33 used_mb=1760 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:37 used_mb=1855 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:42 used_mb=1773 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:47 used_mb=1777 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:52 used_mb=1783 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:33:57 used_mb=1787 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:34:02 used_mb=1749 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:34:06 used_mb=1744 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:34:11 used_mb=1717 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:34:16 used_mb=1737 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:34:21 used_mb=1734 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:34:26 used_mb=1740 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:34:31 used_mb=1737 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:34:36 used_mb=1766 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:34:40 used_mb=1766 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:34:45 used_mb=1746 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:34:50 used_mb=1783 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:34:55 used_mb=1764 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:00 used_mb=1750 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:05 used_mb=1737 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:08 used_mb=1733 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:13 used_mb=1747 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:18 used_mb=1758 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:23 used_mb=1775 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:28 used_mb=1768 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:33 used_mb=1760 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:38 used_mb=1760 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:42 used_mb=1758 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:47 used_mb=1757 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:52 used_mb=1757 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:35:57 used_mb=1944 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:36:02 used_mb=2044 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:36:07 used_mb=2384 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:36:11 used_mb=2413 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:36:16 used_mb=2433 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:36:21 used_mb=2524 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:36:26 used_mb=3672 swap_used_mb=129 c_free_gb=54 peak_used_mb=4240
+19:36:31 used_mb=4113 swap_used_mb=144 c_free_gb=54 peak_used_mb=4240
+19:36:36 used_mb=2781 swap_used_mb=144 c_free_gb=54 peak_used_mb=4240
+19:36:41 used_mb=2905 swap_used_mb=144 c_free_gb=54 peak_used_mb=4240
+19:36:44 used_mb=2827 swap_used_mb=144 c_free_gb=54 peak_used_mb=4240
+19:36:49 used_mb=3030 swap_used_mb=144 c_free_gb=54 peak_used_mb=4240
+19:36:55 used_mb=2870 swap_used_mb=144 c_free_gb=54 peak_used_mb=4240
+19:37:00 used_mb=3045 swap_used_mb=144 c_free_gb=54 peak_used_mb=4240
+19:37:05 used_mb=3046 swap_used_mb=144 c_free_gb=54 peak_used_mb=4240
+19:37:10 used_mb=2734 swap_used_mb=144 c_free_gb=54 peak_used_mb=4240
+19:37:13 used_mb=2883 swap_used_mb=144 c_free_gb=54 peak_used_mb=4240
+19:37:18 used_mb=3100 swap_used_mb=144 c_free_gb=54 peak_used_mb=4240
+19:37:23 used_mb=1589 swap_used_mb=144 c_free_gb=54 peak_used_mb=4240
+19:37:28 run gone; peak_used_mb=4240
+19:37:44 used_mb=1338 swap_used_mb=144 c_free_gb=54 peak_used_mb=1338
+19:37:49 used_mb=1421 swap_used_mb=144 c_free_gb=54 peak_used_mb=1421
+19:37:54 used_mb=1468 swap_used_mb=144 c_free_gb=54 peak_used_mb=1468
+19:37:59 used_mb=1451 swap_used_mb=144 c_free_gb=54 peak_used_mb=1468
+19:38:04 used_mb=1440 swap_used_mb=144 c_free_gb=54 peak_used_mb=1468
+19:38:09 used_mb=1436 swap_used_mb=144 c_free_gb=54 peak_used_mb=1468
+19:38:13 used_mb=1425 swap_used_mb=144 c_free_gb=54 peak_used_mb=1468
+19:38:18 used_mb=1448 swap_used_mb=144 c_free_gb=54 peak_used_mb=1468
+19:38:23 used_mb=1454 swap_used_mb=144 c_free_gb=54 peak_used_mb=1468
+19:38:28 used_mb=1435 swap_used_mb=144 c_free_gb=54 peak_used_mb=1468
+19:38:33 used_mb=1428 swap_used_mb=144 c_free_gb=54 peak_used_mb=1468
+19:38:38 used_mb=1429 swap_used_mb=144 c_free_gb=54 peak_used_mb=1468
+19:38:43 used_mb=1431 swap_used_mb=144 c_free_gb=54 peak_used_mb=1468
+19:38:46 used_mb=1419 swap_used_mb=144 c_free_gb=54 peak_used_mb=1468
+19:38:51 used_mb=1416 swap_used_mb=144 c_free_gb=53 peak_used_mb=1468
+19:38:56 used_mb=1415 swap_used_mb=144 c_free_gb=53 peak_used_mb=1468
+19:39:01 used_mb=1417 swap_used_mb=144 c_free_gb=53 peak_used_mb=1468
+19:39:06 used_mb=1417 swap_used_mb=144 c_free_gb=53 peak_used_mb=1468
+19:39:11 used_mb=1417 swap_used_mb=144 c_free_gb=53 peak_used_mb=1468
+19:39:15 used_mb=1416 swap_used_mb=144 c_free_gb=53 peak_used_mb=1468
+19:39:20 used_mb=1415 swap_used_mb=144 c_free_gb=53 peak_used_mb=1468
+19:39:25 used_mb=1416 swap_used_mb=144 c_free_gb=53 peak_used_mb=1468
+19:39:30 used_mb=1418 swap_used_mb=144 c_free_gb=53 peak_used_mb=1468
+19:39:35 used_mb=1527 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:39:40 used_mb=1522 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:39:45 used_mb=1520 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:39:48 used_mb=1515 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:39:53 used_mb=1426 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:39:58 used_mb=1421 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:40:03 used_mb=1422 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:40:08 used_mb=1421 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:40:13 used_mb=1421 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:40:17 used_mb=1437 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:40:22 used_mb=1443 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:40:27 used_mb=1446 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:40:32 used_mb=1455 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:40:37 used_mb=1446 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:40:42 used_mb=1433 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:40:47 used_mb=1432 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:40:51 used_mb=1433 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:40:56 used_mb=1434 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:41:01 used_mb=1433 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:41:06 used_mb=1419 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:41:11 used_mb=1419 swap_used_mb=144 c_free_gb=53 peak_used_mb=1527
+19:41:16 used_mb=1903 swap_used_mb=144 c_free_gb=53 peak_used_mb=1903
+19:41:19 used_mb=1863 swap_used_mb=144 c_free_gb=53 peak_used_mb=1903
+19:41:24 used_mb=2033 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:41:29 used_mb=1660 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:41:34 used_mb=1884 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:41:39 used_mb=1733 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:41:44 used_mb=1774 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:41:48 used_mb=1869 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:41:53 used_mb=1730 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:41:58 used_mb=1623 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:42:03 used_mb=1560 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:42:08 used_mb=1511 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:42:13 used_mb=1477 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:42:18 used_mb=1462 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:42:21 used_mb=1447 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:42:26 used_mb=1564 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:42:31 used_mb=1607 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:42:36 used_mb=1550 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:42:41 used_mb=1507 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:42:46 used_mb=1476 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:42:50 used_mb=1461 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:42:55 used_mb=1452 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:43:00 used_mb=1441 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:43:05 used_mb=1434 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:43:10 used_mb=1975 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:43:15 used_mb=1770 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:43:20 used_mb=1978 swap_used_mb=144 c_free_gb=53 peak_used_mb=2033
+19:43:24 used_mb=2062 swap_used_mb=144 c_free_gb=53 peak_used_mb=2062
+19:43:29 used_mb=2517 swap_used_mb=145 c_free_gb=53 peak_used_mb=2517
+19:43:34 used_mb=2829 swap_used_mb=145 c_free_gb=53 peak_used_mb=2829
+19:43:39 used_mb=3904 swap_used_mb=157 c_free_gb=53 peak_used_mb=3904
+19:43:44 used_mb=4114 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:43:49 used_mb=3012 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:43:52 used_mb=2882 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:43:57 used_mb=2812 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:44:02 used_mb=2768 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:44:07 used_mb=2971 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:44:12 used_mb=2997 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:44:17 used_mb=3101 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:44:22 used_mb=3404 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:44:26 used_mb=3785 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:44:31 used_mb=3633 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:44:36 used_mb=2953 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:44:41 used_mb=3234 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:44:46 used_mb=3258 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:44:51 used_mb=3453 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:44:55 used_mb=3354 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:45:00 used_mb=3427 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:45:05 used_mb=3764 swap_used_mb=157 c_free_gb=53 peak_used_mb=4114
+19:45:10 used_mb=4868 swap_used_mb=157 c_free_gb=53 peak_used_mb=4868
+19:45:15 used_mb=5357 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:45:20 used_mb=4140 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:45:23 used_mb=2856 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:45:28 used_mb=2802 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:45:33 used_mb=2787 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:45:38 used_mb=2759 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:45:43 used_mb=2839 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:45:48 used_mb=2671 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:45:53 used_mb=2819 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:45:57 used_mb=2852 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:46:02 used_mb=2811 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:46:07 used_mb=2781 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:46:12 used_mb=2953 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:46:17 used_mb=3075 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:46:22 used_mb=3278 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:46:26 used_mb=3236 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:46:31 used_mb=3679 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:46:36 used_mb=3607 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:46:41 used_mb=4881 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:46:46 used_mb=5288 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:46:51 used_mb=3969 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:46:56 used_mb=2930 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:47:01 used_mb=3168 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:47:06 used_mb=3271 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:47:11 used_mb=3444 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:47:14 used_mb=3652 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:47:19 used_mb=3491 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:47:24 used_mb=4863 swap_used_mb=157 c_free_gb=53 peak_used_mb=5357
+19:47:29 used_mb=5367 swap_used_mb=157 c_free_gb=53 peak_used_mb=5367
+19:47:34 used_mb=4027 swap_used_mb=157 c_free_gb=53 peak_used_mb=5367
+19:47:39 used_mb=3210 swap_used_mb=157 c_free_gb=53 peak_used_mb=5367
+19:47:43 used_mb=3186 swap_used_mb=157 c_free_gb=53 peak_used_mb=5367
+19:47:48 used_mb=3403 swap_used_mb=157 c_free_gb=53 peak_used_mb=5367
+19:47:53 used_mb=3295 swap_used_mb=157 c_free_gb=53 peak_used_mb=5367
+19:47:58 used_mb=3362 swap_used_mb=157 c_free_gb=53 peak_used_mb=5367
+19:48:03 used_mb=3558 swap_used_mb=157 c_free_gb=53 peak_used_mb=5367
+19:48:08 used_mb=4953 swap_used_mb=157 c_free_gb=53 peak_used_mb=5367
+19:48:13 used_mb=5475 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:48:16 used_mb=4307 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:48:21 used_mb=3265 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:48:26 used_mb=3293 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:48:31 used_mb=3233 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:48:36 used_mb=3546 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:48:41 used_mb=3558 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:48:45 used_mb=3647 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:48:50 used_mb=4926 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:48:55 used_mb=5429 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:00 used_mb=4123 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:05 used_mb=4496 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:10 used_mb=4155 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:14 used_mb=4117 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:19 used_mb=4170 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:24 used_mb=4257 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:29 used_mb=4886 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:34 used_mb=3119 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:39 used_mb=3265 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:44 used_mb=3485 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:47 used_mb=3409 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:52 used_mb=3558 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:49:57 used_mb=3702 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:50:03 used_mb=4897 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:50:08 used_mb=5398 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:50:13 used_mb=4026 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:50:16 used_mb=4061 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:50:21 used_mb=3974 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:50:26 used_mb=4106 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:50:31 used_mb=2677 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:50:36 used_mb=3840 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:50:41 used_mb=2861 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:50:46 used_mb=1643 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:50:50 used_mb=1727 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:50:55 used_mb=1817 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:00 used_mb=1918 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:05 used_mb=2078 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:10 used_mb=2247 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:15 used_mb=3171 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:18 used_mb=3557 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:23 used_mb=3160 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:29 used_mb=2718 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:34 used_mb=2697 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:39 used_mb=3194 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:44 used_mb=3301 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:47 used_mb=1883 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:52 used_mb=1735 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:51:57 used_mb=2070 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:02 used_mb=2062 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:07 used_mb=2175 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:12 used_mb=2522 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:17 used_mb=3535 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:21 used_mb=3793 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:26 used_mb=2795 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:31 used_mb=2790 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:36 used_mb=2803 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:41 used_mb=2726 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:46 used_mb=2697 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:49 used_mb=2796 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:54 used_mb=4140 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:52:59 used_mb=2942 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:53:04 used_mb=4308 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:53:10 used_mb=1694 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:53:15 used_mb=1724 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:53:20 used_mb=1851 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:53:23 used_mb=2058 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:53:28 used_mb=2461 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:53:33 used_mb=2204 swap_used_mb=157 c_free_gb=53 peak_used_mb=5475
+19:53:38 used_mb=3662 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:53:43 used_mb=3860 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:53:48 used_mb=2999 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:53:52 used_mb=2903 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:53:57 used_mb=2898 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:02 used_mb=3489 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:07 used_mb=3585 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:12 used_mb=2090 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:17 used_mb=2005 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:22 used_mb=2151 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:25 used_mb=2237 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:30 used_mb=2324 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:35 used_mb=2419 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:40 used_mb=3677 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:46 used_mb=4250 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:51 used_mb=2815 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:54 used_mb=2987 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:54:59 used_mb=2958 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:55:04 used_mb=2948 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:55:09 used_mb=2926 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:55:14 used_mb=2890 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:55:19 used_mb=2939 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:55:23 used_mb=3040 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:55:28 used_mb=2981 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:55:33 used_mb=2944 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:55:38 used_mb=2925 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:55:43 used_mb=2919 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:55:48 used_mb=2919 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:55:53 used_mb=2918 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:55:56 used_mb=2903 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:56:01 used_mb=2889 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:56:06 used_mb=2888 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:56:11 used_mb=2881 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:56:16 used_mb=2877 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:56:21 used_mb=2878 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:56:25 used_mb=2949 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:56:30 used_mb=4388 swap_used_mb=157 c_free_gb=52 peak_used_mb=5475
+19:56:35 used_mb=6100 swap_used_mb=157 c_free_gb=52 peak_used_mb=6100
+19:56:40 used_mb=6701 swap_used_mb=173 c_free_gb=51 peak_used_mb=6701
+19:56:40 LIMIT HIT used_mb=6701 c_free_gb=51: killing group 1756171
+=== watch.sh v2 (per-run RSS) from here
+19:57:09 run_mb=111 sys_used_mb=4523 sys_avail_mb=4414 c_free_gb=48 peak_run_mb=111
+19:57:14 run_mb=162 sys_used_mb=2876 sys_avail_mb=6061 c_free_gb=48 peak_run_mb=162
+19:57:19 run_mb=221 sys_used_mb=2916 sys_avail_mb=6020 c_free_gb=48 peak_run_mb=221
+19:57:24 run_mb=221 sys_used_mb=4209 sys_avail_mb=4728 c_free_gb=48 peak_run_mb=221
+19:57:28 run_mb=221 sys_used_mb=6162 sys_avail_mb=2775 c_free_gb=48 peak_run_mb=221
+19:57:33 run_mb=221 sys_used_mb=6673 sys_avail_mb=2264 c_free_gb=48 peak_run_mb=221
+19:57:38 run_mb=221 sys_used_mb=6675 sys_avail_mb=2262 c_free_gb=47 peak_run_mb=221
+19:57:43 run_mb=221 sys_used_mb=6680 sys_avail_mb=2256 c_free_gb=47 peak_run_mb=221
+19:57:48 run_mb=221 sys_used_mb=6676 sys_avail_mb=2261 c_free_gb=46 peak_run_mb=221
+19:57:53 run_mb=221 sys_used_mb=6649 sys_avail_mb=2288 c_free_gb=46 peak_run_mb=221
+19:57:56 run_mb=221 sys_used_mb=6655 sys_avail_mb=2282 c_free_gb=46 peak_run_mb=221
+19:58:01 run_mb=221 sys_used_mb=6643 sys_avail_mb=2294 c_free_gb=45 peak_run_mb=221
+19:58:07 run_mb=221 sys_used_mb=6635 sys_avail_mb=2302 c_free_gb=45 peak_run_mb=221
+19:58:12 run_mb=221 sys_used_mb=6634 sys_avail_mb=2303 c_free_gb=45 peak_run_mb=221
+19:58:17 run_mb=221 sys_used_mb=6634 sys_avail_mb=2303 c_free_gb=44 peak_run_mb=221
+19:58:22 run_mb=221 sys_used_mb=2702 sys_avail_mb=6235 c_free_gb=44 peak_run_mb=221
+19:58:27 run_mb=221 sys_used_mb=4220 sys_avail_mb=4717 c_free_gb=44 peak_run_mb=221
+19:58:30 run_mb=221 sys_used_mb=3276 sys_avail_mb=5661 c_free_gb=44 peak_run_mb=221
+19:58:35 run_mb=221 sys_used_mb=5435 sys_avail_mb=3502 c_free_gb=44 peak_run_mb=221
+19:58:40 run_mb=221 sys_used_mb=1718 sys_avail_mb=7219 c_free_gb=44 peak_run_mb=221
+19:58:45 run_mb=221 sys_used_mb=1681 sys_avail_mb=7256 c_free_gb=44 peak_run_mb=221
+19:58:50 run_mb=221 sys_used_mb=1834 sys_avail_mb=7103 c_free_gb=44 peak_run_mb=221
+19:58:55 run_mb=221 sys_used_mb=2021 sys_avail_mb=6915 c_free_gb=44 peak_run_mb=221
+19:58:59 run_mb=221 sys_used_mb=2132 sys_avail_mb=6805 c_free_gb=44 peak_run_mb=221
+19:59:04 run_mb=221 sys_used_mb=2202 sys_avail_mb=6735 c_free_gb=44 peak_run_mb=221
+19:59:09 run_mb=221 sys_used_mb=2399 sys_avail_mb=6537 c_free_gb=44 peak_run_mb=221
+19:59:14 run_mb=221 sys_used_mb=3557 sys_avail_mb=5380 c_free_gb=44 peak_run_mb=221
+19:59:19 run_mb=221 sys_used_mb=4054 sys_avail_mb=4883 c_free_gb=44 peak_run_mb=221
+19:59:24 run_mb=221 sys_used_mb=2725 sys_avail_mb=6212 c_free_gb=44 peak_run_mb=221
+19:59:29 run_mb=221 sys_used_mb=2711 sys_avail_mb=6226 c_free_gb=44 peak_run_mb=221
+19:59:33 run_mb=221 sys_used_mb=2706 sys_avail_mb=6231 c_free_gb=44 peak_run_mb=221
+19:59:38 run_mb=221 sys_used_mb=2698 sys_avail_mb=6239 c_free_gb=44 peak_run_mb=221
+19:59:43 run_mb=221 sys_used_mb=2698 sys_avail_mb=6239 c_free_gb=44 peak_run_mb=221
+19:59:48 run_mb=221 sys_used_mb=2693 sys_avail_mb=6244 c_free_gb=44 peak_run_mb=221
+19:59:53 run_mb=221 sys_used_mb=2830 sys_avail_mb=6107 c_free_gb=44 peak_run_mb=221
+19:59:58 run_mb=221 sys_used_mb=2882 sys_avail_mb=6055 c_free_gb=44 peak_run_mb=221
+20:00:01 run_mb=221 sys_used_mb=2990 sys_avail_mb=5947 c_free_gb=44 peak_run_mb=221
+20:00:06 run_mb=221 sys_used_mb=3042 sys_avail_mb=5895 c_free_gb=44 peak_run_mb=221
+20:00:11 run_mb=221 sys_used_mb=2962 sys_avail_mb=5975 c_free_gb=44 peak_run_mb=221
+20:00:16 run_mb=221 sys_used_mb=2963 sys_avail_mb=5974 c_free_gb=44 peak_run_mb=221
+20:00:21 run_mb=221 sys_used_mb=2983 sys_avail_mb=5954 c_free_gb=44 peak_run_mb=221
+20:00:26 run_mb=221 sys_used_mb=2984 sys_avail_mb=5953 c_free_gb=44 peak_run_mb=221
+20:00:30 run_mb=221 sys_used_mb=2939 sys_avail_mb=5997 c_free_gb=44 peak_run_mb=221
+20:00:35 run_mb=221 sys_used_mb=2985 sys_avail_mb=5952 c_free_gb=44 peak_run_mb=221
+20:00:40 run_mb=221 sys_used_mb=3021 sys_avail_mb=5916 c_free_gb=44 peak_run_mb=221
+20:00:45 run_mb=221 sys_used_mb=3026 sys_avail_mb=5911 c_free_gb=44 peak_run_mb=221
+20:00:50 run_mb=221 sys_used_mb=2980 sys_avail_mb=5957 c_free_gb=44 peak_run_mb=221
+20:00:55 run_mb=221 sys_used_mb=3008 sys_avail_mb=5928 c_free_gb=44 peak_run_mb=221
+20:01:00 run_mb=221 sys_used_mb=2971 sys_avail_mb=5965 c_free_gb=44 peak_run_mb=221
+20:01:04 run_mb=221 sys_used_mb=2828 sys_avail_mb=6109 c_free_gb=44 peak_run_mb=221
+20:01:09 run_mb=221 sys_used_mb=3681 sys_avail_mb=5256 c_free_gb=44 peak_run_mb=221
+20:01:14 run_mb=221 sys_used_mb=5476 sys_avail_mb=3461 c_free_gb=44 peak_run_mb=221
+20:01:19 run_mb=221 sys_used_mb=3721 sys_avail_mb=5216 c_free_gb=44 peak_run_mb=221
+20:01:24 run_mb=221 sys_used_mb=3026 sys_avail_mb=5911 c_free_gb=44 peak_run_mb=221
+20:01:29 run_mb=221 sys_used_mb=2968 sys_avail_mb=5969 c_free_gb=44 peak_run_mb=221
+20:01:32 run_mb=221 sys_used_mb=3056 sys_avail_mb=5881 c_free_gb=44 peak_run_mb=221
+20:01:37 run_mb=221 sys_used_mb=2876 sys_avail_mb=6061 c_free_gb=44 peak_run_mb=221
+20:01:42 run_mb=221 sys_used_mb=3562 sys_avail_mb=5375 c_free_gb=44 peak_run_mb=221
+20:01:47 run_mb=221 sys_used_mb=5500 sys_avail_mb=3437 c_free_gb=44 peak_run_mb=221
+20:01:52 run_mb=221 sys_used_mb=3938 sys_avail_mb=4999 c_free_gb=44 peak_run_mb=221
+20:01:57 run_mb=221 sys_used_mb=3309 sys_avail_mb=5628 c_free_gb=44 peak_run_mb=221
+20:02:02 run_mb=221 sys_used_mb=3312 sys_avail_mb=5625 c_free_gb=44 peak_run_mb=221
+20:02:06 run_mb=221 sys_used_mb=3178 sys_avail_mb=5759 c_free_gb=44 peak_run_mb=221
+20:02:11 run_mb=221 sys_used_mb=2018 sys_avail_mb=6919 c_free_gb=44 peak_run_mb=221
+20:02:16 run_mb=221 sys_used_mb=1848 sys_avail_mb=7089 c_free_gb=44 peak_run_mb=221
+20:02:21 run_mb=221 sys_used_mb=2079 sys_avail_mb=6857 c_free_gb=44 peak_run_mb=221
+20:02:26 run_mb=221 sys_used_mb=2110 sys_avail_mb=6827 c_free_gb=44 peak_run_mb=221
+20:02:31 run_mb=221 sys_used_mb=2127 sys_avail_mb=6810 c_free_gb=44 peak_run_mb=221
+20:02:35 run_mb=221 sys_used_mb=2237 sys_avail_mb=6700 c_free_gb=44 peak_run_mb=221
+20:02:40 run_mb=221 sys_used_mb=2723 sys_avail_mb=6213 c_free_gb=44 peak_run_mb=221
+20:02:45 run_mb=221 sys_used_mb=3641 sys_avail_mb=5296 c_free_gb=44 peak_run_mb=221
+20:02:50 run_mb=221 sys_used_mb=4173 sys_avail_mb=4764 c_free_gb=44 peak_run_mb=221
+20:02:55 run_mb=221 sys_used_mb=2864 sys_avail_mb=6073 c_free_gb=44 peak_run_mb=221
+20:03:00 run_mb=221 sys_used_mb=2896 sys_avail_mb=6041 c_free_gb=44 peak_run_mb=221
+20:03:05 run_mb=221 sys_used_mb=2742 sys_avail_mb=6195 c_free_gb=44 peak_run_mb=221
+20:03:08 run_mb=221 sys_used_mb=2688 sys_avail_mb=6249 c_free_gb=44 peak_run_mb=221
+20:03:13 run_mb=221 sys_used_mb=2659 sys_avail_mb=6278 c_free_gb=44 peak_run_mb=221
+20:03:18 run_mb=221 sys_used_mb=2642 sys_avail_mb=6294 c_free_gb=44 peak_run_mb=221
+20:03:23 run_mb=221 sys_used_mb=2825 sys_avail_mb=6111 c_free_gb=44 peak_run_mb=221
+20:03:28 run_mb=221 sys_used_mb=2811 sys_avail_mb=6126 c_free_gb=44 peak_run_mb=221
+20:03:33 run_mb=221 sys_used_mb=2797 sys_avail_mb=6139 c_free_gb=44 peak_run_mb=221
+20:03:37 run_mb=221 sys_used_mb=2792 sys_avail_mb=6144 c_free_gb=44 peak_run_mb=221
+20:03:42 run_mb=221 sys_used_mb=2790 sys_avail_mb=6147 c_free_gb=44 peak_run_mb=221
+20:03:47 run_mb=221 sys_used_mb=2792 sys_avail_mb=6145 c_free_gb=44 peak_run_mb=221
+20:03:52 run_mb=221 sys_used_mb=2784 sys_avail_mb=6153 c_free_gb=44 peak_run_mb=221
+20:03:57 run_mb=221 sys_used_mb=2774 sys_avail_mb=6162 c_free_gb=44 peak_run_mb=221
+20:04:02 run_mb=221 sys_used_mb=2764 sys_avail_mb=6173 c_free_gb=44 peak_run_mb=221
+20:04:06 run_mb=528 sys_used_mb=3128 sys_avail_mb=5809 c_free_gb=44 peak_run_mb=528
+20:04:11 run_mb=646 sys_used_mb=3212 sys_avail_mb=5725 c_free_gb=44 peak_run_mb=646
+20:04:16 run_mb=738 sys_used_mb=3323 sys_avail_mb=5614 c_free_gb=44 peak_run_mb=738
+20:04:21 run_mb=796 sys_used_mb=3512 sys_avail_mb=5425 c_free_gb=44 peak_run_mb=796
+20:04:26 run_mb=916 sys_used_mb=3798 sys_avail_mb=5138 c_free_gb=44 peak_run_mb=916
+20:04:31 run_mb=875 sys_used_mb=3880 sys_avail_mb=5057 c_free_gb=44 peak_run_mb=916
+20:04:36 run_mb=2275 sys_used_mb=5156 sys_avail_mb=3781 c_free_gb=44 peak_run_mb=2275
+20:04:39 run_mb=2787 sys_used_mb=5543 sys_avail_mb=3394 c_free_gb=44 peak_run_mb=2787
+20:04:45 run_mb=1363 sys_used_mb=4044 sys_avail_mb=4892 c_free_gb=44 peak_run_mb=2787
+20:04:50 run_mb=1480 sys_used_mb=4186 sys_avail_mb=4751 c_free_gb=44 peak_run_mb=2787
+20:04:55 run_mb=1480 sys_used_mb=4178 sys_avail_mb=4759 c_free_gb=44 peak_run_mb=2787
+20:05:00 run_mb=1480 sys_used_mb=4274 sys_avail_mb=4663 c_free_gb=44 peak_run_mb=2787
+20:05:05 run_mb=1480 sys_used_mb=4197 sys_avail_mb=4740 c_free_gb=44 peak_run_mb=2787
+20:05:08 run_mb=1480 sys_used_mb=4095 sys_avail_mb=4842 c_free_gb=44 peak_run_mb=2787
+20:05:13 run_mb=1481 sys_used_mb=4209 sys_avail_mb=4728 c_free_gb=44 peak_run_mb=2787
+20:05:18 run_mb=1481 sys_used_mb=4241 sys_avail_mb=4696 c_free_gb=44 peak_run_mb=2787
+20:05:23 run_mb=1481 sys_used_mb=4334 sys_avail_mb=4603 c_free_gb=44 peak_run_mb=2787
+20:05:28 run_mb=1481 sys_used_mb=4256 sys_avail_mb=4680 c_free_gb=44 peak_run_mb=2787
+20:05:33 run_mb=1482 sys_used_mb=4349 sys_avail_mb=4588 c_free_gb=44 peak_run_mb=2787
+20:05:38 run_mb=1475 sys_used_mb=4315 sys_avail_mb=4622 c_free_gb=44 peak_run_mb=2787
+20:05:42 run_mb=1476 sys_used_mb=4306 sys_avail_mb=4631 c_free_gb=44 peak_run_mb=2787
+20:05:47 run_mb=1476 sys_used_mb=4332 sys_avail_mb=4605 c_free_gb=44 peak_run_mb=2787
+20:05:52 run_mb=1476 sys_used_mb=4334 sys_avail_mb=4603 c_free_gb=44 peak_run_mb=2787
+20:05:57 run_mb=1613 sys_used_mb=4538 sys_avail_mb=4399 c_free_gb=44 peak_run_mb=2787
+20:06:02 run_mb=1605 sys_used_mb=4512 sys_avail_mb=4425 c_free_gb=44 peak_run_mb=2787
+20:06:07 run_mb=1605 sys_used_mb=4458 sys_avail_mb=4479 c_free_gb=44 peak_run_mb=2787
+20:06:10 run_mb=1605 sys_used_mb=4390 sys_avail_mb=4547 c_free_gb=44 peak_run_mb=2787
+20:06:15 run_mb=1605 sys_used_mb=4350 sys_avail_mb=4587 c_free_gb=44 peak_run_mb=2787
+20:06:20 run_mb=1580 sys_used_mb=4292 sys_avail_mb=4645 c_free_gb=44 peak_run_mb=2787
+20:06:25 run_mb=1581 sys_used_mb=4318 sys_avail_mb=4619 c_free_gb=44 peak_run_mb=2787
+20:06:30 run_mb=1581 sys_used_mb=4545 sys_avail_mb=4392 c_free_gb=44 peak_run_mb=2787
+20:06:36 run_mb=1581 sys_used_mb=4566 sys_avail_mb=4371 c_free_gb=44 peak_run_mb=2787
+20:06:39 run_mb=1581 sys_used_mb=4684 sys_avail_mb=4253 c_free_gb=44 peak_run_mb=2787
+20:06:44 run_mb=1581 sys_used_mb=4492 sys_avail_mb=4445 c_free_gb=44 peak_run_mb=2787
+20:06:49 run_mb=1582 sys_used_mb=3731 sys_avail_mb=5206 c_free_gb=44 peak_run_mb=2787
+20:06:54 run_mb=1582 sys_used_mb=3525 sys_avail_mb=5411 c_free_gb=44 peak_run_mb=2787
+20:06:59 run_mb=1582 sys_used_mb=3827 sys_avail_mb=5110 c_free_gb=44 peak_run_mb=2787
+20:07:04 run_mb=1582 sys_used_mb=3859 sys_avail_mb=5078 c_free_gb=44 peak_run_mb=2787
+20:07:09 run_mb=1582 sys_used_mb=4140 sys_avail_mb=4797 c_free_gb=44 peak_run_mb=2787
+20:07:13 run_mb=1582 sys_used_mb=4043 sys_avail_mb=4894 c_free_gb=44 peak_run_mb=2787
+20:07:18 run_mb=1636 sys_used_mb=5270 sys_avail_mb=3666 c_free_gb=44 peak_run_mb=2787
+20:07:23 run_mb=1636 sys_used_mb=5648 sys_avail_mb=3289 c_free_gb=44 peak_run_mb=2787
+20:07:28 run_mb=1637 sys_used_mb=4663 sys_avail_mb=4274 c_free_gb=44 peak_run_mb=2787
+20:07:33 run_mb=1579 sys_used_mb=4453 sys_avail_mb=4484 c_free_gb=44 peak_run_mb=2787
+20:07:38 run_mb=1580 sys_used_mb=4935 sys_avail_mb=4002 c_free_gb=44 peak_run_mb=2787
+20:07:42 run_mb=1580 sys_used_mb=4517 sys_avail_mb=4420 c_free_gb=44 peak_run_mb=2787
+20:07:47 run_mb=1580 sys_used_mb=4640 sys_avail_mb=4297 c_free_gb=44 peak_run_mb=2787
+20:07:52 run_mb=1580 sys_used_mb=4621 sys_avail_mb=4315 c_free_gb=44 peak_run_mb=2787
+20:07:57 run_mb=1580 sys_used_mb=4506 sys_avail_mb=4430 c_free_gb=44 peak_run_mb=2787
+20:08:02 run_mb=1581 sys_used_mb=4438 sys_avail_mb=4499 c_free_gb=44 peak_run_mb=2787
+20:08:07 run_mb=1581 sys_used_mb=4675 sys_avail_mb=4262 c_free_gb=44 peak_run_mb=2787
+20:08:12 run_mb=1581 sys_used_mb=4608 sys_avail_mb=4329 c_free_gb=44 peak_run_mb=2787
+20:08:15 run_mb=1581 sys_used_mb=4571 sys_avail_mb=4365 c_free_gb=44 peak_run_mb=2787
+20:08:20 run_mb=1581 sys_used_mb=4682 sys_avail_mb=4255 c_free_gb=44 peak_run_mb=2787
+20:08:25 run_mb=1582 sys_used_mb=4683 sys_avail_mb=4254 c_free_gb=44 peak_run_mb=2787
+20:08:30 run_mb=1582 sys_used_mb=4648 sys_avail_mb=4288 c_free_gb=44 peak_run_mb=2787
+20:08:35 run_mb=1582 sys_used_mb=4671 sys_avail_mb=4265 c_free_gb=44 peak_run_mb=2787
+20:08:40 run_mb=1582 sys_used_mb=4675 sys_avail_mb=4262 c_free_gb=44 peak_run_mb=2787
+20:08:44 run_mb=1515 sys_used_mb=4576 sys_avail_mb=4361 c_free_gb=44 peak_run_mb=2787
+20:08:49 run_mb=1616 sys_used_mb=4700 sys_avail_mb=4237 c_free_gb=44 peak_run_mb=2787
+20:08:54 run_mb=1616 sys_used_mb=4673 sys_avail_mb=4264 c_free_gb=44 peak_run_mb=2787
+20:08:59 run_mb=1617 sys_used_mb=4708 sys_avail_mb=4229 c_free_gb=44 peak_run_mb=2787
+20:09:04 run_mb=1617 sys_used_mb=4636 sys_avail_mb=4301 c_free_gb=44 peak_run_mb=2787
+20:09:09 run_mb=1617 sys_used_mb=4661 sys_avail_mb=4276 c_free_gb=44 peak_run_mb=2787
+20:09:14 run_mb=1617 sys_used_mb=4655 sys_avail_mb=4282 c_free_gb=47 peak_run_mb=2787
+20:09:17 run_mb=1617 sys_used_mb=4672 sys_avail_mb=4265 c_free_gb=51 peak_run_mb=2787
+20:09:22 run_mb=1581 sys_used_mb=4574 sys_avail_mb=4363 c_free_gb=51 peak_run_mb=2787
+20:09:27 run_mb=1581 sys_used_mb=4574 sys_avail_mb=4363 c_free_gb=51 peak_run_mb=2787
+20:09:32 run_mb=1581 sys_used_mb=4543 sys_avail_mb=4394 c_free_gb=51 peak_run_mb=2787
+20:09:37 run_mb=1581 sys_used_mb=4710 sys_avail_mb=4226 c_free_gb=51 peak_run_mb=2787
+20:09:42 run_mb=1582 sys_used_mb=4531 sys_avail_mb=4406 c_free_gb=51 peak_run_mb=2787
+20:09:46 run_mb=1582 sys_used_mb=4720 sys_avail_mb=4217 c_free_gb=51 peak_run_mb=2787
+20:09:51 run_mb=1582 sys_used_mb=4736 sys_avail_mb=4201 c_free_gb=51 peak_run_mb=2787
+20:09:56 run_mb=1582 sys_used_mb=4728 sys_avail_mb=4209 c_free_gb=51 peak_run_mb=2787
+20:10:01 run_mb=1516 sys_used_mb=4586 sys_avail_mb=4351 c_free_gb=51 peak_run_mb=2787
+20:10:06 run_mb=1618 sys_used_mb=4421 sys_avail_mb=4516 c_free_gb=51 peak_run_mb=2787
+20:10:11 run_mb=1504 sys_used_mb=4126 sys_avail_mb=4811 c_free_gb=51 peak_run_mb=2787
+20:10:15 run_mb=1623 sys_used_mb=4150 sys_avail_mb=4786 c_free_gb=51 peak_run_mb=2787
+20:10:20 run_mb=1580 sys_used_mb=4611 sys_avail_mb=4325 c_free_gb=51 peak_run_mb=2787
+20:10:25 run_mb=1579 sys_used_mb=4572 sys_avail_mb=4365 c_free_gb=51 peak_run_mb=2787
+20:10:30 run_mb=1579 sys_used_mb=4460 sys_avail_mb=4477 c_free_gb=51 peak_run_mb=2787
+20:10:35 run_mb=1579 sys_used_mb=4709 sys_avail_mb=4228 c_free_gb=51 peak_run_mb=2787
+20:10:40 run_mb=1580 sys_used_mb=4690 sys_avail_mb=4247 c_free_gb=51 peak_run_mb=2787
+20:10:45 run_mb=1580 sys_used_mb=4725 sys_avail_mb=4212 c_free_gb=51 peak_run_mb=2787
+20:10:48 run_mb=1580 sys_used_mb=4693 sys_avail_mb=4244 c_free_gb=51 peak_run_mb=2787
+20:10:53 run_mb=1580 sys_used_mb=4685 sys_avail_mb=4252 c_free_gb=51 peak_run_mb=2787
+20:10:58 run_mb=1580 sys_used_mb=3565 sys_avail_mb=5372 c_free_gb=51 peak_run_mb=2787
+20:11:03 run_mb=1580 sys_used_mb=3592 sys_avail_mb=5345 c_free_gb=51 peak_run_mb=2787
+20:11:08 run_mb=1580 sys_used_mb=3792 sys_avail_mb=5145 c_free_gb=51 peak_run_mb=2787
+20:11:13 run_mb=1580 sys_used_mb=3785 sys_avail_mb=5152 c_free_gb=51 peak_run_mb=2787
+20:11:17 run_mb=1580 sys_used_mb=4063 sys_avail_mb=4874 c_free_gb=51 peak_run_mb=2787
+20:11:22 run_mb=1499 sys_used_mb=3909 sys_avail_mb=5028 c_free_gb=51 peak_run_mb=2787
+20:11:27 run_mb=1627 sys_used_mb=4438 sys_avail_mb=4499 c_free_gb=51 peak_run_mb=2787
+20:11:32 run_mb=1579 sys_used_mb=5224 sys_avail_mb=3713 c_free_gb=51 peak_run_mb=2787
+20:11:37 run_mb=1579 sys_used_mb=5634 sys_avail_mb=3303 c_free_gb=51 peak_run_mb=2787
+20:11:42 run_mb=1579 sys_used_mb=4485 sys_avail_mb=4452 c_free_gb=51 peak_run_mb=2787
+20:11:47 run_mb=1579 sys_used_mb=4501 sys_avail_mb=4435 c_free_gb=51 peak_run_mb=2787
+20:11:51 run_mb=1579 sys_used_mb=4571 sys_avail_mb=4366 c_free_gb=51 peak_run_mb=2787
+20:11:56 run_mb=1580 sys_used_mb=4491 sys_avail_mb=4446 c_free_gb=51 peak_run_mb=2787
+20:12:01 run_mb=1580 sys_used_mb=4592 sys_avail_mb=4345 c_free_gb=51 peak_run_mb=2787
+20:12:06 run_mb=1580 sys_used_mb=4472 sys_avail_mb=4465 c_free_gb=51 peak_run_mb=2787
+20:12:11 run_mb=1580 sys_used_mb=4508 sys_avail_mb=4429 c_free_gb=51 peak_run_mb=2787
+20:12:16 run_mb=1580 sys_used_mb=4584 sys_avail_mb=4353 c_free_gb=51 peak_run_mb=2787
+20:12:19 run_mb=1580 sys_used_mb=4558 sys_avail_mb=4379 c_free_gb=51 peak_run_mb=2787
+20:12:24 run_mb=1580 sys_used_mb=4481 sys_avail_mb=4456 c_free_gb=51 peak_run_mb=2787
+20:12:29 run_mb=1413 sys_used_mb=4401 sys_avail_mb=4536 c_free_gb=51 peak_run_mb=2787
+20:12:34 run_mb=1618 sys_used_mb=4569 sys_avail_mb=4368 c_free_gb=51 peak_run_mb=2787
+20:12:39 run_mb=1618 sys_used_mb=4603 sys_avail_mb=4334 c_free_gb=51 peak_run_mb=2787
+20:12:45 run_mb=1618 sys_used_mb=4559 sys_avail_mb=4378 c_free_gb=51 peak_run_mb=2787
+20:12:48 run_mb=1580 sys_used_mb=4537 sys_avail_mb=4400 c_free_gb=51 peak_run_mb=2787
+20:12:53 run_mb=1580 sys_used_mb=4546 sys_avail_mb=4391 c_free_gb=51 peak_run_mb=2787
+20:12:58 run_mb=1580 sys_used_mb=4581 sys_avail_mb=4356 c_free_gb=51 peak_run_mb=2787
+20:13:03 run_mb=1580 sys_used_mb=4490 sys_avail_mb=4447 c_free_gb=51 peak_run_mb=2787
+20:13:08 run_mb=1580 sys_used_mb=4480 sys_avail_mb=4457 c_free_gb=51 peak_run_mb=2787
+20:13:13 run_mb=1580 sys_used_mb=4508 sys_avail_mb=4429 c_free_gb=51 peak_run_mb=2787
+20:13:18 run_mb=1580 sys_used_mb=4572 sys_avail_mb=4365 c_free_gb=51 peak_run_mb=2787
+20:13:22 run_mb=1580 sys_used_mb=4479 sys_avail_mb=4457 c_free_gb=51 peak_run_mb=2787
+20:13:27 run_mb=1580 sys_used_mb=4638 sys_avail_mb=4299 c_free_gb=51 peak_run_mb=2787
+20:13:32 run_mb=1580 sys_used_mb=4565 sys_avail_mb=4372 c_free_gb=51 peak_run_mb=2787
+20:13:37 run_mb=1620 sys_used_mb=4771 sys_avail_mb=4166 c_free_gb=51 peak_run_mb=2787
+20:13:42 run_mb=1620 sys_used_mb=4659 sys_avail_mb=4278 c_free_gb=51 peak_run_mb=2787
+20:13:47 run_mb=1580 sys_used_mb=4590 sys_avail_mb=4347 c_free_gb=51 peak_run_mb=2787
+20:13:50 run_mb=1580 sys_used_mb=4683 sys_avail_mb=4254 c_free_gb=51 peak_run_mb=2787
+20:13:55 run_mb=1580 sys_used_mb=4557 sys_avail_mb=4380 c_free_gb=51 peak_run_mb=2787
+20:14:00 run_mb=1580 sys_used_mb=4713 sys_avail_mb=4224 c_free_gb=51 peak_run_mb=2787
+20:14:05 run_mb=1580 sys_used_mb=4583 sys_avail_mb=4354 c_free_gb=51 peak_run_mb=2787
+20:14:10 run_mb=1580 sys_used_mb=4607 sys_avail_mb=4330 c_free_gb=51 peak_run_mb=2787
+20:14:15 run_mb=1580 sys_used_mb=4657 sys_avail_mb=4280 c_free_gb=51 peak_run_mb=2787
+20:14:20 run_mb=1580 sys_used_mb=4555 sys_avail_mb=4382 c_free_gb=51 peak_run_mb=2787
+20:14:24 run_mb=1580 sys_used_mb=4518 sys_avail_mb=4419 c_free_gb=51 peak_run_mb=2787
+20:14:29 run_mb=1580 sys_used_mb=4687 sys_avail_mb=4250 c_free_gb=51 peak_run_mb=2787
+20:14:34 run_mb=1580 sys_used_mb=4440 sys_avail_mb=4497 c_free_gb=51 peak_run_mb=2787
+20:14:39 run_mb=1614 sys_used_mb=4563 sys_avail_mb=4374 c_free_gb=51 peak_run_mb=2787
+20:14:44 run_mb=1508 sys_used_mb=4439 sys_avail_mb=4498 c_free_gb=51 peak_run_mb=2787
+20:14:49 run_mb=1679 sys_used_mb=4633 sys_avail_mb=4304 c_free_gb=51 peak_run_mb=2787
+20:14:53 run_mb=1700 sys_used_mb=4725 sys_avail_mb=4212 c_free_gb=51 peak_run_mb=2787
+20:14:58 run_mb=1726 sys_used_mb=4673 sys_avail_mb=4263 c_free_gb=51 peak_run_mb=2787
+20:15:03 run_mb=1634 sys_used_mb=4612 sys_avail_mb=4325 c_free_gb=51 peak_run_mb=2787
+20:15:08 run_mb=1684 sys_used_mb=4593 sys_avail_mb=4344 c_free_gb=51 peak_run_mb=2787
+20:15:13 run_mb=1684 sys_used_mb=4569 sys_avail_mb=4368 c_free_gb=51 peak_run_mb=2787
+20:15:18 run_mb=1684 sys_used_mb=4640 sys_avail_mb=4297 c_free_gb=51 peak_run_mb=2787
+20:15:23 run_mb=1684 sys_used_mb=4722 sys_avail_mb=4214 c_free_gb=51 peak_run_mb=2787
+20:15:26 run_mb=1684 sys_used_mb=4720 sys_avail_mb=4217 c_free_gb=51 peak_run_mb=2787
+20:15:31 run_mb=1684 sys_used_mb=4618 sys_avail_mb=4319 c_free_gb=51 peak_run_mb=2787
+20:15:36 run_mb=1619 sys_used_mb=4576 sys_avail_mb=4361 c_free_gb=51 peak_run_mb=2787
+20:15:41 run_mb=1619 sys_used_mb=4553 sys_avail_mb=4384 c_free_gb=51 peak_run_mb=2787
+20:15:46 run_mb=1619 sys_used_mb=4607 sys_avail_mb=4329 c_free_gb=51 peak_run_mb=2787
+20:15:51 run_mb=1619 sys_used_mb=4652 sys_avail_mb=4285 c_free_gb=51 peak_run_mb=2787
+20:15:55 run_mb=1619 sys_used_mb=4698 sys_avail_mb=4239 c_free_gb=51 peak_run_mb=2787
+20:16:00 run_mb=1619 sys_used_mb=4545 sys_avail_mb=4392 c_free_gb=51 peak_run_mb=2787
+20:16:05 run_mb=1619 sys_used_mb=4552 sys_avail_mb=4385 c_free_gb=51 peak_run_mb=2787
+20:16:10 run_mb=1668 sys_used_mb=4622 sys_avail_mb=4314 c_free_gb=51 peak_run_mb=2787
+20:16:15 run_mb=1654 sys_used_mb=4679 sys_avail_mb=4258 c_free_gb=51 peak_run_mb=2787
+20:16:20 run_mb=1654 sys_used_mb=4557 sys_avail_mb=4380 c_free_gb=51 peak_run_mb=2787
+20:16:23 run_mb=1654 sys_used_mb=4646 sys_avail_mb=4291 c_free_gb=51 peak_run_mb=2787
+20:16:28 run_mb=1654 sys_used_mb=4618 sys_avail_mb=4319 c_free_gb=51 peak_run_mb=2787
+20:16:33 run_mb=1619 sys_used_mb=4467 sys_avail_mb=4470 c_free_gb=51 peak_run_mb=2787
+20:16:38 run_mb=1619 sys_used_mb=4636 sys_avail_mb=4301 c_free_gb=51 peak_run_mb=2787
+20:16:44 run_mb=1619 sys_used_mb=4684 sys_avail_mb=4253 c_free_gb=51 peak_run_mb=2787
+20:16:49 run_mb=1619 sys_used_mb=4525 sys_avail_mb=4412 c_free_gb=51 peak_run_mb=2787
+20:16:54 run_mb=1619 sys_used_mb=4614 sys_avail_mb=4323 c_free_gb=51 peak_run_mb=2787
+20:16:57 run_mb=1619 sys_used_mb=4655 sys_avail_mb=4282 c_free_gb=51 peak_run_mb=2787
+20:17:02 run_mb=1619 sys_used_mb=4582 sys_avail_mb=4355 c_free_gb=51 peak_run_mb=2787
+20:17:07 run_mb=1675 sys_used_mb=4620 sys_avail_mb=4317 c_free_gb=51 peak_run_mb=2787
+20:17:12 run_mb=1675 sys_used_mb=4661 sys_avail_mb=4276 c_free_gb=51 peak_run_mb=2787
+20:17:17 run_mb=1675 sys_used_mb=4728 sys_avail_mb=4209 c_free_gb=51 peak_run_mb=2787
+20:17:22 run_mb=1619 sys_used_mb=4560 sys_avail_mb=4377 c_free_gb=51 peak_run_mb=2787
+20:17:26 run_mb=1619 sys_used_mb=4644 sys_avail_mb=4293 c_free_gb=51 peak_run_mb=2787
+20:17:31 run_mb=1619 sys_used_mb=4549 sys_avail_mb=4388 c_free_gb=51 peak_run_mb=2787
+20:17:36 run_mb=1619 sys_used_mb=4615 sys_avail_mb=4322 c_free_gb=51 peak_run_mb=2787
+20:17:41 run_mb=1619 sys_used_mb=4800 sys_avail_mb=4137 c_free_gb=51 peak_run_mb=2787
+20:17:46 run_mb=1619 sys_used_mb=4719 sys_avail_mb=4218 c_free_gb=51 peak_run_mb=2787
+20:17:51 run_mb=1619 sys_used_mb=4670 sys_avail_mb=4267 c_free_gb=51 peak_run_mb=2787
+20:17:56 run_mb=1619 sys_used_mb=4661 sys_avail_mb=4275 c_free_gb=51 peak_run_mb=2787
+20:17:59 run_mb=1619 sys_used_mb=4804 sys_avail_mb=4133 c_free_gb=51 peak_run_mb=2787
+20:18:04 run_mb=1619 sys_used_mb=4696 sys_avail_mb=4241 c_free_gb=51 peak_run_mb=2787
+20:18:09 run_mb=1619 sys_used_mb=4769 sys_avail_mb=4168 c_free_gb=51 peak_run_mb=2787
+20:18:14 run_mb=1659 sys_used_mb=4803 sys_avail_mb=4134 c_free_gb=51 peak_run_mb=2787
+20:18:19 run_mb=1619 sys_used_mb=4605 sys_avail_mb=4332 c_free_gb=51 peak_run_mb=2787
+20:18:24 run_mb=1619 sys_used_mb=4642 sys_avail_mb=4295 c_free_gb=51 peak_run_mb=2787
+20:18:28 run_mb=1619 sys_used_mb=4733 sys_avail_mb=4204 c_free_gb=51 peak_run_mb=2787
+20:18:33 run_mb=1619 sys_used_mb=4701 sys_avail_mb=4236 c_free_gb=51 peak_run_mb=2787
+20:18:38 run_mb=1619 sys_used_mb=4670 sys_avail_mb=4267 c_free_gb=51 peak_run_mb=2787
+20:18:43 run_mb=1619 sys_used_mb=4640 sys_avail_mb=4297 c_free_gb=51 peak_run_mb=2787
+20:18:48 run_mb=1619 sys_used_mb=4752 sys_avail_mb=4185 c_free_gb=51 peak_run_mb=2787
+20:18:53 run_mb=1619 sys_used_mb=4729 sys_avail_mb=4208 c_free_gb=51 peak_run_mb=2787
+20:18:58 run_mb=1619 sys_used_mb=4694 sys_avail_mb=4243 c_free_gb=51 peak_run_mb=2787
+20:19:02 run_mb=1619 sys_used_mb=4786 sys_avail_mb=4151 c_free_gb=51 peak_run_mb=2787
+20:19:07 run_mb=1619 sys_used_mb=4639 sys_avail_mb=4298 c_free_gb=51 peak_run_mb=2787
+20:19:12 run_mb=1619 sys_used_mb=4668 sys_avail_mb=4269 c_free_gb=51 peak_run_mb=2787
+20:19:17 run_mb=1677 sys_used_mb=4721 sys_avail_mb=4216 c_free_gb=51 peak_run_mb=2787
+20:19:22 run_mb=1672 sys_used_mb=4789 sys_avail_mb=4148 c_free_gb=51 peak_run_mb=2787
+20:19:27 run_mb=1144 sys_used_mb=4316 sys_avail_mb=4621 c_free_gb=51 peak_run_mb=2787
+20:19:30 run_mb=127 sys_used_mb=3275 sys_avail_mb=5662 c_free_gb=51 peak_run_mb=2787
+20:19:35 run_mb=134 sys_used_mb=3330 sys_avail_mb=5606 c_free_gb=51 peak_run_mb=2787
+20:19:40 run_mb=194 sys_used_mb=3249 sys_avail_mb=5687 c_free_gb=51 peak_run_mb=2787
+20:19:45 run_mb=251 sys_used_mb=3360 sys_avail_mb=5577 c_free_gb=51 peak_run_mb=2787
+20:19:50 run_mb=251 sys_used_mb=3391 sys_avail_mb=5546 c_free_gb=51 peak_run_mb=2787
+20:19:55 run_mb=251 sys_used_mb=3394 sys_avail_mb=5543 c_free_gb=51 peak_run_mb=2787
+20:19:59 run_mb=251 sys_used_mb=3286 sys_avail_mb=5651 c_free_gb=51 peak_run_mb=2787
+20:20:04 run_mb=251 sys_used_mb=3271 sys_avail_mb=5666 c_free_gb=51 peak_run_mb=2787
+20:20:09 run_mb=251 sys_used_mb=3446 sys_avail_mb=5490 c_free_gb=51 peak_run_mb=2787
+20:20:14 run_mb=251 sys_used_mb=3555 sys_avail_mb=5382 c_free_gb=51 peak_run_mb=2787
+20:20:19 run_mb=251 sys_used_mb=3333 sys_avail_mb=5604 c_free_gb=51 peak_run_mb=2787
+20:20:24 run_mb=251 sys_used_mb=3330 sys_avail_mb=5607 c_free_gb=51 peak_run_mb=2787
+20:20:29 run_mb=251 sys_used_mb=3358 sys_avail_mb=5579 c_free_gb=51 peak_run_mb=2787
+20:20:32 run_mb=251 sys_used_mb=3334 sys_avail_mb=5603 c_free_gb=51 peak_run_mb=2787
+20:20:37 run_mb=251 sys_used_mb=3351 sys_avail_mb=5586 c_free_gb=51 peak_run_mb=2787
+20:20:43 run_mb=251 sys_used_mb=3327 sys_avail_mb=5610 c_free_gb=50 peak_run_mb=2787
+20:20:48 run_mb=251 sys_used_mb=3348 sys_avail_mb=5589 c_free_gb=50 peak_run_mb=2787
+20:20:53 run_mb=251 sys_used_mb=3371 sys_avail_mb=5566 c_free_gb=50 peak_run_mb=2787
+20:20:58 run_mb=251 sys_used_mb=3295 sys_avail_mb=5642 c_free_gb=50 peak_run_mb=2787
+20:21:01 run_mb=251 sys_used_mb=3491 sys_avail_mb=5446 c_free_gb=50 peak_run_mb=2787
+20:21:06 run_mb=251 sys_used_mb=3447 sys_avail_mb=5490 c_free_gb=50 peak_run_mb=2787
+20:21:11 run_mb=251 sys_used_mb=3374 sys_avail_mb=5563 c_free_gb=50 peak_run_mb=2787
+20:21:16 run_mb=251 sys_used_mb=3401 sys_avail_mb=5536 c_free_gb=50 peak_run_mb=2787
+20:21:21 run_mb=251 sys_used_mb=3285 sys_avail_mb=5652 c_free_gb=50 peak_run_mb=2787
+20:21:26 run_mb=251 sys_used_mb=3388 sys_avail_mb=5549 c_free_gb=50 peak_run_mb=2787
+20:21:31 run_mb=251 sys_used_mb=3419 sys_avail_mb=5517 c_free_gb=50 peak_run_mb=2787
+20:21:35 run_mb=251 sys_used_mb=3313 sys_avail_mb=5624 c_free_gb=50 peak_run_mb=2787
+20:21:40 run_mb=251 sys_used_mb=3301 sys_avail_mb=5636 c_free_gb=50 peak_run_mb=2787
+20:21:45 run_mb=251 sys_used_mb=3349 sys_avail_mb=5588 c_free_gb=50 peak_run_mb=2787
+20:21:50 run_mb=251 sys_used_mb=3399 sys_avail_mb=5538 c_free_gb=50 peak_run_mb=2787
+20:21:55 run_mb=251 sys_used_mb=3370 sys_avail_mb=5567 c_free_gb=50 peak_run_mb=2787
+20:22:00 run_mb=251 sys_used_mb=3399 sys_avail_mb=5538 c_free_gb=50 peak_run_mb=2787
+20:22:03 run_mb=251 sys_used_mb=3363 sys_avail_mb=5574 c_free_gb=50 peak_run_mb=2787
+20:22:08 run_mb=251 sys_used_mb=3403 sys_avail_mb=5534 c_free_gb=50 peak_run_mb=2787
+20:22:13 run_mb=251 sys_used_mb=3430 sys_avail_mb=5507 c_free_gb=50 peak_run_mb=2787
+20:22:18 run_mb=251 sys_used_mb=2391 sys_avail_mb=6545 c_free_gb=50 peak_run_mb=2787
+20:22:24 run_mb=251 sys_used_mb=2336 sys_avail_mb=6601 c_free_gb=50 peak_run_mb=2787
+20:22:29 run_mb=251 sys_used_mb=2372 sys_avail_mb=6565 c_free_gb=50 peak_run_mb=2787
+20:22:32 run_mb=251 sys_used_mb=2383 sys_avail_mb=6554 c_free_gb=50 peak_run_mb=2787
+20:22:37 run_mb=251 sys_used_mb=2819 sys_avail_mb=6118 c_free_gb=50 peak_run_mb=2787
+20:22:42 run_mb=251 sys_used_mb=2725 sys_avail_mb=6212 c_free_gb=50 peak_run_mb=2787
+20:22:47 run_mb=251 sys_used_mb=3147 sys_avail_mb=5790 c_free_gb=50 peak_run_mb=2787
+20:22:52 run_mb=251 sys_used_mb=3941 sys_avail_mb=4996 c_free_gb=50 peak_run_mb=2787
+20:22:57 run_mb=251 sys_used_mb=3751 sys_avail_mb=5186 c_free_gb=50 peak_run_mb=2787
+20:23:02 run_mb=251 sys_used_mb=3332 sys_avail_mb=5605 c_free_gb=50 peak_run_mb=2787
+20:23:06 run_mb=251 sys_used_mb=2513 sys_avail_mb=6423 c_free_gb=50 peak_run_mb=2787
+20:23:11 run_mb=251 sys_used_mb=2234 sys_avail_mb=6703 c_free_gb=50 peak_run_mb=2787
+20:23:16 run_mb=251 sys_used_mb=2583 sys_avail_mb=6354 c_free_gb=50 peak_run_mb=2787
+20:23:21 run_mb=251 sys_used_mb=2616 sys_avail_mb=6321 c_free_gb=50 peak_run_mb=2787
+20:23:26 run_mb=251 sys_used_mb=2822 sys_avail_mb=6115 c_free_gb=50 peak_run_mb=2787
+20:23:31 run_mb=251 sys_used_mb=2694 sys_avail_mb=6243 c_free_gb=50 peak_run_mb=2787
+20:23:35 run_mb=251 sys_used_mb=3963 sys_avail_mb=4974 c_free_gb=50 peak_run_mb=2787
+20:23:40 run_mb=251 sys_used_mb=3911 sys_avail_mb=5026 c_free_gb=50 peak_run_mb=2787
+20:23:45 run_mb=251 sys_used_mb=3262 sys_avail_mb=5675 c_free_gb=50 peak_run_mb=2787
+20:23:50 run_mb=251 sys_used_mb=3331 sys_avail_mb=5606 c_free_gb=50 peak_run_mb=2787
+20:23:55 run_mb=251 sys_used_mb=2430 sys_avail_mb=6507 c_free_gb=50 peak_run_mb=2787
+20:24:00 run_mb=251 sys_used_mb=2353 sys_avail_mb=6584 c_free_gb=50 peak_run_mb=2787
+20:24:05 run_mb=251 sys_used_mb=2600 sys_avail_mb=6337 c_free_gb=50 peak_run_mb=2787
+20:24:08 run_mb=251 sys_used_mb=2545 sys_avail_mb=6392 c_free_gb=50 peak_run_mb=2787
+20:24:13 run_mb=251 sys_used_mb=2777 sys_avail_mb=6160 c_free_gb=50 peak_run_mb=2787
+20:24:18 run_mb=251 sys_used_mb=2793 sys_avail_mb=6144 c_free_gb=50 peak_run_mb=2787
+20:24:24 run_mb=251 sys_used_mb=3802 sys_avail_mb=5135 c_free_gb=50 peak_run_mb=2787
+20:24:29 run_mb=251 sys_used_mb=3976 sys_avail_mb=4961 c_free_gb=50 peak_run_mb=2787
+20:24:34 run_mb=251 sys_used_mb=3736 sys_avail_mb=5200 c_free_gb=50 peak_run_mb=2787
+20:24:37 run_mb=251 sys_used_mb=3365 sys_avail_mb=5571 c_free_gb=50 peak_run_mb=2787
+20:24:42 run_mb=251 sys_used_mb=2298 sys_avail_mb=6639 c_free_gb=50 peak_run_mb=2787
+20:24:47 run_mb=251 sys_used_mb=2362 sys_avail_mb=6575 c_free_gb=50 peak_run_mb=2787
+20:24:52 run_mb=251 sys_used_mb=2306 sys_avail_mb=6631 c_free_gb=50 peak_run_mb=2787
+20:24:57 run_mb=251 sys_used_mb=2422 sys_avail_mb=6515 c_free_gb=50 peak_run_mb=2787
+20:25:02 run_mb=251 sys_used_mb=2766 sys_avail_mb=6171 c_free_gb=50 peak_run_mb=2787
+20:25:06 run_mb=251 sys_used_mb=2657 sys_avail_mb=6280 c_free_gb=50 peak_run_mb=2787
+20:25:11 run_mb=251 sys_used_mb=3151 sys_avail_mb=5786 c_free_gb=50 peak_run_mb=2787
+20:25:16 run_mb=251 sys_used_mb=3985 sys_avail_mb=4952 c_free_gb=50 peak_run_mb=2787
+20:25:21 run_mb=251 sys_used_mb=3755 sys_avail_mb=5182 c_free_gb=50 peak_run_mb=2787
+20:25:26 run_mb=251 sys_used_mb=2288 sys_avail_mb=6649 c_free_gb=50 peak_run_mb=2787
+20:25:31 run_mb=251 sys_used_mb=2270 sys_avail_mb=6667 c_free_gb=50 peak_run_mb=2787
+20:25:36 run_mb=251 sys_used_mb=2216 sys_avail_mb=6721 c_free_gb=50 peak_run_mb=2787
+20:25:40 run_mb=251 sys_used_mb=2422 sys_avail_mb=6515 c_free_gb=50 peak_run_mb=2787
+20:25:45 run_mb=251 sys_used_mb=2479 sys_avail_mb=6458 c_free_gb=50 peak_run_mb=2787
+20:25:50 run_mb=251 sys_used_mb=2667 sys_avail_mb=6270 c_free_gb=50 peak_run_mb=2787
+20:25:55 run_mb=251 sys_used_mb=2639 sys_avail_mb=6298 c_free_gb=50 peak_run_mb=2787
+20:26:00 run_mb=251 sys_used_mb=4048 sys_avail_mb=4888 c_free_gb=50 peak_run_mb=2787
+20:26:05 run_mb=251 sys_used_mb=4494 sys_avail_mb=4443 c_free_gb=50 peak_run_mb=2787
+20:26:08 run_mb=251 sys_used_mb=3139 sys_avail_mb=5797 c_free_gb=50 peak_run_mb=2787
+20:26:14 run_mb=251 sys_used_mb=2440 sys_avail_mb=6497 c_free_gb=50 peak_run_mb=2787
+20:26:19 run_mb=251 sys_used_mb=2403 sys_avail_mb=6534 c_free_gb=50 peak_run_mb=2787
+20:26:24 run_mb=251 sys_used_mb=2367 sys_avail_mb=6570 c_free_gb=50 peak_run_mb=2787
+20:26:29 run_mb=251 sys_used_mb=2381 sys_avail_mb=6556 c_free_gb=50 peak_run_mb=2787
+20:26:34 run_mb=251 sys_used_mb=2699 sys_avail_mb=6238 c_free_gb=50 peak_run_mb=2787
+20:26:39 run_mb=251 sys_used_mb=2696 sys_avail_mb=6241 c_free_gb=50 peak_run_mb=2787
+20:26:42 run_mb=251 sys_used_mb=3253 sys_avail_mb=5684 c_free_gb=50 peak_run_mb=2787
+20:26:47 run_mb=251 sys_used_mb=3872 sys_avail_mb=5065 c_free_gb=50 peak_run_mb=2787
+20:26:52 run_mb=251 sys_used_mb=3695 sys_avail_mb=5242 c_free_gb=50 peak_run_mb=2787
+20:26:57 run_mb=251 sys_used_mb=2092 sys_avail_mb=6845 c_free_gb=50 peak_run_mb=2787
+20:27:02 run_mb=251 sys_used_mb=2288 sys_avail_mb=6649 c_free_gb=50 peak_run_mb=2787
+20:27:07 run_mb=251 sys_used_mb=2374 sys_avail_mb=6563 c_free_gb=50 peak_run_mb=2787
+20:27:11 run_mb=251 sys_used_mb=2298 sys_avail_mb=6639 c_free_gb=50 peak_run_mb=2787
+20:27:16 run_mb=251 sys_used_mb=2622 sys_avail_mb=6315 c_free_gb=50 peak_run_mb=2787
+20:27:21 run_mb=251 sys_used_mb=2752 sys_avail_mb=6185 c_free_gb=50 peak_run_mb=2787
+20:27:26 run_mb=251 sys_used_mb=2772 sys_avail_mb=6165 c_free_gb=50 peak_run_mb=2787
+20:27:31 run_mb=251 sys_used_mb=4039 sys_avail_mb=4898 c_free_gb=50 peak_run_mb=2787
+20:27:36 run_mb=251 sys_used_mb=4546 sys_avail_mb=4391 c_free_gb=50 peak_run_mb=2787
+20:27:40 run_mb=251 sys_used_mb=3139 sys_avail_mb=5798 c_free_gb=50 peak_run_mb=2787
+20:27:45 run_mb=251 sys_used_mb=3403 sys_avail_mb=5534 c_free_gb=50 peak_run_mb=2787
+20:27:50 run_mb=251 sys_used_mb=2518 sys_avail_mb=6419 c_free_gb=50 peak_run_mb=2787
+20:27:55 run_mb=251 sys_used_mb=2269 sys_avail_mb=6668 c_free_gb=50 peak_run_mb=2787
+20:28:00 run_mb=251 sys_used_mb=2542 sys_avail_mb=6395 c_free_gb=50 peak_run_mb=2787
+20:28:05 run_mb=251 sys_used_mb=2454 sys_avail_mb=6483 c_free_gb=50 peak_run_mb=2787
+20:28:10 run_mb=251 sys_used_mb=2915 sys_avail_mb=6022 c_free_gb=50 peak_run_mb=2787
+20:28:14 run_mb=251 sys_used_mb=2638 sys_avail_mb=6299 c_free_gb=50 peak_run_mb=2787
+20:28:19 run_mb=442 sys_used_mb=4151 sys_avail_mb=4786 c_free_gb=50 peak_run_mb=2787
+20:28:24 run_mb=621 sys_used_mb=4336 sys_avail_mb=4601 c_free_gb=50 peak_run_mb=2787
+20:28:29 run_mb=391 sys_used_mb=4460 sys_avail_mb=4477 c_free_gb=50 peak_run_mb=2787
+20:28:34 run_mb=578 sys_used_mb=3537 sys_avail_mb=5400 c_free_gb=50 peak_run_mb=2787
+20:28:39 run_mb=644 sys_used_mb=3549 sys_avail_mb=5388 c_free_gb=50 peak_run_mb=2787
+20:28:42 run_mb=958 sys_used_mb=2729 sys_avail_mb=6208 c_free_gb=50 peak_run_mb=2787
+20:28:47 run_mb=720 sys_used_mb=2423 sys_avail_mb=6514 c_free_gb=50 peak_run_mb=2787
+20:28:52 run_mb=826 sys_used_mb=2839 sys_avail_mb=6098 c_free_gb=50 peak_run_mb=2787
+20:28:58 run_mb=1170 sys_used_mb=3185 sys_avail_mb=5752 c_free_gb=50 peak_run_mb=2787
+20:29:03 run_mb=842 sys_used_mb=2997 sys_avail_mb=5940 c_free_gb=50 peak_run_mb=2787
+20:29:08 run_mb=1018 sys_used_mb=3153 sys_avail_mb=5784 c_free_gb=50 peak_run_mb=2787
+20:29:13 run_mb=1700 sys_used_mb=3707 sys_avail_mb=5229 c_free_gb=50 peak_run_mb=2787
+20:29:16 run_mb=2303 sys_used_mb=4642 sys_avail_mb=4295 c_free_gb=50 peak_run_mb=2787
+20:29:21 run_mb=2680 sys_used_mb=4927 sys_avail_mb=4010 c_free_gb=50 peak_run_mb=2787
+20:29:26 run_mb=2047 sys_used_mb=4208 sys_avail_mb=4729 c_free_gb=50 peak_run_mb=2787
+20:29:31 run_mb=1506 sys_used_mb=4221 sys_avail_mb=4715 c_free_gb=50 peak_run_mb=2787
+20:29:36 run_mb=1507 sys_used_mb=5074 sys_avail_mb=3863 c_free_gb=50 peak_run_mb=2787
+20:29:41 run_mb=1507 sys_used_mb=5529 sys_avail_mb=3407 c_free_gb=50 peak_run_mb=2787
+20:29:45 run_mb=1502 sys_used_mb=3288 sys_avail_mb=5649 c_free_gb=50 peak_run_mb=2787
+20:29:50 run_mb=1502 sys_used_mb=3261 sys_avail_mb=5676 c_free_gb=50 peak_run_mb=2787
+20:29:55 run_mb=1502 sys_used_mb=3528 sys_avail_mb=5409 c_free_gb=50 peak_run_mb=2787
+20:30:00 run_mb=1502 sys_used_mb=3797 sys_avail_mb=5140 c_free_gb=50 peak_run_mb=2787
+20:30:05 run_mb=1502 sys_used_mb=3589 sys_avail_mb=5348 c_free_gb=50 peak_run_mb=2787
+20:30:10 run_mb=1502 sys_used_mb=3772 sys_avail_mb=5165 c_free_gb=50 peak_run_mb=2787
+20:30:14 run_mb=1503 sys_used_mb=3975 sys_avail_mb=4962 c_free_gb=50 peak_run_mb=2787
+20:30:19 run_mb=1636 sys_used_mb=5377 sys_avail_mb=3560 c_free_gb=50 peak_run_mb=2787
+20:30:24 run_mb=1656 sys_used_mb=5690 sys_avail_mb=3246 c_free_gb=50 peak_run_mb=2787
+20:30:29 run_mb=1654 sys_used_mb=4440 sys_avail_mb=4497 c_free_gb=50 peak_run_mb=2787
+20:30:34 run_mb=1656 sys_used_mb=3688 sys_avail_mb=5248 c_free_gb=50 peak_run_mb=2787
+20:30:39 run_mb=1656 sys_used_mb=3692 sys_avail_mb=5245 c_free_gb=50 peak_run_mb=2787
+20:30:44 run_mb=1656 sys_used_mb=3952 sys_avail_mb=4985 c_free_gb=50 peak_run_mb=2787
+20:30:48 run_mb=1656 sys_used_mb=3885 sys_avail_mb=5052 c_free_gb=50 peak_run_mb=2787
+20:30:53 run_mb=1608 sys_used_mb=4181 sys_avail_mb=4756 c_free_gb=50 peak_run_mb=2787
+20:30:58 run_mb=1608 sys_used_mb=3929 sys_avail_mb=5008 c_free_gb=50 peak_run_mb=2787
+20:31:03 run_mb=1608 sys_used_mb=5359 sys_avail_mb=3578 c_free_gb=50 peak_run_mb=2787
+20:31:08 run_mb=1614 sys_used_mb=5332 sys_avail_mb=3605 c_free_gb=50 peak_run_mb=2787
+20:31:13 run_mb=1529 sys_used_mb=4851 sys_avail_mb=4085 c_free_gb=50 peak_run_mb=2787
+20:31:16 run_mb=1625 sys_used_mb=3675 sys_avail_mb=5262 c_free_gb=50 peak_run_mb=2787
+20:31:21 run_mb=1585 sys_used_mb=3443 sys_avail_mb=5494 c_free_gb=50 peak_run_mb=2787
+20:31:26 run_mb=1651 sys_used_mb=3575 sys_avail_mb=5362 c_free_gb=50 peak_run_mb=2787
+20:31:31 run_mb=1681 sys_used_mb=3874 sys_avail_mb=5062 c_free_gb=50 peak_run_mb=2787
+20:31:36 run_mb=1696 sys_used_mb=4033 sys_avail_mb=4904 c_free_gb=50 peak_run_mb=2787
+20:31:41 run_mb=1712 sys_used_mb=4035 sys_avail_mb=4902 c_free_gb=50 peak_run_mb=2787
+20:31:47 run_mb=1729 sys_used_mb=4426 sys_avail_mb=4511 c_free_gb=50 peak_run_mb=2787
+20:31:50 run_mb=1399 sys_used_mb=5134 sys_avail_mb=3803 c_free_gb=50 peak_run_mb=2787
+20:31:55 run_mb=1691 sys_used_mb=4952 sys_avail_mb=3985 c_free_gb=50 peak_run_mb=2787
+20:32:00 run_mb=1691 sys_used_mb=3578 sys_avail_mb=5359 c_free_gb=50 peak_run_mb=2787
+20:32:05 run_mb=1691 sys_used_mb=3584 sys_avail_mb=5353 c_free_gb=50 peak_run_mb=2787
+20:32:10 run_mb=1691 sys_used_mb=3602 sys_avail_mb=5334 c_free_gb=50 peak_run_mb=2787
+20:32:15 run_mb=1633 sys_used_mb=3623 sys_avail_mb=5314 c_free_gb=50 peak_run_mb=2787
+20:32:19 run_mb=1633 sys_used_mb=3839 sys_avail_mb=5098 c_free_gb=50 peak_run_mb=2787
+20:32:24 run_mb=1633 sys_used_mb=4001 sys_avail_mb=4936 c_free_gb=50 peak_run_mb=2787
+20:32:29 run_mb=1526 sys_used_mb=4041 sys_avail_mb=4895 c_free_gb=50 peak_run_mb=2787
+20:32:34 run_mb=1601 sys_used_mb=5192 sys_avail_mb=3745 c_free_gb=50 peak_run_mb=2787
+20:32:39 run_mb=1585 sys_used_mb=5667 sys_avail_mb=3270 c_free_gb=50 peak_run_mb=2787
+20:32:44 run_mb=1529 sys_used_mb=4306 sys_avail_mb=4631 c_free_gb=50 peak_run_mb=2787
+20:32:47 run_mb=1676 sys_used_mb=3796 sys_avail_mb=5141 c_free_gb=50 peak_run_mb=2787
+20:32:53 run gone; peak_run_mb=2787
+20:33:03 run_mb=111 sys_used_mb=2285 sys_avail_mb=6652 c_free_gb=50 peak_run_mb=111
+20:33:08 run_mb=158 sys_used_mb=2539 sys_avail_mb=6397 c_free_gb=50 peak_run_mb=158
+20:33:13 run_mb=135 sys_used_mb=2457 sys_avail_mb=6480 c_free_gb=50 peak_run_mb=158
+20:33:18 run_mb=934 sys_used_mb=3530 sys_avail_mb=5407 c_free_gb=50 peak_run_mb=934
+20:33:22 run_mb=934 sys_used_mb=4343 sys_avail_mb=4594 c_free_gb=50 peak_run_mb=934
+20:33:27 run_mb=934 sys_used_mb=4318 sys_avail_mb=4619 c_free_gb=50 peak_run_mb=934
+20:33:32 run_mb=934 sys_used_mb=4875 sys_avail_mb=4061 c_free_gb=50 peak_run_mb=934
+20:33:37 run_mb=934 sys_used_mb=4079 sys_avail_mb=4858 c_free_gb=50 peak_run_mb=934
+20:33:42 run_mb=934 sys_used_mb=3438 sys_avail_mb=5499 c_free_gb=50 peak_run_mb=934
+20:33:47 run_mb=934 sys_used_mb=2465 sys_avail_mb=6472 c_free_gb=50 peak_run_mb=934
+20:33:50 run_mb=934 sys_used_mb=2495 sys_avail_mb=6442 c_free_gb=50 peak_run_mb=934
+20:33:55 run_mb=934 sys_used_mb=2889 sys_avail_mb=6048 c_free_gb=50 peak_run_mb=934
+20:34:00 run_mb=934 sys_used_mb=2802 sys_avail_mb=6135 c_free_gb=50 peak_run_mb=934
+20:34:06 run_mb=934 sys_used_mb=2811 sys_avail_mb=6126 c_free_gb=50 peak_run_mb=934
+20:34:11 run_mb=934 sys_used_mb=2840 sys_avail_mb=6096 c_free_gb=50 peak_run_mb=934
+20:34:16 run_mb=934 sys_used_mb=2727 sys_avail_mb=6210 c_free_gb=50 peak_run_mb=934
+20:34:19 run_mb=934 sys_used_mb=2975 sys_avail_mb=5961 c_free_gb=50 peak_run_mb=934
+20:34:24 run_mb=934 sys_used_mb=2883 sys_avail_mb=6054 c_free_gb=50 peak_run_mb=934
+20:34:29 run_mb=934 sys_used_mb=2891 sys_avail_mb=6046 c_free_gb=50 peak_run_mb=934
+20:34:34 run_mb=934 sys_used_mb=2945 sys_avail_mb=5992 c_free_gb=50 peak_run_mb=934
+20:34:39 run_mb=934 sys_used_mb=3193 sys_avail_mb=5744 c_free_gb=50 peak_run_mb=934
+20:34:45 run_mb=934 sys_used_mb=3055 sys_avail_mb=5882 c_free_gb=50 peak_run_mb=934
+20:34:50 run_mb=934 sys_used_mb=3028 sys_avail_mb=5909 c_free_gb=50 peak_run_mb=934
+20:34:53 run_mb=934 sys_used_mb=3041 sys_avail_mb=5896 c_free_gb=50 peak_run_mb=934
+20:34:58 run_mb=934 sys_used_mb=3168 sys_avail_mb=5769 c_free_gb=50 peak_run_mb=934
+20:35:03 run_mb=934 sys_used_mb=4277 sys_avail_mb=4660 c_free_gb=50 peak_run_mb=934
+20:35:08 run_mb=934 sys_used_mb=4426 sys_avail_mb=4510 c_free_gb=50 peak_run_mb=934
+20:35:13 run_mb=934 sys_used_mb=4419 sys_avail_mb=4518 c_free_gb=50 peak_run_mb=934
+20:35:18 run_mb=934 sys_used_mb=4915 sys_avail_mb=4022 c_free_gb=50 peak_run_mb=934
+20:35:22 run_mb=934 sys_used_mb=4147 sys_avail_mb=4790 c_free_gb=50 peak_run_mb=934
+20:35:27 run_mb=934 sys_used_mb=3568 sys_avail_mb=5369 c_free_gb=50 peak_run_mb=934
+20:35:32 run_mb=934 sys_used_mb=2676 sys_avail_mb=6261 c_free_gb=50 peak_run_mb=934
+20:35:37 run_mb=934 sys_used_mb=2758 sys_avail_mb=6179 c_free_gb=50 peak_run_mb=934
+20:35:42 run_mb=934 sys_used_mb=2727 sys_avail_mb=6210 c_free_gb=50 peak_run_mb=934
+20:35:47 run_mb=934 sys_used_mb=2707 sys_avail_mb=6230 c_free_gb=50 peak_run_mb=934
+20:35:52 run_mb=934 sys_used_mb=2646 sys_avail_mb=6291 c_free_gb=50 peak_run_mb=934
+20:35:56 run_mb=934 sys_used_mb=2698 sys_avail_mb=6239 c_free_gb=50 peak_run_mb=934
+20:36:01 run_mb=934 sys_used_mb=2647 sys_avail_mb=6290 c_free_gb=50 peak_run_mb=934
+20:36:06 run_mb=934 sys_used_mb=3071 sys_avail_mb=5866 c_free_gb=50 peak_run_mb=934
+20:36:11 run_mb=934 sys_used_mb=2899 sys_avail_mb=6038 c_free_gb=50 peak_run_mb=934
+20:36:16 run_mb=934 sys_used_mb=2961 sys_avail_mb=5976 c_free_gb=50 peak_run_mb=934
+20:36:21 run_mb=934 sys_used_mb=2982 sys_avail_mb=5955 c_free_gb=50 peak_run_mb=934
+20:36:25 run_mb=934 sys_used_mb=3140 sys_avail_mb=5797 c_free_gb=50 peak_run_mb=934
+20:36:30 run_mb=934 sys_used_mb=2969 sys_avail_mb=5967 c_free_gb=50 peak_run_mb=934
+20:36:35 run_mb=934 sys_used_mb=3028 sys_avail_mb=5909 c_free_gb=50 peak_run_mb=934
+20:36:40 run_mb=934 sys_used_mb=3022 sys_avail_mb=5915 c_free_gb=50 peak_run_mb=934
+20:36:45 run_mb=934 sys_used_mb=3201 sys_avail_mb=5736 c_free_gb=50 peak_run_mb=934
+20:36:50 run_mb=934 sys_used_mb=4422 sys_avail_mb=4515 c_free_gb=50 peak_run_mb=934
+20:36:53 run_mb=934 sys_used_mb=4397 sys_avail_mb=4540 c_free_gb=50 peak_run_mb=934
+20:36:58 run_mb=934 sys_used_mb=4585 sys_avail_mb=4352 c_free_gb=50 peak_run_mb=934
+20:37:03 run_mb=934 sys_used_mb=5415 sys_avail_mb=3522 c_free_gb=50 peak_run_mb=934
+20:37:09 run_mb=934 sys_used_mb=4696 sys_avail_mb=4241 c_free_gb=50 peak_run_mb=934
+20:37:14 run_mb=934 sys_used_mb=4587 sys_avail_mb=4350 c_free_gb=50 peak_run_mb=934
+20:37:19 run_mb=934 sys_used_mb=3611 sys_avail_mb=5326 c_free_gb=50 peak_run_mb=934
+20:37:24 run_mb=934 sys_used_mb=3751 sys_avail_mb=5186 c_free_gb=50 peak_run_mb=934
+20:37:27 run_mb=934 sys_used_mb=3638 sys_avail_mb=5298 c_free_gb=50 peak_run_mb=934
+20:37:32 run_mb=934 sys_used_mb=3612 sys_avail_mb=5325 c_free_gb=50 peak_run_mb=934
+20:37:37 run_mb=934 sys_used_mb=3634 sys_avail_mb=5303 c_free_gb=50 peak_run_mb=934
+20:37:42 run_mb=934 sys_used_mb=3650 sys_avail_mb=5287 c_free_gb=50 peak_run_mb=934
+20:37:47 run_mb=934 sys_used_mb=3655 sys_avail_mb=5282 c_free_gb=50 peak_run_mb=934
+20:37:52 run_mb=934 sys_used_mb=4022 sys_avail_mb=4915 c_free_gb=50 peak_run_mb=934
+20:37:56 run_mb=934 sys_used_mb=3845 sys_avail_mb=5092 c_free_gb=50 peak_run_mb=934
+20:38:01 run_mb=934 sys_used_mb=3906 sys_avail_mb=5031 c_free_gb=50 peak_run_mb=934
+20:38:06 run_mb=934 sys_used_mb=3903 sys_avail_mb=5034 c_free_gb=50 peak_run_mb=934
+20:38:11 run_mb=934 sys_used_mb=4447 sys_avail_mb=4490 c_free_gb=50 peak_run_mb=934
+20:38:16 run_mb=934 sys_used_mb=4351 sys_avail_mb=4585 c_free_gb=50 peak_run_mb=934
+20:38:21 run_mb=934 sys_used_mb=4708 sys_avail_mb=4229 c_free_gb=50 peak_run_mb=934
+20:38:25 run_mb=934 sys_used_mb=4444 sys_avail_mb=4492 c_free_gb=50 peak_run_mb=934
+20:38:30 run_mb=934 sys_used_mb=4463 sys_avail_mb=4474 c_free_gb=50 peak_run_mb=934
+20:38:35 run_mb=934 sys_used_mb=4400 sys_avail_mb=4537 c_free_gb=50 peak_run_mb=934
+20:38:40 run_mb=934 sys_used_mb=4899 sys_avail_mb=4038 c_free_gb=50 peak_run_mb=934
+20:38:45 run_mb=934 sys_used_mb=5781 sys_avail_mb=3156 c_free_gb=50 peak_run_mb=934
+20:38:50 run_mb=934 sys_used_mb=6018 sys_avail_mb=2919 c_free_gb=50 peak_run_mb=934
+20:38:55 run_mb=934 sys_used_mb=6017 sys_avail_mb=2920 c_free_gb=50 peak_run_mb=934
+20:38:59 run_mb=919 sys_used_mb=6453 sys_avail_mb=2484 c_free_gb=50 peak_run_mb=934
+20:39:04 run_mb=919 sys_used_mb=5760 sys_avail_mb=3176 c_free_gb=50 peak_run_mb=934
+20:39:09 run_mb=919 sys_used_mb=5319 sys_avail_mb=3618 c_free_gb=50 peak_run_mb=934
+20:39:14 run_mb=919 sys_used_mb=5275 sys_avail_mb=3662 c_free_gb=50 peak_run_mb=934
+20:39:19 run_mb=919 sys_used_mb=4618 sys_avail_mb=4319 c_free_gb=50 peak_run_mb=934
+20:39:24 run_mb=919 sys_used_mb=4136 sys_avail_mb=4801 c_free_gb=50 peak_run_mb=934
+20:39:28 run_mb=919 sys_used_mb=4601 sys_avail_mb=4336 c_free_gb=50 peak_run_mb=934
+20:39:33 run_mb=919 sys_used_mb=4328 sys_avail_mb=4609 c_free_gb=50 peak_run_mb=934
+20:39:38 run_mb=919 sys_used_mb=4440 sys_avail_mb=4497 c_free_gb=50 peak_run_mb=934
+20:39:43 run_mb=919 sys_used_mb=5169 sys_avail_mb=3768 c_free_gb=50 peak_run_mb=934
+20:39:48 run_mb=919 sys_used_mb=6170 sys_avail_mb=2767 c_free_gb=50 peak_run_mb=934
+20:39:53 run_mb=893 sys_used_mb=6680 sys_avail_mb=2256 c_free_gb=50 peak_run_mb=934
+20:39:58 run_mb=847 sys_used_mb=6816 sys_avail_mb=2121 c_free_gb=50 peak_run_mb=934
+20:40:01 run_mb=804 sys_used_mb=7110 sys_avail_mb=1827 c_free_gb=50 peak_run_mb=934
+20:40:07 run_mb=803 sys_used_mb=7266 sys_avail_mb=1671 c_free_gb=50 peak_run_mb=934
+20:40:12 run_mb=803 sys_used_mb=6433 sys_avail_mb=2504 c_free_gb=50 peak_run_mb=934
+20:40:17 run_mb=803 sys_used_mb=5770 sys_avail_mb=3167 c_free_gb=50 peak_run_mb=934
+20:40:22 run_mb=803 sys_used_mb=6120 sys_avail_mb=2817 c_free_gb=50 peak_run_mb=934
+20:40:27 run_mb=803 sys_used_mb=6835 sys_avail_mb=2102 c_free_gb=50 peak_run_mb=934
+20:40:30 run_mb=803 sys_used_mb=5176 sys_avail_mb=3761 c_free_gb=50 peak_run_mb=934
+20:40:35 run_mb=803 sys_used_mb=5287 sys_avail_mb=3650 c_free_gb=50 peak_run_mb=934
+20:40:40 run_mb=803 sys_used_mb=5276 sys_avail_mb=3661 c_free_gb=50 peak_run_mb=934
+20:40:45 run_mb=803 sys_used_mb=5420 sys_avail_mb=3517 c_free_gb=50 peak_run_mb=934
+20:40:51 run_mb=803 sys_used_mb=6528 sys_avail_mb=2408 c_free_gb=50 peak_run_mb=934
+20:40:56 run_mb=803 sys_used_mb=6511 sys_avail_mb=2426 c_free_gb=50 peak_run_mb=934
+20:40:59 run_mb=803 sys_used_mb=6619 sys_avail_mb=2318 c_free_gb=50 peak_run_mb=934
+20:41:04 run_mb=803 sys_used_mb=7007 sys_avail_mb=1930 c_free_gb=50 peak_run_mb=934
+20:41:09 run_mb=803 sys_used_mb=5841 sys_avail_mb=3096 c_free_gb=50 peak_run_mb=934
+20:41:14 run_mb=803 sys_used_mb=5756 sys_avail_mb=3181 c_free_gb=50 peak_run_mb=934
+20:41:19 run_mb=802 sys_used_mb=4665 sys_avail_mb=4272 c_free_gb=50 peak_run_mb=934
+20:41:24 run_mb=802 sys_used_mb=4873 sys_avail_mb=4064 c_free_gb=50 peak_run_mb=934
+20:41:29 run_mb=802 sys_used_mb=4676 sys_avail_mb=4261 c_free_gb=50 peak_run_mb=934
+20:41:33 run_mb=802 sys_used_mb=5993 sys_avail_mb=2944 c_free_gb=50 peak_run_mb=934
+20:41:38 run_mb=802 sys_used_mb=6231 sys_avail_mb=2706 c_free_gb=50 peak_run_mb=934
+20:41:43 run_mb=802 sys_used_mb=4731 sys_avail_mb=4206 c_free_gb=50 peak_run_mb=934
+20:41:48 run_mb=802 sys_used_mb=4805 sys_avail_mb=4131 c_free_gb=50 peak_run_mb=934
+20:41:53 run_mb=802 sys_used_mb=5087 sys_avail_mb=3850 c_free_gb=50 peak_run_mb=934
+20:41:58 run_mb=802 sys_used_mb=4919 sys_avail_mb=4018 c_free_gb=50 peak_run_mb=934
+20:42:02 run_mb=802 sys_used_mb=5000 sys_avail_mb=3937 c_free_gb=50 peak_run_mb=934
+20:42:07 run_mb=802 sys_used_mb=5021 sys_avail_mb=3915 c_free_gb=50 peak_run_mb=934
+20:42:12 run_mb=802 sys_used_mb=5208 sys_avail_mb=3728 c_free_gb=50 peak_run_mb=934
+20:42:17 run_mb=802 sys_used_mb=5174 sys_avail_mb=3763 c_free_gb=50 peak_run_mb=934
+20:42:22 run_mb=802 sys_used_mb=5206 sys_avail_mb=3731 c_free_gb=50 peak_run_mb=934
+20:42:27 run_mb=802 sys_used_mb=5249 sys_avail_mb=3688 c_free_gb=50 peak_run_mb=934
+20:42:31 run_mb=802 sys_used_mb=5298 sys_avail_mb=3639 c_free_gb=50 peak_run_mb=934
+20:42:36 run_mb=802 sys_used_mb=5546 sys_avail_mb=3391 c_free_gb=50 peak_run_mb=934
+20:42:41 run_mb=802 sys_used_mb=6465 sys_avail_mb=2472 c_free_gb=50 peak_run_mb=934
+20:42:46 run_mb=802 sys_used_mb=6683 sys_avail_mb=2254 c_free_gb=50 peak_run_mb=934
+20:42:51 run_mb=802 sys_used_mb=7832 sys_avail_mb=1105 c_free_gb=50 peak_run_mb=934
+20:42:56 run_mb=450 sys_used_mb=7607 sys_avail_mb=1330 c_free_gb=49 peak_run_mb=934
+20:43:01 run_mb=450 sys_used_mb=7124 sys_avail_mb=1813 c_free_gb=49 peak_run_mb=934
+20:43:05 run_mb=450 sys_used_mb=5181 sys_avail_mb=3756 c_free_gb=49 peak_run_mb=934
+20:43:10 run_mb=450 sys_used_mb=4230 sys_avail_mb=4707 c_free_gb=49 peak_run_mb=934
+20:43:15 run_mb=450 sys_used_mb=4201 sys_avail_mb=4736 c_free_gb=49 peak_run_mb=934
+20:43:20 run_mb=450 sys_used_mb=4266 sys_avail_mb=4671 c_free_gb=49 peak_run_mb=934
+20:43:25 run_mb=450 sys_used_mb=4273 sys_avail_mb=4664 c_free_gb=49 peak_run_mb=934
+20:43:30 run_mb=450 sys_used_mb=4397 sys_avail_mb=4540 c_free_gb=49 peak_run_mb=934
+20:43:33 run_mb=450 sys_used_mb=4354 sys_avail_mb=4583 c_free_gb=49 peak_run_mb=934
+20:43:38 run_mb=450 sys_used_mb=4455 sys_avail_mb=4481 c_free_gb=49 peak_run_mb=934
+20:43:44 run_mb=450 sys_used_mb=4677 sys_avail_mb=4260 c_free_gb=49 peak_run_mb=934
+20:43:49 run_mb=450 sys_used_mb=4482 sys_avail_mb=4455 c_free_gb=49 peak_run_mb=934
+20:43:54 run_mb=450 sys_used_mb=2306 sys_avail_mb=6631 c_free_gb=49 peak_run_mb=934
+20:43:59 run_mb=450 sys_used_mb=2336 sys_avail_mb=6601 c_free_gb=49 peak_run_mb=934
+20:44:04 run_mb=450 sys_used_mb=2387 sys_avail_mb=6550 c_free_gb=49 peak_run_mb=934
+20:44:07 run_mb=450 sys_used_mb=2754 sys_avail_mb=6183 c_free_gb=49 peak_run_mb=934
+20:44:12 run_mb=450 sys_used_mb=3017 sys_avail_mb=5919 c_free_gb=49 peak_run_mb=934
+20:44:17 run_mb=450 sys_used_mb=3598 sys_avail_mb=5339 c_free_gb=49 peak_run_mb=934
+20:44:22 run_mb=450 sys_used_mb=3597 sys_avail_mb=5340 c_free_gb=49 peak_run_mb=934
+20:44:28 run_mb=450 sys_used_mb=3793 sys_avail_mb=5144 c_free_gb=49 peak_run_mb=934
+20:44:33 run_mb=450 sys_used_mb=4805 sys_avail_mb=4132 c_free_gb=49 peak_run_mb=934
+20:44:36 run_mb=450 sys_used_mb=4791 sys_avail_mb=4145 c_free_gb=49 peak_run_mb=934
+20:44:41 run_mb=450 sys_used_mb=5266 sys_avail_mb=3671 c_free_gb=49 peak_run_mb=934
+20:44:46 run_mb=450 sys_used_mb=5347 sys_avail_mb=3590 c_free_gb=49 peak_run_mb=934
+20:44:51 run_mb=450 sys_used_mb=4240 sys_avail_mb=4697 c_free_gb=49 peak_run_mb=934
+20:44:56 run_mb=450 sys_used_mb=4134 sys_avail_mb=4803 c_free_gb=49 peak_run_mb=934
+20:45:01 run_mb=450 sys_used_mb=3095 sys_avail_mb=5842 c_free_gb=49 peak_run_mb=934
+20:45:05 run_mb=450 sys_used_mb=3244 sys_avail_mb=5693 c_free_gb=49 peak_run_mb=934
+20:45:10 run_mb=450 sys_used_mb=2996 sys_avail_mb=5941 c_free_gb=49 peak_run_mb=934
+20:45:15 run_mb=450 sys_used_mb=3033 sys_avail_mb=5904 c_free_gb=49 peak_run_mb=934
+20:45:20 run_mb=450 sys_used_mb=3370 sys_avail_mb=5567 c_free_gb=49 peak_run_mb=934
+20:45:25 run_mb=450 sys_used_mb=3507 sys_avail_mb=5430 c_free_gb=49 peak_run_mb=934
+20:45:30 run_mb=450 sys_used_mb=3782 sys_avail_mb=5155 c_free_gb=49 peak_run_mb=934
+20:45:35 run_mb=450 sys_used_mb=3721 sys_avail_mb=5216 c_free_gb=49 peak_run_mb=934
+20:45:39 run_mb=450 sys_used_mb=3594 sys_avail_mb=5342 c_free_gb=49 peak_run_mb=934
+20:45:44 run_mb=450 sys_used_mb=3704 sys_avail_mb=5233 c_free_gb=49 peak_run_mb=934
+20:45:49 run_mb=450 sys_used_mb=3923 sys_avail_mb=5014 c_free_gb=49 peak_run_mb=934
+20:45:54 run_mb=450 sys_used_mb=3973 sys_avail_mb=4964 c_free_gb=49 peak_run_mb=934
+20:45:59 run_mb=450 sys_used_mb=4344 sys_avail_mb=4592 c_free_gb=49 peak_run_mb=934
+20:46:04 run_mb=450 sys_used_mb=4426 sys_avail_mb=4510 c_free_gb=49 peak_run_mb=934
+20:46:08 run_mb=450 sys_used_mb=4208 sys_avail_mb=4729 c_free_gb=49 peak_run_mb=934
+20:46:13 run_mb=450 sys_used_mb=4243 sys_avail_mb=4694 c_free_gb=49 peak_run_mb=934
+20:46:18 run_mb=450 sys_used_mb=4679 sys_avail_mb=4258 c_free_gb=49 peak_run_mb=934
+20:46:23 run_mb=450 sys_used_mb=4257 sys_avail_mb=4680 c_free_gb=49 peak_run_mb=934
+20:46:28 run_mb=450 sys_used_mb=5256 sys_avail_mb=3681 c_free_gb=49 peak_run_mb=934
+20:46:33 run_mb=450 sys_used_mb=5576 sys_avail_mb=3361 c_free_gb=49 peak_run_mb=934
+20:46:36 run_mb=450 sys_used_mb=5674 sys_avail_mb=3263 c_free_gb=49 peak_run_mb=934
+20:46:42 run_mb=450 sys_used_mb=5834 sys_avail_mb=3103 c_free_gb=49 peak_run_mb=934
+20:46:47 run_mb=450 sys_used_mb=6312 sys_avail_mb=2625 c_free_gb=49 peak_run_mb=934
+20:46:52 run_mb=450 sys_used_mb=5510 sys_avail_mb=3427 c_free_gb=49 peak_run_mb=934
+20:46:57 run_mb=450 sys_used_mb=5935 sys_avail_mb=3002 c_free_gb=49 peak_run_mb=934
+20:47:02 run_mb=389 sys_used_mb=6846 sys_avail_mb=2091 c_free_gb=49 peak_run_mb=934
+20:47:07 run_mb=384 sys_used_mb=6916 sys_avail_mb=2021 c_free_gb=49 peak_run_mb=934
+20:47:10 run_mb=385 sys_used_mb=6233 sys_avail_mb=2704 c_free_gb=49 peak_run_mb=934
+20:47:15 run_mb=385 sys_used_mb=6370 sys_avail_mb=2566 c_free_gb=49 peak_run_mb=934
+20:47:21 run_mb=385 sys_used_mb=5843 sys_avail_mb=3094 c_free_gb=49 peak_run_mb=934
+20:47:26 run_mb=385 sys_used_mb=4941 sys_avail_mb=3996 c_free_gb=49 peak_run_mb=934
+20:47:31 run_mb=386 sys_used_mb=5436 sys_avail_mb=3501 c_free_gb=49 peak_run_mb=934
+20:47:36 run_mb=386 sys_used_mb=4314 sys_avail_mb=4623 c_free_gb=49 peak_run_mb=934
+20:47:39 run_mb=387 sys_used_mb=4243 sys_avail_mb=4694 c_free_gb=49 peak_run_mb=934
+20:47:44 run_mb=387 sys_used_mb=4290 sys_avail_mb=4647 c_free_gb=49 peak_run_mb=934
+20:47:49 run_mb=388 sys_used_mb=4655 sys_avail_mb=4282 c_free_gb=49 peak_run_mb=934
+20:47:54 run_mb=388 sys_used_mb=4525 sys_avail_mb=4412 c_free_gb=49 peak_run_mb=934
+20:47:59 run_mb=388 sys_used_mb=4590 sys_avail_mb=4347 c_free_gb=49 peak_run_mb=934
+20:48:04 run_mb=389 sys_used_mb=4536 sys_avail_mb=4401 c_free_gb=49 peak_run_mb=934
+20:48:10 run_mb=389 sys_used_mb=4814 sys_avail_mb=4123 c_free_gb=49 peak_run_mb=934
+20:48:13 run_mb=390 sys_used_mb=4716 sys_avail_mb=4221 c_free_gb=49 peak_run_mb=934
+20:48:18 run_mb=390 sys_used_mb=4715 sys_avail_mb=4222 c_free_gb=49 peak_run_mb=934
+20:48:23 run_mb=391 sys_used_mb=4801 sys_avail_mb=4136 c_free_gb=49 peak_run_mb=934
+20:48:28 run_mb=391 sys_used_mb=4911 sys_avail_mb=4026 c_free_gb=49 peak_run_mb=934
+20:48:33 run_mb=392 sys_used_mb=6002 sys_avail_mb=2935 c_free_gb=49 peak_run_mb=934
+20:48:38 run_mb=392 sys_used_mb=6019 sys_avail_mb=2918 c_free_gb=49 peak_run_mb=934
+20:48:42 run_mb=393 sys_used_mb=6526 sys_avail_mb=2411 c_free_gb=49 peak_run_mb=934
+20:48:47 run_mb=393 sys_used_mb=7239 sys_avail_mb=1698 c_free_gb=49 peak_run_mb=934
+20:48:52 run_mb=363 sys_used_mb=6558 sys_avail_mb=2379 c_free_gb=49 peak_run_mb=934
+20:48:57 run_mb=363 sys_used_mb=6827 sys_avail_mb=2110 c_free_gb=49 peak_run_mb=934
+20:49:02 run_mb=363 sys_used_mb=2044 sys_avail_mb=6893 c_free_gb=49 peak_run_mb=934
+20:49:07 run_mb=364 sys_used_mb=2224 sys_avail_mb=6712 c_free_gb=49 peak_run_mb=934
+20:49:11 run_mb=364 sys_used_mb=2036 sys_avail_mb=6901 c_free_gb=49 peak_run_mb=934
+20:49:16 run_mb=365 sys_used_mb=2004 sys_avail_mb=6932 c_free_gb=49 peak_run_mb=934
+20:49:21 run_mb=365 sys_used_mb=2083 sys_avail_mb=6854 c_free_gb=49 peak_run_mb=934
+20:49:26 run_mb=365 sys_used_mb=2014 sys_avail_mb=6923 c_free_gb=49 peak_run_mb=934
+20:49:31 run_mb=365 sys_used_mb=2021 sys_avail_mb=6916 c_free_gb=49 peak_run_mb=934
+20:49:36 run_mb=366 sys_used_mb=2454 sys_avail_mb=6483 c_free_gb=49 peak_run_mb=934
+20:49:41 run_mb=366 sys_used_mb=2218 sys_avail_mb=6719 c_free_gb=49 peak_run_mb=934
+20:49:44 run_mb=367 sys_used_mb=2243 sys_avail_mb=6694 c_free_gb=49 peak_run_mb=934
+20:49:50 run_mb=367 sys_used_mb=2341 sys_avail_mb=6595 c_free_gb=49 peak_run_mb=934
+20:49:55 run_mb=367 sys_used_mb=2556 sys_avail_mb=6381 c_free_gb=49 peak_run_mb=934
+20:50:00 run_mb=485 sys_used_mb=2440 sys_avail_mb=6497 c_free_gb=49 peak_run_mb=934
+20:50:05 run_mb=779 sys_used_mb=3443 sys_avail_mb=5494 c_free_gb=49 peak_run_mb=934
+20:50:10 run gone; peak_run_mb=934
+20:50:29 run_mb=119 sys_used_mb=2888 sys_avail_mb=6049 c_free_gb=49 peak_run_mb=119
+20:50:34 run_mb=119 sys_used_mb=3277 sys_avail_mb=5660 c_free_gb=49 peak_run_mb=119
+20:50:39 run_mb=204 sys_used_mb=3154 sys_avail_mb=5783 c_free_gb=49 peak_run_mb=204
+20:50:43 run_mb=394 sys_used_mb=3719 sys_avail_mb=5217 c_free_gb=49 peak_run_mb=394
+20:50:48 run_mb=394 sys_used_mb=3449 sys_avail_mb=5488 c_free_gb=49 peak_run_mb=394
+20:50:53 run_mb=394 sys_used_mb=3533 sys_avail_mb=5404 c_free_gb=49 peak_run_mb=394
+20:50:58 run_mb=394 sys_used_mb=3555 sys_avail_mb=5382 c_free_gb=49 peak_run_mb=394
+20:51:03 run_mb=394 sys_used_mb=3669 sys_avail_mb=5268 c_free_gb=49 peak_run_mb=394
+20:51:08 run_mb=394 sys_used_mb=4807 sys_avail_mb=4130 c_free_gb=49 peak_run_mb=394
+20:51:13 run_mb=394 sys_used_mb=4788 sys_avail_mb=4149 c_free_gb=49 peak_run_mb=394
+20:51:17 run_mb=394 sys_used_mb=4912 sys_avail_mb=4025 c_free_gb=49 peak_run_mb=394
+20:51:22 run_mb=394 sys_used_mb=5344 sys_avail_mb=3593 c_free_gb=49 peak_run_mb=394
+20:51:27 run_mb=394 sys_used_mb=4540 sys_avail_mb=4397 c_free_gb=49 peak_run_mb=394
+20:51:32 run_mb=394 sys_used_mb=4005 sys_avail_mb=4932 c_free_gb=49 peak_run_mb=394
+20:51:37 run_mb=394 sys_used_mb=2814 sys_avail_mb=6123 c_free_gb=49 peak_run_mb=394
+20:51:42 run_mb=394 sys_used_mb=2856 sys_avail_mb=6081 c_free_gb=49 peak_run_mb=394
+20:51:46 run_mb=394 sys_used_mb=3245 sys_avail_mb=5692 c_free_gb=49 peak_run_mb=394
+20:51:51 run_mb=394 sys_used_mb=3113 sys_avail_mb=5824 c_free_gb=49 peak_run_mb=394
+20:51:56 run_mb=394 sys_used_mb=3097 sys_avail_mb=5839 c_free_gb=49 peak_run_mb=394
+20:52:01 run_mb=394 sys_used_mb=3122 sys_avail_mb=5815 c_free_gb=49 peak_run_mb=394
+20:52:06 run_mb=394 sys_used_mb=3226 sys_avail_mb=5711 c_free_gb=49 peak_run_mb=394
+20:52:11 run_mb=394 sys_used_mb=3367 sys_avail_mb=5570 c_free_gb=49 peak_run_mb=394
+20:52:14 run_mb=394 sys_used_mb=3132 sys_avail_mb=5805 c_free_gb=49 peak_run_mb=394
+20:52:19 run_mb=394 sys_used_mb=3231 sys_avail_mb=5706 c_free_gb=49 peak_run_mb=394
+20:52:24 run_mb=394 sys_used_mb=3259 sys_avail_mb=5677 c_free_gb=49 peak_run_mb=394
+20:52:30 run_mb=394 sys_used_mb=3275 sys_avail_mb=5662 c_free_gb=49 peak_run_mb=394
+20:52:35 run_mb=394 sys_used_mb=3742 sys_avail_mb=5195 c_free_gb=49 peak_run_mb=394
+20:52:40 run_mb=394 sys_used_mb=3513 sys_avail_mb=5423 c_free_gb=49 peak_run_mb=394
+20:52:45 run_mb=394 sys_used_mb=3534 sys_avail_mb=5403 c_free_gb=49 peak_run_mb=394
+20:52:48 run_mb=394 sys_used_mb=3544 sys_avail_mb=5393 c_free_gb=49 peak_run_mb=394
+20:52:53 run_mb=394 sys_used_mb=3698 sys_avail_mb=5239 c_free_gb=49 peak_run_mb=394
+20:52:58 run_mb=394 sys_used_mb=4830 sys_avail_mb=4107 c_free_gb=49 peak_run_mb=394
+20:53:03 run_mb=394 sys_used_mb=4809 sys_avail_mb=4128 c_free_gb=49 peak_run_mb=394
+20:53:08 run_mb=394 sys_used_mb=5033 sys_avail_mb=3904 c_free_gb=49 peak_run_mb=394
+20:53:14 run_mb=394 sys_used_mb=5307 sys_avail_mb=3630 c_free_gb=49 peak_run_mb=394
+20:53:17 run_mb=394 sys_used_mb=4193 sys_avail_mb=4744 c_free_gb=49 peak_run_mb=394
+20:53:22 run_mb=394 sys_used_mb=4090 sys_avail_mb=4847 c_free_gb=49 peak_run_mb=394
+20:53:27 run_mb=394 sys_used_mb=3054 sys_avail_mb=5883 c_free_gb=49 peak_run_mb=394
+20:53:32 run_mb=394 sys_used_mb=2920 sys_avail_mb=6017 c_free_gb=49 peak_run_mb=394
+20:53:37 run_mb=394 sys_used_mb=3282 sys_avail_mb=5655 c_free_gb=49 peak_run_mb=394
+20:53:42 run_mb=394 sys_used_mb=3109 sys_avail_mb=5828 c_free_gb=49 peak_run_mb=394
+20:53:47 run_mb=394 sys_used_mb=3081 sys_avail_mb=5856 c_free_gb=49 peak_run_mb=394
+20:53:51 run_mb=394 sys_used_mb=3233 sys_avail_mb=5704 c_free_gb=49 peak_run_mb=394
+20:53:56 run_mb=394 sys_used_mb=3227 sys_avail_mb=5710 c_free_gb=49 peak_run_mb=394
+20:54:01 run_mb=394 sys_used_mb=3369 sys_avail_mb=5568 c_free_gb=49 peak_run_mb=394
+20:54:06 run_mb=394 sys_used_mb=3357 sys_avail_mb=5580 c_free_gb=49 peak_run_mb=394
+20:54:11 run_mb=394 sys_used_mb=3389 sys_avail_mb=5548 c_free_gb=49 peak_run_mb=394
+20:54:16 run_mb=394 sys_used_mb=3294 sys_avail_mb=5643 c_free_gb=49 peak_run_mb=394
+20:54:20 run_mb=394 sys_used_mb=3329 sys_avail_mb=5607 c_free_gb=49 peak_run_mb=394
+20:54:25 run_mb=394 sys_used_mb=3623 sys_avail_mb=5314 c_free_gb=49 peak_run_mb=394
+20:54:30 run_mb=394 sys_used_mb=3388 sys_avail_mb=5548 c_free_gb=49 peak_run_mb=394
+20:54:35 run_mb=394 sys_used_mb=3463 sys_avail_mb=5474 c_free_gb=49 peak_run_mb=394
+20:54:40 run_mb=430 sys_used_mb=3659 sys_avail_mb=5278 c_free_gb=49 peak_run_mb=430
+20:54:45 run_mb=430 sys_used_mb=4907 sys_avail_mb=4030 c_free_gb=49 peak_run_mb=430
+20:54:48 run_mb=541 sys_used_mb=5660 sys_avail_mb=3277 c_free_gb=49 peak_run_mb=541
+20:54:53 run_mb=504 sys_used_mb=4147 sys_avail_mb=4790 c_free_gb=49 peak_run_mb=541
+20:54:58 run_mb=839 sys_used_mb=3279 sys_avail_mb=5658 c_free_gb=49 peak_run_mb=839
+20:55:04 run_mb=839 sys_used_mb=3460 sys_avail_mb=5477 c_free_gb=49 peak_run_mb=839
+20:55:09 run_mb=839 sys_used_mb=3766 sys_avail_mb=5170 c_free_gb=49 peak_run_mb=839
+20:55:14 run_mb=839 sys_used_mb=3548 sys_avail_mb=5389 c_free_gb=49 peak_run_mb=839
+20:55:19 run_mb=839 sys_used_mb=3549 sys_avail_mb=5388 c_free_gb=49 peak_run_mb=839
+20:55:22 run_mb=839 sys_used_mb=3576 sys_avail_mb=5361 c_free_gb=49 peak_run_mb=839
+20:55:27 run_mb=839 sys_used_mb=3688 sys_avail_mb=5249 c_free_gb=49 peak_run_mb=839
+20:55:32 run_mb=839 sys_used_mb=3783 sys_avail_mb=5154 c_free_gb=49 peak_run_mb=839
+20:55:37 run_mb=839 sys_used_mb=3567 sys_avail_mb=5370 c_free_gb=49 peak_run_mb=839
+20:55:43 run_mb=839 sys_used_mb=3604 sys_avail_mb=5333 c_free_gb=49 peak_run_mb=839
+20:55:48 run_mb=839 sys_used_mb=3695 sys_avail_mb=5241 c_free_gb=49 peak_run_mb=839
+20:55:51 run_mb=839 sys_used_mb=3772 sys_avail_mb=5164 c_free_gb=49 peak_run_mb=839
+20:55:56 run_mb=839 sys_used_mb=4146 sys_avail_mb=4791 c_free_gb=49 peak_run_mb=839
+20:56:01 run_mb=839 sys_used_mb=4017 sys_avail_mb=4920 c_free_gb=49 peak_run_mb=839
+20:56:06 run_mb=839 sys_used_mb=4250 sys_avail_mb=4687 c_free_gb=49 peak_run_mb=839
+20:56:11 run_mb=839 sys_used_mb=4317 sys_avail_mb=4620 c_free_gb=49 peak_run_mb=839
+20:56:16 run_mb=839 sys_used_mb=4462 sys_avail_mb=4475 c_free_gb=49 peak_run_mb=839
+20:56:20 run_mb=839 sys_used_mb=5886 sys_avail_mb=3050 c_free_gb=49 peak_run_mb=839
+20:56:25 run_mb=839 sys_used_mb=5988 sys_avail_mb=2949 c_free_gb=49 peak_run_mb=839
+20:56:30 run_mb=839 sys_used_mb=6081 sys_avail_mb=2856 c_free_gb=49 peak_run_mb=839
+20:56:35 run_mb=839 sys_used_mb=6295 sys_avail_mb=2642 c_free_gb=49 peak_run_mb=839
+20:56:40 run_mb=839 sys_used_mb=6324 sys_avail_mb=2612 c_free_gb=49 peak_run_mb=839
+20:56:45 run_mb=839 sys_used_mb=5732 sys_avail_mb=3205 c_free_gb=49 peak_run_mb=839
+20:56:50 run_mb=839 sys_used_mb=5092 sys_avail_mb=3845 c_free_gb=49 peak_run_mb=839
+20:56:54 run_mb=839 sys_used_mb=5373 sys_avail_mb=3564 c_free_gb=49 peak_run_mb=839
+20:56:59 run_mb=839 sys_used_mb=5553 sys_avail_mb=3384 c_free_gb=49 peak_run_mb=839
+20:57:04 run_mb=839 sys_used_mb=5262 sys_avail_mb=3675 c_free_gb=49 peak_run_mb=839
+20:57:09 run_mb=839 sys_used_mb=4390 sys_avail_mb=4547 c_free_gb=49 peak_run_mb=839
+20:57:14 run_mb=839 sys_used_mb=4524 sys_avail_mb=4413 c_free_gb=49 peak_run_mb=839
+20:57:19 run_mb=839 sys_used_mb=4429 sys_avail_mb=4508 c_free_gb=49 peak_run_mb=839
+20:57:23 run_mb=839 sys_used_mb=4493 sys_avail_mb=4444 c_free_gb=49 peak_run_mb=839
+20:57:28 run_mb=839 sys_used_mb=4770 sys_avail_mb=4167 c_free_gb=49 peak_run_mb=839
+20:57:33 run_mb=839 sys_used_mb=4535 sys_avail_mb=4402 c_free_gb=49 peak_run_mb=839
+20:57:38 run_mb=839 sys_used_mb=4411 sys_avail_mb=4526 c_free_gb=49 peak_run_mb=839
+20:57:43 run_mb=839 sys_used_mb=4628 sys_avail_mb=4309 c_free_gb=49 peak_run_mb=839
+20:57:48 run_mb=839 sys_used_mb=4930 sys_avail_mb=4007 c_free_gb=49 peak_run_mb=839
+20:57:53 run_mb=839 sys_used_mb=4938 sys_avail_mb=3999 c_free_gb=49 peak_run_mb=839
+20:57:57 run_mb=839 sys_used_mb=5589 sys_avail_mb=3348 c_free_gb=49 peak_run_mb=839
+20:58:02 run_mb=839 sys_used_mb=6406 sys_avail_mb=2531 c_free_gb=49 peak_run_mb=839
+20:58:07 run_mb=839 sys_used_mb=6357 sys_avail_mb=2580 c_free_gb=49 peak_run_mb=839
+20:58:12 run_mb=839 sys_used_mb=6347 sys_avail_mb=2590 c_free_gb=49 peak_run_mb=839
+20:58:17 run_mb=839 sys_used_mb=7142 sys_avail_mb=1795 c_free_gb=49 peak_run_mb=839
+20:58:22 run_mb=839 sys_used_mb=6012 sys_avail_mb=2925 c_free_gb=49 peak_run_mb=839
+20:58:25 run_mb=839 sys_used_mb=5744 sys_avail_mb=3193 c_free_gb=49 peak_run_mb=839
+20:58:30 run_mb=839 sys_used_mb=5768 sys_avail_mb=3169 c_free_gb=49 peak_run_mb=839
+20:58:36 run_mb=839 sys_used_mb=5666 sys_avail_mb=3271 c_free_gb=49 peak_run_mb=839
+20:58:41 run_mb=839 sys_used_mb=6128 sys_avail_mb=2809 c_free_gb=49 peak_run_mb=839
+20:58:46 run_mb=839 sys_used_mb=7010 sys_avail_mb=1927 c_free_gb=49 peak_run_mb=839
+20:58:51 run_mb=839 sys_used_mb=7015 sys_avail_mb=1922 c_free_gb=49 peak_run_mb=839
+20:58:54 run_mb=774 sys_used_mb=7403 sys_avail_mb=1534 c_free_gb=49 peak_run_mb=839
+20:58:59 run_mb=767 sys_used_mb=7446 sys_avail_mb=1491 c_free_gb=49 peak_run_mb=839
+20:59:04 run_mb=767 sys_used_mb=6302 sys_avail_mb=2635 c_free_gb=49 peak_run_mb=839
+20:59:09 run_mb=767 sys_used_mb=6245 sys_avail_mb=2692 c_free_gb=49 peak_run_mb=839
+20:59:15 run_mb=767 sys_used_mb=4850 sys_avail_mb=4086 c_free_gb=49 peak_run_mb=839
+20:59:20 run_mb=767 sys_used_mb=4826 sys_avail_mb=4111 c_free_gb=49 peak_run_mb=839
+20:59:25 run_mb=767 sys_used_mb=3808 sys_avail_mb=5128 c_free_gb=49 peak_run_mb=839
+20:59:28 run_mb=767 sys_used_mb=3587 sys_avail_mb=5350 c_free_gb=49 peak_run_mb=839
+20:59:33 run_mb=767 sys_used_mb=3546 sys_avail_mb=5391 c_free_gb=49 peak_run_mb=839
+20:59:38 run_mb=767 sys_used_mb=3551 sys_avail_mb=5386 c_free_gb=49 peak_run_mb=839
+20:59:43 run_mb=767 sys_used_mb=3685 sys_avail_mb=5252 c_free_gb=49 peak_run_mb=839
+20:59:48 run_mb=767 sys_used_mb=3819 sys_avail_mb=5118 c_free_gb=49 peak_run_mb=839
+20:59:53 run_mb=767 sys_used_mb=3665 sys_avail_mb=5272 c_free_gb=49 peak_run_mb=839
+20:59:57 run_mb=767 sys_used_mb=3682 sys_avail_mb=5254 c_free_gb=49 peak_run_mb=839
+21:00:02 run_mb=767 sys_used_mb=3688 sys_avail_mb=5249 c_free_gb=49 peak_run_mb=839
+21:00:07 run_mb=767 sys_used_mb=3698 sys_avail_mb=5239 c_free_gb=49 peak_run_mb=839
+21:00:12 run_mb=767 sys_used_mb=4129 sys_avail_mb=4808 c_free_gb=49 peak_run_mb=839
+21:00:17 run_mb=767 sys_used_mb=3870 sys_avail_mb=5067 c_free_gb=49 peak_run_mb=839
+21:00:22 run_mb=767 sys_used_mb=3933 sys_avail_mb=5004 c_free_gb=49 peak_run_mb=839
+21:00:26 run_mb=767 sys_used_mb=4006 sys_avail_mb=4931 c_free_gb=49 peak_run_mb=839
+21:00:31 run_mb=767 sys_used_mb=4324 sys_avail_mb=4613 c_free_gb=49 peak_run_mb=839
+21:00:36 run_mb=767 sys_used_mb=5241 sys_avail_mb=3695 c_free_gb=49 peak_run_mb=839
+21:00:41 run_mb=767 sys_used_mb=5211 sys_avail_mb=3725 c_free_gb=49 peak_run_mb=839
+21:00:46 run_mb=767 sys_used_mb=5719 sys_avail_mb=3218 c_free_gb=49 peak_run_mb=839
+21:00:51 run_mb=767 sys_used_mb=5243 sys_avail_mb=3694 c_free_gb=49 peak_run_mb=839
+21:00:56 run_mb=767 sys_used_mb=4372 sys_avail_mb=4564 c_free_gb=49 peak_run_mb=839
+21:01:00 run_mb=767 sys_used_mb=4517 sys_avail_mb=4420 c_free_gb=49 peak_run_mb=839
+21:01:05 run_mb=767 sys_used_mb=3452 sys_avail_mb=5485 c_free_gb=49 peak_run_mb=839
+21:01:10 run_mb=767 sys_used_mb=3589 sys_avail_mb=5348 c_free_gb=49 peak_run_mb=839
+21:01:15 run_mb=767 sys_used_mb=3381 sys_avail_mb=5556 c_free_gb=49 peak_run_mb=839
+21:01:20 run_mb=767 sys_used_mb=3446 sys_avail_mb=5490 c_free_gb=49 peak_run_mb=839
+21:01:25 run_mb=767 sys_used_mb=3507 sys_avail_mb=5430 c_free_gb=49 peak_run_mb=839
+21:01:28 run_mb=767 sys_used_mb=3614 sys_avail_mb=5323 c_free_gb=49 peak_run_mb=839
+21:01:33 run_mb=767 sys_used_mb=3853 sys_avail_mb=5084 c_free_gb=49 peak_run_mb=839
+21:01:38 run_mb=767 sys_used_mb=3689 sys_avail_mb=5248 c_free_gb=49 peak_run_mb=839
+21:01:44 run_mb=767 sys_used_mb=3781 sys_avail_mb=5156 c_free_gb=49 peak_run_mb=839
+21:01:49 run_mb=767 sys_used_mb=3744 sys_avail_mb=5193 c_free_gb=49 peak_run_mb=839
+21:01:54 run_mb=767 sys_used_mb=3745 sys_avail_mb=5191 c_free_gb=49 peak_run_mb=839
+21:01:59 run_mb=767 sys_used_mb=3987 sys_avail_mb=4950 c_free_gb=49 peak_run_mb=839
+21:02:02 run_mb=767 sys_used_mb=3808 sys_avail_mb=5129 c_free_gb=49 peak_run_mb=839
+21:02:07 run_mb=767 sys_used_mb=3877 sys_avail_mb=5060 c_free_gb=49 peak_run_mb=839
+21:02:12 run_mb=767 sys_used_mb=4007 sys_avail_mb=4930 c_free_gb=49 peak_run_mb=839
+21:02:17 run_mb=767 sys_used_mb=4054 sys_avail_mb=4883 c_free_gb=49 peak_run_mb=839
+21:02:22 run_mb=767 sys_used_mb=5208 sys_avail_mb=3729 c_free_gb=49 peak_run_mb=839
+21:02:28 run_mb=767 sys_used_mb=5245 sys_avail_mb=3691 c_free_gb=49 peak_run_mb=839
+21:02:31 run_mb=767 sys_used_mb=5222 sys_avail_mb=3715 c_free_gb=49 peak_run_mb=839
+21:02:36 run_mb=767 sys_used_mb=5728 sys_avail_mb=3209 c_free_gb=49 peak_run_mb=839
+21:02:41 run_mb=767 sys_used_mb=4567 sys_avail_mb=4370 c_free_gb=49 peak_run_mb=839
+21:02:46 run_mb=767 sys_used_mb=4452 sys_avail_mb=4485 c_free_gb=49 peak_run_mb=839
+21:02:51 run_mb=767 sys_used_mb=4394 sys_avail_mb=4543 c_free_gb=49 peak_run_mb=839
+21:02:56 run_mb=767 sys_used_mb=4352 sys_avail_mb=4585 c_free_gb=49 peak_run_mb=839
+21:03:00 run_mb=767 sys_used_mb=3362 sys_avail_mb=5575 c_free_gb=49 peak_run_mb=839
+21:03:05 run_mb=767 sys_used_mb=3657 sys_avail_mb=5280 c_free_gb=49 peak_run_mb=839
+21:03:10 run_mb=767 sys_used_mb=3523 sys_avail_mb=5414 c_free_gb=49 peak_run_mb=839
+21:03:15 run_mb=767 sys_used_mb=3540 sys_avail_mb=5397 c_free_gb=49 peak_run_mb=839
+21:03:20 run gone; peak_run_mb=839

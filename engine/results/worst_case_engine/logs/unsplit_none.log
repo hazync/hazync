@@ -1,0 +1,108 @@
+  libzync: inputs 0..1486: 382 pubkey hints, signatures COLLECT (no bundle entry)
+WARNING: CPU segment cap 2 GiB, but only 5.2 GiB available / 1 prover(s): a large input (a 50-block utreexo step peaked at 7.6 GiB at this cap) may run out of memory; free memory or prove on a bigger machine (engine/results/cpu_segment_cap)
+segmentation max memory: 2 GiB
+  engine: $W/hosts/hzengine serving keys $W/hosts/keys/core-regtest-meter; work dir $W/r/out/unsplit_none_cauto/engine/s0
+execute: 66.8 s, cost 204845919357, instructions 4230133919, journal 196436 bytes sha256 4c6fee4c715adce7b802b4d47d2aaadc32838d402c873cbe02c794f9f3c4e697
+  libzync: inputs 1486..3380: 382 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 0.8 s, cost 1694873130, instructions 38458539, journal 250172 bytes sha256 3bd6984b0db676f580a640017198d47450e4c37c919fe7470c375f927f0b1a38
+  libzync: inputs 3380..5274: 382 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 0.5 s, cost 1694666684, instructions 38452857, journal 250172 bytes sha256 c1d8aa08b13708641e7a66380a0a4efc4bfebd6ccc9310148b39811e175f2f00
+  libzync: inputs 5274..7168: 382 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 0.8 s, cost 1694460238, instructions 38447175, journal 250172 bytes sha256 6ef420cecedba03455fe23cfdae58fa112840270288428615dc5c4bef6ab4004
+  libzync: inputs 7168..9062: 382 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 0.6 s, cost 1694253792, instructions 38441493, journal 250172 bytes sha256 315a553b55440b381d76ffd60be9f4721a0dbbf0e877a7ad8ec74aabae85fe9f
+  libzync: inputs 9062..10956: 382 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 0.9 s, cost 1694047346, instructions 38435811, journal 250172 bytes sha256 5ebb35d0a452e3fa57936d950a53f882af885ce9279ea86aa4dbb900297ffee2
+  libzync: inputs 10956..12850: 382 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 0.9 s, cost 1693840900, instructions 38430129, journal 250172 bytes sha256 36a056c55bd60e2e258d3ba8ac877a9ca0820dd8ff597b89cf66784b028ddf2e
+  libzync: inputs 12850..14744: 382 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 0.7 s, cost 1693634454, instructions 38424447, journal 250172 bytes sha256 20d18a6c3b95519a5e930d9c0d0b5ee398ec8b8d3405a748b728ee0a652129b9
+  libzync: inputs 14744..16638: 382 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 1.0 s, cost 1693428008, instructions 38418765, journal 250172 bytes sha256 5d1e28cbbecc73ede70e3cd7629b029367b89e0dbdd3c32bb152d6c3300f0779
+  libzync: inputs 16638..18532: 382 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 0.8 s, cost 1693221562, instructions 38413083, journal 250172 bytes sha256 205babc21ceca46451e1366bc24c210c3267f92ed12c12bf9ebfcdd3b4539404
+  libzync: inputs 18532..20426: 382 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 0.7 s, cost 1693015116, instructions 38407401, journal 250172 bytes sha256 7f9870eb106d78ac4807eeef8b40579040d8092044eac1afbe4f3b4b448b4caf
+  libzync: inputs 20426..22320: 382 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 0.7 s, cost 1692808670, instructions 38401719, journal 250172 bytes sha256 fc926c33d5008d9a998f9c0a6892753c44d8c9d6d65d3f61a3a81b116f4e8edd
+  libzync: inputs 22320..24212: 382 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 0.5 s, cost 1691948822, instructions 38381288, journal 249908 bytes sha256 4150ce0fce99dcdb4554c4ae4615218f27b8e83a81dabe62c50435f45e7b9270
+  libzync: inputs 0..1486: 382 pubkey hints, 382 signature hints
+execute: 38.6 s, cost 185770443894, instructions 3731521535, journal 196436 bytes sha256 4c6fee4c715adce7b802b4d47d2aaadc32838d402c873cbe02c794f9f3c4e697
+  libzync: inputs 0..1486: 382 pubkey hints, 382 signature hints
+  libzync: inputs 1486..3380: 382 pubkey hints, 0 signature hints
+execute: 1.0 s, cost 1694946560, instructions 38460296, journal 250172 bytes sha256 3bd6984b0db676f580a640017198d47450e4c37c919fe7470c375f927f0b1a38
+  libzync: inputs 1486..3380: 382 pubkey hints, 0 signature hints
+  libzync: inputs 3380..5274: 382 pubkey hints, 0 signature hints
+execute: 0.8 s, cost 1694740114, instructions 38454614, journal 250172 bytes sha256 c1d8aa08b13708641e7a66380a0a4efc4bfebd6ccc9310148b39811e175f2f00
+  libzync: inputs 3380..5274: 382 pubkey hints, 0 signature hints
+  libzync: inputs 5274..7168: 382 pubkey hints, 0 signature hints
+execute: 0.9 s, cost 1694533668, instructions 38448932, journal 250172 bytes sha256 6ef420cecedba03455fe23cfdae58fa112840270288428615dc5c4bef6ab4004
+  libzync: inputs 5274..7168: 382 pubkey hints, 0 signature hints
+  libzync: inputs 7168..9062: 382 pubkey hints, 0 signature hints
+execute: 0.5 s, cost 1694327222, instructions 38443250, journal 250172 bytes sha256 315a553b55440b381d76ffd60be9f4721a0dbbf0e877a7ad8ec74aabae85fe9f
+  libzync: inputs 7168..9062: 382 pubkey hints, 0 signature hints
+  libzync: inputs 9062..10956: 382 pubkey hints, 0 signature hints
+execute: 0.7 s, cost 1694120776, instructions 38437568, journal 250172 bytes sha256 5ebb35d0a452e3fa57936d950a53f882af885ce9279ea86aa4dbb900297ffee2
+  libzync: inputs 9062..10956: 382 pubkey hints, 0 signature hints
+  libzync: inputs 10956..12850: 382 pubkey hints, 0 signature hints
+execute: 0.8 s, cost 1693914330, instructions 38431886, journal 250172 bytes sha256 36a056c55bd60e2e258d3ba8ac877a9ca0820dd8ff597b89cf66784b028ddf2e
+  libzync: inputs 10956..12850: 382 pubkey hints, 0 signature hints
+  libzync: inputs 12850..14744: 382 pubkey hints, 0 signature hints
+execute: 0.8 s, cost 1693707884, instructions 38426204, journal 250172 bytes sha256 20d18a6c3b95519a5e930d9c0d0b5ee398ec8b8d3405a748b728ee0a652129b9
+  libzync: inputs 12850..14744: 382 pubkey hints, 0 signature hints
+  libzync: inputs 14744..16638: 382 pubkey hints, 0 signature hints
+execute: 0.8 s, cost 1693501438, instructions 38420522, journal 250172 bytes sha256 5d1e28cbbecc73ede70e3cd7629b029367b89e0dbdd3c32bb152d6c3300f0779
+  libzync: inputs 14744..16638: 382 pubkey hints, 0 signature hints
+  libzync: inputs 16638..18532: 382 pubkey hints, 0 signature hints
+execute: 0.7 s, cost 1693294992, instructions 38414840, journal 250172 bytes sha256 205babc21ceca46451e1366bc24c210c3267f92ed12c12bf9ebfcdd3b4539404
+  libzync: inputs 16638..18532: 382 pubkey hints, 0 signature hints
+  libzync: inputs 18532..20426: 382 pubkey hints, 0 signature hints
+execute: 0.7 s, cost 1693088546, instructions 38409158, journal 250172 bytes sha256 7f9870eb106d78ac4807eeef8b40579040d8092044eac1afbe4f3b4b448b4caf
+  libzync: inputs 18532..20426: 382 pubkey hints, 0 signature hints
+  libzync: inputs 20426..22320: 382 pubkey hints, 0 signature hints
+execute: 0.7 s, cost 1692882100, instructions 38403476, journal 250172 bytes sha256 fc926c33d5008d9a998f9c0a6892753c44d8c9d6d65d3f61a3a81b116f4e8edd
+  libzync: inputs 20426..22320: 382 pubkey hints, 0 signature hints
+  libzync: inputs 22320..24212: 382 pubkey hints, 0 signature hints
+execute: 0.7 s, cost 1692022252, instructions 38383045, journal 249908 bytes sha256 4150ce0fce99dcdb4554c4ae4615218f27b8e83a81dabe62c50435f45e7b9270
+  libzync: inputs 22320..24212: 382 pubkey hints, 0 signature hints
+  libzync: ECMH COLLECT (no bundle)
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-regtest-meter): executions only, nothing is proved
+execute: 20.0 s, guest exit 2 (no journal)
+  undo: block 359 inputs 24212 hash d573c5b6609b2abb7a85fc4bdd93e3eb8445b5660ec5306ff4f310662f5f4ccb (guest == host)
+execute: 0.7 s, cost 2754137632, instructions 42047045, journal 100 bytes sha256 4904d26e2dfb6d21fb74c0202a28e8777f7f055c71ec9016500eac41c0e7a0a4
+execute: 37.2 s, cost 185770443894, instructions 3731521535, journal 196436 bytes sha256 4c6fee4c715adce7b802b4d47d2aaadc32838d402c873cbe02c794f9f3c4e697
+  engine: b359_c00 EXECUTED (dev mode: no proof)
+execute: 0.9 s, cost 1694946560, instructions 38460296, journal 250172 bytes sha256 3bd6984b0db676f580a640017198d47450e4c37c919fe7470c375f927f0b1a38
+  engine: b359_c01 EXECUTED (dev mode: no proof)
+execute: 0.7 s, cost 1694740114, instructions 38454614, journal 250172 bytes sha256 c1d8aa08b13708641e7a66380a0a4efc4bfebd6ccc9310148b39811e175f2f00
+  engine: b359_c02 EXECUTED (dev mode: no proof)
+execute: 0.8 s, cost 1694533668, instructions 38448932, journal 250172 bytes sha256 6ef420cecedba03455fe23cfdae58fa112840270288428615dc5c4bef6ab4004
+  engine: b359_c03 EXECUTED (dev mode: no proof)
+execute: 0.7 s, cost 1694327222, instructions 38443250, journal 250172 bytes sha256 315a553b55440b381d76ffd60be9f4721a0dbbf0e877a7ad8ec74aabae85fe9f
+  engine: b359_c04 EXECUTED (dev mode: no proof)
+execute: 0.9 s, cost 1694120776, instructions 38437568, journal 250172 bytes sha256 5ebb35d0a452e3fa57936d950a53f882af885ce9279ea86aa4dbb900297ffee2
+  engine: b359_c05 EXECUTED (dev mode: no proof)
+execute: 0.8 s, cost 1693914330, instructions 38431886, journal 250172 bytes sha256 36a056c55bd60e2e258d3ba8ac877a9ca0820dd8ff597b89cf66784b028ddf2e
+  engine: b359_c06 EXECUTED (dev mode: no proof)
+execute: 0.8 s, cost 1693707884, instructions 38426204, journal 250172 bytes sha256 20d18a6c3b95519a5e930d9c0d0b5ee398ec8b8d3405a748b728ee0a652129b9
+  engine: b359_c07 EXECUTED (dev mode: no proof)
+execute: 0.8 s, cost 1693501438, instructions 38420522, journal 250172 bytes sha256 5d1e28cbbecc73ede70e3cd7629b029367b89e0dbdd3c32bb152d6c3300f0779
+  engine: b359_c08 EXECUTED (dev mode: no proof)
+execute: 0.7 s, cost 1693294992, instructions 38414840, journal 250172 bytes sha256 205babc21ceca46451e1366bc24c210c3267f92ed12c12bf9ebfcdd3b4539404
+  engine: b359_c09 EXECUTED (dev mode: no proof)
+execute: 0.5 s, cost 1693088546, instructions 38409158, journal 250172 bytes sha256 7f9870eb106d78ac4807eeef8b40579040d8092044eac1afbe4f3b4b448b4caf
+  engine: b359_c10 EXECUTED (dev mode: no proof)
+execute: 0.5 s, cost 1692882100, instructions 38403476, journal 250172 bytes sha256 fc926c33d5008d9a998f9c0a6892753c44d8c9d6d65d3f61a3a81b116f4e8edd
+  engine: b359_c11 EXECUTED (dev mode: no proof)
+execute: 0.6 s, cost 1692022252, instructions 38383045, journal 249908 bytes sha256 4150ce0fce99dcdb4554c4ae4615218f27b8e83a81dabe62c50435f45e7b9270
+  engine: b359_c12 EXECUTED (dev mode: no proof)
+execute: 0.7 s, cost 2754137632, instructions 42047045, journal 100 bytes sha256 4904d26e2dfb6d21fb74c0202a28e8777f7f055c71ec9016500eac41c0e7a0a4
+  engine: b359_trie EXECUTED (dev mode: no proof)
+  libzync: 1643256 bytes of ECMH hints, no hints file
+execute: 1.9 s, cost 5347507510, instructions 97254258, journal 2232 bytes sha256 f1476e39753215c149d4943d265fea409001e2596efd53fcb71abb2ede49a887
+  engine: b359_agg EXECUTED (dev mode: no proof)
+  history.bin ends at 0 records, this run is at height 359: no zyncAPP history for this run
+  block 359: 13 chunks, proved in 828.3 s (base on anchor), forest 49413 live_set 1  [828 s total]
+LZ_PROVE_RANGE_DONE 359..=359 in 828 s; final proof $W/r/out/unsplit_none_cauto/block_359.ovm (ENGINE DEV MODE: executions, not proofs)
+TIMED wall_s=791.2 user_s=500.2 sys_s=1.2 maxrss_kb=159304 rc=0 load1=5.8 load1_end=18.1
