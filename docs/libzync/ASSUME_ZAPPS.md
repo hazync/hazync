@@ -1,8 +1,8 @@
 # zyncAPP checkers: assumevalid and assumeutxo from the chain proof (#721)
 
 Status: built 15.11.2026, independently reviewed the same day (no soundness break found) and released in v0.27.0
-(#740, 20.11.2026) on RISC Zero; engine (OpenVM) proofs only since 27.11.2026 (no engine image is published yet, so
-each check names the core image and its key). No new guest and no change to any image:
+(#740, 20.11.2026) on RISC Zero; engine (OpenVM) proofs only since 27.11.2026 (the published core image and its key
+are built in since v1.0.0-beta.1, 02.12.2026; a rebuilt one is named with its key). No new guest and no change to any image:
 both are checks a verifier makes on a core chain proof it has already verified. Normative source:
 `zapps/assume/src/lib.rs`, the zAPPs' own module (`zapps/assume`, ZYNCAPPS.md §9), on the core verifier as a library. `scripts/libzync/assume_ref.py` is an independent implementation of §3 written
 from this document and Core's snapshot format.
@@ -27,7 +27,7 @@ fails it. They print the usual verdict line; the verdicts and exit codes are the
 is your source's current tip: `--expect`, `--bitcoin-cli` or `--mempool`), 3 BEHIND n (its tip is in your source's
 chain, n blocks below its tip: the -assumevalid block and the snapshot are proven for the chain to the proof's tip,
 which is all a node needs of them, but a newer proof names a newer block), 4 TIP UNCHECKED (no source given, or a bare `--expect h:hash`: a block, not your tip height), 5 NOT ON
-YOUR CHAIN (do not take the block or the snapshot); 2 DEMO below that work; 1 FAIL. On success they print:
+YOUR CHAIN (do not take the block or the snapshot); 2 PROVEN FROM GENESIS TO h (below that work under the published images, since 01.12.2026) or DEMO (an image you named); 1 FAIL. On success they print:
 
 ```
 assumevalid: -assumevalid=<hash> (height <h>; scripts proven valid for blocks 0..<H>)

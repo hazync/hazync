@@ -6,9 +6,9 @@ of mainnet 1..200, alone and bound to the engine header proofs of 0..4,031 (belo
 and of the whole chain 0..975,278 (zapps/headers/tests/data/engine975278, proved 27.11.2026). Bound to the whole
 chain, the bundle for block 170's Satoshi-to-Hal transaction is ACCEPTED (CURRENT, exit 0, with the tip from a
 source): 975,109 confirmations as of tip 975,278, 31 of them fully validated through block 200 (test_deposit.sh, 53
-cases). No image of its own: it checks two proofs that already exist. No engine image is published yet (the
-Stage 4 freeze), so every check names the core and header images and their keys (`--image`, `--vk`,
-`--headers-image`, `--headers-vk`). Code: the zAPP's own module `zapps/deposit` (ZYNCAPPS.md §9), on the core verifier
+cases). No image of its own: it checks two proofs that already exist. The published core and header images and
+their keys are built in (v1.0.0-beta.1, 02.12.2026; reproduce/engine-release.tsv); for images you rebuilt, name them and their keys (`--image`,
+`--vk`, `--headers-image`, `--headers-vk`). Code: the zAPP's own module `zapps/deposit` (ZYNCAPPS.md §9), on the core verifier
 and the header-chain zAPP (`zapps/headers`) as libraries: `src/lib.rs` (verifier), `zapp-deposit` (CLI), `wasm/`
 (`verify_deposit` / `verifyDeposit` in `zapp-deposit.js`), `zapp-deposit build` (bundle builder). Tests: `src/tests.rs`,
 `test_deposit.sh` and `wasm/test-deposit.mjs`, all run by `zapps/deposit/test.sh`.
@@ -44,11 +44,13 @@ The other verdicts are never `accepted`:
   `--expect h:hash`, which names a block of your chain but not your tip height, 29.11.2026). The statement is withheld unless asked for.
 - `NOT ON YOUR CHAIN` (exit 5): the tip is not in your source's chain (another block at its height, or a chain that
   ends below it): the deposit's block is not shown to be in yours. Withheld unless asked for.
-- `DEMO` (exit 2): the checks passed, but the chain is below the minimum chain work, or, for a core proof alone, below
-  the checkpoint its image pins (block 970,000). **A DEMO statement is cheap to forge**:
+- `PROVEN FROM GENESIS TO h` (exit 2, since 01.12.2026) under the published images (or ones you built,
+  `--own-image`), `DEMO` (exit 2) under images you named: the checks passed, but the tip proof's chain is below the
+  minimum chain work, or, for a core proof alone, below the checkpoint its image pins (block 970,000). **Such a
+  statement is cheap to forge**:
   anyone can mine a difficulty-1 fork from genesis and prove it, and it passes the same checks. So the statement is
   withheld (null in WASM, not printed by the CLI) unless the caller asks for it (`--allow-demo`, `"allow_demo": true`),
-  and it is never `accepted`. Under DEMO a tip source that does not hold the tip is FAIL.
+  and it is never `accepted`. Under either a tip source that does not hold the tip is FAIL.
 - `FAIL` (exit 1): a check failed (a malformed source, or one that failed or disagreed with another, among them); no
   statement.
 
@@ -62,13 +64,13 @@ exactly `min_depth` real blocks, the usual light-client trade-off; the tip compa
 
 **Whose work counts.** "The tip proof" is the header-chain proof when header proofs are given (and bound, §2), else
 the core proof. With headers, `accepted` does NOT also require the core proof's own verdict to be valid: a core proof that is
-`DEMO` on its own (its chain 0..Hc below the minimum chain work, or below its pinned checkpoint, as every core proof is
+`PROVEN FROM GENESIS` or `DEMO` on its own (its chain 0..Hc below the minimum chain work, or below its pinned checkpoint, as every core proof is
 while the board re-proves from genesis) gives `CURRENT` when the bound header chain has the minimum chain work and its
 tip is the caller's source's current tip. This is a choice, and I believe a sound one: the binding makes the core chain 0..Hc the
 header chain's own first Hc+1 blocks (§2), so it is a prefix of a chain with the network's work whose tip the caller
 recognised, and a cheap fork of it would have to be a fork of that chain below Hc, which the binding refuses. What the
 core proof adds is validation of 0..Hc, not work; its low work alone is no sign of a forgery once it is bound. Without
-headers the core proof is the tip proof, and its `DEMO` stays `DEMO`.
+headers the core proof is the tip proof, and its verdict stays.
 
 ## 2. How the transaction is bound to a fully validated chain
 

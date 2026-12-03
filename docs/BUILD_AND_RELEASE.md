@@ -6,34 +6,35 @@ engine) on **RISC Zero 3.1.0** (`risc0-zkvm` 3.1.0, circuits 4.1.0). Merged from
 `RELEASE_PROCESS.md` (September 2026); the parts marked **v1** are the record of Hazync v1 (the original "CORE"
 design, last released as v0.22.1) and are kept as history, not as instructions.
 
-**The engine (28.11.2026).** Everything below is the RISC Zero releases' flow, v0.23.0 to v0.27.1 (the last), kept
-as their record. Since CUTOVER C8 ([`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)) this branch builds no RISC Zero
-guest, prover or verifier. Its RISC Zero steps (the embedded guest, `LIBZYNC_IDS`, the CUDA product host,
-`check-dist.sh`, `check-release-verifiers.sh` on receipts) are gone from `release.sh` since 30.11.2026, replaced by the
-engine steps below ("The engine release driver"). No engine release has been cut. I go through its contents before it is
-([`../engine/RELEASE_PLAN.md`](../engine/RELEASE_PLAN.md): decided 27.11.2026, after many audits and reviews, Windows
-in, the full package, v1.0.0 if the reviews go well; 28.11.2026, no CUDA build of the product host: `hzengine`
-proves). What exists on the branch ([`../engine/RELEASE_TOOLING.md`](../engine/RELEASE_TOOLING.md)):
+**The engine (updated 02.12.2026).** Releases are the engine's since **v1.0.0-beta.1** (02.12.2026, a GitHub
+pre-release: never "latest", so `/releases/latest/` and the Windows app's updater stay on v0.27.1 until 1.0.0;
+[`../engine/RELEASE_PLAN.md`](../engine/RELEASE_PLAN.md): beta.N, then rc.N, then v1.0.0). It was cut with
+`scripts/release.sh` ("The engine release driver" below) and signed by release-sign.yml (run 46837668787). Everything
+from §1 on is the RISC Zero releases' flow, v0.23.0 to v0.27.1 (the last), kept as their record: since CUTOVER C8
+([`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)) the tree builds no RISC Zero guest, prover or verifier, and the RISC
+Zero steps (the embedded guest, `LIBZYNC_IDS`, the CUDA product host, `check-dist.sh`, `check-release-verifiers.sh` on
+receipts) left `release.sh` on 30.11.2026. The engine's own records ([`../engine/RELEASE_TOOLING.md`](../engine/RELEASE_TOOLING.md)):
 
-- **Images.** An engine image id is SHA-256(exe || vm). `reproduce/engine-ids.sh` builds the images in
-  `reproduce/engine.Dockerfile`; the laptop and hazync-coord agree byte for byte (engine/results/reproduce_engine).
-  Nothing is published before the Stage 4 freeze, which writes `reproduce/engine-release.tsv` (name, network, image
-  id, key pin per image). Every release check reads that file and refuses without it.
-- **Assets.** `scripts/release-assets.txt` holds the engine list, a proposal: the product host (CPU, Linux and
-  Windows) as the driver, `hzengine` (Linux CPU and CUDA, the Windows CUDA zip and, since 30.11.2026, the Windows
-  CPU zip `hazync-engine-x86_64-windows-cpu.zip`), the key tarballs
-  `hazync-keys-<image>.tar.gz`, the core verifier (CLI, wasm, glue), every zAPP's CLI and browser module, the worker,
-  coordinator and launcher. Lines marked PENDING there have no build route yet. `scripts/package-release.sh` dry run
-  (laptop, 28.11.2026): exit 0 in 35 min 11 s, 27 files staged, the rest skipped each with its reason.
-- **The real-GPU gate** is the engine's: `scripts/release_gpu_gate.py` and `release-gpu-gate-pod.sh` prove the
-  `GATE` entries of [`../engine/gpu-gate/`](../engine/gpu-gate/README.md) with the release's own `hzengine` CUDA build
-  and key tarballs, and the laptop verifies each with the staged verifier under its record (a tampered copy must
-  fail); Windows: `release-gpu-gate-windows.ps1` with `hzengine.exe`. Its fixtures are made from the frozen image, so
-  until then it refuses ("Nothing to gate"). Reference times (information only): the whole header chain in 268.0 s on
-  an RTX PRO 6000 Blackwell Workstation Edition and 722.0 s on an RTX A6000 (engine/results/zapp_headers).
-- **Still to do**, each with its reason in RELEASE_TOOLING.md: the Stage 4 freeze (`reproduce/engine-release.tsv`, the
-  verifiers' built-in records, and the engine200 fixture re-made by the published image, which steps 1, 4, 7b and 8 of
-  `release.sh` require); the Windows app on the engine and its installer (ROADMAP 2.9).
+- **Images.** An engine image's id is SHA-256(exe || vm) and its key pin the SHA-256 of `vk.bin`.
+  `reproduce/engine-ids.sh` builds the images in `reproduce/engine.Dockerfile`; two layouts on hazync-coord give the
+  same eight ids (engine/results/reproduce_engine). The published ones, written at the Stage 4 freeze (01.12.2026), are
+  [`../reproduce/engine-release.tsv`](../reproduce/engine-release.tsv): core, core-signet, zeroconf, hints, utreexo,
+  utreexo-tip, headers and the handover verifier, each with its key pin. Every release check reads that file.
+- **Assets.** `scripts/release-assets.txt` holds the list; v1.0.0-beta.1 carries 49 assets: the product host (Linux,
+  and Windows CPU) as the driver, `hzengine` (Linux CPU and CUDA, the Windows CUDA and CPU zips) and its build record
+  `hazync-engine-build.txt`, the eight key tarballs `hazync-keys-<image>.tar.gz`, the core verifier (Linux x86-64 and
+  aarch64 CLIs, wasm, glue), every zAPP's CLI and browser module, the worker, coordinator and launcher, the Windows
+  installer, `SHA256SUMS.txt` and its signature. (Some comments in `release-assets.txt` still say PENDING for routes
+  that now exist; the list itself is what ships.)
+- **The real-GPU gate** is the engine's: `scripts/release_gpu_gate.py` and `release-gpu-gate-pod.sh` prove the `GATE`
+  entries of [`../engine/gpu-gate/`](../engine/gpu-gate/README.md) (block 170 from its anchor, the whole header chain)
+  with the release's own `hzengine` CUDA build and key tarballs, and the machine running the gate verifies each proof with the staged
+  verifier under its record (a tampered copy must fail); Windows: `release-gpu-gate-windows.ps1` with `hzengine.exe`
+  (block 170). For v1.0.0-beta.1 (its release notes): both entries together in 307.9 s on an RTX PRO 6000 Blackwell
+  Workstation and 795.6 s on an RTX A6000; block 170 in 18.5 s under Windows on an RTX PRO 6000 Blackwell Server
+  Edition; every proof verified.
+- **Not done yet:** the board on the engine (ROADMAP 3.2, at 1.0.0): the worker, coordinator and launcher ship, but no
+  board takes engine proofs before 1.0.0.
 
 **The engine release driver (`scripts/release.sh`, Fable f3 #5, 30.11.2026).** One command, as before; `--dry-run` runs
 steps 1 to 4b for real (builds, fetches, packages, checks) and stops before the tag, listing every refusal instead of
@@ -83,7 +84,8 @@ and `scripts/rebaseline-id.sh` named below are now under `history/` at those pat
 image `863c9ce3…`) is **withdrawn**: 3.1.0 fixes soundness bugs in RISC Zero's proof system and 3.1.0 verifiers
 refuse 3.0.x receipts ([`RELEASE_NOTES_v0.24.0.md`](RELEASE_NOTES_v0.24.0.md)).
 
-**The release tooling is Hazync v2's from v0.23.0** (the v1 text below is the record for v0.22.1 and earlier):
+**RISC Zero record (v0.23.0 to v0.27.1).** The release tooling as it was for Hazync v2 on RISC Zero (the v1 text below
+is the record for v0.22.1 and earlier); the engine's is above:
 
 - **Assets** are listed once, in `scripts/release-assets.txt` (read by `scripts/release.sh` and `release-sign.yml`):
   the libzync host for the published mainnet image (`reproduce/LIBZYNC_IDS`) as `hazync-host-x86_64-linux-gnu`,
@@ -279,9 +281,12 @@ straggler: the cost packer balances its own predictor and always reports a perfe
 
 ## 2 · The image id, reproducible builds and pins
 
-`reproduce/METHOD_ID` is the source of truth; the canonical id is Hazync v2's published mainnet image
-`8888d59c4b8c699fd4cc3afaf8168ff2baa1f6511b1dcea1c23f041b2b2315f4` (`reproduce/LIBZYNC_IDS`, built by
-`reproduce/libzync.Dockerfile`).
+> RISC Zero record. The engine's images are pinned in `reproduce/engine-release.tsv` and rebuilt by
+> `reproduce/engine-ids.sh` (the note at the top of this page). This section is how the RISC Zero images were pinned.
+
+`reproduce/METHOD_ID` is the RISC Zero chain's source of truth: v0.26.0's published mainnet image `46666b6f`
+(`reproduce/LIBZYNC_IDS`, built by `reproduce/libzync.Dockerfile`); v0.24.0 and v0.25.0 shipped `8888d59c`, which the
+text below was written for.
 
 **Hazync v2 (v0.24.0):**
 
@@ -392,6 +397,10 @@ of this is merged first:
 - [ ] On an id change, everything in §3.5.
 
 ### 3.2 Cutting it: `scripts/release.sh` (as run for v0.24.0)
+
+> RISC Zero record, up to the `release-sign.yml` paragraph: the commands, the numbered steps and the asset count (13)
+> are v0.24.0's. The engine release's steps are the table "The engine release driver" at the top of this page (49
+> assets for v1.0.0-beta.1). The `release-sign.yml` paragraph and the repository settings after it are current.
 
 ```bash
 gh workflow run windows-prove.yml --ref main -f release_build=true   # FIRST, on the release commit (Windows host)
@@ -758,7 +767,9 @@ curl -fLO https://github.com/hazync/hazync/releases/download/vX.Y.Z/SHA256SUMS.t
 gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt && sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
-Then confirm `latest`, via the **`latest`** URL (the versioned URL can be right while `latest` is wrong):
+Then confirm `latest`, via the **`latest`** URL (the versioned URL can be right while `latest` is wrong). For a
+pre-release (`-beta.N`, `-rc.N`) the check is the other way round: `latest` must still be the last full release
+(v0.27.1 while the 1.0.0 betas run), and `release.sh` step 8 checks exactly that:
 
 ```bash
 gh api repos/<owner>/<repo>/releases/latest --jq .tag_name    # must be the tag just cut
@@ -769,6 +780,9 @@ grep -ac <old-id> v    # want 0
 ```
 
 ### 3.4 Deploying the browser verifier
+
+> RISC Zero record. hazync.org still serves the RISC Zero module (v0.27.1's); the engine's verifier page is ROADMAP
+> 3.5, deployed with 1.0.0, and the steps below change with it (the engine module takes an image, a key and its pin).
 
 Served at `https://hazync.org/verify/` (from `hazync/hazync-web`). A stale module has the same size and
 exports as a correct one, so it is caught only by calling it. Deploy after every release whose
@@ -817,6 +831,9 @@ After the release: restart provers on the
 new binaries (on a re-baseline, purge their bundle caches, §3.5).
 
 ### 3.5 Re-baseline (the guest id changed)
+
+> RISC Zero record. On the engine an image change is a new `reproduce/engine-release.tsv` line set from the container
+> build, and the board (from 1.0.0) proves from genesis again under it.
 
 **Hazync v2.** The ids live in `reproduce/LIBZYNC_IDS` and `reproduce/METHOD_ID`. ⛔ **A pinned image comes only
 from the container, from a clean environment:** `reproduce/libzync-ids.sh` unsets every `HAZYNC_*` variable before it

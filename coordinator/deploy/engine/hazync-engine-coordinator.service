@@ -8,7 +8,9 @@ After=network.target
 # is the engine image and `verify-any` checks HZE1 proof files under the pinned key; the host refuses to start a
 # check with a key file whose SHA-256 is not the pin. The pin is the published one (reproduce/engine-release.tsv, the
 # Stage 4 freeze), in board.env with the key path: EnvironmentFile, so the published values change in one place.
-# Leaves: the engine prep's (format 2), not the RISC Zero board's.
+# Leaves (format 2, not the RISC Zero board's): blocks 1..X-1 from the paced board pass (hazync-engine-boardprep), every
+# block from X = 978,500 on from the main engine prep, which follows the tip (REORG.md §19, D1; PREP proposal
+# 02.12.2026, agreed 02.12.2026).
 [Service]
 User=hazync
 WorkingDirectory=/opt/hazync-engine/coordinator
@@ -20,20 +22,33 @@ Environment=COORD_STATE=/var/lib/hazync-engine-board/coord_state
 Environment=COORD_PROOFS=/var/lib/hazync-engine-board/proofs
 Environment=COORD_SPINE=/var/lib/hazync-engine-board/spine
 Environment=WITNESS_DIR=/var/lib/hazync-engine-board/witnesses
-Environment=HAZYNC_BRIDGE_OUT=/srv/bulk/hazync-engine-prep/leaves
+Environment=HAZYNC_BRIDGE_OUT=/srv/bulk/hazync-engine-board/leaves
 Environment=HAZYNC_HOST=/opt/hazync-engine/bin/host
 # `host libzync-genesis-tip`: the dry run's host (engine/results/board_dryrun) gave the same as the libzync board's
 Environment=GENESIS_TIP=852c5c7e009317c2dd232dcf9b1a9e2babd58df324add461a6ff61824f390167
 Environment=VERIFY_MODE=real
 Environment=SEED_RANGES=0
 Environment=HAZYNC_LZ_REORG_ACK_DIR=/var/lib/hazync-engine-board/reorg-acks
-# The engine prep's states and reorg records, and its blocks (beta.1 review, 02.12.2026). The libzync board gets its
-# HAZYNC_LZ_STATE_DIR from a drop-in (deploy/libzync/hazync-lz-coordinator.state-dir.conf, #686); this unit had neither
-# setting, so reorg_poll followed no records, no run was fenced after a reorg STOP (its orphaned leaves kept being
-# verified and credited), and once the pruner deleted a range's leaf the coordinator could not find the state before
-# it: valid folds and spine steps below the frontier were refused. Both read the engine prep's own directories.
-Environment=HAZYNC_LZ_STATE_DIR=/srv/bulk/hazync-engine-prep/out
-Environment=HAZYNC_LZ_BLOCKS_DIR=/srv/bulk/hazync-engine-prep/blocks
+# The board pass's states, reorg records and blocks. Without HAZYNC_LZ_STATE_DIR reorg_poll follows no records, no run
+# is fenced after a reorg STOP, and once the pruner deletes a range's leaf the state before it cannot be found (valid
+# folds and spine steps below the frontier refused; the libzync board's state-dir.conf, #686). They name the BOARD
+# PASS, not the main prep (as the beta.1 review's lines did): below X the board's bundles and states are the board
+# pass's, and the main prep is the tip run (the TIP_* settings below). Not /var/lib/hazync-engine-board: that is this
+# coordinator's own directory.
+Environment=HAZYNC_LZ_STATE_DIR=/var/lib/hazync-engine-boardprep/out
+Environment=HAZYNC_LZ_BLOCKS_DIR=/srv/bulk/hazync-engine-board/blocks
+# D1, the tip run (REORG.md §3, §14 decision 1, §19; the libzync board's tip-run.conf). X = 978,500 must equal the main
+# prep's HAZYNC_PREP_LEAF_FROM (hazync-engine-prep.service.d/tip-run.conf) and be the board pass's LZ_HI + 1
+# (hazync-engine-boardprep.service); the check and pruner units take the same X. The tip run's reorg records are acked
+# in their OWN directory (one directory for both runs is refused: their epochs are numbered independently).
+# ROLLBACK is not deleting these lines once a tip block is verified (RUNBOOK.md "Rolling back the tip run").
+Environment=HAZYNC_LZ_TIP_FROM=978500
+Environment=HAZYNC_LZ_TIP_STATE_DIR=/var/lib/hazync-engine-prep/out
+Environment=HAZYNC_LZ_TIP_BRIDGE_OUT=/srv/bulk/hazync-engine-prep/leaves
+Environment=HAZYNC_LZ_TIP_BLOCKS_DIR=/srv/bulk/hazync-engine-prep/blocks
+Environment=HAZYNC_LZ_TIP_REORG_ACK_DIR=/var/lib/hazync-engine-board/reorg-acks-tip
+# tip blocks before the backfill's, to workers able to prove them (as the libzync board, REORG.md §19 decision 3)
+Environment=TIP_CLAIM_FIRST=1
 # HAZYNC_ENGINE_VK=/opt/hazync-engine/keys-core/vk.bin and HAZYNC_ENGINE_VK_PIN=<published pin>; a missing file stops
 # the start (no unpinned board)
 EnvironmentFile=/etc/hazync-engine/board.env

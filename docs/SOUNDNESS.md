@@ -1,16 +1,14 @@
 # Hazync: the exact security claim
 
-> This page describes **Hazync v2** (the libzync engine), the images published since release v0.24.0 (the current ones in §1). The statement
-> for Hazync v1 (the CORE guest, image `37987b85…`, last released as v0.22.1) is kept in
-> [`history/SOUNDNESS.md`](history/SOUNDNESS.md); v1 proofs still verify with v0.22.1's verifier.
->
-> **27.11.2026, branch `engine/openvm`:** the prover moves to OpenVM v2.1.0. The claim (§1, §2) and the consensus code
-> are unchanged; what changes is the proof system the claim rests on (§4 item 4 below) and the image check (§3): an
-> engine proof verifies against image M under M's verifying key, pinned by its SHA-256, because OpenVM's verifier
-> trusts the key it is given (engine/VERIFIER.md). The ids in §1 are the released RISC Zero images until the engine's
-> are published at the Stage 4 freeze. RISC Zero proofs are checked with v0.27.1's verifier.
+> This page describes **Hazync v2** (libzync) on the engine, OpenVM v2.1.0, whose images were published in
+> v1.0.0-beta.1 (02.12.2026; §1). The claim (§1, §2) and the consensus code are the same as on RISC Zero; what changes
+> is the proof system (§4 item 4) and the image check: an engine proof verifies against image M under M's verifying
+> key, pinned by its SHA-256, because OpenVM's verifier trusts the key it is given (engine/VERIFIER.md). RISC Zero
+> proofs (releases v0.24.0 to v0.27.1) are checked with v0.27.1's verifier. The statement for Hazync v1 (the CORE
+> guest, image `37987b85…`, last released as v0.22.1) is kept in [`history/SOUNDNESS.md`](history/SOUNDNESS.md); v1
+> proofs still verify with v0.22.1's verifier.
 
-The page a reviewer should read first. It says what a v2 receipt proves, what that rests on, what it does not
+The page a reviewer should read first. It says what a v2 proof proves, what that rests on, what it does not
 prove, and what is known to be open. It summarises; the normative text is
 [`libzync/SWIFTSYNC_PROOFS.md`](libzync/SWIFTSYNC_PROOFS.md) (the file name is historical: it is the statement, the
 `ChainState` layout and the verifier procedure) and the code it cites, `swiftsync-verify/src/lib.rs` and
@@ -18,20 +16,31 @@ prove, and what is known to be open. It summarises; the normative text is
 
 ## 1. The claim
 
-A receipt of a published Hazync v2 image, accepted by the verifier with verdict **OK**, says:
+A proof by a published Hazync v2 image, accepted by the verifier with verdict **CURRENT**, **BEHIND n** or **TIP
+UNCHECKED** (§3), says:
 
 > every block from genesis to `tip_hash` is valid under Bitcoin Core v28.0's consensus rules as compiled into the
 > image, and `ChainState` is the state after the last one.
 
-The images are pinned in [`../reproduce/LIBZYNC_IDS`](../reproduce/LIBZYNC_IDS):
+The engine's published images and their key pins are in [`../reproduce/engine-release.tsv`](../reproduce/engine-release.tsv)
+(v1.0.0-beta.1, 02.12.2026):
+
+| image | id | key pin (SHA-256 of `vk.bin`) |
+|---|---|---|
+| core, mainnet | `b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2` | `550a26cf…` |
+| core, signet | `4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c` | `b85307ad…` |
+| header-chain zyncAPP (mainnet, with the MMR) | `77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe` | `85606113…` |
+
+The RISC Zero images, a record of the chain proved on RISC Zero until 26.11.2026 (pinned in
+[`../reproduce/LIBZYNC_IDS`](../reproduce/LIBZYNC_IDS); checked with v0.27.1's verifier):
 
 | image | id |
 |---|---|
-| mainnet product (v0.26.0 to v0.27.0; from genesis, undo-data commitment) | `46666b6f7e3d1c1c3fa599a9bcf12209e0730d6a2fb747b8bf30fac667e43c1c` |
+| mainnet product (v0.26.0 to v0.27.1; from genesis, undo-data commitment) | `46666b6f7e3d1c1c3fa599a9bcf12209e0730d6a2fb747b8bf30fac667e43c1c` |
 | mainnet product (v0.24.0, v0.25.0; blocks 1..1999 of the board) | `8888d59c4b8c699fd4cc3afaf8168ff2baa1f6511b1dcea1c23f041b2b2315f4` |
-| signet product (v0.26.0 to v0.27.0) | `01a80f17469dfd75869534ffdbf3105e55438afc77329e818eca7044b4129be7` |
+| signet product (v0.26.0 to v0.27.1) | `01a80f17469dfd75869534ffdbf3105e55438afc77329e818eca7044b4129be7` |
 | signet product (v0.24.0, v0.25.0) | `d4210dae455340743cca097f2b422eee9846c9c02af0dae31d1268fadef4f387` |
-| header-chain zyncAPP (mainnet, with the MMR; v0.27.0) | `de54b94f40d750c746aafd8f306988791a074e424e81e411702312d4c528bf07` |
+| header-chain zyncAPP (mainnet, with the MMR; v0.27.0, v0.27.1) | `de54b94f40d750c746aafd8f306988791a074e424e81e411702312d4c528bf07` |
 | header-chain zyncAPP (mainnet, v0.24.0 to v0.26.1) | `2db34e12cc993dd1edb003f00f85c93d02e0e61208589b57fc5c969d39b3e632` |
 
 How faithful "Core's rules as compiled into the image" is, rule by rule, is
@@ -50,13 +59,14 @@ cumulative work and the time and difficulty context; the **counting trie** root
 forest** (one leaf per block, [`libzync/HANDOVER.md`](libzync/HANDOVER.md) §3); `max_time`; `profile`; `self_id`;
 `lineage`; and `anchor_id`.
 
-`profile` is set from the image's compiled code, never carried from input. The product images are `0x71` (mainnet)
-and `0x75` (signet): libzync, coin log, counting trie, live-coin hash, **scripts and signatures checked** (bit 1, the
-assumevalid bit, is clear).
+`profile` is set from the image's compiled code, never carried from input. The engine's core images are `0xf1`
+(mainnet) and `0xf5` (signet): libzync, coin log, counting trie, live-coin hash, node format 2, **scripts and
+signatures checked** (bit 1, the assumevalid bit, is clear). The RISC Zero product images were `0x71` and `0x75`
+(before node format 2).
 
 ## 3. When the claim holds: the verifier's checks
 
-A receipt means nothing until a verifier has made every check in
+A proof means nothing until a verifier has made every check in
 [`libzync/SWIFTSYNC_PROOFS.md`](libzync/SWIFTSYNC_PROOFS.md) §5. The ones that carry the claim:
 
 - **The image.** The proof verifies against the published image id M, and `self_id == M`. On the engine: under M's
@@ -70,14 +80,18 @@ A receipt means nothing until a verifier has made every check in
   970,000, signet 325,000) and refuses any other block at that height. A proof at or above that height, with at
   least Bitcoin Core v32.1's `nMinimumChainWork` (the verifier's figure since v0.26.0; the guest's consensus code is
   Core v28.0's), contains the real chain's checkpoint.
-- **The block forest, the lineage, the profile** match what the image should commit. For the published product
-  images the lineage list is empty (`prover/methods/guest/src/lineage/mainnet_coinlog.rs`): one image since genesis,
-  so no predecessor image is trusted through a handover.
+- **The block forest, the lineage, the profile** match what the image should commit. For the published core
+  images the lineage list is empty (`lineage: &[]` in `IMAGES`, `swiftsync-verify/src/lib.rs`): one image since
+  genesis, so no predecessor image is trusted through a handover.
 
-**Verdicts:** **OK** (exit 0): every check passed on a genesis-anchored proof with enough work, at or past the
-checkpoint. **DEMO** (exit 2): every check passed, but the proof is below the minimum work or the checkpoint height,
-or was checked against a supplied `--anchor`. **FAIL** (exit 1): anything else, including an unreadable receipt.
-Every proof the public board makes until its chain passes block 970,000 is, correctly, DEMO.
+**Verdicts** (engine/VERIFIER.md "Verdicts", the same in every reader): **FAIL** (exit 1): anything else, including
+an unreadable proof. **PROVEN FROM GENESIS TO h** (exit 2): every check passed on a chain from genesis under a
+published image (or one you built yourself, `--own-image`), below Core's minimum work or the checkpoint. **DEMO**
+(exit 2): every check passed, but from a supplied `--anchor`, or under an image you named that is not a published
+one. Past the minimum work and the checkpoint the verdict says where the proven tip stands in the chain of a source
+you choose (§5): **CURRENT** (exit 0, it is your tip), **BEHIND n** (exit 3), **TIP UNCHECKED** (exit 4, no source
+placed it), **NOT ON YOUR CHAIN** (exit 5). Every proof of the engine chain until it passes block 970,000 is,
+correctly, PROVEN FROM GENESIS TO h.
 
 ## 4. What the claim rests on
 
@@ -102,15 +116,17 @@ Every proof the public board makes until its chain passes block 970,000 is, corr
 3. **SHA-256** collision resistance: the coin log, the trie, the block forest, the BIP30 tree and every link digest
    are SHA-256 commitments.
 4. **The soundness of the proof system.** On the engine: OpenVM v2.1.0 and stark-backend v2.1.0 (pinned by tag),
-   including its recursion (deferral), and the pinned keys; its audit coverage for 2.x is open (engine/ROADMAP.md 1.7,
-   a Stage 4 gate). On RISC Zero (released to v0.27.1): risc0-zkvm `=3.1.0`, including its recursion. 3.1.0 fixes soundness bugs in RISC Zero's proof system
+   including its recursion (deferral), and the pinned keys; its audit coverage for 2.x is open (engine/ROADMAP.md 1.7:
+   OpenVM's changes since its audit are reviewed before 1.0.0). On RISC Zero (released to v0.27.1): risc0-zkvm `=3.1.0`, including its recursion. 3.1.0 fixes soundness bugs in RISC Zero's proof system
    that were present in 3.0.x ([`RELEASE_NOTES_v0.24.0.md`](RELEASE_NOTES_v0.24.0.md) lists them). That is why
    v0.23.0 (image `863c9ce3…`, risc0 3.0.5) is withdrawn: **a 3.1.0 verifier refuses every 3.0.x receipt**, and a
    test vector checks this with v0.23.0's real proof of blocks 1..200
    (`swiftsync-verify/vectors/mainnet_1_200_863c9ce3_risc0_305.rcpt`).
 5. **The image matches the published source.** The claim is about the program the id names. Rebuild it with
-   `reproduce/libzync.Dockerfile` and compare with `reproduce/LIBZYNC_IDS`; the id depends on absolute build paths,
-   so only a build in that container gives the published id.
+   `reproduce/engine-ids.sh` (in `reproduce/engine.Dockerfile`) and compare the id and key pin with
+   `reproduce/engine-release.tsv` ([`EXTERNAL_REVIEW.md`](EXTERNAL_REVIEW.md) §1). The RISC Zero images rebuild with
+   `reproduce/libzync.Dockerfile` against `reproduce/LIBZYNC_IDS`; their ids depend on absolute build paths, so only
+   a build in that container gives them.
 6. **The genesis block.** The anchor is the genesis state, computed from the genesis block's own fields. There is
    no other trusted starting point.
 
@@ -122,7 +138,7 @@ a wrong one makes proving fail (a liveness cost), it cannot make a false block p
 
 - **Which chain it is.** The proof says the chain it covers is valid from genesis; a valid fork would have its own
   tip hash. The verifier compares `tip_hash` with a source you choose (`--bitcoin-cli`, `--mempool`, `--expect`); with
-  none, its OK line says the chain identity was NOT checked and prints the hash to compare.
+  none, the verdict is TIP UNCHECKED and the line prints the hash to compare.
 - **`time-too-new`.** A block's time may not be more than two hours past the validating node's clock. A proof has no
   clock, so the verifier checks `max_time <= now + 7200` against **its own** clock.
 - **Anything after `tip_hash`.** A coin unspent at the proof's height may have been spent since. Every answer names
@@ -146,9 +162,10 @@ From [`libzync/CONSENSUS_RULES.md`](libzync/CONSENSUS_RULES.md), [`libzync/LIBZY
   flag variant, 22,666 / 22,666 agree (on an earlier build, c10e12); forged signature hints, 0 Core-invalid cases
   pass (c10e11). Each row names its image in [`libzync/LIBZYNC.md`](libzync/LIBZYNC.md) §5.
 - **One zkVM.** Every proof rests on one pinned zkVM version: OpenVM v2.1.0 on the engine, RISC Zero 3.1.0 for the
-  released images (ROADMAP I3; a second-zkVM check of checkpoints is an idea, not built).
+  RISC Zero images (ROADMAP I3; a second-zkVM check of checkpoints is an idea, not built).
 - **No external audit or bug bounty** (ROADMAP I2): needed before anyone relies on a proof for money.
-- **No proof of the whole mainnet chain yet.** The board restarted from genesis under `8888d59c` on 2026-11-12.
+- **No proof of the whole mainnet chain yet.** The engine chain starts from genesis on the board at 1.0.0; proofs
+  made with v1.0.0-beta.1 do not count toward it. The RISC Zero board's proving stopped on 26.11.2026.
 
 ## 7. Reporting
 

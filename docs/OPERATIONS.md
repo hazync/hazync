@@ -10,29 +10,35 @@ reference. It merges the September 2026 pages
 PROVING, PROVER_OPERATIONS, FLEET_OPERATIONS, TIP_RUN_OPERATIONS and TOPOLOGY_AND_SETTINGS (now in
 `docs/history/`).
 
-⚠ **The host in this tree is libzync-only.** The canonical image is libzync's published mainnet image `46666b6f`
-(§2.7), and `prover/host` refuses to build without `HAZYNC_LIBZYNC=1`. The CORE commands below that drive a guest mode
+⚠ **The host in this tree is libzync-only.** `reproduce/METHOD_ID` still names the RISC Zero chain's published mainnet
+image `46666b6f` (§2.7); the engine's published images are `reproduce/engine-release.tsv`. And `prover/host` refuses to build without `HAZYNC_LIBZYNC=1`. The CORE commands below that drive a guest mode
 a libzync image refuses (`regress`, `adversarial`, `check-*`, `prove-full`, `prove-seg`, `prove-chain*`, `prove-ibd`,
 `prove-range`, `extend-spine`, `verify-range`, `verify-chain`, `prove-snark`, mode 6) exist only in the v0.22.1
 release binaries; [`history/README.md`](../history/README.md) lists what was removed. This tree's commands are in
-[`prover/README.md`](../prover/README.md), and libzync's GPU scripts in `experimental/libzync-bench/gpu/`. The rest of
+[`prover/README.md`](../prover/README.md); the RISC Zero GPU scripts (a record) are in `experimental/libzync-bench/gpu/`,
+the engine's in `engine/scripts/pod/`. The rest of
 this page is the reference for the v1 (CORE) board, which was retired on 2026-11-12.
 
-**The engine (28.11.2026).** Everything on this page is RISC Zero's: v1 (CORE) and the v2 (libzync) board, whose
-proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4; it stays up read-only until the cutover, ROADMAP 6.3). On this
-branch the host is the engine's driver only (CUTOVER C8, [`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)): proving is
+**The engine (updated 02.12.2026).** Everything on this page is RISC Zero's: v1 (CORE) and the v2 (libzync) board, whose
+proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4; it stays up read-only until the cutover at 1.0.0, ROADMAP 6.3).
+The engine's first release is **v1.0.0-beta.1** (02.12.2026, a pre-release: provers, verifiers and the published images'
+keys; §2.7 "Releases"); the board does not move on a beta. In this tree the host is the engine's driver only (CUTOVER C8, [`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)): proving is
 `hzengine` (OpenVM; [`../engine/ENGINE.md`](../engine/ENGINE.md)), and the RISC Zero prover, receipts, segments,
 `seg-serve` / `seg-connect`, the segment ladder and the Groth16 wrap are gone. What that means here:
 
 - §0 and §3 (the board and its workers): the same worker and launcher, configured for the engine by environment
   (`HAZYNC_ENGINE`, `HAZYNC_ENGINE_KEYS`, `HAZYNC_ENGINE_VK_PIN`; [`../engine/BOARD_ENGINE.md`](../engine/BOARD_ENGINE.md));
-  the engine board is what the next release deploys, not what runs now. Its dry run: mainnet 1..8 on hazync-coord's
+  the engine board is what 1.0.0 deploys (the board restarts from genesis then), not what runs now. Its dry run: mainnet 1..8 on hazync-coord's
   CPU, 8 leaves at 414-432 s each, 7 folds at 271 s each (engine/results/board_dryrun).
 - §1, §2, §4, §5 and §6.4: RISC Zero records. The fleet and tip tools they name (`tip_smoke.py` and its siblings,
   `tools/milestone/`) were removed with C8; the engine's tip path is `coordinator/tip_engine.py` (one multi-GPU pod;
   tested on simulated pods, the live GPU run waits for the engine prep to reach the tip: engine/STAGE3.md 3.1).
 - Engine GPU numbers are in `engine/results/` (for example block 976,379 in 38.6 s on 4x RTX PRO 6000 Blackwell
-  Server Edition, `prove-block`: engine/results/gpu_blackwell_4x_969122); none from this page carries over.
+  Server Edition, `prove-block`: engine/results/gpu_blackwell_4x_969122; the release's own same-card comparison with
+  v0.27.1, block 976,379 in 53.4 s on one RTX PRO 6000: engine/results/release_compare); none from this page carries
+  over.
+- What runs of the engine on hazync-proof: the prep from genesis (hazync-engine-prep / -fetch, since 27.11.2026:
+  engine/results/prep_format2) and the header follower (live since 01.12.2026, its proofs kept on the box, not served publicly yet: engine/results/headers_follow_live).
 
 New to proving: [`CONTRIBUTING.md`](../CONTRIBUTING.md) first. Concepts: [`libzync/LIBZYNC.md`](libzync/LIBZYNC.md).
 Board coordinator: [`COORDINATOR.md`](COORDINATOR.md). Soundness: [`SECURITY.md`](history/SECURITY_MODEL_CORE.md). Builds and
@@ -50,6 +56,9 @@ process that executes one guest run, pushes work to `seg-connect` workers and as
 lives for one prove. They share no code.
 
 ## 0. The live board: Hazync v2
+
+> RISC Zero record. This board's proving stopped on 26.11.2026 and it stays up read-only until 1.0.0, when the board
+> restarts from genesis on the engine; nothing below hands out work today. The engine board: engine/BOARD_ENGINE.md.
 
 The board at `api.hazync.org` switched to Hazync v2 on 2026-11-12 and restarted from genesis under `8888d59c`
 ([`coordinator/deploy/libzync/SWITCH.md`](../coordinator/deploy/libzync/SWITCH.md)). The v1 board reached frontier
@@ -370,8 +379,9 @@ a new chain from genesis; v0.24.0/v0.25.0 shipped `8888d59c`). v0.23.0 (`863c9ce
 `46666b6f7e3d1c1c3fa599a9bcf12209e0730d6a2fb747b8bf30fac667e43c1c` (v0.26.0), with the signet image in
 [`reproduce/LIBZYNC_IDS`](../reproduce/LIBZYNC_IDS). `reproduce/libzync.Dockerfile` reproduces both bit for bit and the
 `reproducible-image-id` job rebuilds them on every push to main, nightly, and on every pull request that changes an
-image input (`.github/scripts/ci_changes.py`). Release v0.26.0 ships it; the board runs it from genesis
-(`8888d59c`, v0.24.0, from 2026-11-12 until the v0.26.0 reset).
+image input (`.github/scripts/ci_changes.py`). Release v0.26.0 ships it; the board proved under it from genesis until its proving stopped on 26.11.2026
+(before it `8888d59c`, v0.24.0, from 2026-11-12 until the v0.26.0 reset). The engine board (from 1.0.0) runs the
+engine's core image instead.
 
 A receipt verifies only against the guest that produced it. A mismatch prints `STARK verification FAILED.
 This is almost certainly a guest image-id (METHOD_ID) MISMATCH` — a build mismatch, not a bad proof.
@@ -417,8 +427,8 @@ verify. Process: [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md), `scripts/releas
 
 ### 3.1 Quick start: one box, one GPU
 
-> The commands in §3 are the RISC Zero board's release (v0.27.1: the CUDA product host). An engine worker (the next
-> release) runs the CPU product host as the driver with the CUDA `hzengine` and the image's keys:
+> The commands in §3 are the RISC Zero board's release (v0.27.1: the CUDA product host). An engine worker (released in
+> v1.0.0-beta.1 for testing; the board takes engine proofs from 1.0.0) runs the CPU product host as the driver with the CUDA `hzengine` and the image's keys:
 > `HAZYNC_HOST=<host> HAZYNC_ENGINE=<hzengine> HAZYNC_ENGINE_KEYS=<keys dir> HAZYNC_ENGINE_VK_PIN=<pin> ./run-workers.sh 2`;
 > the launcher checks the engine settings and the key files before anything is claimed (engine/BOARD_ENGINE.md).
 

@@ -3,15 +3,18 @@
 **libzync is the engine of Hazync v2.** Hazync v1 was the original "Core" design (one CORE guest, last released as
 v0.22.1, image `37987b85…`); its documents are kept as a record in [`docs/history/`](../history/).
 
-**The prover is moving to OpenVM (27.11.2026).** libzync was released on RISC Zero 3.1.0 from v0.24.0 to v0.27.1
-([`RELEASE_NOTES_v0.24.0.md`](../RELEASE_NOTES_v0.24.0.md) on); that chain stopped on 26.11.2026 and its proofs are
-checked with v0.27.1's verifiers. The same guest source (Core v28.0's consensus code, libsecp256k1, the coin log, the
-counting trie, the live-coin hash, the block forest) is now proved on OpenVM v2.1.0 (branch `engine/openvm`,
-[`engine/ENGINE.md`](../../engine/ENGINE.md), [`engine/ROADMAP.md`](../../engine/ROADMAP.md)), and every verifier checks
-engine proofs only. Measured: mainnet 1..200 from genesis on one RTX A6000 in 2,866 s (engine/results/zapp_hints);
-block 976,379 in 183 s on one A6000 with three provers (engine/ENGINE.md, Defaults); the whole header chain in one
-proof in 266.2 s on one RTX PRO 6000 (engine/results/zapp_headers; 99.5 min on RISC Zero). No engine image is
-published yet: the images freeze at Stage 4, after review, and the chain is then proved again from genesis. Every
+**The prover is OpenVM (since 27.11.2026; released in v1.0.0-beta.1, a pre-release, 02.12.2026).** libzync was
+released on RISC Zero 3.1.0 from v0.24.0 to v0.27.1 ([`RELEASE_NOTES_v0.24.0.md`](../RELEASE_NOTES_v0.24.0.md) on);
+that chain stopped on 26.11.2026 and its proofs are checked with v0.27.1's verifiers. The same guest source (Core
+v28.0's consensus code, libsecp256k1, the coin log, the counting trie, the live-coin hash, the block forest) is now
+proved on OpenVM v2.1.0 ([`engine/ENGINE.md`](../../engine/ENGINE.md), [`engine/ROADMAP.md`](../../engine/ROADMAP.md)),
+and every verifier checks engine proofs only. Measured: mainnet 1..200 from genesis on one RTX A6000 in 2,866 s
+(engine/results/zapp_hints), and again by the published core image on one A40 in 2,887 s
+(engine/results/engine200_b65280b6); block 976,379 in 183 s on one A6000 with three provers (engine/ENGINE.md,
+Defaults); the whole header chain in one proof in 266.2 s on one RTX PRO 6000 (engine/results/zapp_headers; 99.5 min on
+RISC Zero). The engine images were frozen on 01.12.2026 and published with v1.0.0-beta.1: the core mainnet image is
+`b65280b6`, and every image with its key pin is in [`reproduce/engine-release.tsv`](../../reproduce/engine-release.tsv).
+The public chain is proved again from genesis on the board from 1.0.0; beta proofs do not count toward it. Every
 number names what it was measured on and says MEASURED or ESTIMATED. The RISC Zero results below say so.
 
 ⛔ **Not audited, no proof of the whole mainnet chain's blocks yet** (the header chain is proved). See §7.
@@ -45,8 +48,10 @@ statement, the `ChainState` layout and the verifier procedure). In short:
 - It means something only if `anchor_id` is the network's pinned genesis anchor (mainnet `852c5c7e…390167`).
 - Verdicts (28.11.2026, engine/VERIFIER.md "Verdicts"): a genesis-anchored proof with enough work, at or past the
   pinned checkpoint (mainnet 970,000), is CURRENT (exit 0), BEHIND n (3) or NOT ON YOUR CHAIN (5) by where a source the
-  verifier trusts (`--bitcoin-cli`, `--mempool`, `--expect`) puts its tip, and TIP UNCHECKED (4) without one; DEMO (exit
-  2: supplied anchor, low work or below the checkpoint), FAIL (1).
+  verifier trusts (`--bitcoin-cli`, `--mempool`, `--expect`) puts its tip, and TIP UNCHECKED (4) without one. A
+  genesis-anchored proof under a published image (or one you built, `--own-image`) that has not yet passed the
+  checkpoint and Core's minimum work reads PROVEN FROM GENESIS TO h (exit 2, since 01.12.2026); DEMO (exit 2) is a
+  supplied anchor or an image you named that is not a published one; FAIL (1).
 - Product profile `0x71` mainnet / `0x75` signet: libzync, coin log, counting trie, live-coin hash; scripts checked.
 
 ## 3. How it works
@@ -284,14 +289,17 @@ signedness bug was in Hazync's own transcription.
   edge and attack blocks (engine/results/edge_blocks, q7_attack_blocks), the whole header chain in one proof. On RISC
   Zero (records; v0.27.1's verifiers check them): mainnet 1..200 under `8888d59c`, the whole header chain under
   `de54b94f`, and the public board's proofs from genesis (stopped 26.11.2026).
-- **The board is paused.** It moves to the engine with Stage 3 (engine/ROADMAP.md 3.1-3.4: tip pipeline, board and
-  coordinator, prep in node format 2, path services); reorg handling (P1 to P6, [`REORG.md`](REORG.md)) carries over.
+- **The board is paused.** The RISC Zero board stays read-only; the board moves to the engine and opens at 1.0.0
+  (engine/ROADMAP.md 3.1-3.4: tip pipeline, board and coordinator, prep in node format 2, path services); reorg
+  handling (P1 to P6, [`REORG.md`](REORG.md)) carries over. Of the path services, only the engine header follower runs
+  (on hazync-proof since 01.12.2026, engine/results/headers_follow_live; its proofs are not served publicly yet).
 - **No external audit or bug bounty** (ROADMAP I2): needed before anyone relies on a proof for money. Fuzzing and a
   wider rig are open (I1).
 - **The batch-signature soundness margin is untested at the edge:** x = r + n is infeasible for real r and effectively
   untested (ROADMAP I1).
 - **Trust in OpenVM:** one pinned version, v2.1.0, with every verifying key pinned by its SHA-256 (engine/VERIFIER.md).
-  Its audit coverage for 2.x is an open question for the Stage 4 freeze (engine/ROADMAP.md 1.7).
+  Its audit coverage for 2.x (OpenVM's changes since its audit) is still open, to be reviewed before 1.0.0
+  (engine/ROADMAP.md 1.7, the v1.0.0-beta.1 release notes).
 - Not consensus: adoption is through the verifiers and, later, Ghost's coinbase (I6). Tip latency and the cost levers
   are in ROADMAP I7 and M.
 
@@ -299,9 +307,12 @@ signedness bug was in Hazync's own transcription.
 
 The engine: engine/guest/base.sh and assemble.sh build the guest from this checkout's sources, `hzengine build` makes
 the image and its keys, `hzengine prove-block` / `serve` prove, and `hzengine pack` writes the proof file (`HZE1`) and
-key file a reader takes (engine/ENGINE.md, engine/VERIFIER.md). The reproducible container build of the engine images
-is Stage 4 work (engine/ROADMAP.md 4.1). A reader checks a proof with `swiftsync-verify --image <hex> --vk <key file> --vk-sha256 <the key file's pin>
-<proof.hze>` (SWIFTSYNC_PROOFS.md §5). The RISC Zero build's commands (`host libzync-prove-range`, `libzync-join`,
+key file a reader takes (engine/ENGINE.md, engine/VERIFIER.md). The reproducible container build of every engine image
+is [`reproduce/engine.Dockerfile`](../../reproduce/engine.Dockerfile) with
+[`reproduce/engine-ids.sh`](../../reproduce/engine-ids.sh), checked against `reproduce/engine-ids.expected`
+(engine/ROADMAP.md 4.1). A reader checks a proof under the published image with `swiftsync-verify <proof.hze>` (the
+image and its key pin are built in); one rebuilt from source with `swiftsync-verify --image <hex> --vk <key file>
+--vk-sha256 <the key file's pin> [--own-image] <proof.hze>` (SWIFTSYNC_PROOFS.md §5). The RISC Zero build's commands (`host libzync-prove-range`, `libzync-join`,
 `libzync-verify`, `reproduce/libzync.Dockerfile`) are in this file's git history and v0.27.1.
 
 Related Hazync docs: [`SECURITY.md`](../../SECURITY.md),

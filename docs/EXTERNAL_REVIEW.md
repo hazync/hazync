@@ -1,23 +1,23 @@
 # What still needs outside eyes
 
-> This page describes **Hazync v2** (the libzync engine), the images published since release v0.24.0 (the current ones in §1 below). The guide
-> written for Hazync v1 (the CORE guest, its accumulator, field backend and ghostd adoption) is kept in
-> [`history/EXTERNAL_REVIEW.md`](history/EXTERNAL_REVIEW.md).
->
-> **27.11.2026, branch `engine/openvm`:** the prover moves to OpenVM v2.1.0 (engine/ENGINE.md). The check below is the
-> engine one; §1's ids are the released RISC Zero images until the engine's are published at the Stage 4 freeze. New
-> places worth outside eyes on the engine: the compat layer (`engine/platform`), the guest edits (`engine/guest`), the
-> key pin (engine/VERIFIER.md), and the handover across OpenVM versions (engine/HANDOVER.md): engine/ROADMAP.md 4.2.
+> This page describes **Hazync v2** (libzync) on the engine, OpenVM v2.1.0 (engine/ENGINE.md), whose images were
+> published in v1.0.0-beta.1 (02.12.2026; §1 below). The guide written for Hazync v1 (the CORE guest, its accumulator,
+> field backend and ghostd adoption) is kept in [`history/EXTERNAL_REVIEW.md`](history/EXTERNAL_REVIEW.md). Places
+> new with the engine and worth outside eyes: the compat layer (`engine/platform`), the guest edits and the engine's
+> own signature arithmetic (`engine/guest`), the key pin (engine/VERIFIER.md), and the handover across OpenVM
+> versions (engine/HANDOVER.md): engine/ROADMAP.md 4.2.
 
 Everything in Hazync v2 has been reviewed. None of it has been reviewed by someone who could be wrong in a
-different direction than we are. No test we write closes that gap, so this page says where an hour of an outsider's
+different direction than I am. No test I write closes that gap, so this page says where an hour of an outsider's
 time is worth most.
 
-## What we already have, stated precisely
+## What I already have, stated precisely
 
 **Cold review rounds, not an audit.** Fresh reviewers were given the code, not the author's conclusions: rounds 1-8
 on the earlier design, then seven more (E2 r1-r7) on the current one. Every round, its findings and its fix are in
-[`libzync/LIBZYNC.md`](libzync/LIBZYNC.md) §5. They found real soundness bugs, among them a flag that switched coin
+[`libzync/LIBZYNC.md`](libzync/LIBZYNC.md) §5. Five more on the engine port (27.11.2026 to 29.11.2026,
+[`../engine/reviews/`](../engine/reviews/), an ASSESSMENT.md per round): round 1 found and fixed a batch-signature
+forgery introduced by the port, round 4 a deferral binding hole, round 5 found no way to prove a false statement. They found real soundness bugs, among them a flag that switched coin
 accounting off, a base-step value that skipped verifying the previous proof (a forgery), witness bytes unbound
 across chunks and a signed BIP68 compare. **No commissioned professional audit has happened**
 ([`../SECURITY.md`](../SECURITY.md)).
@@ -38,14 +38,14 @@ include the engine chain's proof of mainnet blocks 1..200 from genesis:
 
 ```sh
 cargo build --release --manifest-path swiftsync-verify/Cargo.toml
-python3 swiftsync-verify/vectors/run_vectors.py swiftsync-verify/target/release/swiftsync-verify   # 16/16
+python3 swiftsync-verify/vectors/run_vectors.py swiftsync-verify/target/release/swiftsync-verify   # 18/18
 V=swiftsync-verify/vectors/mainnet_1_200_engine
-swiftsync-verify/target/release/swiftsync-verify --network mainnet --image $(cat $V.image_id) --vk $V.vk --mempool $V.hze
+swiftsync-verify/target/release/swiftsync-verify --network mainnet --mempool $V.hze
 ```
 
-No engine image is published yet, so the command names the image id and its key file; the verifier pins the key by
-its SHA-256 and prints it. It should answer **DEMO** (exit 2): valid from genesis, below Core's minimum chainwork and
-the checkpoint. `--mempool` makes one request to mempool.space to compare the tip hash with block 200; or pass
+The proof is by the published core image, whose id and key pin are built into the verifier, so the command names
+neither. It should answer **PROVEN FROM GENESIS TO 200** (`SWIFTSYNC_VERIFY_FROM_GENESIS`, exit 2): valid from genesis,
+below Core's minimum chainwork and the checkpoint. `--mempool` makes one request to mempool.space to compare the tip hash with block 200; or pass
 `--expect 200:<hash>@<your tip height>` from your own node (`getblockhash 200`, `getblockcount`; a bare `200:<hash>`
 names the block but not your tip height, so the tip stays TIP UNCHECKED).
 
@@ -56,15 +56,19 @@ names the block but not your tip height, so the tip stays TIP UNCHECKED).
 Every claim is about the program the image id names. Nobody outside this project has re-derived it.
 
 ```sh
-docker build -t hazync-libzync-repro -f reproduce/libzync.Dockerfile .
-docker run --rm hazync-libzync-repro      # prints the ids and ELF hashes
+IMAGES="core core-signet headers" bash reproduce/engine-ids.sh    # docker; prints each image's id and key pin
 ```
 
-Compare with [`../reproduce/LIBZYNC_IDS`](../reproduce/LIBZYNC_IDS) (mainnet `46666b6f…`; signet
-`01a80f17…`; headers zyncAPP `de54b94f…` since v0.27.0, `2db34e12…` up to v0.26.1) and with the ids built into the verifier (`IMAGES` in `swiftsync-verify/src/lib.rs`; a
-unit test checks the two agree). The id depends on absolute build paths, so a laptop build differs by design: only
-the container's output counts. Also worth a look: what the container pins (base image digest, `provision-vps.sh`,
-`scripts/libzync-base.sh`, the patches) and what it does not.
+Compare with [`../reproduce/engine-release.tsv`](../reproduce/engine-release.tsv) (the published images and key
+pins: core mainnet `b65280b6…`, core signet `4d7e85ba…`, headers zyncAPP `77d89201…`, and the other zyncAPPs) and
+with [`../reproduce/engine-ids.expected`](../reproduce/engine-ids.expected), and with the records built into the
+verifier (`IMAGES` in `swiftsync-verify/src/lib.rs`; a unit test checks each built-in key against its pin). The
+container fixes the build paths; since 30.11.2026 a second layout (`LAYOUT=alt`) gives the same ids
+([`../engine/results/reproduce_engine/`](../engine/results/reproduce_engine/RESULTS.md)). Also worth a look: what
+[`../reproduce/engine.Dockerfile`](../reproduce/engine.Dockerfile) pins (base image digest, the guests' locks in
+`reproduce/engine-locks`, `engine/guest/base.sh`, the patches) and what it does not. The RISC Zero images
+([`../reproduce/LIBZYNC_IDS`](../reproduce/LIBZYNC_IDS), mainnet `46666b6f…`) reproduce with
+`reproduce/libzync.Dockerfile` at the v0.27.1 tag.
 
 ### 2. The batch signature check
 
@@ -72,8 +76,11 @@ Not Core's code, on the path of every signature. libsecp parses and range-checks
 hinted signature, the group equation R = u1·G + u2·Q is deferred to one Fiat-Shamir-weighted multi-scalar
 multiplication per chunk.
 
-- `prover/methods/guest/src/batch_ecdsa.rs`, `prover/methods/guest/src/bigint2_ecmult.rs`
-- the libsecp hook it plugs into: `patches/libzync/0102-secp-libzync-batch-hooks.patch`
+- on the engine: `engine/guest/batch_ecdsa_ovm.rs` and `engine/guest/msm_ovm.rs` (on OpenVM's secp256k1; the
+  invariants that keep its curve chips out of their unconstrained cases are in `engine/guest/README.md`), assembled
+  in place of RISC Zero's `prover/methods/guest/src/batch_ecdsa.rs` and `bigint2_ecmult.rs`
+- the libsecp hook it plugs into: `patches/libzync/0102-secp-libzync-batch-hooks.patch`, and on the engine
+  `engine/guest/secp-0201-openvm-batch-liftx.patch`
 - the glue: `prover/methods/guest/verify_input.cpp`
 
 The claim to test: a lying host can only make a valid signature fail, never make an invalid one pass. Open, and
@@ -95,7 +102,7 @@ The claim to test: a missing or already-spent coin cannot be spent, at every blo
 ### 4. The counting trie
 
 Keyed by (SHA-256(scriptPubKey), outpoint), with history and per-script counts and values. It answers absence,
-history and balance, which zyncAPPs rely on. It is updated in its own receipt (guest mode 17) and verified inside the
+history and balance, which zyncAPPs rely on. It is updated in its own proof (guest mode 17) and verified inside the
 aggregate; its old root must come from the previous `ChainState`, never from the witness.
 
 - `libzync/src/ttree.rs`, `libzync/src/trie_fact.rs`, `libzync/src/trie_model.rs`, `libzync/src/trie_store.rs` (host store)
@@ -153,7 +160,7 @@ in a pinned, published container at a fixed path ([`../swiftsync-verify-wasm/REA
 
 ### 9. The coordinator under a hostile-coordinator model
 
-The coordinator is not in the trust base for validity: it verifies receipts and hands out work. But a worker
+The coordinator is not in the trust base for validity: it verifies proofs and hands out work. But a worker
 trusts the coordinator it is pointed at for what it downloads, and anyone can run one
 ([`RUN_YOUR_OWN_COORDINATOR.md`](RUN_YOUR_OWN_COORDINATOR.md)). Worth a look: `coordinator/server.py` (what it accepts
 and how it chains ranges by link digest) and the worker `coordinator/hazync`, whose `get()` still reads a whole

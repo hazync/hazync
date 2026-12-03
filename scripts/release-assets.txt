@@ -15,6 +15,8 @@
 # the zeroconf zAPP gets a browser module. Lines marked PENDING have no build route yet: release.sh's exact-set check refuses a release without them,
 # which is the intended state until each route exists. release.sh checks every staged asset against its record
 # (scripts/release_records.py), and refuses an asset no rule names.
+# 02.12.2026: every line below shipped in v1.0.0-beta.1 (49 assets), so every route exists; the PENDING notes are
+# kept as the record of 28.11.2026.
 
 # The product host (Linux, CPU): the engine's driver (prep, engine-export, the board's commands). PENDING CUTOVER C8:
 # its RISC Zero backend is removed first. No CUDA build (user 28.11.2026: dropped; the CUDA prover is hzengine).

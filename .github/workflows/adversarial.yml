@@ -952,6 +952,10 @@ jobs:
         run: |
           cd coordinator
           if python3 test_sponsor_engine.py --control; then echo "the control passed: the test cannot fail"; exit 1; fi
+      - name: Sponsor bot engine pods POSITIVE CONTROL (the boot prints CUDART_OK without the ldd check — must FAIL)
+        run: |
+          cd coordinator
+          if python3 test_sponsor_engine.py --control-ldd; then echo "the control passed: the test cannot fail"; exit 1; fi
       - name: Worker on an engine host (test_worker_engine.py)
         run: cd coordinator && python3 test_worker_engine.py
       - name: Worker on an engine host POSITIVE CONTROL (must FAIL)
@@ -959,10 +963,11 @@ jobs:
           cd coordinator
           if python3 test_worker_engine.py --control; then echo "the control passed: the test cannot fail"; exit 1; fi
       # The tip path on the engine (ROADMAP 3.1, coordinator/tip_engine.py): one multi-GPU pod, simulated, proves
-      # bundles in height order (never skipping), checks each proof under the pinned key, harvests before releasing.
+      # bundles in height order (never skipping), checks each proof under the pinned key, harvests before releasing,
+      # follows a reorg from the fork (never proving or checking across it) and releases the pod when prep stalls.
       - name: Engine tip runner on a simulated pod (test_tip_engine.py)
         run: cd coordinator && python3 test_tip_engine.py
-      - name: Engine tip runner POSITIVE CONTROL (highest-wins, no engine.env, no harvest — must FAIL)
+      - name: Engine tip runner POSITIVE CONTROL (highest-wins, no engine.env, no harvest, no reorg watch, no input timeout — must FAIL)
         run: |
           cd coordinator
           if python3 test_tip_engine.py --control; then echo "the control passed: the test cannot fail"; exit 1; fi
