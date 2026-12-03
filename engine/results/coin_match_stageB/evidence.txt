@@ -1,0 +1,118 @@
+== 170 170 2 1
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-meter): executions only, nothing is proved
+  undo: block 170 inputs 1 hash a6a3cc09468488789373a52864855eabc005ec179b29694133a6f9acd60673cc (guest == host)
+  engine: b170_c00 EXECUTED (dev mode: no proof)
+  engine: b170_trie EXECUTED (dev mode: no proof)
+  engine: b170_agg EXECUTED (dev mode: no proof)
+  block 170: 1 chunks, proved in 41.9 s (base on anchor), forest 172 live_set 1  [42 s total]
+LZ_PROVE_RANGE_DONE 170..=170 in 42 s; final proof $W/work/o170/block_170.ovm (ENGINE DEV MODE: executions, not proofs)
+170	1	38.5	0.5	2.2	41.9	base	47
+== 1000 1000 1 0
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-meter): executions only, nothing is proved
+  undo: block 1000 inputs 0 hash e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 (guest == host)
+  engine: b1000_trie EXECUTED (dev mode: no proof)
+  engine: b1000_agg EXECUTED (dev mode: no proof)
+  block 1000: 0 chunks, proved in 40.9 s (base on anchor), forest 1026 live_set 1  [41 s total]
+LZ_PROVE_RANGE_DONE 1000..=1000 in 41 s; final proof $W/work/o1000/block_1000.ovm (ENGINE DEV MODE: executions, not proofs)
+1000	0	0.0	0.0	40.4	40.9	base	47
+== 100000 100000 4 3
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-meter): executions only, nothing is proved
+  undo: block 100000 inputs 3 hash d8c4bd5a10e530b43b4089ebf1359db7b2ec6191c94f5788a210209e14170369 (guest == host)
+  engine: b100000_c00 EXECUTED (dev mode: no proof)
+  engine: b100000_trie EXECUTED (dev mode: no proof)
+  engine: b100000_agg EXECUTED (dev mode: no proof)
+  block 100000: 1 chunks, proved in 42.2 s (base on anchor), forest 197454 live_set 1  [42 s total]
+LZ_PROVE_RANGE_DONE 100000..=100000 in 42 s; final proof $W/work/o100000/block_100000.ovm (ENGINE DEV MODE: executions, not proofs)
+100000	1	38.8	0.6	2.2	42.2	base	47
+== 200000 200000 388 1231
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-meter): executions only, nothing is proved
+  undo: block 200000 inputs 1231 hash 45930887fb3455b0fceeb9db16774aef03f4b5cb5028783e586183f035630ef8 (guest == host)
+  engine: b200000_c00 EXECUTED (dev mode: no proof)
+  engine: b200000_trie EXECUTED (dev mode: no proof)
+  engine: b200000_agg EXECUTED (dev mode: no proof)
+  block 200000: 1 chunks, proved in 63.0 s (base on anchor), forest 13540350 live_set 1  [63 s total]
+LZ_PROVE_RANGE_DONE 200000..=200000 in 63 s; final proof $W/work/o200000/block_200000.ovm (ENGINE DEV MODE: executions, not proofs)
+200000	1	57.7	1.1	3.6	63.0	base	47
+== 270000 270000 616 1213
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-meter): executions only, nothing is proved
+  undo: block 270000 inputs 1213 hash 72c18ad83c083e59127a8078b785382df429a4924fcf5d233175a22dc1a65050 (guest == host)
+  engine: b270000_c00 EXECUTED (dev mode: no proof)
+  engine: b270000_trie EXECUTED (dev mode: no proof)
+  engine: b270000_agg EXECUTED (dev mode: no proof)
+  block 270000: 1 chunks, proved in 63.4 s (base on anchor), forest 55129682 live_set 1  [63 s total]
+LZ_PROVE_RANGE_DONE 270000..=270000 in 63 s; final proof $W/work/o270000/block_270000.ovm (ENGINE DEV MODE: executions, not proofs)
+270000	1	57.7	1.1	4.0	63.4	base	47
+== 280000 280000 240 660
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-meter): executions only, nothing is proved
+  undo: block 280000 inputs 660 hash 13de961567f50a12f012d79dfe1401d0653521d8ecbd044b93b86df41713beb8 (guest == host)
+  engine: b280000_c00 EXECUTED (dev mode: no proof)
+  engine: b280000_trie EXECUTED (dev mode: no proof)
+  engine: b280000_agg EXECUTED (dev mode: no proof)
+  block 280000: 1 chunks, proved in 53.1 s (base on anchor), forest 64026425 live_set 1  [53 s total]
+LZ_PROVE_RANGE_DONE 280000..=280000 in 53 s; final proof $W/work/o280000/block_280000.ovm (ENGINE DEV MODE: executions, not proofs)
+280000	1	48.4	1.0	3.2	53.1	base	47
+== 290000 290000 355 1528
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-meter): executions only, nothing is proved
+  undo: block 290000 inputs 1528 hash 30ba206a283455260591f721897c4a7d41a87ecb60b4ce195987a86002909c3e (guest == host)
+  engine: b290000_c00 EXECUTED (dev mode: no proof)
+  engine: b290000_trie EXECUTED (dev mode: no proof)
+  engine: b290000_agg EXECUTED (dev mode: no proof)
+  block 290000: 1 chunks, proved in 68.6 s (base on anchor), forest 74110678 live_set 1  [69 s total]
+LZ_PROVE_RANGE_DONE 290000..=290000 in 69 s; final proof $W/work/o290000/block_290000.ovm (ENGINE DEV MODE: executions, not proofs)
+290000	1	61.3	1.3	5.3	68.6	base	47
+== 300000 300000 237 628
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-meter): executions only, nothing is proved
+  undo: block 300000 inputs 628 hash 02ff9ca8e1336e2804dc1236004c5f9f7fe76b1083925519ccdcf200a4b7786a (guest == host)
+  engine: b300000_c00 EXECUTED (dev mode: no proof)
+  engine: b300000_trie EXECUTED (dev mode: no proof)
+  engine: b300000_agg EXECUTED (dev mode: no proof)
+  block 300000: 1 chunks, proved in 54.0 s (base on anchor), forest 84569228 live_set 1  [54 s total]
+LZ_PROVE_RANGE_DONE 300000..=300000 in 54 s; final proof $W/work/o300000/block_300000.ovm (ENGINE DEV MODE: executions, not proofs)
+300000	1	49.4	0.9	3.1	54.0	base	47
+== 400000 400000 1660 4806
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-meter): executions only, nothing is proved
+  undo: block 400000 inputs 4806 hash 704aacedf39d30fd45488d9a1b5f204b4e7ff361ecdd3604152dc7a36b60f088 (guest == host)
+  engine: b400000_c00 EXECUTED (dev mode: no proof)
+  engine: b400000_c01 EXECUTED (dev mode: no proof)
+  engine: b400000_c02 EXECUTED (dev mode: no proof)
+  engine: b400000_trie EXECUTED (dev mode: no proof)
+  engine: b400000_agg EXECUTED (dev mode: no proof)
+  block 400000: 3 chunks, proved in 138.7 s (base on anchor), forest 286746407 live_set 1  [139 s total]
+LZ_PROVE_RANGE_DONE 400000..=400000 in 139 s; final proof $W/work/o400000/block_400000.ovm (ENGINE DEV MODE: executions, not proofs)
+400000	3	123.5	4.1	10.2	138.7	base	47
+== 481824 481824 1866 5192
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-meter): executions only, nothing is proved
+  undo: block 481824 inputs 5192 hash 7684d12f7ca2654812eb5974e5976e7ecf198ffe6eda577e725fd44d86f8a8af (guest == host)
+  engine: b481824_c00 EXECUTED (dev mode: no proof)
+  engine: b481824_c01 EXECUTED (dev mode: no proof)
+  engine: b481824_c02 EXECUTED (dev mode: no proof)
+  engine: b481824_c03 EXECUTED (dev mode: no proof)
+  engine: b481824_trie EXECUTED (dev mode: no proof)
+  engine: b481824_agg EXECUTED (dev mode: no proof)
+  block 481824: 4 chunks, proved in 146.5 s (base on anchor), forest 601695192 live_set 1  [146 s total]
+LZ_PROVE_RANGE_DONE 481824..=481824 in 146 s; final proof $W/work/o481824/block_481824.ovm (ENGINE DEV MODE: executions, not proofs)
+481824	4	129.3	4.8	11.6	146.5	base	47
+== 500000 500000 2701 4370
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-meter): executions only, nothing is proved
+  undo: block 500000 inputs 4370 hash 218b5415eae4784c78cd3ce44cd3b073aad4aa0d874ff7e503b4b2393f8c2c24 (guest == host)
+  engine: b500000_c00 EXECUTED (dev mode: no proof)
+  engine: b500000_c01 EXECUTED (dev mode: no proof)
+  engine: b500000_c02 EXECUTED (dev mode: no proof)
+  engine: b500000_c03 EXECUTED (dev mode: no proof)
+  engine: b500000_trie EXECUTED (dev mode: no proof)
+  engine: b500000_agg EXECUTED (dev mode: no proof)
+  block 500000: 4 chunks, proved in 150.8 s (base on anchor), forest 686578107 live_set 1  [151 s total]
+LZ_PROVE_RANGE_DONE 500000..=500000 in 151 s; final proof $W/work/o500000/block_500000.ovm (ENGINE DEV MODE: executions, not proofs)
+500000	4	132.2	5.5	12.3	150.8	base	47
+== 550000 550000 2748 5053
+  engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image $W/hosts/keys/core-meter): executions only, nothing is proved
+  undo: block 550000 inputs 5053 hash 6444357f9a67ce7cb1046645bf170e2c397b38732dee3e14fa27d92eb5e48aad (guest == host)
+  engine: b550000_c00 EXECUTED (dev mode: no proof)
+  engine: b550000_c01 EXECUTED (dev mode: no proof)
+  engine: b550000_c02 EXECUTED (dev mode: no proof)
+  engine: b550000_c03 EXECUTED (dev mode: no proof)
+  engine: b550000_trie EXECUTED (dev mode: no proof)
+  engine: b550000_agg EXECUTED (dev mode: no proof)
+  block 550000: 4 chunks, proved in 154.1 s (base on anchor), forest 870477728 live_set 1  [154 s total]
+LZ_PROVE_RANGE_DONE 550000..=550000 in 154 s; final proof $W/work/o550000/block_550000.ovm (ENGINE DEV MODE: executions, not proofs)
+550000	4	136.7	5.2	11.4	154.1	base	47
