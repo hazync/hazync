@@ -146,7 +146,25 @@ pub extern "C" fn __libc_init_array() {
     std::panic::set_hook(Box::new(panic_hook));
 }
 
+extern "C" {
+    fn abort() -> !;
+}
+
+/// A failed C/C++ `assert`. On the guest, newlib's __assert_func calls abort(), which main.rs turns into a panic; glibc's
+/// __assert_fail would raise SIGABRT without passing through it. So natively too: the guest's abort() (newlib's message
+/// does not reach the engine's guest log either; set HZ_NATIVE_ASSERT_MSG=1 to print it here).
+///
+/// # Safety
+/// The arguments are NUL-terminated strings, as glibc's assert macro passes them.
+#[no_mangle]
+pub unsafe extern "C" fn __assert_fail(expr: *const core::ffi::c_char, file: *const core::ffi::c_char, line: u32, func: *const core::ffi::c_char) -> ! {
+    let s = |p: *const core::ffi::c_char| if p.is_null() { String::new() } else { core::ffi::CStr::from_ptr(p).to_string_lossy().into_owned() };
+    if std::env::var_os("HZ_NATIVE_ASSERT_MSG").is_some() { println!("assertion \"{}\" failed: file \"{}\", line {line}, function: {}", s(expr), s(file), s(func)); }
+    abort()
+}
+
 /// OpenVM's SHA-256 extension: one compression, state = 8 native-endian words, as core-0201 / secp-0202 call it.
+///
 /// # Safety
 /// `state` and `output` point to 32 bytes, `input` to 64 (the extension's contract).
 #[no_mangle]
