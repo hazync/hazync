@@ -9,7 +9,10 @@ guest (OpenVM, 27.11.2026) is assembled from the same source (engine/guest/assem
 unchanged; its patches differ only on the accelerated paths (see "Patches on consensus paths"). The rows
 were brought up to c14 by the later reviews and test passes they cite (the checkpoint row, the coin log, the
 96/96 rig on c13 and c14; ROADMAP H6, rounds 9-11 re-checked consensus completeness against Core v28). The
-whole table has not been re-read line by line at c14. Bitcoin Core v28.0 `110183746` and libsecp256k1 v0.5.1
+whole table was then re-read line by line against the ENGINE build at release commit `3f300611` (02.12.2026,
+[`engine/results/consensus_reread_3f300611/RESULTS.md`](../../engine/results/consensus_reread_3f300611/RESULTS.md)):
+every status holds; the discrepancies it found were wording and citations, corrected here (the signature path is
+the engine's, see "Signatures"). Bitcoin Core v28.0 `110183746` and libsecp256k1 v0.5.1
 `642c885`, with the patches `scripts/libzync-base.sh` applies. `patches/` is unchanged since the byte-for-byte check of the
 patched files at `278c239cd`. In the Core tree read here only `crypto/sha256.cpp`, `hash.h`, `primitives/transaction.{h,cpp}`,
 `pubkey.cpp`, `script/interpreter.cpp` and `serialize.h` differ from v28.0, so `validation.cpp`, `pow.cpp`, `chain.h`,
@@ -27,7 +30,8 @@ Every reject string below came from reading the Core source, not from memory. Ev
 | N-A | 1 | The rule does not apply on mainnet or signet |
 | NOT FOUND | 0 | No enforcing code could be located |
 
-63 rows. Files of this repository are named without line numbers (they drift); Core v28.0's line numbers are
+63 rows, plus two limits outside them, both STRICTER by design (below): the image's checkpoint and the height limit
+of the BIP30 tree. 63 rows. Files of this repository are named without line numbers (they drift); Core v28.0's line numbers are
 exact. 45 name a rig case, 18 are "read only". Counted for an image that checks scripts. Rows marked † are rules on
 prevouts; they hold at every block (below).
 
@@ -39,6 +43,7 @@ A WEAKER or NOT ENFORCED row is the kind that matters for soundness: a proof cou
 | row | status | what it means for a proof |
 |---|---|---|
 | A chain that forks below the image's checkpoint | **STRICTER** (by design) | Core v28 has no checkpoint above 295,000: a deeper reorg with more work is valid there. A libzync image pins one block (`checkpoint.rs`: mainnet 970,000 `…f29b5a07`, signet 325,000) and the aggregate refuses any other block at that height, so no proof exists for a chain branching below it (SWIFTSYNC_PROOFS.md step 3b). Liveness only, chosen: it is what lets a proof at or above it show it contains the real chain's checkpoint. Not a Core reject reason, so not counted in the 63 rows |
+| Any block at height 100,000,000 or above | **STRICTER** (by design) | The BIP30 tree tracks repeatable transaction ids up to `bip30::REPEAT_HORIZON` = 100,000,000 (`coinbase-smt/src/bip30.rs`); the aggregate refuses any block at or above it (`agg_lite.rs`). Core has no such limit. Mainnet is near 978,000, so this is centuries away; it costs liveness only. |
 | `bad-txns-oversize`, `bad-blk-length`, `bad-blk-weight` | **SAME** (was WEAKER, fixed) | On rv32 `size_t` is 32 bits, so `tx_check.cpp:20` wraps at a stripped size of 2^30, and Core's `GetTransactionWeight` (`consensus/validation.h:149`, `int32_t`) wraps the same way. The guest now refuses any transaction over 4,000,000 raw bytes before that arithmetic runs (`agg_lite.rs`, coinbase). Below that bound nothing wraps. It rejects nothing Core accepts: weight ≥ raw size, so such a transaction already fails `bad-blk-weight`. |
 | `bad-txns-BIP30`, non-coinbase transactions | **SAME** † (tested, rig `bip30_repeat_*`) | The tree tracks every transaction whose inputs are all repeatable coins, the only ones that can repeat: 173 on mainnet. Refused while it has unspent outputs, allowed once it has none, as in Core. |
 | `bad-txns-BIP30`, coinbases | **STRICTER** † on a chain that is not mainnet | Coinbases indicating a future height behave as in Core. An untracked coinbase repeated before BIP34 is refused even when fully spent, which Core allows. Mainnet has no such block: exactly two txids repeat, both grandfathered. Blocks at height 100,000,000 and above are refused. |
