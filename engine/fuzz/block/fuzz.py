@@ -505,7 +505,9 @@ def m_sig(g, h, txs, tc, fees):
         else: s += bytes([OP_TRUE])
         t.vin[j].scriptSig = bytes(s)
     else:
-        st = t.wit.vtxinwit[j].scriptWitness.stack
+        st = t.wit.vtxinwit[j].scriptWitness.stack if j < len(t.wit.vtxinwit) else []
+        if not st:   # an earlier mutation already emptied it
+            return None
         if w == "flip":
             e = bytearray(st[0]); e[g.r.randrange(len(e))] ^= 1 << g.r.randrange(8); st[0] = bytes(e)
         elif w == "drop": st.clear()
@@ -601,7 +603,7 @@ def m_commitment(g, h, txs, tc, fees):
         cb = b.vtx[0]
         if w == "remove":
             cb.vout = [o for o in cb.vout if not bytes(o.scriptPubKey).startswith(b"\x6a\x24\xaa\x21\xa9\xed")]; cb.wit.vtxinwit = []
-        elif w == "corrupt":
+        elif w == "corrupt" and cb.vout and bytes(cb.vout[-1].scriptPubKey):
             o = cb.vout[-1]; s = bytearray(o.scriptPubKey); s[-1] ^= 1; o.scriptPubKey = bytes(s)
         elif w == "nonce_size" and cb.wit.vtxinwit:
             cb.wit.vtxinwit[0].scriptWitness.stack = [b"\0" * g.r.choice([31, 33])]
