@@ -80,3 +80,38 @@ judged by `getblocktemplate` proposal mode on their own bytes (PoW checked first
 - Lies are about the coin data the host hands the guest; forged hints, chunk journals and trie witnesses are not
   generated (the host builds them honestly).
 - Taproot script paths, multisig and annexes are not generated (the rig has fixed cases for them).
+
+## Overnight campaign (03-04.12.2026): final build, taproot script path and multisig added
+
+Final native build (guest-regtest sha256 f835ba64..., the one with the assert routed through abort(), faithful.sh
+1,337 / 1,337 on the rig), fuzz.py at 190f2091: a new mutator `tapms` and three new coin kinds the base chain funds and
+random bodies also spend validly: a one-leaf taproot tree spent by its script path (leaf `<key> OP_CHECKSIG`), bare
+2-of-3 multisig, 2-of-3 multisig in P2WSH. `tapms` spends one of them, valid or broken one way (signature bit flip,
+control-block parity, a leaf the tree does not commit to, a short control block, an extra stack item; for multisig:
+signatures swapped, one signature, an extra one, a non-null dummy). Self-test before the run (`FUZZ_ONLY=tapms`, 150
+cases): every valid variant accepted by Core and the guest, every broken one refused by both (block-validation-failed).
+
+3 workers x 7 hours, seeds 21 / 22 / 23, nice 15; C: never below 25 GB (58 GB free at the end).
+
+| | |
+|---|---:|
+| cases | 54,991 |
+| blocks decided by both | 72,774 |
+| Core accepted / rejected | 38,071 / 34,703 |
+| of these judged in proposal mode (submitblock would repair them) | 507 |
+| cases splitting transactions across chunks (`HAZYNC_CHUNKS` 2-5, pack by input count) | 3,056 |
+| cases carrying a lie about a spent coin (Core-valid, guest refused, as it must) | 1,221 |
+| both reject, the host refused before the guest | 207 |
+| `tapms` spends: valid / broken | 1,584 / 1,744 |
+| **disagreements (any kind: verdict, coins, utxo_value, model)** | **0** |
+| harness errors (mutations stacked on a transaction or coinbase an earlier one emptied; guarded since) | 3 |
+
+Core's verdicts, 31 kinds: accept 38,071, bad-txns-inputs-missingorspent 8,995, bad-witness-merkle-match 3,933,
+block-validation-failed (scripts) 2,457, bad-txns-inputs-duplicate 2,344, bad-txns-nonfinal 2,109, bad-blk-sigops
+1,352, bad-txnmrklroot 961, bad-txns-duplicate 928, bad-txns-premature-spend-of-coinbase 927, bad-txns-BIP30 910,
+bad-witness-nonce-size 883, bad-cb-amount 850, bad-cb-length 807, bad-cb-height 768, bad-txns-vout-empty 723,
+bad-version 701, bad-blk-weight 640, bad-txns-in-belowout 565, bad-txns-txouttotal-toolarge 514, high-hash 468,
+time-too-old 457, decode-failed 430, bad-cb-multiple 388, bad-blk-length 373, bad-txns-vout-toolarge 336,
+bad-txns-vout-negative 320, unexpected-witness 264, prev-blk-not-found 221, bad-diffbits 78, bad-cb-missing 1.
+
+Together with the first campaign: 79,449 cases, 105,250 blocks, 0 disagreements.

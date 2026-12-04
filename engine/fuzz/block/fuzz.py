@@ -467,6 +467,8 @@ def m_value(g, h, txs, tc, fees):
     i = g.r.randrange(len(txs)); t = txs[i]
     w = g.r.choice(["over1", "over", "max", "max1", "neg", "sum_over", "zero_out"])
     tot = sum(c.value for c in tc[i])
+    if not t.vout:   # an earlier mutation removed them
+        t.vout = [CTxOut(0, ANYONE)]
     if w == "over1": t.vout[0].nValue = tot - sum(o.nValue for o in t.vout[1:]) + 1
     elif w == "over": t.vout[0].nValue += g.r.randint(1, 10 ** 9)
     elif w == "max": t.vout[0].nValue = MAX_MONEY
@@ -675,7 +677,7 @@ def m_commitment(g, h, txs, tc, fees):
             o = cb.vout[-1]; s = bytearray(o.scriptPubKey); s[-1] ^= 1; o.scriptPubKey = bytes(s)
         elif w == "nonce_size" and cb.wit.vtxinwit:
             cb.wit.vtxinwit[0].scriptWitness.stack = [b"\0" * g.r.choice([31, 33])]
-        elif w == "twice":
+        elif w == "twice" and cb.vout:
             cb.vout.append(cb.vout[-1] if g.r.random() < 0.5 else CTxOut(0, get_witness_script(g.r.getrandbits(256), 0)))
         elif w == "no_nonce":
             cb.wit.vtxinwit = []
@@ -690,6 +692,8 @@ def m_coinbase_shape(g, h, txs, tc, fees):
     w = g.r.choice(["missing", "multiple", "len1", "len101", "wrong_height", "height_minus", "no_outputs"])
     def hook(b):
         cb = b.vtx[0]
+        if not cb.vin:   # an earlier mutation removed the coinbase
+            return
         if w == "missing": b.vtx = b.vtx[1:] or [CTransaction()]
         elif w == "multiple":
             x = create_coinbase(h, script_pubkey=ANYONE); x.vin[0].scriptSig = CScript([b"xx", g.tag]); x.rehash(); b.vtx.insert(g.r.randint(1, len(b.vtx)), x)
