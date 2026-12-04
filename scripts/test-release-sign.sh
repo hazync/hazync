@@ -454,6 +454,10 @@ wz() {   # wz <label> <want rc> <mutation>: a correct first signing, mutated, th
     check "$([ "$rc" = "$2" ] && echo 1)" "$1"
 }
 wz "windows: CI's zips and an installer packing exactly the signed assets pass" 0 ":"
+wz "windows: an inputs list with Windows line endings (CRLF, as the Windows runner writes it) passes" 0 \
+   "sed -i 's/\$/\r/' installer-build/installer-inputs.sha256"
+wz "windows: CRLF does not hide a packed worker that is not the asset signed" 1 \
+   "sed -i 's/^[0-9a-f]*  hazync-worker\$/$(printf %064d 0)  hazync-worker/; s/\$/\r/' installer-build/installer-inputs.sha256"
 wz "windows: a zip that is no CI run's (swapped on the release) is refused" 1 "echo x >> dist/hazync-engine-x86_64-windows-cuda.zip"
 wz "windows: an installer that packed a worker since restored on the release is refused" 1 \
    "sed -i 's/^[0-9a-f]*  hazync-worker\$/$(printf %064d 0)  hazync-worker/' installer-build/installer-inputs.sha256"

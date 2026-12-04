@@ -369,7 +369,7 @@ it runs once per artifact. `SKIP_GROTH16=1` boxes cannot `snark-wrap` at all.
 
 ### 2.7 METHOD_ID and reproducibility
 
-**Releases.** The current release is **v1.0.0-beta.1** (02.12.2026, a pre-release): the engine, OpenVM v2.1.0, core
+**Releases.** The current release is **v1.0.0-beta.2** (04.12.2026, a pre-release; same images and keys as v1.0.0-beta.1): the engine, OpenVM v2.1.0, core
 image `b65280b6` (reproduce/engine-release.tsv); `scripts/check-versions.sh` requires this line to name the newest tag
 (or one ahead of it). The last full release, v0.27.1 (libzync on RISC Zero 3.1.0), ships the published libzync image `46666b6f` (unchanged since v0.26.0,
 a new chain from genesis; v0.24.0/v0.25.0 shipped `8888d59c`). v0.23.0 (`863c9ce3`, risc0
@@ -428,7 +428,7 @@ verify. Process: [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md), `scripts/releas
 ### 3.1 Quick start: one box, one GPU
 
 > The commands in §3 are the RISC Zero board's release (v0.27.1: the CUDA product host). An engine worker (released in
-> v1.0.0-beta.1 for testing; the board takes engine proofs from 1.0.0) runs the CPU product host as the driver with the CUDA `hzengine` and the image's keys:
+> v1.0.0-beta.2 for testing; the board takes engine proofs from 1.0.0) runs the CPU product host as the driver with the CUDA `hzengine` and the image's keys:
 > `HAZYNC_HOST=<host> HAZYNC_ENGINE=<hzengine> HAZYNC_ENGINE_KEYS=<keys dir> HAZYNC_ENGINE_VK_PIN=<pin> ./run-workers.sh 2`;
 > the launcher checks the engine settings and the key files before anything is claimed (engine/BOARD_ENGINE.md).
 
