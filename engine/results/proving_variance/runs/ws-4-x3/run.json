@@ -1,0 +1,55 @@
+{
+ "card": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+ "prefix": "hz-era-tpin7cd036-",
+ "bundle_sha256": "c02be992836bc9afc736b1283a2f1d0df6ea4b3b49b5d5f9edecf80f46f37018",
+ "image": "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+ "source": "release",
+ "tag": "v1.0.0-beta.2",
+ "key_pin": "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+ "budget_usd": 0.6,
+ "minutes": 13,
+ "events": [
+  [
+   1796379384.7,
+   "create"
+  ],
+  [
+   1796379385.9,
+   "rented f004cg1v9l8qgm at $2.79/hr: 10 min"
+  ],
+  [
+   1796379407.5,
+   "ssh"
+  ],
+  [
+   1796379421.4,
+   "uploaded"
+  ],
+  [
+   1796379477.7,
+   "booted"
+  ],
+  [
+   1796379478.4,
+   "proving"
+  ],
+  [
+   1796379643.6,
+   "all blocks done"
+  ],
+  [
+   1796379646.2,
+   "harvested"
+  ]
+ ],
+ "pod_id": "f004cg1v9l8qgm",
+ "created": 1796379385.88861,
+ "usd_hr": 2.79,
+ "deadline": 1796380043.88861,
+ "boot": "SHA_OK\nKEYS_OK\nCUDART_OK\nBUNDLE_OK\nGPU_OK\nwarmup r01 52 s (not a measurement: first CUDA start on this pod)\n",
+ "harvest": "ok",
+ "released": 1796379653.0387163,
+ "usd_spent_est": 0.207,
+ "release": "released ['f004cg1v9l8qgm']",
+ "outcome": "all blocks done"
+}

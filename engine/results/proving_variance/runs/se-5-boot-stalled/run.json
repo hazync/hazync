@@ -1,0 +1,43 @@
+{
+ "card": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+ "prefix": "hz-era-tpim575596-",
+ "bundle_sha256": "c02be992836bc9afc736b1283a2f1d0df6ea4b3b49b5d5f9edecf80f46f37018",
+ "image": "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+ "source": "release",
+ "tag": "v1.0.0-beta.2",
+ "key_pin": "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+ "budget_usd": 0.6,
+ "minutes": 13,
+ "events": [
+  [
+   1796378011.8,
+   "create"
+  ],
+  [
+   1796378012.9,
+   "rented si4r2h5x6ugr03 at $2.69/hr: 11 min"
+  ],
+  [
+   1796378044.4,
+   "ssh"
+  ],
+  [
+   1796378079.2,
+   "uploaded"
+  ],
+  [
+   1796378698.9,
+   "harvested"
+  ]
+ ],
+ "pod_id": "si4r2h5x6ugr03",
+ "created": 1796378012.8968558,
+ "usd_hr": 2.69,
+ "deadline": 1796378694.8968558,
+ "boot": "",
+ "harvest": "ok",
+ "released": 1796378705.4374204,
+ "usd_spent_est": 0.5175,
+ "release": "released ['si4r2h5x6ugr03']",
+ "outcome": "boot refused"
+}

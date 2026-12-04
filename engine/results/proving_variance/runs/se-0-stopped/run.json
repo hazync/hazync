@@ -1,0 +1,51 @@
+{
+ "card": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+ "prefix": "hz-era-tpilxc3a85-",
+ "bundle_sha256": "78e7f1eb8a8b75e5e42c8f14e81ac7afe931c0cca07ecf67879729611c4048df",
+ "image": "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+ "source": "release",
+ "tag": "v1.0.0-beta.2",
+ "key_pin": "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+ "budget_usd": 1.4,
+ "minutes": 30,
+ "events": [
+  [
+   1796377728.2,
+   "create"
+  ],
+  [
+   1796377729.6,
+   "rented upld5okyqu80pk at $2.69/hr: 26 min"
+  ],
+  [
+   1796377772.5,
+   "ssh"
+  ],
+  [
+   1796377787.1,
+   "uploaded"
+  ],
+  [
+   1796377872.4,
+   "booted"
+  ],
+  [
+   1796377873.5,
+   "proving"
+  ],
+  [
+   1796377941.6,
+   "harvested"
+  ]
+ ],
+ "pod_id": "upld5okyqu80pk",
+ "created": 1796377729.5517266,
+ "usd_hr": 2.69,
+ "deadline": 1796379321.5517266,
+ "boot": "SHA_OK\nKEYS_OK\nCUDART_OK\nBUNDLE_OK\nGPU_OK\nwarmup r01 69 s (not a measurement: first CUDA start on this pod)\n",
+ "harvest": "ok",
+ "released": 1796377948.328057,
+ "usd_spent_est": 0.1635,
+ "release": "released ['upld5okyqu80pk']",
+ "outcome": "stopped by signal 15"
+}
