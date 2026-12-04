@@ -90,8 +90,8 @@ What to quote in the paper:
 
 - A single GPU time from one pod is good to about **±5% (1 sd)** on these cards, run to run.
 - A time on a **different pod** of the same card can be **~40% apart** (Server Edition, 1.38x between hosts); a quote
-  for a card is a range, not a number. For the Workstation Edition the host-to-host spread is **not measured** (only one
-  host was rentable).
+  for a card is a range, not a number. For the Workstation Edition the host-to-host spread was measured later the same
+  day, on three different hosts: see "Host to host" below (1.32x).
 
 ## Cost
 
@@ -107,3 +107,66 @@ What to quote in the paper:
 The estimates add to $3.19; the RunPod balance fell **$3.01** ($8.76 to $5.75) over the session. Under the approved $6.
 Every pod was released by its run's prefix and confirmed gone; the account listed zero pods at the end, and no
 hz-relgate-* pods.
+
+## Host to host (04.12.2026, 10:35-11:35): three different machines per card
+
+The follow-up the paper needs: the same block (962,000), the same released binary and keys, the same runner and
+checks, 3 proofs on each of 3 **different hosts** per card. Hosts are told apart by the pod's public IP (RunPod's v2
+API returns no machine id; host.json keeps what it does return, and device.txt the GPU's PCI bus id). A pod is checked
+**before anything is uploaded or timed** (variance_run.py `--avoid-hosts`): a host already measured is released at
+once. That happened 10 times (host_gate/duplicates.tsv: 9 Workstation re-rents of 157.157.221.29, 1 L40S of
+195.26.232.131; about $0.19 together). All 18 new proofs verified on the pod, carry the pinned key (pin_ok) and verified
+again on the laptop under the pinned key.
+
+Cards: the Workstation Edition (two new hosts besides 213.192.6.97 from above), and two widely stocked cheaper types from
+the era list, the **A40** and the **L40S** (L40S chosen over the 4090 / A6000: it listed stock in the most data centres).
+`hosts.py` over runs/ gives every number below.
+
+| card | host (IP) | where / cloud | proofs, wall s | host mean | within-host CV |
+|---|---|---|---|---|---|
+| Workstation | 213.192.6.97 | secure (runs ws-1..ws-4) | 19 proofs (above) | 50.11 | 4.1% |
+| Workstation | 157.157.221.29 | EUR-IS-1, secure | 60.6, 60.7, 62.4 | 61.25 | 1.6% |
+| Workstation | 64.119.209.250 | **community** ($1.69/hr), driver 580.65.06 | 65.0, 68.0, 64.5 | 65.84 | 2.9% |
+| A40 | 69.30.85.36 | CA-MTL-1, secure | 135.6, 132.5, 131.1 | 133.08 | 1.7% |
+| A40 | 194.68.245.190 | EU-SE-1, secure | 131.2, 132.7, 133.0 | 132.33 | 0.7% |
+| A40 | 63.141.33.3 | CA-MTL-1, secure | 132.6, 139.3, 133.5 | 135.13 | 2.7% |
+| L40S | 195.26.232.131 | US-TX-4, secure | 103.3, 103.5, 101.7 | 102.86 | 0.9% |
+| L40S | 160.250.71.212 | OC-AU-1, secure | 86.6, 86.4, 87.7 | 86.91 | 0.8% |
+| L40S | 64.247.206.209 | US-MO-1, secure | 90.4, 88.8, 88.3 | 89.15 | 1.3% |
+
+| card | hosts | host means, s | min | max | slowest / fastest | CV of host means | pooled within-host CV |
+|---|---|---|---|---|---|---|---|
+| RTX PRO 6000 Workstation | 3 | 50.11, 61.25, 65.84 | 50.11 | 65.84 | **1.31x** | 13.7% | 2.9% |
+| RTX PRO 6000 Server (above) | 4 | 47.81, 51.11, 65.35, 65.90 | 47.81 | 65.90 | **1.38x** | 16.4% | 1.4% |
+| L40S | 3 | 86.91, 89.15, 102.86 | 86.91 | 102.86 | **1.18x** | 9.3% | 1.0% |
+| A40 | 3 | 132.33, 133.08, 135.13 | 132.33 | 135.13 | **1.02x** | 1.1% | 1.9% |
+
+- Workstation with the 213.192.6.97 host taken as its first 3-proof pod only (ws-2-x3, 49.90 s), so that every host
+  has 3 proofs: the same picture, 1.32x, CV of host means 13.9%, within-host 2.8%.
+- **The host matters more than the run on three of the four cards.** On both PRO 6000 editions and the L40S the spread
+  between machines (CV 9-16%, up to 1.3-1.4x) is 5-10 times the run-to-run noise on one machine (CV 1-3%). The A40 is
+  the exception: its three hosts agree within 2%, inside its own run-to-run noise.
+- The Workstation Edition is the fastest card on its best host (50 s) but its slowest host (66 s, community cloud, an
+  older driver) is behind the Server Edition's best (48 s): between the two editions the host decides more than the SKU.
+- ⚠ One host per IP is an assumption: machines behind one address would count as one host here (conservative), and
+  three hosts per card is a small sample of each fleet.
+
+What to quote in the paper (replaces the Workstation caveat above):
+
+- Run to run on one machine: about **±1-5% (1 sd)**.
+- Machine to machine, same card: **up to 1.3-1.4x** on the PRO 6000 (either edition) and 1.2x on the L40S; about 1.02x on
+  the A40. A rented-GPU time is a range across hosts; our Workstation reference times (the era table, 51/54 s) come from
+  the fast end of that range.
+
+### Cost of the host-to-host runs
+
+| card | pods measured | each (run.json estimate) |
+|---|---|---|
+| Workstation | 2 (secure $2.79/hr, community $1.69/hr) | $0.28, $0.17 |
+| A40 | 3 ($0.59/hr) | $0.10, $0.10, $0.11 |
+| L40S | 3 ($1.09/hr) | $0.16, $0.16, $0.14 |
+| duplicate hosts released before upload | 10 | $0.19 together |
+
+The RunPod balance fell $1.47 for this part ($5.75 to $4.28) and **$4.47 for the whole measurement** ($8.76 to $4.28),
+under the approved $6. Every pod was released by its run's prefix and confirmed gone; the account listed zero pods at
+the end, and no hz-relgate-* pods.

@@ -1,0 +1,4 @@
+NVIDIA L40S, 595.112.07, 46068 MiB, 8.9, 00000000:84:00.0
+cuda_driver_api 13.2
+gpu_count 1
+hzengine 5c055f5839f99fdace651b3873c443595dc3f8bbeb6b71e68ca456cc9d1ff211
