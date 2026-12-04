@@ -121,7 +121,39 @@ def cmd_run(a):
     rc.launch_cmd = lambda pin, workdir="/workspace": (
         f"cd {workdir}/bundle/export && for n in {copies}; do rm -rf $n && cp -r r01 $n || exit 1; done; "
         + base_launch(pin, workdir))
+    if a.cloud != "SECURE":
+        # sponsor_bot always sends SECURE; this run asks for the other pool on purpose (the user's call, 04.12.2026)
+        base_create = api.create_pod
+
+        def create_pod(name, gpu_type, ssh_pubkey, ports=("22/tcp",), disk_gb=40, gpu_count=1):
+            body = {"name": name, "cloud": a.cloud, "gpu": {"id": gpu_type, "count": int(gpu_count)},
+                    "image": rc.sb.IMAGE, "disk": int(disk_gb), "ports": list(ports), "env": {"PUBLIC_KEY": ssh_pubkey}}
+            return api._req("POST", "/pods", body)
+        api.create_pod = create_pod
+        rc.log(f"cloud {a.cloud} (secure-only rule waived for this run; base create {base_create.__name__})")
+    avoid = set()
+    if a.avoid_hosts and os.path.isfile(a.avoid_hosts):
+        avoid = {ln.split()[0] for ln in open(a.avoid_hosts) if ln.strip() and not ln.startswith("#")}
     runner = rc.Ssh(a.ssh_key, a.rundir)
+    base_put, seen = runner.put, {}
+
+    def put(pod, paths, dest, timeout=1800):
+        # the host's identity BEFORE anything is uploaded or timed: an already measured host is released at once
+        if not seen:
+            raw = api.pod_raw(pod.id) or {}
+            ident = {k: raw.get(k) for k in ("machineId", "publicIp", "dataCenterId", "machine", "cloudType",
+                                             "costPerHr", "gpu") if k in raw}
+            ident["ssh"] = list(pod.ssh)
+            ident["keys"] = sorted(raw)
+            seen.update(ident)
+            with open(os.path.join(a.rundir, "host.json"), "w") as f:
+                json.dump(ident, f, indent=1)
+            ids = {str(x) for x in (raw.get("machineId"), raw.get("publicIp"), pod.ssh[0]) if x}
+            rc.log(f"host: machineId {raw.get('machineId')} ip {pod.ssh[0]} dc {raw.get('dataCenterId')}")
+            if ids & avoid:
+                raise rc.Refused(f"variance: host already measured ({', '.join(sorted(ids & avoid))}): released")
+        return base_put(pod, paths, dest, timeout)
+    runner.put = put
     code = rc.live_run(a, api, runner, src, (blocks, manifest, bsha), a.rundir)
     pod_out = os.path.join(a.rundir, "pod", "out")
     rows = {}
@@ -162,6 +194,9 @@ def main():
     r.add_argument("--ssh-key", default=os.path.expanduser("~/.ssh/id_ed25519"))
     r.add_argument("--runpod-key", default=os.path.expanduser("~/.hazync/runpod.key"))
     r.add_argument("--live", action="store_true")
+    r.add_argument("--cloud", default="SECURE", choices=("SECURE", "COMMUNITY"))
+    r.add_argument("--avoid-hosts", help="file: one machineId or public IP per line; such a host is released before "
+                                         "anything is uploaded")
     a = ap.parse_args()
     return cmd_bundle(a) if a.cmd == "bundle" else cmd_run(a)
 
