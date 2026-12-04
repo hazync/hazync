@@ -9,7 +9,10 @@ guest (OpenVM, 27.11.2026) is assembled from the same source (engine/guest/assem
 unchanged; its patches differ only on the accelerated paths (see "Patches on consensus paths"). The rows
 were brought up to c14 by the later reviews and test passes they cite (the checkpoint row, the coin log, the
 96/96 rig on c13 and c14; ROADMAP H6, rounds 9-11 re-checked consensus completeness against Core v28). The
-whole table has not been re-read line by line at c14. Bitcoin Core v28.0 `110183746` and libsecp256k1 v0.5.1
+whole table was then re-read line by line against the ENGINE build at release commit `3f300611` (02.12.2026,
+[`engine/results/consensus_reread_3f300611/RESULTS.md`](../../engine/results/consensus_reread_3f300611/RESULTS.md)):
+every status holds; the discrepancies it found were wording and citations, corrected here (the signature path is
+the engine's, see "Signatures"). Bitcoin Core v28.0 `110183746` and libsecp256k1 v0.5.1
 `642c885`, with the patches `scripts/libzync-base.sh` applies. `patches/` is unchanged since the byte-for-byte check of the
 patched files at `278c239cd`. In the Core tree read here only `crypto/sha256.cpp`, `hash.h`, `primitives/transaction.{h,cpp}`,
 `pubkey.cpp`, `script/interpreter.cpp` and `serialize.h` differ from v28.0, so `validation.cpp`, `pow.cpp`, `chain.h`,
@@ -27,7 +30,8 @@ Every reject string below came from reading the Core source, not from memory. Ev
 | N-A | 1 | The rule does not apply on mainnet or signet |
 | NOT FOUND | 0 | No enforcing code could be located |
 
-63 rows. Files of this repository are named without line numbers (they drift); Core v28.0's line numbers are
+63 rows, plus two limits outside them, both STRICTER by design (below): the image's checkpoint and the height limit
+of the BIP30 tree. 63 rows. Files of this repository are named without line numbers (they drift); Core v28.0's line numbers are
 exact. 45 name a rig case, 18 are "read only". Counted for an image that checks scripts. Rows marked † are rules on
 prevouts; they hold at every block (below).
 
@@ -39,6 +43,7 @@ A WEAKER or NOT ENFORCED row is the kind that matters for soundness: a proof cou
 | row | status | what it means for a proof |
 |---|---|---|
 | A chain that forks below the image's checkpoint | **STRICTER** (by design) | Core v28 has no checkpoint above 295,000: a deeper reorg with more work is valid there. A libzync image pins one block (`checkpoint.rs`: mainnet 970,000 `…f29b5a07`, signet 325,000) and the aggregate refuses any other block at that height, so no proof exists for a chain branching below it (SWIFTSYNC_PROOFS.md step 3b). Liveness only, chosen: it is what lets a proof at or above it show it contains the real chain's checkpoint. Not a Core reject reason, so not counted in the 63 rows |
+| Any block at height 100,000,000 or above | **STRICTER** (by design) | The BIP30 tree tracks repeatable transaction ids up to `bip30::REPEAT_HORIZON` = 100,000,000 (`coinbase-smt/src/bip30.rs`); the aggregate refuses any block at or above it (`agg_lite.rs`). Core has no such limit. Mainnet is near 978,000, so this is centuries away; it costs liveness only. |
 | `bad-txns-oversize`, `bad-blk-length`, `bad-blk-weight` | **SAME** (was WEAKER, fixed) | On rv32 `size_t` is 32 bits, so `tx_check.cpp:20` wraps at a stripped size of 2^30, and Core's `GetTransactionWeight` (`consensus/validation.h:149`, `int32_t`) wraps the same way. The guest now refuses any transaction over 4,000,000 raw bytes before that arithmetic runs (`agg_lite.rs`, coinbase). Below that bound nothing wraps. It rejects nothing Core accepts: weight ≥ raw size, so such a transaction already fails `bad-blk-weight`. |
 | `bad-txns-BIP30`, non-coinbase transactions | **SAME** † (tested, rig `bip30_repeat_*`) | The tree tracks every transaction whose inputs are all repeatable coins, the only ones that can repeat: 173 on mainnet. Refused while it has unspent outputs, allowed once it has none, as in Core. |
 | `bad-txns-BIP30`, coinbases | **STRICTER** † on a chain that is not mainnet | Coinbases indicating a future height behave as in Core. An untracked coinbase repeated before BIP34 is refused even when fully spent, which Core allows. Mainnet has no such block: exactly two txids repeat, both grandfathered. Blocks at height 100,000,000 and above are refused. |
@@ -99,7 +104,12 @@ libsecp path: **1,420 / 1,420 agree, 0 differ**, the exact `ScriptError` for eve
 (`experimental/libzync-bench/core_vectors/RESULT_c10e10_base.txt`). Through the BATCHED signature path that chunks use (c10e11): with honest hints the
 same 1,420 / 1,420 and the same ScriptError codes; with forged hints (every verify claimed valid with an R that passes
 the per-signature check, the opposite parity, or every other verify forged) no case Core rejects passes
-(`core_vectors/RESULT_c10e11_sig6.txt`). The 22,666 flag variants: see ROADMAP I1.
+(`core_vectors/RESULT_c10e11_sig6.txt`). Those batched-path runs were on a RISC Zero image. On the engine, the batch and
+the direct check are exercised by the rig's `sig_*`, `multisig_*` and `taproot_*` cases (`engine/results/rig_core28`) and
+the host tests `engine/guest/msm-test` and `batch-test`. Core's 1,420 base vectors through the engine's batched path
+(OpenVM execute mode, 02.12.2026, branch `test/engine-forged-hints`, `engine/results/core_vectors_forged`): honest hints
+1,420 / 1,420; with forged hints (claimed valid, opposite parity, R.x = r + n, every other verify forged) no case Core
+rejects passes and no verdict differs from libsecp's; forged hints only make cases Core accepts fail. The 22,666 flag variants: see ROADMAP I1.
 
 ### Where Core catches an exception, the guest aborts
 
@@ -149,7 +159,7 @@ Paths: `agg_lite.rs`, `main.rs`, `script_flags.rs`, `batch_ecdsa.rs` are in `pro
 `tx_verify.cpp`, `transaction.h`, `chain.h` and `chainparams.cpp` are Core's.
 
 **How a result takes effect.** A chunk folds every per-transaction result into `all_valid` (`main.rs`)
-and commits it (). The aggregate requires it (`agg_lite.rs`), gathers its own flags (`main.rs`) and asserts
+and commits it (`main.rs`). The aggregate requires it (`agg_lite.rs`), gathers its own flags (`main.rs`) and asserts
 them all (`main.rs`). A failed assert means no receipt. Every chunk result is tied to the block by height, block
 hash, MTP and time (`agg_lite.rs`), and to the block's transactions by the merkle root and witness commitment.
 A release libzync image accepts only modes 4, 5, 17, 18, 19 and 20 (`main.rs`): chunk, aggregate, the trie update
@@ -169,7 +179,7 @@ aggregate (or a join of two of them). The older transcriptions still in `verify_
 | `time-timewarp-attack` | Testnet4 and regtest only (`enforce_BIP94`). `validation.cpp:4188-4193` | **Core lifted**, compiled and dead: `enforce_BIP94 = false` on mainnet and signet (`chainparams.cpp:103`) | N-A | read only |
 | `prev-blk-not-found` | The parent is known. `validation.cpp:4307` | **Rust** `main.rs`: `hashPrevBlock` equals the verified previous state's tip | SAME | read only |
 | `bad-prevblk` | The parent is not invalid. `validation.cpp:4312` | **Rust** `main.rs`: the previous state is a verified receipt, so an invalid parent has no receipt to build on | SAME | read only |
-| `bad-signet-blksig` | Signet: the block solution satisfies the challenge. `validation.cpp:4012-4013`, `signet.cpp:124` | **Core** `signet.cpp` through glue `hz_check_signet`, `verify_input.cpp`; called `agg_lite.rs` | SAME on signet, no such rule on mainnet. Non-coinbase transactions are placeholders with their txid seeded from the list the merkle check binds; `signet.cpp:57-64` reads only `GetHash()` from them. The signature runs through libsecp's own path: the aggregate installs no batch hints (`install` is called only at `main.rs`) | read only |
+| `bad-signet-blksig` | Signet: the block solution satisfies the challenge. `validation.cpp:4012-4013`, `signet.cpp:124` | **Core** `signet.cpp` through glue `hz_check_signet`, `verify_input.cpp`; called `agg_lite.rs` | SAME on signet, no such rule on mainnet. Non-coinbase transactions are placeholders with their txid seeded from the list the merkle check binds; `signet.cpp:57-64` reads only `GetHash()` from them. The aggregate installs no batch hints (`install` is called only at `main.rs`), so the signature takes the direct check of the Signatures section (`batch_ecdsa_ovm.rs`, `msm_ovm.rs`) | read only |
 
 ## Block structure: `CheckBlock`, `ContextualCheckBlock`
 
@@ -242,21 +252,37 @@ height, coinbase flag and MTP. Each input belongs to exactly one run, so the run
 
 ## Signatures
 
-Each check is hooked in libsecp after its own parsing and range checks (`patches/libzync/0102`). If the hook returns 0, libsecp
-verifies as usual (**Core patched**). If it returns 1, the check joins the chunk's batch, `finish()` runs before the chunk
-commits (`main.rs`), and a failure clears `all_valid`. In collect mode no check joins a batch: every one runs in libsecp.
+This section describes the engine (OpenVM) build. Each check is hooked in libsecp after its own parsing and range checks
+(`engine/guest/secp-0201-openvm-batch-liftx.patch`, at the call sites of the RISC Zero build's `patches/libzync/0102`).
+The hook (`engine/guest/batch_ecdsa_ovm.rs`) returns one of three answers:
 
-**The hint cannot change a result.** A hint can send a signature to libsecp, or make the batch fail. Valid bit 0, a
-missing hint, or a hint failing the tests below means libsecp decides. Valid bit 1 on a signature libsecp would reject
-means the batch equation fails. The weights are 128-bit, drawn from a hash of every (u1, u2, Q, R) in the batch
-(`batch_ecdsa.rs`), so a false equation passes with probability about 2^-128 per attempt. The result of
-each coprocessor point operation is asserted canonical (`batch_ecdsa.rs`).
+- **1, valid, deferred:** the signature has a valid hint whose R passes the tests below. It joins the chunk's batch;
+  `finish()` runs before the chunk commits (`main.rs`), and a failure clears `all_valid`.
+- **1 or 2, decided directly:** there is no hint, or its valid bit is 0. The guest computes u1·G + u2·Q itself on
+  OpenVM's curve chip (`engine/guest/msm_ovm.rs`), applies libsecp's acceptance test to the result (`accept_r`), and
+  returns 1 (valid) or 2 (invalid). R at infinity is invalid. libsecp's own group equation does not run.
+- **0, libsecp decides:** the public key cannot be read as field elements, or a hinted R is not a curve point other
+  than the identity, or fails the acceptance test. libsecp then verifies as usual (**Core patched**).
 
-| check | libsecp accepts when | batch accepts when (`batch_ecdsa.rs`) | status | Tested |
+In collect mode no check joins a batch and the hook returns 0, so every one runs in libsecp.
+
+**The hint cannot change a result.** A hint can only choose between the batch and libsecp, or make the batch fail. A
+valid bit 1 on a signature libsecp would reject means the batch equation fails. The weights are 128-bit, drawn from a
+hash of the batch's count, every kind and every (u1, u2, Q, R) (`batch_ecdsa_ovm.rs`), so a false equation passes with
+probability about 2^-128 per attempt.
+
+**What the direct check rests on.** On the direct path the verdict is the guest's own, not libsecp's, and a wrong
+"invalid" would matter as much as a wrong "valid" (`<sig> <pk> CHECKSIG NOT`). Its correctness rests on the invariants
+listed at the top of `msm_ovm.rs`: OpenVM leaves some curve operations unconstrained (addition of points with equal x,
+doubling the identity, division of 0 by 0), and the code never reaches those cases. `engine/guest/msm-test` checks
+`msm_ovm.rs` against RustCrypto's k256 on inputs reaching every guarded branch. Scalars and the curve chip's outputs are
+asserted reduced before they are compared or hashed (`batch_ecdsa_ovm.rs`).
+
+| check | libsecp accepts when | batch or direct check accepts when (`batch_ecdsa_ovm.rs`) | status | Tested |
 |---|---|---|---|---|
-| ECDSA | r, s ≠ 0 and x(u1·G + u2·Q) mod n == r (`ecdsa_impl.h`, including the `r + n` case). Core normalises s first | computes u1, u2 from the same scalars; R on the curve with canonical coordinates (); `x(R) mod n == r` (); u1·G + u2·Q == R in the batch | SAME. x < p < 2n makes `mod n` the same two cases libsecp tests. R at infinity has no affine hint, so it falls to libsecp, which rejects | `sig_p2wpkh`, `sig_p2wpkh_bad`, `sig_high_s`, `sig_not_der`, `sig_zero_r`, `sig_p2pkh`, `sig_p2pkh_other_key`, `multisig_ok`, `multisig_order`, `sig_must_fail`, `sig_must_fail_but_good` |
-| BIP340 Schnorr | s < n, r_x < p, x on the curve; s·G − e·P has even y and x == r_x | Hook after those checks, with libsecp's own e; `rx == r` and even y () | SAME | `taproot_key`, `taproot_key_bad`, `taproot_script`, `taproot_script_bad_sig` |
-| BIP341 tweak | t < n; P + t·G has x == the output key and the committed parity | t ≥ n, x ≥ p or a bad parity value skip the hook (`0102`); `rx == r` and parity () | SAME | `taproot_tweak_parity`, `taproot_script` |
+| ECDSA | r, s ≠ 0 and x(u1·G + u2·Q) mod n == r (`ecdsa_impl.h`, including the `r + n` case). Core normalises s first | computes u1, u2 from the same scalars; R on the curve with canonical coordinates (`batch_ecdsa_ovm.rs`); `x(R) mod n == r` (`batch_ecdsa_ovm.rs`); u1·G + u2·Q == R in the batch | SAME. x < p < 2n makes `mod n` the same two cases libsecp tests. R at infinity has no affine hint, so it falls to libsecp, which rejects | `sig_p2wpkh`, `sig_p2wpkh_bad`, `sig_high_s`, `sig_not_der`, `sig_zero_r`, `sig_p2pkh`, `sig_p2pkh_other_key`, `multisig_ok`, `multisig_order`, `sig_must_fail`, `sig_must_fail_but_good` |
+| BIP340 Schnorr | s < n, r_x < p, x on the curve; s·G − e·P has even y and x == r_x | Hook after those checks, with libsecp's own e; `rx == r` and even y (`batch_ecdsa_ovm.rs`) | SAME | `taproot_key`, `taproot_key_bad`, `taproot_script`, `taproot_script_bad_sig` |
+| BIP341 tweak | t < n; P + t·G has x == the output key and the committed parity | t ≥ n, x ≥ p or a bad parity value skip the hook (`secp-0201`); `rx == r` and parity (`batch_ecdsa_ovm.rs`) | SAME | `taproot_tweak_parity`, `taproot_script` |
 
 ## Soft-fork activation
 
