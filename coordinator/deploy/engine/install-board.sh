@@ -98,6 +98,7 @@ fi
 
 # ---- writes that change nothing when nothing changed ----------------------------------------------------------------
 CHANGED=()
+# never in a pipeline (`cmd | put`): put then runs in a subshell and CHANGED loses the path; use put ... < <(cmd)
 put() {   # put <dest> <mode> < content: write only if different; records the path
     local dest=$1 mode=$2 tmp; tmp=$(mktemp)
     cat > "$tmp"
@@ -248,9 +249,9 @@ for e in "${UNITS[@]}"; do
     src=$HERE/$base; [ -e "$src" ] || src=$DEPLOY/$base
     [ -e "$src" ] || die "no unit file $base"
     if [ "$ALERTS" = 1 ]; then put "$SD/$u" 0644 < "$src"
-    else grep -v '^OnFailure=' "$src" | put "$SD/$u" 0644; fi
+    else put "$SD/$u" 0644 < <(grep -v '^OnFailure=' "$src"); fi
     if [ -n "$fn" ]; then
-        "$fn" | put "$SD/$u.d/50-board.conf" 0644
+        put "$SD/$u.d/50-board.conf" 0644 < <("$fn")
     fi
 done
 if [ -n "${TIP_PREP_UNIT:-}" ]; then
