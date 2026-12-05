@@ -651,6 +651,7 @@ pub(crate) fn pack_chunks(costs: &[u64], nchunks: usize, keys: Option<(&[u64], &
 /// `HAZYNC_CHUNK_PACK=count` restores the old equal-input-count split, for A/B measurement.
 pub(crate) fn chunk_bounds(w: &BlockWitness, nchunks: usize) -> Vec<(usize, usize)> {
     let b = chunk_bounds_raw(w, nchunks);
+    let b = if std::env::var("HAZYNC_CHUNK_PACK").as_deref() == Ok("count") { b } else { split_over_cap(w, b) };
     // A tracked transaction sits whole in one run (the guest's `tracked_tx`): move a boundary out of one.
     let mut out: Vec<(usize, usize)> = Vec::with_capacity(b.len());
     let mut from = 0;
@@ -660,6 +661,41 @@ pub(crate) fn chunk_bounds(w: &BlockWitness, nchunks: usize) -> Vec<(usize, usiz
             && w.inputs.iter().filter(|i| i.tx_idx == w.inputs[e].tx_idx).all(|i| i.coin_is_coinbase & 2 != 0) { e += 1; }
         if e > from { out.push((from, e)); from = e; }
     }
+    out
+}
+
+/// hazync#832: the engine executes a chunk in OpenVM's metered-cost mode, which stops a run past ~1.61e12 trace cells
+/// (engine/host/src/stream.rs COST_CAP_DEFAULT; hzengine then fails it loudly). Planned chunks stay under HALF of it by the
+/// cost model: a chunk predicted above PLAN_COST_CAP is cut at its cost midpoint (split_chunk) until it is not, or cannot
+/// be cut. The model misses heavy scripts by orders of magnitude (ENGINE.md, roadmap 5.1), so this is the first line
+/// only; the second is the re-split on the engine's failure (lz::resplit_on_oom, lz::is_cost_cap), as for out-of-memory
+/// (#794). Ordinary chunks are ~1e9 units (~4e9 engine cost), so no ordinary block's partition changes (tested).
+pub(crate) const PLAN_COST_CAP: u64 = 805_306_368_000;
+/// Engine cost per cost-model unit on ordinary mainnet blocks (input_costs' doc: ~4.2, least squares over 29 chunks).
+pub(crate) const ENGINE_COST_PER_UNIT: u64 = 4;
+
+fn split_over_cap(w: &BlockWitness, b: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    // HAZYNC_PLAN_COST_CAP=<engine cost>: a smaller planning cap (test hook; never larger than PLAN_COST_CAP)
+    let cap = std::env::var("HAZYNC_PLAN_COST_CAP").ok().and_then(|v| v.parse::<u64>().ok()).filter(|&c| c > 0)
+        .map_or(PLAN_COST_CAP, |c| c.min(PLAN_COST_CAP));
+    split_over_cap_at(w, b, cap)
+}
+
+/// `split_over_cap` with the cap (engine cost) given.
+pub(crate) fn split_over_cap_at(w: &BlockWitness, b: Vec<(usize, usize)>, cap_engine_cost: u64) -> Vec<(usize, usize)> {
+    let cap = cap_engine_cost / ENGINE_COST_PER_UNIT;
+    let costs = input_costs(w);
+    let over = |lo: usize, hi: usize| costs[lo..hi].iter().fold(0u64, |a, c| a.saturating_add(*c)) > cap;
+    if !b.iter().any(|&(lo, hi)| over(lo, hi)) { return b }
+    let mut out = Vec::with_capacity(b.len());
+    let mut todo: Vec<(usize, usize)> = b.into_iter().rev().collect();
+    while let Some((lo, hi)) = todo.pop() {
+        match (over(lo, hi), split_chunk(&w.inputs, &costs, lo, hi)) {
+            (true, Ok(mid)) if lo < mid && mid < hi => { todo.push((mid, hi)); todo.push((lo, mid)); }
+            _ => out.push((lo, hi)),
+        }
+    }
+    eprintln!("  libzync: chunks predicted above the engine's cost cap split by the plan ({} chunks; #832)", out.len());
     out
 }
 
@@ -1304,5 +1340,48 @@ mod cost_features_tests {
         // a witness spend signs with BIP143 / BIP341: no legacy position
         let (raw, pv) = tx(&[(p2wpkh(), E, vec![vec![1; 72], vec![2; 33]])]);
         assert_eq!(cost_features(&raw, 0, &pv).legacy_pos, 0);
+    }
+}
+
+#[cfg(test)]
+mod cost_cap_plan_tests {
+    //! hazync#832: planned chunks stay under the engine's metered-cost cap by the cost model.
+    fn load(f: &str) -> crate::BlockWitness {
+        let _g = crate::sink::pinned_streams::BUILD_FULL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let p = format!("{}/../{f}", env!("CARGO_MANIFEST_DIR"));
+        let t = std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}"));
+        crate::build_full_from(serde_json::from_str(&t).unwrap()).1
+    }
+
+    /// No ordinary block's partition changes: every real block's chunks are far under the planning cap.
+    #[test]
+    fn ordinary_blocks_keep_their_partition() {
+        for f in ["block_962000.json", "block_741000.json", "block_130000.json", "block_965500.json"] {
+            let w = load(f);
+            for n in [1, 4, 16] {
+                let b = super::chunk_bounds_raw(&w, n);
+                assert_eq!(super::split_over_cap_at(&w, b.clone(), super::PLAN_COST_CAP), b, "{f}, {n} chunks");
+            }
+        }
+    }
+
+    /// A cap the block's chunks pass: every chunk is cut until it is under the cap or is one input; the pieces tile the
+    /// block in order.
+    #[test]
+    fn a_chunk_over_the_cap_is_cut_until_it_fits() {
+        let w = load("block_962000.json");
+        let costs = super::input_costs(&w);
+        let b = super::chunk_bounds_raw(&w, 1);
+        let total: u64 = costs.iter().sum::<u64>() * super::ENGINE_COST_PER_UNIT;
+        let cap = total / 7;
+        let out = super::split_over_cap_at(&w, b.clone(), cap);
+        assert!(out.len() >= 7, "{} chunks for a cap of a seventh of the block", out.len());
+        assert_eq!(out.first().unwrap().0, 0);
+        assert_eq!(out.last().unwrap().1, w.inputs.len());
+        assert!(out.windows(2).all(|p| p[0].1 == p[1].0), "the pieces tile the block in order");
+        for &(lo, hi) in &out {
+            let c: u64 = costs[lo..hi].iter().sum::<u64>() * super::ENGINE_COST_PER_UNIT;
+            assert!(c <= cap || hi - lo == 1, "{lo}..{hi}: {c} over the cap {cap}");
+        }
     }
 }

@@ -593,6 +593,18 @@ pub(crate) fn is_guest_oom(msg: &str) -> bool {
     msg.contains("ERROR: Maximum memory exceeded, program terminating.")
 }
 
+/// The engine stopped the run at OpenVM's metered-cost cap (~1.61e12 trace cells) before it finished (hazync#832): hzengine
+/// fails it with this text (engine/host/src/stream.rs COST_CAP_MARK) instead of OpenVM's silent Ok without a journal. Like
+/// out-of-memory it says the chunk is too big for one execution, not that the block is wrong: a re-split piece runs.
+pub(crate) fn is_cost_cap(msg: &str) -> bool {
+    msg.contains("GUEST STOPPED AT THE COST CAP")
+}
+
+/// A chunk failure `resplit_on_oom` answers with a re-split: out of guest memory (#794) or the cost cap (#832).
+pub(crate) fn is_resplittable(msg: &str) -> bool {
+    is_guest_oom(msg) || is_cost_cap(msg)
+}
+
 /// One chunk run on the engine (collect or hinted: write_chunk_inputs decides by the bundle), failures as Err so
 /// `resplit_on_oom` can re-split one that ran out of guest memory. A run that ended in env::exit is an Err too.
 pub(crate) fn engine_chunk_exec(out: &str, w: &BlockWitness, h: u32, tag: &str, lo: usize, hi: usize)
@@ -605,9 +617,10 @@ pub(crate) fn engine_chunk_exec(out: &str, w: &BlockWitness, h: u32, tag: &str, 
     }
 }
 
-/// Runs `exec` over `bounds` and re-splits every chunk that ran out of guest memory (#794), until each piece runs.
+/// Runs `exec` over `bounds` and re-splits every chunk that ran out of guest memory (#794) or was stopped at the engine's
+/// cost cap (#832), until each piece runs.
 ///
-/// - Only `is_guest_oom` triggers a re-split. Any other failure is returned as it is, so a block the guest rejects is
+/// - Only `is_resplittable` (`is_guest_oom`, `is_cost_cap`) triggers a re-split. Any other failure is returned as it is, so a block the guest rejects is
 ///   still rejected: a reject in a chunk that also ran out of memory surfaces in the piece that holds it.
 /// - Sound by construction: the re-split only changes chunk WIDTHS (contiguous runs, in order), which the aggregate
 ///   accepts for any partition; every piece must itself execute (and later prove) in full.
@@ -629,7 +642,7 @@ pub(crate) fn resplit_on_oom<T>(
         let todo: Vec<(usize, usize)> = nodes.iter().filter_map(|n| match n { Node::Todo(b) => Some(*b), Node::Done(..) => None }).collect();
         if todo.is_empty() { break }
         let results = exec(&todo);
-        assert!(results.len() == todo.len() || matches!(results.last(), Some(Err(e)) if !is_guest_oom(e)),
+        assert!(results.len() == todo.len() || matches!(results.last(), Some(Err(e)) if !is_resplittable(e)),
                 "resplit_on_oom: one result per chunk, unless the round stopped at a failure");
         let mut results = results.into_iter();
         let mut next = Vec::with_capacity(nodes.len() + todo.len());
@@ -637,10 +650,11 @@ pub(crate) fn resplit_on_oom<T>(
             let (lo, hi) = match n { Node::Todo(b) => b, done => { next.push(done); continue } };
             match results.next().expect("resplit_on_oom: a round's results ended before a failure") {
                 Ok(t) => next.push(Node::Done((lo, hi), t)),
-                Err(e) if is_guest_oom(&e) => {
+                Err(e) if is_resplittable(&e) => {
+                    let what = if is_cost_cap(&e) { "was stopped at the engine's cost cap (#832)" } else { "ran out of guest memory (#794)" };
                     let why = match split(lo, hi) {
                         Ok(mid) if lo < mid && mid < hi => {
-                            eprintln!("  libzync: inputs {lo}..{hi} ran out of guest memory: re-split into {lo}..{mid} and {mid}..{hi} (#794)");
+                            eprintln!("  libzync: inputs {lo}..{hi} {what}: re-split into {lo}..{mid} and {mid}..{hi}");
                             next.push(Node::Todo((lo, mid)));
                             next.push(Node::Todo((mid, hi)));
                             continue;
@@ -648,6 +662,11 @@ pub(crate) fn resplit_on_oom<T>(
                         Ok(_) => "the split gave a cut outside the chunk",
                         Err(why) => why,
                     };
+                    if is_cost_cap(&e) {
+                        return Err(format!(
+                            "inputs {lo}..{hi} pass the engine's metered-cost cap and cannot be split further ({why}): one \
+                             input that costs more than ~1.6e12 cannot be executed by hzengine (#832): {e}"));
+                    }
                     return Err(format!(
                         "inputs {lo}..{hi} run out of guest memory and cannot be split further ({why}): the guest's bump \
                          allocator cannot hold them, only a reclaiming allocator (an image change) can (#794): {e}"));
@@ -688,7 +707,7 @@ pub(crate) fn libzync_hints_cmd(out: &str) {
         let mut r = Vec::with_capacity(todo.len());
         for &(lo, hi) in todo {
             let x = engine_chunk_exec(&work, &w, h, "hint", lo, hi);
-            let stop = matches!(&x, Err(e) if !is_guest_oom(e));
+            let stop = matches!(&x, Err(e) if !is_resplittable(e));
             r.push(x);
             if stop { break }
         }
@@ -1011,7 +1030,7 @@ pub(crate) fn lz_prove_range_cmd(lo: u32, hi: u32, dir: &str, anchor_path: &str,
                     let mut res = Vec::with_capacity(todo.len());
                     for &(clo, chi) in todo {
                         let r = engine_chunk_exec(out, &w, h, "collect", clo, chi).map(|x| x.log.into_bytes());
-                        let fatal = matches!(&r, Err(e) if !is_guest_oom(e));
+                        let fatal = matches!(&r, Err(e) if !is_resplittable(e));
                         res.push(r);
                         if fatal { break }
                     }
@@ -1053,7 +1072,7 @@ pub(crate) fn lz_prove_range_cmd(lo: u32, hi: u32, dir: &str, anchor_path: &str,
                 let mut res = Vec::with_capacity(todo.len());
                 for &(clo, chi) in todo {
                     let r = exec_one(clo, chi);
-                    let fatal = matches!(&r, Err(e) if !is_guest_oom(e));
+                    let fatal = matches!(&r, Err(e) if !is_resplittable(e));
                     res.push(r);
                     if fatal { break }
                 }
@@ -1890,7 +1909,7 @@ mod guest_failure_tests {
 
 #[cfg(test)]
 mod resplit_tests {
-    use super::{is_guest_oom, resplit_on_oom};
+    use super::{is_guest_oom, is_resplittable, resplit_on_oom};
     use crate::chunks::{split_chunk, split_cut};
 
     // The engine guest's out-of-memory stop (openvm-platform v2.1.0's heap/bump.rs), as engine_backend::try_execute
@@ -1981,7 +2000,7 @@ mod resplit_tests {
             for &(lo, hi) in todo {
                 ran.push((lo, hi));
                 let x = match lo { 0 => Err(OOM.to_string()), 2 => Err("proof failed: GPU fault".to_string()), _ => Ok(()) };
-                let fatal = matches!(&x, Err(e) if !is_guest_oom(e));
+                let fatal = matches!(&x, Err(e) if !is_resplittable(e));
                 out.push(x);
                 if fatal { break }
             }
@@ -1989,6 +2008,28 @@ mod resplit_tests {
         });
         assert_eq!(r.err().as_deref(), Some("proof failed: GPU fault"));
         assert_eq!(ran, vec![(0, 2), (2, 4)], "nothing after the failure, and no re-split of 0..2");
+    }
+
+    /// hazync#832: a chunk stopped at the engine's cost cap is re-split like one out of memory; one that cannot be cut
+    /// fails naming the cap; and the text is hzengine's own (engine/host/src/stream.rs COST_CAP_MARK).
+    #[test]
+    fn a_chunk_stopped_at_the_cost_cap_is_re_split() {
+        use super::is_cost_cap;
+        const CAP: &str = "engine execute of b5_collect_0_9 failed: GUEST STOPPED AT THE COST CAP: the run's cost passed the engine's metered-cost cap (1700000000000 > 1610612736000 trace cells)";
+        assert!(is_cost_cap(CAP) && is_resplittable(CAP) && !is_guest_oom(CAP));
+        assert!(is_resplittable(OOM) && !is_cost_cap(OOM));
+        assert!(!is_resplittable("engine execute of b5 failed: the guest emitted no journal (cost 5, below the cap 9)"));
+        let halve = |lo: usize, hi: usize| -> Result<usize, &'static str> { if hi - lo > 1 { Ok(lo + (hi - lo) / 2) } else { Err("a single input") } };
+        let out = resplit_on_oom(&[(0, 10), (10, 12)], &halve, &mut |todo| {
+            todo.iter().map(|&(lo, hi)| if hi - lo > 3 { Err(CAP.to_string()) } else { Ok(hi - lo) }).collect()
+        }).unwrap();
+        assert!(out.iter().all(|((lo, hi), n)| hi - lo == *n && *n <= 3));
+        assert_eq!(out.iter().map(|((lo, _), _)| *lo).collect::<Vec<_>>(), vec![0, 2, 5, 7, 10]);
+        let e = resplit_on_oom(&[(0, 2)], &halve, &mut |t| t.iter().map(|_| Err::<(), _>(CAP.to_string())).collect()).unwrap_err();
+        assert!(e.contains("#832") && is_cost_cap(&e), "{e}");
+        let src = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../engine/host/src/stream.rs")).unwrap();
+        assert!(src.contains("pub const COST_CAP_MARK: &str = \"GUEST STOPPED AT THE COST CAP\";"),
+                "hzengine's cost-cap text moved: is_cost_cap must read what engine/host/src/stream.rs writes");
     }
 
     #[test]

@@ -57,8 +57,13 @@ fn nanos() -> u128 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
 }
 
-/// The journal a guest emitted: the line `HZJ:<hex>`.
-pub fn journal_of(out: &str) -> Vec<u8> {
-    let line = out.lines().find_map(|l| l.strip_prefix("HZJ:")).expect("the guest emitted no journal");
-    hex::decode(line.trim()).expect("journal hex")
+/// The journal a guest emitted: the line `HZJ:<hex>`, or an error (never a panic: hazync#832).
+pub fn journal_of(out: &str) -> eyre::Result<Vec<u8>> {
+    try_journal_of(out).ok_or_else(|| eyre::eyre!("the guest emitted no journal"))
+}
+
+/// The journal line, if the guest printed one.
+pub fn try_journal_of(out: &str) -> Option<Vec<u8>> {
+    let line = out.lines().find_map(|l| l.strip_prefix("HZJ:"))?;
+    Some(hex::decode(line.trim()).expect("journal hex"))
 }
