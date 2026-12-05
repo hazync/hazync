@@ -1,0 +1,4 @@
+name	height	group	rc	pod_verify	here_verify	wall_s	leaves_s	aggregate_s	chunks	inputs	chunk_engine_cost	aggregate_exec_cycles	peak_mib	util_pct	usd_block	card	driver	cuda	usd_hr
+r01	962000	variance	0	0	ok	50.875	32.7	15.9	4	8006	16320434709		72649	53	0.03801	NVIDIA RTX PRO 6000 Blackwell Server Edition	595.112.07	13.2	2.69
+r02	962000	variance	0	0	ok	51.081	33.2	15.7	4	8006	16320434709		72649	55	0.03817	NVIDIA RTX PRO 6000 Blackwell Server Edition	595.112.07	13.2	2.69
+r03	962000	variance	0	0	ok	51.379	33.2	16.0	4	8006	16320434709		72681	57	0.03839	NVIDIA RTX PRO 6000 Blackwell Server Edition	595.112.07	13.2	2.69

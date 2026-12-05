@@ -1,0 +1,3 @@
+  libzync: inputs 0..1524: 19100 pubkey hints, signatures COLLECT (no bundle entry)
+WARNING: CPU segment cap 2 GiB, but only 4.8 GiB available / 1 prover(s): a large input (a 50-block utreexo step peaked at 7.6 GiB at this cap) may run out of memory; free memory or prove on a bigger machine (engine/results/cpu_segment_cap)
+segmentation max memory: 2 GiB

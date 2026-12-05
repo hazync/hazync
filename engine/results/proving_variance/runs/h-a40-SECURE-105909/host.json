@@ -1,0 +1,39 @@
+{
+ "dataCenterId": "CA-MTL-1",
+ "gpu": {
+  "count": 1,
+  "id": "NVIDIA A40",
+  "memory": 50,
+  "vcpuCount": 9
+ },
+ "ssh": [
+  "63.141.33.3",
+  22168
+ ],
+ "keys": [
+  "actions",
+  "args",
+  "cloud",
+  "cost",
+  "createdAt",
+  "cudaVersion",
+  "dataCenterId",
+  "disk",
+  "env",
+  "globalNetworking",
+  "gpu",
+  "id",
+  "image",
+  "locked",
+  "mounts",
+  "name",
+  "ports",
+  "registry",
+  "runtime",
+  "ssh",
+  "startedAt",
+  "status",
+  "tags",
+  "template"
+ ]
+}

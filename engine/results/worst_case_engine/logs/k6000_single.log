@@ -1,0 +1,5 @@
+  libzync: inputs 0..1: 19100 pubkey hints, signatures COLLECT (no bundle entry)
+WARNING: CPU segment cap 2 GiB, but only 4.1 GiB available / 1 prover(s): a large input (a 50-block utreexo step peaked at 7.6 GiB at this cap) may run out of memory; free memory or prove on a bigger machine (engine/results/cpu_segment_cap)
+segmentation max memory: 2 GiB
+  engine: $W/hosts/hzengine serving keys $W/hosts/keys/core-regtest-meter; work dir $W/r/out/k6000_single/engine/s0
+execute: 86.0 s, cost 115550826838, instructions 2315347571, journal 416 bytes sha256 ff66b202c9d3198b51401d8a5772433baab3b26252a2994ab8d1647b7b2b0f8d

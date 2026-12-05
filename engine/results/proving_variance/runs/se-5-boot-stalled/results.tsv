@@ -1,0 +1,4 @@
+name	height	group	rc	pod_verify	here_verify	wall_s	leaves_s	aggregate_s	chunks	inputs	chunk_engine_cost	aggregate_exec_cycles	peak_mib	util_pct	usd_block	card	driver	cuda	usd_hr
+r01	962000	variance	not reached						4	8006	16320434709								2.69
+r02	962000	variance	not reached						4	8006	16320434709								2.69
+r03	962000	variance	not reached						4	8006	16320434709								2.69
