@@ -1,0 +1,19 @@
+verify: OK (0.12 s) wall 77304 ms production
+verify: OK (0.09 s) wall 78811 ms production
+verify: OK (0.10 s) wall 85032 ms production
+verify: OK (0.20 s) wall 85479 ms exp-max
+verify: OK (0.21 s) wall 84622 ms exp-max
+verify: OK (0.20 s) wall 78079 ms exp-max
+-- cross: exp-max proof under production keys (must fail)
+Location:
+    src/engine.rs:797:18
+rc=1
+-- cross: production proof under exp-max keys (must fail)
+Location:
+    src/engine.rs:902:5
+rc=1
+/root/sec128/x962000/bundle-exp-max/export/h962000:
+agg_collect.in
+agg.in
+21M	/root/sec128/x962000/bundle-exp-max
+21M	/root/sec128/x962000/bundle-production

@@ -63,3 +63,7 @@ nice 10, HZ_SEG_MEM_MB 8192 for both. Raw: cpu170_raw.txt.
 - Both proofs verified on the box (`hzengine verify`, rc 0) and packed with their own pin ("verified as the readers
   verify it"): **the exp-max proof verifies** under its key. Peak memory unchanged.
 
+- Verify timing, 3 runs each of `hzengine verify` on the round-1 .hze (verify_loop.txt; box under load): the
+  verification itself (Sdk::verify_proof) 0.09-0.12 s production, 0.20-0.21 s exp-max (~2x); the process wall
+  (~80 s) is key loading, not verification. Cross-check: the exp-max proof under the production keys and the
+  production proof under the exp-max keys both fail (rc 1).
