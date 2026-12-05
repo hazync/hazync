@@ -64,6 +64,18 @@ like the rest. Everything computed from a prevout rests on that opening: value, 
 sigops, the script being satisfied, and which spends decrement the BIP30 tree. The rig's `missing_coin` and
 `spend_spent_coinbase` are refused (the guest's reason is the trie update's `Missing`).
 
+A transaction whose inputs are split across chunks (hazync#816, 05.12.2026): each chunk holds only its own inputs'
+prevouts in full, and every other input's amount with an empty script, so no chunk carries the whole transaction's
+scripts (a valid block can spend ~162 MB of them in one transaction; the guest has 512 MiB). The runs commit
+SHA-256(sha_amounts ‖ sha_scriptpubkeys) and the aggregate requires them equal; sha_scriptpubkeys is hashed in pieces,
+each run its own inputs' scripts, the state handed from run to run and checked continuous by the aggregate, from the
+empty state in the run owning input 0 to the claimed digest in the run owning the last input (`agg_lite.rs`, module doc
+PREVOUTS; `libzync/src/spk_chain.rs`). So every amount and script a run uses is the one its owner's leaf opens: the fee
+(`CheckTxInputs`, every amount), the taproot signature hashes (`sha_amounts`, and `sha_scriptpubkeys` set from the
+chained digest), and the sigop cost, which each run counts for its own inputs with Core's `GetTransactionSigOpCost`
+(an empty script is neither P2SH nor a witness program; the input-0 run adds the legacy count), summed in the
+aggregate. A whole transaction in one chunk is unchanged.
+
 (Under design B, retired in E2, these rows held only once the ECMH total closed at a height H.)
 
 ## Tested against Core
