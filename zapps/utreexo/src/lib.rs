@@ -61,7 +61,31 @@ pub(crate) fn core_image(network: &str, core_image_hex: &str) -> Result<&'static
     if h.is_empty() {
         return Ok(net);
     }
-    net.with_method_id(&h).ok_or_else(|| format!("the core image id is 64 hex digits ({core_image_hex})"))
+    cached_image((network.to_string(), h.clone(), false), || net.with_method_id(&h))?
+        .ok_or_else(|| format!("the core image id is 64 hex digits ({core_image_hex})"))
+}
+
+/// `Image`'s `with_*` helpers leak a new `Image` per call, so a long-lived caller (a server, a page verifying many times)
+/// would grow without bound (#818). One leaked `Image` per distinct request, cached, as `zapp_corecheck::image_for`.
+pub(crate) const MAX_CACHED_IMAGES: usize = 64;
+/// (network, core image id, own build) → the leaked Image.
+type ImageCache = std::sync::Mutex<std::collections::HashMap<(String, String, bool), &'static Image>>;
+
+fn cached_image(key: (String, String, bool), make: impl FnOnce() -> Option<&'static Image>) -> Result<Option<&'static Image>, String> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<ImageCache> = OnceLock::new();
+    let mut c = CACHE.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(i) = c.get(&key) {
+        return Ok(Some(i));
+    }
+    if c.len() >= MAX_CACHED_IMAGES {
+        return Err(format!("this process has already resolved {MAX_CACHED_IMAGES} distinct core images: refusing another \
+                            (each is kept for the life of the process)"));
+    }
+    let Some(i) = make() else { return Ok(None) };
+    c.insert(key, i);
+    Ok(Some(i))
 }
 
 /// The networks a caller can name (the core verifier's `Image` table has these two).
@@ -486,5 +510,19 @@ mod tests {
             assert_eq!(r.verdict, Verdict::Fail);
             assert!(r.statement.is_none());
         }
+    }
+}
+
+#[cfg(test)]
+mod image_cache_tests {
+    /// #818: naming the same core image twice resolves to one Image, not a fresh leak per call.
+    #[test]
+    fn core_image_is_cached_per_id() {
+        let id = "ab".repeat(32);
+        let a = crate::core_image("mainnet", &id).unwrap();
+        let b = crate::core_image("mainnet", &id.to_uppercase()).unwrap();
+        assert!(std::ptr::eq(a, b));
+        assert!(crate::core_image("mainnet", "xyz").is_err());
+        assert!(std::ptr::eq(crate::core_image("mainnet", "").unwrap(), swiftsync_verify::Image::by_network("mainnet").unwrap()));
     }
 }
