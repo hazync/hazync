@@ -44,7 +44,12 @@ pub fn published_key(name: &str) -> Option<EngineKey<'static>> {
 /// uncapped verdicts. Err names the refusal.
 pub(crate) fn published_id_takes_own_key(image_hex: &str, key: &EngineKey) -> Result<(), String> {
     let lid = image_hex.trim().to_lowercase();
-    let name = if lid == UTREEXO_IMAGE_ID { "utreexo" } else if lid == UTREEXO_TIP_IMAGE_ID { "utreexo-tip" } else { return Ok(()) };
+    // the tip image exists only with the `tip` feature (a base-only build compiles without it)
+    #[cfg(feature = "tip")]
+    let is_tip = lid == UTREEXO_TIP_IMAGE_ID;
+    #[cfg(not(feature = "tip"))]
+    let is_tip = false;
+    let name = if lid == UTREEXO_IMAGE_ID { "utreexo" } else if is_tip { "utreexo-tip" } else { return Ok(()) };
     match published_key(name) {
         Some(k) if k.pin == key.pin => Ok(()),
         Some(k) => Err(format!("the {name} image {lid} is the published one: only its own key (pin {}) is taken, not one pinned {}",
@@ -467,6 +472,7 @@ mod tests {
     /// published utreexo or utreexo-tip id is refused before the proof is read, by both entry points; the built-in key
     /// passes the rule, and a caller-named id is left to the caller's own pin.
     #[test]
+    #[cfg(feature = "tip")] // it covers the tip image's key too
     fn published_id_takes_only_its_own_key() {
         let forged = EngineKey { bytes: b"a key that came with the proof", pin: [7u8; 32] };
         for id in [UTREEXO_IMAGE_ID, UTREEXO_TIP_IMAGE_ID] {
