@@ -2429,6 +2429,31 @@ fn aggregate() {
     });
 }
 
+/// EXPERIMENT (exp/ruben-aggregate), mode 77: the per-element cost of one ECMH addition. Reads n, kind (0 = position
+/// records exp_pos_rec(i), 1 = coin-leaf-like records SHA-256(i LE)), then the hint words; adds n records to the ECMH,
+/// commits n and the total. Run with n = 0 and n = N: (cycles(N) - cycles(0)) / N per element.
+#[cfg(feature = "exp-ruben")]
+fn exp_ecmh_bench() {
+    let n: u32 = env::read();
+    let kind: u32 = env::read();
+    let nw: u32 = env::read();
+    let mut words = vec![0u32; nw as usize];
+    if nw > 0 { env::read_slice(&mut words); }
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+    swiftsync::install(false, bytes);
+    for i in 0..n {
+        let rec: [u8; 32] = if kind == 0 { agg_lite::exp_pos_rec(i as u64) } else {
+            use sha2::{Digest, Sha256}; Sha256::digest(i.to_le_bytes()).into()
+        };
+        swiftsync::add(&rec);
+    }
+    swiftsync::report();
+    let (set, p) = swiftsync::total();
+    env::commit(&n);
+    env::commit(&set);
+    env::commit_slice(&p);
+}
+
 fn main() {
     // Run C++ static constructors ONCE (Core's global tagged-hash midstates) — fixed cost per run.
     unsafe { __libc_init_array() }; #[cfg(feature = "libzync")] c_heap::startup_check();
@@ -2459,7 +2484,7 @@ fn main() {
     // same update split (a part, a combine; ttree's KIND_TRIE_PART / KIND_TRIE_SPLIT): a part is consumed only by a
     // combine, a combine only by the aggregate, each checking its tag.
     #[cfg(all(feature = "libzync", not(feature = "selftest")))]
-    assert!(matches!(mode, 4 | 5 | 17 | 18 | 19 | 20), "libzync image: mode {mode} is not available (chunks + trie + aggregate + join only)");
+    assert!(matches!(mode, 4 | 5 | 17 | 18 | 19 | 20) || (cfg!(feature = "exp-ruben") && mode == 77), "libzync image: mode {mode} is not available (chunks + trie + aggregate + join only)");
     #[cfg(all(feature = "libzync", feature = "selftest"))]
     assert!(matches!(mode, 4 | 5 | 8 | 9 | 10 | 16 | 17 | 18 | 19 | 20), "libzync selftest image: mode {mode} is not available (chunks + trie + aggregate + join + self-tests only)");
     match mode {
@@ -2479,6 +2504,8 @@ fn main() {
         #[cfg(feature = "libzync")]
         18 => join(),
         12 => validate_block_stages(),
+        #[cfg(feature = "exp-ruben")]
+        77 => exp_ecmh_bench(),
         #[cfg(feature = "trie")]
         17 => trie_update(),
         #[cfg(feature = "trie")]

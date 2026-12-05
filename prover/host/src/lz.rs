@@ -452,7 +452,29 @@ pub(crate) fn cl_synth_around(receipts: &[impl crate::engine_backend::Proven], a
     // The modelled log holds the coins this block spends, so its value must cover them (utxo_value is checked).
     if anchor.utxo_value == 0 { anchor.utxo_value = 2_000_000_000_000_000; }
     w.root_prev = WireStump { roots, num_leaves: n };
+    // EXPERIMENT (exp/ruben-aggregate): HZ_EXP_RUBEN=1, for an image with the guest feature exp-ruben. The aggregate gets
+    // only [k, (lo, hi) x k] (the spent coins' positions, no siblings), and the ECMH hints of the positions ECMH are
+    // appended after the data ones, in the guest's order: every append's position (n, n+1, ...), then every spend's.
+    let wit = if std::env::var("HZ_EXP_RUBEN").as_deref() == Ok("1") {
+        let k = wit[0] as usize;
+        let mut pos: Vec<u64> = (n..n + appends.len() as u64).collect();
+        pos.extend((0..k).map(|i| wit[1 + 2 * i] as u64 | (wit[2 + 2 * i] as u64) << 32));
+        println!("  exp-ruben: {} position records ({} appends, {k} spends), witness {} -> {} words", pos.len(), appends.len(), wit.len(), 1 + 2 * k);
+        *EXP_POS.lock().unwrap() = pos;
+        wit[..1 + 2 * k].to_vec()
+    } else { wit };
     *CL_WIT.lock().unwrap() = wit;
+}
+
+/// EXPERIMENT (exp/ruben-aggregate): the positions the positions-ECMH hints are made for (cl_synth_around).
+static EXP_POS: std::sync::Mutex<Vec<u64>> = std::sync::Mutex::new(Vec::new());
+
+/// EXPERIMENT: the guest's agg_lite::exp_pos_rec ("RUBENPOS" ‖ position u64 LE ‖ zeros).
+fn exp_pos_rec(p: u64) -> [u8; 32] {
+    let mut r = [0u8; 32];
+    r[..8].copy_from_slice(b"RUBENPOS");
+    r[8..16].copy_from_slice(&p.to_le_bytes());
+    r
 }
 
 /// libzync: what the aggregate is NOT sent. SwiftSync takes no inclusion proofs; agg-lite takes every
@@ -473,9 +495,14 @@ pub(crate) fn libzync_agg_prep(w: &mut BlockWitness) {
 /// ($HAZYNC_LZ_HINTS; none = the guest collects, logging ECMHREC lines).
 pub(crate) fn libzync_agg_tail(b: &mut impl crate::sink::Sink, w: &BlockWitness) {
     let bundle = lz_bundle(w.height, &header_hash(&w.header));
+    // EXPERIMENT (exp/ruben-aggregate): the positions ECMH's hints after the data ones (HZ_EXP_RUBEN=1)
+    let mut ecmh: Vec<u8> = bundle.as_ref().map(|b| b.ecmh.clone()).unwrap_or_default();
+    if bundle.is_some() && std::env::var("HZ_EXP_RUBEN").as_deref() == Ok("1") {
+        for p in EXP_POS.lock().unwrap().iter() { ecmh.extend_from_slice(&libzync::host::ecmh_hint(&exp_pos_rec(*p))); }
+    }
     let words = libzync::wire::AggHints {
         ecmh_collect: bundle.is_none(),
-        ecmh: bundle.as_ref().map(|b| b.ecmh.as_slice()).unwrap_or(&[]),
+        ecmh: &ecmh,
     }.encode();
     b.write(&(words.len() as u32));
     b.write_slice(&words);

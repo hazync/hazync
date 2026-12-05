@@ -39,6 +39,8 @@ signet = ["libzync"]
 regtest = ["libzync"]
 txlog = ["libzync"]
 test-lineage = ["coinlog"]
+# EXPERIMENT ONLY (branch exp/ruben-aggregate): Ruben Somsen's tree-less layout for cycle counting (agg_lite.rs, mode 77)
+exp-ruben = ["utxohash"]
 xver-v3_0_5 = []
 xver-v3_1_0 = []
 # ENGINE: a handover from an engine predecessor of another OpenVM version (xver_ovm.rs; assemble.sh with HZ_OVM_XVER_KEYS)
