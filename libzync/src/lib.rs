@@ -6,8 +6,6 @@ extern crate alloc;
 extern crate std;
 
 pub mod wire;
-/// The spent-scripts stream of a transaction split across chunks (hazync#816): host and guest (#[path]).
-pub mod spk_chain;
 pub mod net;
 pub mod coinlog;
 pub mod coinlog_forest;

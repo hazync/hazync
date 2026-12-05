@@ -343,7 +343,8 @@ impl ChunkCtx {
             if ch[j] > self.height || cb[j] > 3 { ok = false; }
         }
         // Core's own CheckTransaction, IsFinalTx, CheckTxInputs, SequenceLocks and GetTransactionSigOpCost
-        // (core_tx_rules.cpp), on this run's inputs. The output arguments are set only when `first`.
+        // (core_tx_rules.cpp), on this run's inputs. Fee and weight are set only when `first`; sigops always (this run's
+        // share: the legacy count and its own inputs' when `first`, its own inputs' otherwise).
         let lock_time = if self.height >= NET.csv_height { self.mtp } else { self.block_time };
         let (mut fee, mut weight, mut sigops) = (0i64, 0i64, 0i64);
         // (A transaction over MAX_BLOCK_WEIGHT bytes was refused in the chunk loop, before any FFI call: Core's 32-bit
