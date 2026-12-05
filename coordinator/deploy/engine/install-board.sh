@@ -193,7 +193,7 @@ dropin_coord() {
         "HAZYNC_LZ_REORG_ACK_DIR=$ACK" "HAZYNC_LZ_STATE_DIR=$BSTATE" "HAZYNC_LZ_BLOCKS_DIR=$BBLOCKS" \
         "HAZYNC_LZ_TIP_FROM=$TIP_FROM" "HAZYNC_LZ_TIP_STATE_DIR=$TSTATE" "HAZYNC_LZ_TIP_BRIDGE_OUT=$TIPDIR/leaves" \
         "HAZYNC_LZ_TIP_BLOCKS_DIR=$TIPDIR/blocks" "HAZYNC_LZ_TIP_REORG_ACK_DIR=$ACK_TIP" TIP_CLAIM_FIRST=1 "TIP_FILE=$NODE_TIP_FILE" \
-        ${COORD_EXTRA_ENV:-}
+        ${COORD_TIP_HEIGHT:+"TIP_HEIGHT=$COORD_TIP_HEIGHT"} ${COORD_EXTRA_ENV:-}
     printf 'EnvironmentFile=\nEnvironmentFile=%s/board.env\nExecStart=\nExecStart=/usr/bin/python3 %s/coordinator/server.py\n' "$ETC" "$OPT"
     binds
 }
