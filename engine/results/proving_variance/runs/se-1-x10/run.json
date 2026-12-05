@@ -1,0 +1,55 @@
+{
+ "card": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+ "prefix": "hz-era-tpim55f755-",
+ "bundle_sha256": "78e7f1eb8a8b75e5e42c8f14e81ac7afe931c0cca07ecf67879729611c4048df",
+ "image": "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+ "source": "release",
+ "tag": "v1.0.0-beta.2",
+ "key_pin": "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+ "budget_usd": 1.2,
+ "minutes": 25,
+ "events": [
+  [
+   1796378009.9,
+   "create"
+  ],
+  [
+   1796378011.2,
+   "rented jjcvhg96tg53fs at $2.69/hr: 22 min"
+  ],
+  [
+   1796378053.9,
+   "ssh"
+  ],
+  [
+   1796378092.7,
+   "uploaded"
+  ],
+  [
+   1796378163.5,
+   "booted"
+  ],
+  [
+   1796378164.4,
+   "proving"
+  ],
+  [
+   1796378870.5,
+   "all blocks done"
+  ],
+  [
+   1796378876.2,
+   "harvested"
+  ]
+ ],
+ "pod_id": "jjcvhg96tg53fs",
+ "created": 1796378011.1617835,
+ "usd_hr": 2.69,
+ "deadline": 1796379376.1617835,
+ "boot": "SHA_OK\nKEYS_OK\nCUDART_OK\nBUNDLE_OK\nGPU_OK\nwarmup r01 67 s (not a measurement: first CUDA start on this pod)\n",
+ "harvest": "ok",
+ "released": 1796378883.2368433,
+ "usd_spent_est": 0.6516,
+ "release": "released ['jjcvhg96tg53fs']",
+ "outcome": "all blocks done"
+}

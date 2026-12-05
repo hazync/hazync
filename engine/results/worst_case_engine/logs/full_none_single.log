@@ -1,0 +1,5 @@
+  libzync: inputs 0..1: 19100 pubkey hints, signatures COLLECT (no bundle entry)
+WARNING: CPU segment cap 2 GiB, but only 5.4 GiB available / 1 prover(s): a large input (a 50-block utreexo step peaked at 7.6 GiB at this cap) may run out of memory; free memory or prove on a bigger machine (engine/results/cpu_segment_cap)
+segmentation max memory: 2 GiB
+  engine: $W/hosts/hzengine serving keys $W/hosts/keys/core-regtest-meter; work dir $W/r/out/full_none_single/engine/s0
+  libzync: inputs 1..2: 19100 pubkey hints, signatures COLLECT (no bundle entry)

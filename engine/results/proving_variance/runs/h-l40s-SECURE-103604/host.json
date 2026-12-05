@@ -1,0 +1,39 @@
+{
+ "dataCenterId": "US-TX-4",
+ "gpu": {
+  "count": 1,
+  "id": "NVIDIA L40S",
+  "memory": 188,
+  "vcpuCount": 16
+ },
+ "ssh": [
+  "195.26.232.131",
+  21379
+ ],
+ "keys": [
+  "actions",
+  "args",
+  "cloud",
+  "cost",
+  "createdAt",
+  "cudaVersion",
+  "dataCenterId",
+  "disk",
+  "env",
+  "globalNetworking",
+  "gpu",
+  "id",
+  "image",
+  "locked",
+  "mounts",
+  "name",
+  "ports",
+  "registry",
+  "runtime",
+  "ssh",
+  "startedAt",
+  "status",
+  "tags",
+  "template"
+ ]
+}

@@ -1,0 +1,2 @@
+5c055f5839f99fdace651b3873c443595dc3f8bbeb6b71e68ca456cc9d1ff211  hazync-engine-x86_64-linux-gnu-cuda
+0899307985355a01e938a33aff95b3db7e4c966df70f6fc209c4f8dad7c9d2b9  hazync-keys-core.tar.gz

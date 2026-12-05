@@ -1,0 +1,50 @@
+core-vectors on the ENGINE: $CI/hosts/hzengine with keys $CI/hosts/keys/core-selftest
+WARNING: CPU segment cap 2 GiB, but only 7.2 GiB available / 1 prover(s): a large input (a 50-block utreexo step peaked at 7.6 GiB at this cap) may run out of memory; free memory or prove on a bigger machine (engine/results/cpu_segment_cap)
+segmentation max memory: 2 GiB
+  engine: $CI/hosts/hzengine serving keys $CI/hosts/keys/core-selftest; work dir $RUN/w_libsecp/engine/s0
+execute: 16.9 s, cost 3099182, instructions 77489, journal 4 bytes sha256 df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+execute: 0.3 s, cost 503624899, instructions 12595990, journal 2004 bytes sha256 993d407fa2c411ffdaac87931cdb2b7411eb1eb42a18ba649f63992c876f8dfe
+  500 / 1420 cases, 0 mismatches
+execute: 0.2 s, cost 83768683, instructions 1998631, journal 504 bytes sha256 77a3bc86c554593f74568e3ef06cb8ffedc3f0bb25b5ed475923ffa1768463f6
+execute: 0.2 s, cost 40697285, instructions 973859, journal 252 bytes sha256 d9d8415850cbb432757b2e5e553015e3dec1d748bd264530aa54f5aee272563c
+execute: 0.2 s, cost 7310053, instructions 177738, journal 32 bytes sha256 b7cfaa30e3e4d1890c0c700e99da14f98722a1f2c9dfb1f809750205c5f9942d
+execute: 0.2 s, cost 5577389, instructions 136873, journal 20 bytes sha256 0b7d923ba6045f33f60e1ab8d7af96e2b9fef46ecec3179428aa4d997209b5fd
+execute: 0.2 s, cost 12663029, instructions 304875, journal 68 bytes sha256 2e876e7b2f64690eda440c25c0ebbbfeb4ff4f8e3729deafd21f9d3ac2e6021f
+execute: 0.2 s, cost 22376289, instructions 535889, journal 132 bytes sha256 00a139eb05031f4f45ae5a7cc16ce81bba1dce54f85fc506b7b70accf525359f
+execute: 0.2 s, cost 96978131, instructions 2471180, journal 252 bytes sha256 5f5eea8a3f4d6537c24f81f3df6c9322a143c10513e369a8ece38eaba786056f
+execute: 0.2 s, cost 3692629, instructions 91639, journal 8 bytes sha256 0b2e24446746a82607a28266ea2fe83a6e8128a2dc5e39011574b238f7074edf
+execute: 0.2 s, cost 3710802, instructions 92146, journal 8 bytes sha256 eb12a4d5e6aa0dabecceaec8bea8ff0477fdc3358f315009de7c04231b095fec
+execute: 0.2 s, cost 4290586, instructions 105869, journal 12 bytes sha256 114d0dde34cf88afdc611886870e3788bee919da830dc20d04b79be028b7f97a
+execute: 0.2 s, cost 5390346, instructions 131619, journal 20 bytes sha256 7dfd244280df35523e43542423c802a48fb1b2167d6003da4e1b75a17cb432be
+execute: 0.2 s, cost 12688383, instructions 305872, journal 68 bytes sha256 decb0b56ffb82465ecc564bb9d1d732b6d8e70945a4a4e4f5f4c758dea55a638
+execute: 0.2 s, cost 21609462, instructions 515395, journal 132 bytes sha256 787fb03cfe215573df1a14c5a363ff1aa4f72d93976500b53a29eb084bdd91c8
+execute: 0.3 s, cost 43339302, instructions 1106651, journal 128 bytes sha256 a39513dd23b0855fa383d75df4f77d8d95fc4cb91b2a8d2ac499580b58468168
+execute: 0.3 s, cost 7859608, instructions 191863, journal 32 bytes sha256 d5c29f465aa8d6987daecb964a9db10bb795c0ee8d6ffc8d494f654c5cd412c1
+execute: 0.2 s, cost 4314157, instructions 107912, journal 8 bytes sha256 ab1f2d616ab06bcf5980e6da1d93da565034cd80c9e6050dce5dcac1b6166be6
+execute: 0.2 s, cost 45873476, instructions 1079905, journal 132 bytes sha256 1945bd29a0aa5e2a1547dfe0b2e1a546d6c4065d5d1a5027d87f5b1f1884c62d
+  1000 / 1420 cases, 0 mismatches
+execute: 0.3 s, cost 191824835, instructions 4410934, journal 424 bytes sha256 f3c3d4f2a4b437f103f68c6a3614b9cd8d0b76f414cd7bc7a68acd379c3590c6
+execute: 0.2 s, cost 36652835, instructions 835769, journal 56 bytes sha256 c614a0359f5bb96e3fb75516048ba74c43fa547713f3cc6ca7be0c720aafd1ae
+execute: 0.2 s, cost 20962932, instructions 473743, journal 28 bytes sha256 4bfd1e1ae1005bee277225d3df4669caf0680c842b4e600b1472c0541cc2316c
+execute: 0.2 s, cost 3665406, instructions 90862, journal 8 bytes sha256 4de7e34b4156490688f8c0d079eb60ba48078540030bd7bbe9965fe61768e5a3
+execute: 0.2 s, cost 3687848, instructions 91491, journal 8 bytes sha256 0b38a0ae1ee2687e4c08c34966da5d17e2c069581f177cdc9681e16f99c75cd9
+execute: 0.2 s, cost 5489857, instructions 134439, journal 20 bytes sha256 335ca383e647ec424cf9584d2e25c3b26199f965323948f7840ff1d62c13267c
+execute: 0.2 s, cost 23230736, instructions 565344, journal 108 bytes sha256 63a91ee8d299dac6a6e65aa927a289734220833bb03bd6bf2125b712be25cc00
+execute: 0.2 s, cost 76773435, instructions 1915788, journal 216 bytes sha256 aad399c4ecd2279500f412f493d3651526fd8b5cb4249237268c5f76388fbf59
+execute: 0.3 s, cost 225533206, instructions 5180545, journal 424 bytes sha256 a87afb962c997e34a4b72619d77a6a82300f04a55608361f7408a16b77ea1924
+execute: 0.3 s, cost 109801866, instructions 2499106, journal 212 bytes sha256 d784c29b04a493cac8773cd64aacfdac8aba9183f71644330801221e9a024cc4
+execute: 0.2 s, cost 4925037, instructions 121099, journal 16 bytes sha256 65b18c3e8a4bd2e8c0eca3b994fa21c3281a86ff0e2121c53ad43d904fc83073
+execute: 0.2 s, cost 4563949, instructions 112861, journal 12 bytes sha256 4a9276afb8b67f05d07f17455300493c094a15a7536773de6c0bb652ea9d6608
+execute: 0.2 s, cost 7911653, instructions 193515, journal 32 bytes sha256 30de419661585f81c232c51232aa07f29d98d83401c11b0986a64272019301dc
+execute: 0.2 s, cost 4882653, instructions 119952, journal 16 bytes sha256 c9845af4e0be4ccb9bc07bcd60cd33f97083a0a2af111414ac092fa7b8006212
+execute: 0.2 s, cost 3710274, instructions 92119, journal 8 bytes sha256 53e9c6605f52e1275c1f36ba38973fb7c18be26991c0132c2860496a1eb489ef
+execute: 0.2 s, cost 3710274, instructions 92119, journal 8 bytes sha256 53e9c6605f52e1275c1f36ba38973fb7c18be26991c0132c2860496a1eb489ef
+execute: 0.2 s, cost 11495602, instructions 279828, journal 32 bytes sha256 58131ef98a4d6632ece1cfc608277f14a6a819d659760c28c0ebcfd4b3c63c56
+execute: 0.2 s, cost 49886673, instructions 1192394, journal 112 bytes sha256 b5f0a537a9aea9abbd6ce427b49d46a7127ddd982dca67d1cdd6eecc8dc8b3ef
+  1420 / 1420 cases, 0 mismatches
+CORE_VECTORS [libsecp] 1420 agree (68 of them by a guest abort where Core catches a throw), 0 differ, of 1420 (0 cycles)
+
+real	2m51.525s
+user	0m0.023s
+sys	0m0.060s
+exit 0
