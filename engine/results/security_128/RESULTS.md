@@ -67,3 +67,18 @@ nice 10, HZ_SEG_MEM_MB 8192 for both. Raw: cpu170_raw.txt.
   verification itself (Sdk::verify_proof) 0.09-0.12 s production, 0.20-0.21 s exp-max (~2x); the process wall
   (~80 s) is key loading, not verification. Cross-check: the exp-max proof under the production keys and the
   production proof under the exp-max keys both fail (rc 1).
+
+## GPU A/B, one RTX PRO 6000 Blackwell Server Edition (05.12.2026)
+
+Same pod (RunPod secure, $2.69/hr), same branch CUDA binary for both arms, block 962,000, one warm-up each, then 5
+alternating rounds. Every proof verified on the pod and again on the laptop under its own pinned key (10/10).
+Raw rows: `gpu_pro6000se_h962000.tsv`; log `~/sec128-gpu/live1.log`.
+
+| | production (100.1 bits floor) | exp-max (104.6 bits floor) | ratio |
+|---|---|---|---|
+| prove wall, 5 rounds | 48.2-50.4 s, mean 49.5 s | 51.4-52.8 s, mean 52.4 s | **1.058x (+5.8%)** |
+| leaves / aggregate (mean) | 31.6 s / 15.7 s | 33.5 s / 16.3 s | 1.06x / 1.04x |
+| proof (.hze) | 277,759 B | 740,255 B | **2.67x** |
+| peak GPU memory | 72.6 GiB | 72.7 GiB | same |
+
+Pod 15 min 41 s (20:23:23 to 20:39:04 UTC), about $0.70. The CPU pair (+20%) was on a loaded box; the GPU figure is the one to quote.
