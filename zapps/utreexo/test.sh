@@ -24,6 +24,8 @@ B="--image $BASE --vk $V/base100.vk --vk-sha256 $(pin $V/base100.vk) --core-imag
 TK="--image $TIPI --vk $V/step150.vk --vk-sha256 $(pin $V/step150.vk) --core-image $CORE --base-image $BASE"; R=$V/step150.hze
 AB=$(printf 'ab%.0s' $(seq 32))
 cargo test --release --manifest-path ./Cargo.toml --features tip
+# the base checks alone (tip off, the crate's default) must build and pass too
+cargo test --release --manifest-path ./Cargo.toml
 # the tip step's block rules natively (the BIP30 refusal on the real coinbases of 91,722 / 91,812): the guest's step.rs
 cargo test --release --manifest-path ./tip-step/Cargo.toml
 wasm_crate_test ./wasm

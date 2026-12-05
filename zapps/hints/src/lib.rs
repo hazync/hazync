@@ -193,13 +193,22 @@ pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex:
         return rep;
     }
     let core_hex = core_image_hex.trim().to_lowercase();
-    let img = Image::by_network(net).and_then(|i| if core_hex.is_empty() { Some(i) } else { i.with_method_id(&core_hex) });
-    let Some(img) = img else {
-        rep.check(false, format!("the core image id is 64 hex digits ({core_image_hex})"));
-        return rep;
+    // the call's own-image statement covers the core image too; cached, as the with_* helpers leak (#818)
+    let img = cached_image((net.to_string(), core_hex.clone(), ask.own_image), || {
+        let i = Image::by_network(net).and_then(|i| if core_hex.is_empty() { Some(i) } else { i.with_method_id(&core_hex) })?;
+        Some(if ask.own_image { i.as_own_build() } else { i })
+    });
+    let img = match img {
+        Ok(Some(i)) => i,
+        Ok(None) => {
+            rep.check(false, format!("the core image id is 64 hex digits ({core_image_hex})"));
+            return rep;
+        }
+        Err(e) => {
+            rep.check(false, e);
+            return rep;
+        }
     };
-    // the call's own-image statement covers the core image too
-    let img = if ask.own_image { img.as_own_build() } else { img };
     judge_chain(&mut rep, &z, img, now, format_ok, expect, expect_tip);
     rep.statement = Some(z);
     rep
@@ -346,6 +355,29 @@ fn engine_run(file: &[u8], key: &EngineKey, id: &[u8; 32]) -> Result<Journal, St
     swiftsync_verify::engine_proof_journal(file, key, id)
 }
 
+/// `Image`'s `with_*` helpers leak a new `Image` per call, so a long-lived caller (a server, a page verifying many times)
+/// would grow without bound (#818). One leaked `Image` per distinct request, cached, as `zapp_corecheck::image_for`.
+pub(crate) const MAX_CACHED_IMAGES: usize = 64;
+/// (network, core image id, own build) → the leaked Image.
+type ImageCache = std::sync::Mutex<std::collections::HashMap<(String, String, bool), &'static Image>>;
+
+fn cached_image(key: (String, String, bool), make: impl FnOnce() -> Option<&'static Image>) -> Result<Option<&'static Image>, String> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<ImageCache> = OnceLock::new();
+    let mut c = CACHE.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(i) = c.get(&key) {
+        return Ok(Some(i));
+    }
+    if c.len() >= MAX_CACHED_IMAGES {
+        return Err(format!("this process has already resolved {MAX_CACHED_IMAGES} distinct core images: refusing another \
+                            (each is kept for the life of the process)"));
+    }
+    let Some(i) = make() else { return Ok(None) };
+    c.insert(key, i);
+    Ok(Some(i))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -367,5 +399,21 @@ mod tests {
             let c = if net == "mainnet" { "MAINNET_ANCHOR" } else { "SIGNET_ANCHOR" };
             assert!(g.contains(&format!("const {c}: [u8; 32] = hex32(\"{a}\");")), "the hints guest's {c} is not the {net} genesis anchor");
         }
+    }
+}
+
+#[cfg(test)]
+mod image_cache_tests {
+    /// #818: the same (network, core image, own) resolves to one Image, not a fresh leak per call.
+    #[test]
+    fn core_image_is_cached() {
+        let id = "cd".repeat(32);
+        let mk = |own: bool| super::cached_image(("mainnet".into(), id.clone(), own), || {
+            let i = swiftsync_verify::Image::by_network("mainnet")?.with_method_id(&id)?;
+            Some(if own { i.as_own_build() } else { i })
+        }).unwrap().unwrap();
+        assert!(std::ptr::eq(mk(false), mk(false)));
+        assert!(std::ptr::eq(mk(true), mk(true)));
+        assert!(!std::ptr::eq(mk(false), mk(true)));
     }
 }
