@@ -715,7 +715,7 @@ pub(crate) fn libzync_hints_cmd(out: &str) {
     }).unwrap_or_else(|e| panic!("{}", guest_failure("chunk execution on the engine", &e)));
     let bounds: Vec<Span> = done.iter().map(|(b, _)| *b).collect();
     if bounds != packed {
-        eprintln!("WARNING: block {}: chunks ran out of guest memory and were re-split ({} chunks instead of {}): this bundle \
+        eprintln!("WARNING: block {}: chunks ran out of guest memory or passed the engine's cost cap and were re-split ({} chunks instead of {}): this bundle \
                    records the re-split layout (#794)", w.height, bounds.len(), packed.len());
     }
     let t_chunks = t0.elapsed().as_secs_f64();

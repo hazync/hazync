@@ -60,4 +60,8 @@ got = re.search(r"undo: block 185956 inputs \d+ hash ([0-9a-f]{64})", open(sys.a
 print("UNDO_CONTROL_OK" if bad != got else "UNDO_CONTROL_BLIND")
 P
 want "$O/undo_control.log" "UNDO_CONTROL_OK" "control: a reference without the coinbase flag disagrees with the guest on 185956"
+step "the engine's metered-cost cap (hazync#832): a run stopped by it fails loudly, and the host re-splits"
+THREADS=$HAZYNC_HINT_THREADS bash "$Z/engine/scripts/cost_cap_engine.sh" "$H" "$E" "$K" "$Z/prover/block_962000.json" "$O/costcap" > "$O/costcap.log" 2>&1
+cat "$O/costcap.log"
+want "$O/costcap.log" "COST_CAP_OK" "one chunk executes; under a lowered cap it is refused naming the cap; libzync-hints re-splits and finishes"
 finish blocks
