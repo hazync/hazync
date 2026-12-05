@@ -61,12 +61,12 @@ proofs only. The engine chain starts again from genesis.
 ## Where it actually stands
 
 Honest, because overclaiming here would be the whole problem again. Every figure below was measured; the release
-notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) and
+notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) and [v1.0.0-beta.2](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2) and
 [`engine/results/`](engine/results/) are the sources.
 
 **Works today**
 
-- **v1.0.0-beta.1, the engine's first release** (a pre-release: the [releases/latest](https://github.com/hazync/hazync/releases/latest)
+- **v1.0.0-beta.2, the engine's current release** (the second beta, 04.12.2026, with the fixes from a whole-project review; a pre-release: the [releases/latest](https://github.com/hazync/hazync/releases/latest)
   link and the Windows app's updater stay on v0.27.1 until 1.0.0). Provers for Linux and Windows, CPU and CUDA, every
   verifier and zyncAPP as a command-line tool and a browser module, the image keys; all signed.
 - **10-15x faster than v0.27.1 on real blocks**, same card and block, both provers on the same pod: block 976,379 in
@@ -109,7 +109,7 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
 
 ## How you can help
 
-1. **Try the beta.** Download [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) (every
+1. **Try the beta.** Download [v1.0.0-beta.2](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2) (every
    sha256 is in the PGP-signed `SHA256SUMS.txt`), prove a block or check a proof, and tell me in an issue how it went,
    above all on cards and systems I have not tested. On Windows, `hazync-setup-x86_64-windows.exe` installs it with no
    admin rights, Python or git. An NVIDIA card is best; without one the CPU prover still proves, slowly.
@@ -131,7 +131,7 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
 | **The proof statement, and what a verifier checks** | [`docs/libzync/SWIFTSYNC_PROOFS.md`](docs/libzync/SWIFTSYNC_PROOFS.md), the verdicts: [`engine/VERIFIER.md`](engine/VERIFIER.md) |
 | **What is built and what is open** | [`engine/ROADMAP.md`](engine/ROADMAP.md) |
 | **Prove blocks on your GPU** | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
-| **The current release** | [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) (pre-release, 02.12.2026); [releases/latest](https://github.com/hazync/hazync/releases/latest) is v0.27.1, the last RISC Zero release, until 1.0.0. Every release: [`CHANGELOG.md`](CHANGELOG.md) |
+| **The current release** | [v1.0.0-beta.2](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2) (pre-release, 04.12.2026; the images and keys are beta.1's); [releases/latest](https://github.com/hazync/hazync/releases/latest) is v0.27.1, the last RISC Zero release, until 1.0.0. Every release: [`CHANGELOG.md`](CHANGELOG.md) |
 | **Every document** | [`docs/README.md`](docs/README.md) |
 | **Discussion** | [Delving Bitcoin](https://delvingbitcoin.org/t/running-cores-real-consensus-code-inside-a-zkvm/2811) |
 

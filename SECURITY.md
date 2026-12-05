@@ -58,7 +58,7 @@ From a release's assets, download the binary **keeping its asset filename** (her
 
 ```bash
 command -v gpg || sudo apt install -y gnupg   # a minimal Ubuntu (container, cloud image) has no gpg; as root, drop sudo
-TAG=v1.0.0-beta.1
+TAG=v1.0.0-beta.2
 curl -LO https://github.com/hazync/hazync/releases/download/$TAG/hazync-verify-x86_64-linux-gnu
 curl -LO https://github.com/hazync/hazync/releases/download/$TAG/SHA256SUMS.txt
 curl -LO https://github.com/hazync/hazync/releases/download/$TAG/SHA256SUMS.txt.asc

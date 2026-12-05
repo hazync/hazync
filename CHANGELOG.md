@@ -13,6 +13,24 @@ Hazync v2's release notes are in [`docs/`](docs/README.md).
 Releases up to v0.22.1 are **Hazync v1** (the original per-signature CORE design, image `37987b85` since v0.21.0);
 v0.23.0 onwards are **Hazync v2** (the libzync engine).
 
+## v1.0.0-beta.2 — 2026-12-04 — second beta: the fixes from a whole-project review; images unchanged (`b65280b6`)
+A pre-release. The proving images and keys are unchanged, so beta.1's proofs and verdicts stand. Eight reviewers each tried
+to make a false statement verify, and nobody could; what the review found is fixed: release signing (the installer's packed
+files are checked against the signed ones, the Windows zips are signed only if they match a CI build of the release commit,
+the release gate counts only runs of the commit's own workflow), the utreexo library takes only the published key for the
+published images, a deposit check reads PROVEN FROM GENESIS TO h at the fully validated height, the Windows app no longer
+hangs on a full disk, and the board's handling of failing blocks and reorgs (a failing block stays parked; workers fetch
+current inputs; the preparation no longer needs memory for its whole history on a restart; tip following re-proves from a
+fork). Notes: the [release page](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2).
+
+## v1.0.0-beta.1 — 2026-12-02 — first beta of 1.0: the OpenVM engine, 10-15x faster on real blocks — **re-baseline** (`b65280b6`)
+A pre-release. Every Hazync proof is now made by an OpenVM v2.1.0 engine proving the same chain state as before, on Linux
+and Windows, on CPU and on GPUs from a GTX 1080 Ti to an RTX PRO 6000 Blackwell. Same card, same block against v0.27.1:
+block 962,000 in 49.2 s against 577.9 s on an RTX PRO 6000 (11.7x), the header chain 0 to 975,278 in 277 s against
+5,969.5 s (21.5x). Everything is signed, and every Linux binary, browser module and image rebuilds byte for byte from
+source. The Windows app updater and the "latest" links stay on v0.27.1 until 1.0.0. Notes: the
+[release page](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1).
+
 ## v0.27.1 — 2026-11-21 — fix release: the Linux GPU prover works again; images unchanged (`46666b6f`)
 The images are unchanged (mainnet `46666b6f`, signet `01a80f17`, headers `de54b94f`). The Linux CUDA host of v0.26.1 and
 v0.27.0 stopped on its first GPU step: a stale sppark build cache mixed two layouts of one structure (#739's header change);
