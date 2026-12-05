@@ -1,0 +1,10 @@
+[1;32mINFO    [0m trace_commit_cpu [ 36.1s | 0.24% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 39.1ms | 0.11% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 35.9s | 0.07% / 99.66% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 671ms | 1.86% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 149ms | 0.41% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 2.33s | 6.47% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 15.5s | 42.83% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 17.3s | 48.01% ]
+ERROR: Maximum memory exceeded, program terminating.
+[1;32mINFO    [0m execute_metered_cost [ 9.53s | 100.00% ]

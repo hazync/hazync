@@ -1,0 +1,3 @@
+  block 357: 1 chunks, proved in 4.2 s (verifies prev), forest 49311 live_set 1  [1272 s total]
+  block 358: 1 chunks, proved in 3.9 s (verifies prev), forest 49411 live_set 1  [1276 s total]
+LZ_PROVE_RANGE_DONE 1..=358 in 1276 s; final proof $W/r/out/base/block_358.ovm (ENGINE DEV MODE: executions, not proofs)

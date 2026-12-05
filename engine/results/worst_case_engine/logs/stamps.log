@@ -1,0 +1,61 @@
+19:43:09 light_only_cauto.log TIMED wall_s=398.9 user_s=314.1 sys_s=0.3 maxrss_kb=156340 rc=0 load1=1.0 load1_end=4.8
+19:43:09 none_k8_cauto.log segmentation max memory: 2 GiB
+19:43:37 none_k8_cauto.log   engine: $W/hosts/hzengine serving keys /tmp/claud
+19:45:03 none_k8_cauto.log   libzync: inputs 5..973: 1528 pubkey hints, signatures COLLECT (no bundle entry)
+19:45:42 none_k8_cauto.log   libzync: inputs 973..2924: 1528 pubkey hints, signatures COLLECT (no bundle entry)
+19:45:47 none_k8_cauto.log   libzync: inputs 12679..14630: 1528 pubkey hints, signatures COLLECT (no bundle entry)
+19:45:52 none_k8_cauto.log   libzync: inputs 0..5: 1528 pubkey hints, 955 signature hints
+19:47:09 none_k8_cauto.log   libzync: inputs 5..973: 1528 pubkey hints, 573 signature hints
+19:47:56 none_k8_cauto.log   libzync: inputs 2924..4875: 1528 pubkey hints, 0 signature hints
+19:48:01 none_k8_cauto.log   libzync: inputs 8777..10728: 1528 pubkey hints, 0 signature hints
+19:48:06 none_k8_cauto.log   libzync: inputs 16581..18532: 1528 pubkey hints, 0 signature hints
+19:48:11 none_k8_cauto.log   libzync: inputs 22434..24374: 1528 pubkey hints, 0 signature hints
+19:48:14 none_k8_cauto.log   engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image /tmp/claude-1000/-home-defenwycke/f147bdbf-99f0-470e-9c35-542d7912e8e0/scratchpad/wo
+19:48:29 none_k8_cauto.log execute: 17.0 s, guest exit 2 (no journal)
+19:48:34 none_k8_cauto.log execute: 0.7 s, cost 2772530971, instructions 42329089, journal 100 bytes sha256 c5d8e5342f66e997f38be2eb41c139526af2a20054a36d76c73d7544cb3
+19:49:37 none_k8_cauto.log   engine: b359_c00 EXECUTED (dev mode: no proof)
+19:50:19 none_k8_cauto.log   engine: b359_c03 EXECUTED (dev mode: no proof)
+19:50:24 none_k8_cauto.log   engine: b359_c09 EXECUTED (dev mode: no proof)
+19:50:29 none_k8_cauto.log   libzync: 1654304 bytes of ECMH hints, no hints file
+19:50:34 none_k8_cauto.log TIMED wall_s=761.3 user_s=321.2 sys_s=0.6 maxrss_kb=157656 rc=0 load1=3.3 load1_end=9.9
+20:04:03 none_k24_cauto.log segmentation max memory: 2 GiB
+20:04:32 none_k24_cauto.log   engine: $W/hosts/hzengine serving keys /tmp/claud
+20:05:58 none_k24_cauto.log   libzync: inputs 6..12: 4584 pubkey hints, signatures COLLECT (no bundle entry)
+20:07:18 none_k24_cauto.log   libzync: inputs 12..18: 4584 pubkey hints, signatures COLLECT (no bundle entry)
+20:08:44 none_k24_cauto.log   libzync: inputs 18..78: 4584 pubkey hints, signatures COLLECT (no bundle entry)
+20:10:01 none_k24_cauto.log   libzync: inputs 2103..4128: 4584 pubkey hints, signatures COLLECT (no bundle entry)
+20:10:06 none_k24_cauto.log   libzync: inputs 12228..14253: 4584 pubkey hints, signatures COLLECT (no bundle entry)
+20:10:11 none_k24_cauto.log   libzync: inputs 0..6: 4584 pubkey hints, 1146 signature hints
+20:11:22 none_k24_cauto.log   libzync: inputs 6..12: 4584 pubkey hints, 1146 signature hints
+20:12:34 none_k24_cauto.log   libzync: inputs 12..18: 4584 pubkey hints, 1146 signature hints
+20:13:36 none_k24_cauto.log   libzync: inputs 18..78: 4584 pubkey hints, 1146 signature hints
+20:14:39 none_k24_cauto.log   libzync: inputs 6153..8178: 4584 pubkey hints, 0 signature hints
+20:14:44 none_k24_cauto.log   libzync: inputs 14253..16278: 4584 pubkey hints, 0 signature hints
+20:14:49 none_k24_cauto.log   engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image /tmp/claude-1000/-home-defenwycke/f147bdbf-99f0-470e-9c35-542d7912e8e0/scratchpad/wo
+20:15:02 none_k24_cauto.log   undo: block 359 inputs 24374 hash 9a438b1471e7648090b9aa7252d0ce2cdad6ce24662c416088feac00bc74a653 (guest == host)
+20:15:07 none_k24_cauto.log execute: 0.5 s, cost 2774838891, instructions 42358858, journal 100 bytes sha256 2e0c205eb38b3d384d1845e7f96be134139155d164ba06aa2387071141e
+20:16:09 none_k24_cauto.log   engine: b359_c00 EXECUTED (dev mode: no proof)
+20:17:06 none_k24_cauto.log   engine: b359_c01 EXECUTED (dev mode: no proof)
+20:18:13 none_k24_cauto.log   engine: b359_c02 EXECUTED (dev mode: no proof)
+20:19:16 none_k24_cauto.log   engine: b359_c06 EXECUTED (dev mode: no proof)
+20:19:21 none_k24_cauto.log   engine: b359_c11 EXECUTED (dev mode: no proof)
+20:19:26 none_k24_cauto.log   libzync: 1654528 bytes of ECMH hints, no hints file
+20:19:29 none_k24_cauto.log TIMED wall_s=1333.2 user_s=405.5 sys_s=0.4 maxrss_kb=150280 rc=0 load1=3.4 load1_end=5.8
+20:28:22 unsplit_none_cauto.log segmentation max memory: 2 GiB
+20:29:10 unsplit_none_cauto.log   engine: $W/hosts/hzengine serving keys /tmp/claud
+20:30:16 unsplit_none_cauto.log   libzync: inputs 7168..9062: 382 pubkey hints, signatures COLLECT (no bundle entry)
+20:30:21 unsplit_none_cauto.log   libzync: inputs 12850..14744: 382 pubkey hints, signatures COLLECT (no bundle entry)
+20:30:26 unsplit_none_cauto.log   libzync: inputs 18532..20426: 382 pubkey hints, signatures COLLECT (no bundle entry)
+20:30:31 unsplit_none_cauto.log   libzync: inputs 0..1486: 382 pubkey hints, 382 signature hints
+20:31:10 unsplit_none_cauto.log   libzync: inputs 1486..3380: 382 pubkey hints, 0 signature hints
+20:31:15 unsplit_none_cauto.log   libzync: inputs 7168..9062: 382 pubkey hints, 0 signature hints
+20:31:19 unsplit_none_cauto.log   libzync: inputs 14744..16638: 382 pubkey hints, 0 signature hints
+20:31:24 unsplit_none_cauto.log   libzync: inputs 20426..22320: 382 pubkey hints, 0 signature hints
+20:31:29 unsplit_none_cauto.log   engine: DEV MODE (HAZYNC_ENGINE_DEV=1, metering image /tmp/claude-1000/-home-defenwycke/f147bdbf-99f0-470e-9c35-542d7912e8e0/scratchpad/wo
+20:31:48 unsplit_none_cauto.log execute: 20.0 s, guest exit 2 (no journal)
+20:31:53 unsplit_none_cauto.log execute: 0.7 s, cost 2754137632, instructions 42047045, journal 100 bytes sha256 4904d26e2dfb6d21fb74c0202a28e8777f7f055c71ec9016500eac41c0e
+20:32:31 unsplit_none_cauto.log execute: 0.7 s, cost 1694740114, instructions 38454614, journal 250172 bytes sha256 c1d8aa08b13708641e7a66380a0a4efc4bfebd6ccc9310148b39811e
+20:32:36 unsplit_none_cauto.log   engine: b359_c04 EXECUTED (dev mode: no proof)
+20:32:41 unsplit_none_cauto.log   engine: b359_c08 EXECUTED (dev mode: no proof)
+20:32:47 unsplit_none_cauto.log   engine: b359_c12 EXECUTED (dev mode: no proof)
+20:32:50 unsplit_none_cauto.log TIMED wall_s=791.2 user_s=500.2 sys_s=1.2 maxrss_kb=159304 rc=0 load1=5.8 load1_end=18.1
