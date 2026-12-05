@@ -1,0 +1,13 @@
+[Unit]
+Description=Hazync signet block fetcher for the engine prep (automatic reorg rewind within 288 blocks)
+
+[Service]
+CPUAffinity=0 1 2 3 4 5 6 7
+Nice=10
+StandardOutput=append:/root/signet-prep/fetch.log
+StandardError=append:/root/signet-prep/fetch.log
+Environment="HOME=/root" "HAZYNC_RPC_PORT=38499" "HAZYNC_RPC_COOKIE=/root/signet-live/signet/.cookie" "HAZYNC_REORG_AUTO=1"
+ExecStart=/usr/bin/python3 /root/signet-prep/bin/fetch_block_rpc.py follow 1 /root/signet-prep/blocks --after-saves /root/signet-prep/out --window 3000 --jobs 4
+Restart=on-failure
+RestartSec=30
+RestartPreventExitStatus=3 4
