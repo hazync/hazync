@@ -283,10 +283,17 @@ if [ "$START" = 1 ]; then
             if ! systemctl is-active -q "$u" || changed "$u"; then systemctl enable "$u"; systemctl restart "$u"; fi
         done
     fi
-    if [ -n "${TIP_PREP_UNIT:-}" ] && changed "$TIP_PREP_UNIT.service.d/zzz-board-ack.conf"; then
-        echo "restart $TIP_PREP_UNIT (its ack setting changed; it replays from its newest save point)"; systemctl restart "$TIP_PREP_UNIT"
+    if [ -n "${TIP_PREP_UNIT:-}" ]; then
+        # the RUNNING prep's environment, not the unit file's: an earlier run may have written the drop-in without --start
+        pid=$(systemctl show -p MainPID --value "$TIP_PREP_UNIT")
+        if [ "${pid:-0}" != 0 ] && ! grep -qx "HAZYNC_REORG_ACK_DIR=$ACK_TIP" <<< "$(tr '\0' '\n' < "/proc/$pid/environ")"; then
+            echo "restart $TIP_PREP_UNIT (it runs without this board's ack dir; it replays from its newest save point)"
+            systemctl restart "$TIP_PREP_UNIT"
+        elif [ "${pid:-0}" = 0 ]; then
+            echo "$TIP_PREP_UNIT is not running: start it yourself once its data is in place"
+        fi
     fi
     echo "started: $(curl -s "$URL/api/meta" | head -c 300)"
 else
-    echo "nothing started (--start starts the coordinator, the timers and the board pass, and restarts ${TIP_PREP_UNIT:-the tip prep} if its ack changed)"
+    echo "nothing started (--start starts the coordinator, the timers and the board pass, and restarts ${TIP_PREP_UNIT:-the tip prep} if it runs without the ack dir)"
 fi
