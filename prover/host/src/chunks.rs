@@ -375,6 +375,7 @@ pub(crate) struct CostFeatures {
 /// 3,985,001 bytes.
 pub(crate) const SCRIPT_ALLOWANCE: u64 = 520;
 
+#[cfg_attr(not(test), allow(dead_code))] // the per-input form: the tests and the cost report compare against it
 pub(crate) fn cost_features(raw_tx: &[u8], input_idx: u32, prevouts_blob: &[u8]) -> CostFeatures {
     cost_features_parsed(&Parsed::of(raw_tx, prevouts_blob), input_idx)
 }
@@ -402,6 +403,7 @@ pub(crate) fn cost_features_parsed(p: &Parsed, input_idx: u32) -> CostFeatures {
 /// `OP_m <keys> OP_n CHECKMULTISIG`; a bare output script that is not P2PKH, P2PK, multisig or OP_RETURN. None for
 /// P2WPKH, P2SH-P2WPKH, a taproot key path, anyone-can-spend witness programs and every template above. A scheduling
 /// hint only: an unparseable input is None.
+#[cfg_attr(not(test), allow(dead_code))] // the per-input form: the tests and the cost report compare against it
 pub(crate) fn executed_script(raw_tx: &[u8], input_idx: u32, prevouts_blob: &[u8]) -> Option<Vec<u8>> {
     executed_script_parsed(&Parsed::of(raw_tx, prevouts_blob), input_idx)
 }

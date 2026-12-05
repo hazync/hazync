@@ -25,6 +25,7 @@ mod sink;
 mod engine_backend;
 // hazync#816: a split transaction's spent-scripts stream, the states the guest chains (the guest includes the same file)
 #[path = "../../../libzync/src/spk_chain.rs"]
+#[allow(dead_code)] // the guest's half (from_words, absorb_script outside tests) is not the host's
 mod spk_chain;
 
 use bench::{test_locks_cmd, test_merkle_cmd};
