@@ -142,6 +142,25 @@ pub fn collecting() -> bool {
     unsafe { COLLECT }
 }
 
+// EXPERIMENT (exp/ruben-aggregate, never a product image): a SECOND ECMH over the coins' log positions, for the cost of
+// Ruben Somsen's tree-less layout (a data ECMH + a positions ECMH per block). Same map, same hint stream (the host
+// appends the position hints after the data ones), its own accumulator. Not committed: logged by report2.
+#[cfg(feature = "exp-ruben")]
+static mut ACC2: Acc = Acc::ID;
+#[cfg(feature = "exp-ruben")]
+pub fn add2(rec: &[u8; 32]) {
+    if let Some(p) = point(rec) { unsafe { (*core::ptr::addr_of_mut!(ACC2)).add(&p) }; }
+}
+#[cfg(feature = "exp-ruben")]
+pub fn sub2(rec: &[u8; 32]) {
+    if let Some(p) = point(rec) { unsafe { (*core::ptr::addr_of_mut!(ACC2)).add(&neg_pt(&p)) }; }
+}
+#[cfg(feature = "exp-ruben")]
+pub fn report2() {
+    let x = unsafe { (*core::ptr::addr_of!(ACC2)).get().map(|p| p[7]).unwrap_or(0) };
+    env::log(&alloc::format!("exp-ruben: positions ECMH acc_x_top_word={x:08x}"));
+}
+
 pub fn report() {
     let (adds, subs, collect) = unsafe { (ADDS, SUBS, COLLECT) };
     let acc = unsafe { &*core::ptr::addr_of!(ACC) };

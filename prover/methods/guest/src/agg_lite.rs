@@ -139,6 +139,15 @@ fn undo_digest(height: u32, coinbase: bool, value: u64, spk: &[u8]) -> [u8; 32] 
     h.finalize().into()
 }
 
+/// EXPERIMENT (exp/ruben-aggregate): a coin's position as a 32-byte ECMH record ("RUBENPOS" ‖ position u64 LE ‖ zeros).
+/// The host's copy is in prover/host/src/lz.rs (exp_pos_rec).
+#[cfg(feature = "exp-ruben")]
+pub fn exp_pos_rec(p: u64) -> [u8; 32] {
+    let mut r = [0u8; 32];
+    r[..8].copy_from_slice(b"RUBENPOS");
+    r[8..16].copy_from_slice(&p.to_le_bytes());
+    r
+}
 fn hex32(h: &[u8; 32]) -> alloc::string::String { h.iter().map(|b| alloc::format!("{b:02x}")).collect() }
 #[cfg(feature = "trie")]
 fn hex64(h: &[u8; 64]) -> alloc::string::String { h.iter().map(|b| alloc::format!("{b:02x}")).collect() }
@@ -738,6 +747,23 @@ pub fn validate_block_lite(w: &BlockWitness, mtp: u32, journals: &[Vec<u32>],
             for (l, t, v) in &ext { env::log(&alloc::format!("coinlog: S {} {t} {v}", hex32(l))); }
             for l in &appends { env::log(&alloc::format!("coinlog: A {}", hex32(l))); }
         } else {
+            // EXPERIMENT (exp/ruben-aggregate): Ruben Somsen's layout, no tree. The data ECMH is the live-coin ECMH above
+            // (utxohash: + every append, - every spend); here the SECOND ECMH, over positions: + each append's position
+            // (n, n+1, ...), - each spent coin's position as the prover names it (the host sends only [k, (lo, hi) x k], no
+            // siblings). Positions are bound only by a later whole-set check at some height h (not here).
+            #[cfg(feature = "exp-ruben")]
+            #[allow(static_mut_refs)]
+            {
+                let wv = unsafe { &LOG_WITNESS };
+                if wv.len() == 1 + 2 * ext.len() && wv[0] as usize == ext.len() {
+                    for j in 0..appends.len() { swiftsync::add2(&exp_pos_rec(n + j as u64)); }
+                    for i in 0..ext.len() { swiftsync::sub2(&exp_pos_rec(wv[1 + 2 * i] as u64 | (wv[2 + 2 * i] as u64) << 32)); }
+                    n += appends.len() as u64;
+                    let _ = &mut roots;   // carried unchanged: no tree
+                    swiftsync::report2();
+                } else { env::log("agg-lite: REJECT exp-ruben positions malformed"); all_ok = false; }
+            }
+            #[cfg(not(feature = "exp-ruben"))]
             #[allow(static_mut_refs)]
             match coinlog_forest::decode_witness(unsafe { &LOG_WITNESS }) {
                 Some((pos, sib)) if pos.len() == ext.len() => {

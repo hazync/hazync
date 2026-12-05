@@ -81,6 +81,7 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
          utreexo-tip:$ZG/utreexo-tip:utreexo-tip: headers:$HDR:headers:
          handover-verifier:$HV/guest:handover-verifier:
          core-meter:$C:core:bench-noverify
+         core-meter-ruben:$C:core:bench-noverify,exp-ruben
          core-regtest-meter:$C:core:regtest,bench-noverify
          core-signet-meter:$C:core:signet,bench-noverify
          core-selftest:$C:core:selftest
