@@ -49,7 +49,7 @@ done
 for r in $(seq 1 "$R"); do
   for p in production exp-max; do
     D=$O/$p/r$r; [ -f "$D/RUN_DONE" ] && continue
-    say "round $r $p"
+    say "round $r $p"; mkdir -p "$O/$p"
     HZ_SECURITY_PROFILE=$p run bash "$REPO/engine/bench/era/prove_loop.sh" "$MODE" "$HZENGINE" "$(keys $p)" "$(bundle $p)" "$D" "h$H" > "$D.log" 2>&1
     tail -1 "$D/times.tsv"
   done
