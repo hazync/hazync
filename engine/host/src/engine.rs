@@ -14,9 +14,9 @@ use openvm_sdk::{
 };
 use openvm_sdk_config::{deferral::SupportedDeferral, SdkVmConfig};
 use openvm_stark_backend::keygen::types::MultiStarkVerifyingKey;
-use openvm_stark_sdk::config::{
-    app_params_with_100_bits_security, hook_params_with_100_bits_security, MAX_APP_LOG_STACKED_HEIGHT,
-};
+use openvm_stark_sdk::config::MAX_APP_LOG_STACKED_HEIGHT;
+// EXPERIMENT (exp/security-128): every layer's parameters come from security.rs (HZ_SECURITY_PROFILE)
+use crate::security::{app_params, hook_params};
 use openvm_verify_stark_circuit::extension::get_raw_deferral_results;
 use openvm_verify_stark_host::{
     vk::{VerificationBaseline, VmStarkVerifyingKey},
@@ -47,9 +47,19 @@ pub const VERIFY_STARK_DEF_IDX: usize = 0;
 
 /// The child-key DAG commitment the guest folds into every deferral input commitment (review R4-1 #1): the platform
 /// crate's constant, the same source file.
+#[allow(dead_code)]
 #[path = "../../platform/risc0-zkvm/src/child_dag.rs"]
 mod child_dag;
-pub use child_dag::CHILD_DAG_COMMIT;
+pub use child_dag::{CHILD_DAG_COMMIT_EXP_SECURITY, CHILD_DAG_COMMIT_PRODUCTION};
+
+/// The guest's CHILD_DAG_COMMIT under this run's security profile (child_dag.rs carries both; the guest picks by
+/// `--cfg hz_exp_security`, which `build` passes under the experiment profile).
+pub fn child_dag_commit() -> [u32; 8] {
+    match crate::security::profile() {
+        crate::security::Profile::Production => CHILD_DAG_COMMIT_PRODUCTION,
+        crate::security::Profile::ExpMax => CHILD_DAG_COMMIT_EXP_SECURITY,
+    }
+}
 
 fn digest_of(words: [u32; 8]) -> openvm_stark_sdk::config::baby_bear_poseidon2::Digest {
     use openvm_stark_backend::p3_field::PrimeCharacteristicRing;
@@ -84,7 +94,7 @@ pub fn forged_deferral_prover(memory_dimensions: openvm_sdk::openvm_circuit::sys
     num_user_pvs: usize) -> Result<DeferralAggProver> {
     use openvm_stark_backend::air_builders::symbolic::SymbolicExpressionNode;
     use openvm_verify_stark_circuit::prover::{DeferredVerifyCpuCircuitProver, DeferredVerifyCpuProver};
-    let mut dap = DeferralAggProver::verify_stark(&agg_params(), hook_params_with_100_bits_security(), memory_dimensions, num_user_pvs);
+    let mut dap = DeferralAggProver::verify_stark(&agg_params(), hook_params(), memory_dimensions, num_user_pvs);
     let irp = &dap.agg_prover.internal_recursive_prover;
     let ir_vk = irp.get_vk();
     let ir_cc = irp.get_self_vk_pcs_data().ok_or_else(|| eyre!("no IR pcs data"))?.commitment.into();
@@ -158,7 +168,7 @@ fn tree_config_from_env() -> Result<Option<openvm_sdk::config::AggregationTreeCo
 }
 
 fn agg_params() -> AggregationSystemParams {
-    AggregationSystemParams::default()
+    crate::security::agg_params()
 }
 
 /// A fresh SDK: the self-recursive deferral setup and the VM config built on it.
@@ -182,7 +192,7 @@ fn new_sdk() -> Result<(Sdk, SdkVmConfig)> {
     let num_user_pvs = vm_config.system.config.num_public_values;
     let agg = agg_params();
     let deferral_agg_prover =
-        DeferralAggProver::verify_stark(&agg, hook_params_with_100_bits_security(), memory_dimensions, num_user_pvs);
+        DeferralAggProver::verify_stark(&agg, hook_params(), memory_dimensions, num_user_pvs);
     vm_config.deferral = Some(
         deferral_agg_prover
             .multi_deferral_circuit_prover
@@ -195,7 +205,8 @@ fn new_sdk() -> Result<(Sdk, SdkVmConfig)> {
     let h = std::env::var("HZ_APP_LOG_STACKED_HEIGHT").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(MAX_APP_LOG_STACKED_HEIGHT);
     ensure!((16..=MAX_APP_LOG_STACKED_HEIGHT).contains(&h), "HZ_APP_LOG_STACKED_HEIGHT {h} outside 16..={MAX_APP_LOG_STACKED_HEIGHT}");
     if h != MAX_APP_LOG_STACKED_HEIGHT { eprintln!("app log stacked height: {h}"); }
-    let app_params = app_params_with_100_bits_security(h);
+    let app_params = app_params(h);
+    eprintln!("security profile: {:?}", crate::security::profile());
     let sdk = Sdk::builder()
         .app_config(AppConfig::new(vm_config.clone(), app_params))
         .agg_params(agg)
@@ -426,7 +437,7 @@ impl Engine {
             Some(tree) => {
                 let SdkCachedProvingKey { app_pk, agg_pk, .. } = cached;
                 let vm = &app_pk.app_vm_pk.vm_config;
-                let dap = DeferralAggProver::verify_stark(&agg_params(), hook_params_with_100_bits_security(),
+                let dap = DeferralAggProver::verify_stark(&agg_params(), hook_params(),
                     vm.system.config.memory_config.memory_dimensions(), vm.system.config.num_public_values);
                 let regenerated = dap.multi_deferral_circuit_prover.make_config(vec![SupportedDeferral::VerifyStark]);
                 let want = vm.deferral.as_ref().ok_or_else(|| eyre!("sdk.pk: the app key has no deferral config"))?;
@@ -461,14 +472,16 @@ impl Engine {
     /// the def-leaf folds into each input commitment. It must be the guest's CHILD_DAG_COMMIT, or no in-guest
     /// verification can prove (the guest folds the constant; review R4-1 #1).
     pub fn verify_stark_cached_commit(&self) -> Result<openvm_stark_sdk::config::baby_bear_poseidon2::Digest> {
+        use openvm_stark_backend::p3_field::PrimeField32;
         let mut c = self.sdk.deferral_circuit_cached_commits(VERIFY_STARK_DEF_IDX)?;
         ensure!(c.len() == 1, "expected one verify-stark cached commit");
         let c: openvm_stark_sdk::config::baby_bear_poseidon2::Digest = c.pop().unwrap().into();
         #[cfg(feature = "r41-forge")]
         if std::env::var("HZ_R41_FORGE").as_deref() == Ok("1") { return Ok(c); }
-        ensure!(c == digest_of(CHILD_DAG_COMMIT),
-            "the verify-stark circuit's child DAG commitment {} is not the guest's CHILD_DAG_COMMIT {} (engine/platform/risc0-zkvm/src/child_dag.rs)",
-            hex::encode(digest_bytes(&c)), hex::encode(digest_bytes(&digest_of(CHILD_DAG_COMMIT))));
+        ensure!(c == digest_of(child_dag_commit()),
+            "the verify-stark circuit's child DAG commitment {} (words {:?}) is not the guest's CHILD_DAG_COMMIT {} (engine/platform/risc0-zkvm/src/child_dag.rs)",
+            hex::encode(digest_bytes(&c)), c.iter().map(|x| format!("{:#010x}", x.as_canonical_u32())).collect::<Vec<_>>(),
+            hex::encode(digest_bytes(&digest_of(child_dag_commit()))));
         Ok(c)
     }
 
@@ -691,7 +704,9 @@ pub fn build(dir: &Path, guest: &Path) -> Result<()> {
         eprintln!("guest features: {}", feats.join(","));
     }
     let bench = feats.iter().any(|f| f == "bench-noverify");
-    let opts = GuestOptions { rustc_flags: remap_flags(guest)?, ..GuestOptions::default() }.with_features(feats);
+    let mut flags = remap_flags(guest)?;
+    flags.extend(crate::security::guest_rustc_flags());
+    let opts = GuestOptions { rustc_flags: flags, ..GuestOptions::default() }.with_features(feats);
     let profile = opts.profile.clone().unwrap_or_else(|| "release".into());
     e.sdk.build(opts, guest, &None, None)?;
     // the ELF the SDK just built and decoded, read again from where it put it (openvm-sdk Sdk::build's own lookup), so

@@ -15,6 +15,7 @@ mod block;
 mod capture;
 mod elfgate;
 mod engine;
+mod security;
 mod stream;
 mod segpar;
 mod selftest;

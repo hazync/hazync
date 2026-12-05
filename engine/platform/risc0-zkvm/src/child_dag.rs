@@ -11,5 +11,15 @@
 // deferral circuit), not on any guest, so it is no circularity in the image id. The host checks it against the SDK's
 // Sdk::deferral_circuit_cached_commits(0) and every child's baseline internal_recursive_vk_commit.cached_commit before
 // it proves; a wrong value here makes proving fail, never accept. 8 BabyBear elements, canonical.
-pub const CHILD_DAG_COMMIT: [u32; 8] =
+pub const CHILD_DAG_COMMIT_PRODUCTION: [u32; 8] =
     [0x11422bde, 0x1b2faf62, 0x57ef3a1c, 0x33da0213, 0x505f1d9a, 0x234c711f, 0x2a51bc65, 0x53e4dea2];
+
+// EXPERIMENT ONLY (branch exp/security-128): the same commitment under engine/host/src/security.rs's "exp-max"
+// parameters (HZ_SECURITY_PROFILE=exp-max), printed by the host's check when it differs. The guest takes it when built
+// with `--cfg hz_exp_security` (hzengine build adds the flag under that profile); never in a release.
+pub const CHILD_DAG_COMMIT_EXP_SECURITY: [u32; 8] = [0; 8];
+
+#[cfg(not(hz_exp_security))]
+pub const CHILD_DAG_COMMIT: [u32; 8] = CHILD_DAG_COMMIT_PRODUCTION;
+#[cfg(hz_exp_security)]
+pub const CHILD_DAG_COMMIT: [u32; 8] = CHILD_DAG_COMMIT_EXP_SECURITY;
