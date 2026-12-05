@@ -10,6 +10,7 @@
 // for those are an estimate until the new keys are measured with examples/soundness.rs.
 //
 //   cargo run --release --example security_sweep -- <keys dir> [targets, default 100,104,106,108,110,112,120,128]
+//   HZ_SWEEP_QPOW=20 restricts the query-phase grinding to production's 20 bits.
 #[path = "../src/security.rs"]
 #[allow(dead_code)]
 mod security;
@@ -20,6 +21,11 @@ use openvm_stark_backend::{keygen::types::MultiStarkVerifyingKey, soundness::Sou
 use security::{rebuild, Knobs};
 
 const MAX_POW: usize = 30;
+
+/// HZ_SWEEP_QPOW (comma-separated): the query-phase grinding values to try (default 20,25,30). 20 is production's.
+fn qpows() -> Vec<usize> {
+    std::env::var("HZ_SWEEP_QPOW").unwrap_or("20,25,30".into()).split(',').map(|v| v.parse().expect("HZ_SWEEP_QPOW")).collect()
+}
 
 struct Row {
     k: Knobs,
@@ -92,7 +98,7 @@ fn sweep(name: &str, vk: &MultiStarkVerifyingKey<SC>, targets: &[usize]) {
             // list decoding needs rho < (2m/(2m+1))^2 ... the calculator asserts on bad (rate, m); skip those
             if matches!(p, WhirProximityStrategy::ListDecoding { .. }) && blowup < 2 { continue; }
             for kw in [4usize, 5, 6] {
-                for qpow in [20usize, 25, 30] {
+                for qpow in qpows() {
                     for &t in targets {
                         let k = Knobs { log_blowup: blowup, proximity: p, query_target: t, query_pow: qpow,
                                         folding_pow: 0, mu_pow: 0, logup_pow: 0, k_whir: kw };
