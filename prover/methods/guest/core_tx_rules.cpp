@@ -158,9 +158,10 @@ int hz_tx_rules(const CTransaction& tx, const std::vector<CTxOut>& spent, unsign
     }
     // The run owning input 0 reports the legacy sigops (all of the transaction's scripts, no coin) and its own inputs'
     // share; every other run only its own inputs' share. A whole transaction is one run: Core's value, unchanged.
-    // (The legacy term exactly as Core's GetTransactionSigOpCost forms it, so the subtraction removes what it added.)
-    const int64_t legacy = GetLegacySigOpCount(tx) * WITNESS_SCALE_FACTOR;
-    *out_sigops = GetTransactionSigOpCost(tx, view, script_flags) - (first ? 0 : legacy);
+    // (The legacy term exactly as Core's GetTransactionSigOpCost forms it, so the subtraction removes what it added;
+    // counted only when it is subtracted: it walks every script of the transaction.)
+    *out_sigops = GetTransactionSigOpCost(tx, view, script_flags);
+    if (!first) *out_sigops -= int64_t{GetLegacySigOpCount(tx) * WITNESS_SCALE_FACTOR};
     return 1;
 }
 
