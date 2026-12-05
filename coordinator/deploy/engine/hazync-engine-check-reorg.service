@@ -4,11 +4,11 @@
 # The libzync board's deploy/libzync/hazync-lz-check-reorg.service on the engine board (engine/BOARD_ENGINE.md, "Open").
 # The script is the same (deploy/libzync/hazync-lz-check-reorg.py, which reads COORD_DB only). What differs, and why:
 #  - COORD_DB is the engine coordinator's; the script is the engine tree's copy.
-#  - no tip run (REORG.md §19, D1): CHECK_TIP_RUN_* are unset, so those checks are skipped, as the script says.
+#  - the tip run (REORG.md §19, D1): CHECK_TIP_RUN_* name hazync-engine-prep's PREP_TIP.json and bundles, as the libzync
+#    unit does for its tip run; the check's own state file is in the coordinator's directory.
 #  - no key: it verifies nothing.
-# ⚠ The coordinator's backstop runs only with HAZYNC_LZ_STATE_DIR set, and hazync-engine-coordinator.service sets none
-# yet (its board pass is not written). Until it does, meta reorg_backstop_at is never written and this check pages
-# "REORG BACKSTOP STALE" on every run: that is the truth (no reorg backstop), so install the two together.
+# The coordinator's backstop runs only with HAZYNC_LZ_STATE_DIR set (hazync-engine-coordinator.service sets it to the
+# board pass's out/): install the two together (install-board.sh), or this check pages "REORG BACKSTOP STALE".
 [Unit]
 Description=Hazync engine board integrity: every verified range in the reorg window is on prep's chain
 OnFailure=hazync-alert@%n.service
@@ -17,6 +17,9 @@ OnFailure=hazync-alert@%n.service
 Type=oneshot
 User=hazync
 Environment=COORD_DB=/var/lib/hazync-engine-board/coordinator.db
+Environment=CHECK_TIP_RUN_PREP_TIP=/var/lib/hazync-engine-prep/out/PREP_TIP.json
+Environment=CHECK_TIP_RUN_STATE=/var/lib/hazync-engine-board/check-tip-run.json
+Environment=CHECK_TIP_RUN_LEAVES=/srv/bulk/hazync-engine-prep/leaves
 ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/deploy/libzync/hazync-lz-check-reorg.py
 Nice=10
 NoNewPrivileges=true

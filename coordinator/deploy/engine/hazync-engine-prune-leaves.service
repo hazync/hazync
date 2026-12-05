@@ -1,0 +1,21 @@
+# The engine board's leaf pruner (the libzync board's deploy/libzync/hazync-lz-prune-leaves.service on the engine
+# board): deletes the board pass's proven leaf bundles below the frontier (it pauses at HAZYNC_PREP_LEAF_WINDOW waiting
+# bundles, so without this it stops at ~5,000 for good), and the tip run's once proven and 6 blocks deep. Installed by
+# install-board.sh (ENGINE_BOARD_INSTALL.md); the script is the libzync one, unchanged.
+[Unit]
+Description=Hazync engine board: delete proven leaf bundles below the frontier (lets the paced board pass continue)
+After=hazync-engine-coordinator.service
+
+[Service]
+Type=oneshot
+# One variable per line: check-unit-drift reads Environment= one assignment per line.
+Environment=LEAVES=/srv/bulk/hazync-engine-board/leaves
+Environment=COORD=http://127.0.0.1:8920
+Environment=MARGIN=1000
+# D1 (REORG.md §19): the tip run's bundles (hazync-engine-prep), deleted once proven and 6 blocks deep
+Environment=TIP_LEAVES=/srv/bulk/hazync-engine-prep/leaves
+Environment=NODE_TIP_FILE=/var/lib/hazync/node_tip
+ExecStart=/opt/hazync-engine/coordinator/deploy/libzync/hazync-lz-prune-leaves.sh --apply
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min
