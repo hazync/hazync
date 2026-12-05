@@ -1,0 +1,6 @@
+METHOD_ID f95b61dbda193271e29dcdd225f66fda24dc644541073c4a01261e72c9b57462
+core: /Satoshi:28.0.0/ par: default (nproc 16 )
+base chain to 358 in 68 s
+anchor at 358
+CASE light_only height=359 bytes=999584 weight=3998228 txs=2 inputs=24374 outputs=3 core=accept core_submit_s=0.14
+GUEST light_only chunks=auto verdict=accept rc=0 TIMED wall_s=398.9 user_s=314.1 sys_s=0.3 maxrss_kb=156340 rc=0 load1=1.0 load1_end=4.8 

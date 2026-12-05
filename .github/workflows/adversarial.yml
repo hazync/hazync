@@ -20,7 +20,7 @@ on:
   # The heavy boundary set (#83) is ~34 minutes of execution over blocks that never change, so it runs
   # nightly rather than per push. It still runs: a boundary nobody executes is the gap #83 was filed for.
   schedule:
-    - cron: '0 3 * * *'
+    - cron: '17 3 * * *'
 
 # Read-only token (review 11-12, release #6): the jobs read the repo and public downloads and pass artifacts between
 # jobs, which uses the runtime token, not this one. Nothing here writes.

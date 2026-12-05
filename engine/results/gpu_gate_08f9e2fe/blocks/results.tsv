@@ -1,0 +1,4 @@
+name	height	group	rc	pod_verify	here_verify	wall_s	leaves_s	aggregate_s	chunks	inputs	chunk_engine_cost	aggregate_exec_cycles	peak_mib	util_pct	usd_block	card	driver	cuda	usd_hr
+h170	170	gate	0	0	ok	8.066	3.7	3.0	1	1	6759431		15236	18	0.00625	NVIDIA RTX PRO 6000 Blackwell Workstation Edition	595.112.07	13.2	2.79
+h364292	364292	gate	0	0	ok	152.863	137.6	12.3	16	5569	109342896658		65622	77	0.11847	NVIDIA RTX PRO 6000 Blackwell Workstation Edition	595.112.07	13.2	2.79
+h976379	976379	gate	0	0	ok	54.755	35.1	17.4	5	8130	16342837352		73958	58	0.04244	NVIDIA RTX PRO 6000 Blackwell Workstation Edition	595.112.07	13.2	2.79
