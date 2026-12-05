@@ -1198,7 +1198,8 @@ extern "C" int verify_inputs_batch_once(const uint8_t* tx_bytes, unsigned tx_len
                                         int32_t* out_results,
                                         uint8_t* out_leaves,
                                         uint32_t* out_seqs, int32_t* out_version,
-                                        uint8_t* out_wtxid, uint32_t* out_has_witness) {
+                                        uint8_t* out_wtxid, uint32_t* out_has_witness,
+                                        const uint8_t* spent_scripts_hash) {
     hz_new_script_tx(); // a new transaction: the legacy sighash cache starts over
 #ifdef HAZYNC_AGG_LITE
     // agg-lite: the chunk then calls tx_out_leaves / check_tx / tx_full_sigops / ... on the same
@@ -1254,6 +1255,14 @@ extern "C" int verify_inputs_batch_once(const uint8_t* tx_bytes, unsigned tx_len
 #else
     txdata.Init(tx, std::vector<CTxOut>(spent), true);
 #endif
+    // hazync#816: a run of a SPLIT transaction holds only its own inputs' scriptPubKeys (the others are empty; every
+    // amount is there), so the one value of the precomputation that reads other inputs' scripts, BIP341's
+    // sha_scriptpubkeys, is the chained digest the run was given (libzync/src/spk_chain.rs), which the chunk binds:
+    // the runs commit it, the aggregate requires them equal, and the run owning the last input recomputes it from the
+    // chain. sha_amounts needs no override: every amount is present. Nothing else in Core reads another input's
+    // spent output (SignatureHashSchnorr reads m_spent_outputs[in_pos] only, and in_pos is always this run's).
+    // null: the run holds every input's prevout and Core's own value stands.
+    if (spent_scripts_hash) std::memcpy(txdata.m_spent_scripts_single_hash.begin(), spent_scripts_hash, 32);
 
     for (unsigned k = 0; k < n; k++) {
         const unsigned i = input_idx[k];

@@ -161,13 +161,45 @@ impl SigOps {
 /// Signature verifications this input performs, by script type. A prediction, not a guarantee — it is
 /// used only to balance chunks, so being wrong costs some balance and never correctness.
 pub(crate) fn predicted_sig_ops(raw_tx: &[u8], input_idx: u32, prevouts_blob: &[u8]) -> SigOps {
+    predicted_sig_ops_parsed(&Parsed::of(raw_tx, prevouts_blob), input_idx)
+}
+
+/// A transaction and its spent outputs, deserialised ONCE for all its inputs (hazync#816: the cost model parsed both per
+/// INPUT, quadratic in a transaction's prevouts: 4,773 s before the first chunk of a 162 MB one). None where it does not
+/// parse; every feature below treats that exactly as its per-input form did.
+pub(crate) struct Parsed {
+    raw_len: usize,
+    pv_len: usize,
+    tx: Option<Transaction>,
+    prevouts: Option<Vec<TxOut>>,
+}
+
+impl Parsed {
+    pub(crate) fn of(raw_tx: &[u8], prevouts_blob: &[u8]) -> Parsed {
+        Parsed { raw_len: raw_tx.len(), pv_len: prevouts_blob.len(), tx: deserialize::<Transaction>(raw_tx).ok(),
+                 prevouts: deserialize::<Vec<TxOut>>(prevouts_blob).ok() }
+    }
+}
+
+/// Per input of `w` in order, its transaction parsed once (inputs come grouped by transaction).
+fn for_each_parsed<T>(w: &BlockWitness, mut f: impl FnMut(&crate::BlockInput, &Parsed) -> T) -> Vec<T> {
+    let mut cur: Option<(u32, Parsed)> = None;
+    w.inputs.iter().map(|inp| {
+        if cur.as_ref().map(|c| c.0) != Some(inp.tx_idx) {
+            cur = Some((inp.tx_idx, Parsed::of(&w.txs[inp.tx_idx as usize].0, &w.tx_prevouts[inp.tx_idx as usize].0)));
+        }
+        f(inp, &cur.as_ref().unwrap().1)
+    }).collect()
+}
+
+pub(crate) fn predicted_sig_ops_parsed(p: &Parsed, input_idx: u32) -> SigOps {
     use bitcoin::blockdata::opcodes::all::{OP_CHECKSIG, OP_CHECKSIGADD, OP_CHECKSIGVERIFY};
     use bitcoin::blockdata::script::{Instruction, Script};
 
     // Anything unparseable is charged one verify: it should not happen, and a wrong guess here must not
     // be able to panic a prover run over what is only a scheduling hint.
-    let Ok(tx) = deserialize::<Transaction>(raw_tx) else { return SigOps::ecdsa(1) };
-    let Ok(prevouts) = deserialize::<Vec<TxOut>>(prevouts_blob) else { return SigOps::ecdsa(1) };
+    let Some(tx) = p.tx.as_ref() else { return SigOps::ecdsa(1) };
+    let Some(prevouts) = p.prevouts.as_ref() else { return SigOps::ecdsa(1) };
     let i = input_idx as usize;
     let (Some(txin), Some(prevout)) = (tx.input.get(i), prevouts.get(i)) else { return SigOps::ecdsa(1) };
     let spk = &prevout.script_pubkey;
@@ -275,15 +307,13 @@ pub(crate) fn input_keys(w: &BlockWitness) -> Vec<Option<[u8; 33]>> {
 
 /// How much input `i` gets cheaper when its key has already been decompressed in this chunk.
 pub(crate) fn repeat_savings(w: &BlockWitness) -> Vec<u64> {
-    w.inputs.iter().map(|inp| {
-        let tx = &w.txs[inp.tx_idx as usize].0;
-        let prevouts = &w.tx_prevouts[inp.tx_idx as usize].0;
+    for_each_parsed(w, |inp, p| {
         // hazync#226: overridable like its four siblings, so the constant can be A/B'd without a
         // rebuild per arm. Default unchanged.
-        predicted_sig_ops(tx, inp.input_idx, prevouts).total()
+        predicted_sig_ops_parsed(p, inp.input_idx).total()
             * (cost_const("HAZYNC_COST_EC_OP", COST_PER_EC_OP)
                 .saturating_sub(cost_const("HAZYNC_COST_EC_OP_REPEAT", COST_PER_EC_OP_REPEAT)))
-    }).collect()
+    })
 }
 
 pub(crate) fn input_costs(w: &BlockWitness) -> Vec<u64> {
@@ -292,20 +322,16 @@ pub(crate) fn input_costs(w: &BlockWitness) -> Vec<u64> {
         Ok("v1") => return input_costs_v1(w),
         _ => {}
     }
-    w.inputs
-        .iter()
-        .map(|inp| {
-            let tx = &w.txs[inp.tx_idx as usize].0;
-            let prevouts = &w.tx_prevouts[inp.tx_idx as usize].0;
-            let f = cost_features(tx, inp.input_idx, prevouts);
-            cost_const("HAZYNC_COST_INPUT_BASE", COST_INPUT_BASE)
-                + f.ops.cost()
-                + cost_const("HAZYNC_COST_INPUT_BYTE", COST_PER_INPUT_BYTE) * f.share_bytes
-                + cost_const("HAZYNC_COST_LEGACY_POS", COST_PER_LEGACY_POS) * f.legacy_pos
-                + cost_const("HAZYNC_COST_SCRIPT_BYTE", COST_PER_SCRIPT_BYTE) * f.script_extra
-                + cost_const("HAZYNC_COST_LEGACY_BYTE", COST_PER_LEGACY_BYTE) * legacy_sighash_bytes(tx, inp.input_idx)
-        })
-        .collect()
+    // Each transaction parsed once (for_each_parsed): the same values as cost_features / legacy_sighash_bytes per input.
+    for_each_parsed(w, |inp, p| {
+        let f = cost_features_parsed(p, inp.input_idx);
+        cost_const("HAZYNC_COST_INPUT_BASE", COST_INPUT_BASE)
+            + f.ops.cost()
+            + cost_const("HAZYNC_COST_INPUT_BYTE", COST_PER_INPUT_BYTE) * f.share_bytes
+            + cost_const("HAZYNC_COST_LEGACY_POS", COST_PER_LEGACY_POS) * f.legacy_pos
+            + cost_const("HAZYNC_COST_SCRIPT_BYTE", COST_PER_SCRIPT_BYTE) * f.script_extra
+            + cost_const("HAZYNC_COST_LEGACY_BYTE", COST_PER_LEGACY_BYTE) * legacy_sighash_bytes_parsed(p, inp.input_idx)
+    })
 }
 
 /// The model before 27.11.2026 (`HAZYNC_COST_MODEL=v1`), kept for A/B runs: every input charged the WHOLE
@@ -350,11 +376,15 @@ pub(crate) struct CostFeatures {
 pub(crate) const SCRIPT_ALLOWANCE: u64 = 520;
 
 pub(crate) fn cost_features(raw_tx: &[u8], input_idx: u32, prevouts_blob: &[u8]) -> CostFeatures {
-    let ops = predicted_sig_ops(raw_tx, input_idx, prevouts_blob);
+    cost_features_parsed(&Parsed::of(raw_tx, prevouts_blob), input_idx)
+}
+
+pub(crate) fn cost_features_parsed(p: &Parsed, input_idx: u32) -> CostFeatures {
+    let ops = predicted_sig_ops_parsed(p, input_idx);
     let mut f = CostFeatures { ops, ..Default::default() };
-    let Ok(tx) = deserialize::<Transaction>(raw_tx) else { return f };
+    let Some(tx) = p.tx.as_ref() else { return f };
     let n = tx.input.len().max(1);
-    f.share_bytes = ((raw_tx.len() + prevouts_blob.len()) / n) as u64;
+    f.share_bytes = ((p.raw_len + p.pv_len) / n) as u64;
     let k = input_idx as usize;
     if let Some(txin) = tx.input.get(k) {
         if txin.witness.is_empty() && !txin.script_sig.is_empty() && !tx.is_coinbase() {
@@ -362,7 +392,7 @@ pub(crate) fn cost_features(raw_tx: &[u8], input_idx: u32, prevouts_blob: &[u8])
             f.legacy_pos = (41 * (tx.input.len() - k) + outs) as u64;
         }
     }
-    f.script_extra = executed_script(raw_tx, input_idx, prevouts_blob)
+    f.script_extra = executed_script_parsed(p, input_idx)
         .map_or(0, |s| (s.len() as u64).saturating_sub(SCRIPT_ALLOWANCE));
     f
 }
@@ -373,9 +403,12 @@ pub(crate) fn cost_features(raw_tx: &[u8], input_idx: u32, prevouts_blob: &[u8])
 /// P2WPKH, P2SH-P2WPKH, a taproot key path, anyone-can-spend witness programs and every template above. A scheduling
 /// hint only: an unparseable input is None.
 pub(crate) fn executed_script(raw_tx: &[u8], input_idx: u32, prevouts_blob: &[u8]) -> Option<Vec<u8>> {
+    executed_script_parsed(&Parsed::of(raw_tx, prevouts_blob), input_idx)
+}
+
+pub(crate) fn executed_script_parsed(p: &Parsed, input_idx: u32) -> Option<Vec<u8>> {
     use bitcoin::blockdata::script::Script;
-    let tx = deserialize::<Transaction>(raw_tx).ok()?;
-    let prevouts = deserialize::<Vec<TxOut>>(prevouts_blob).ok()?;
+    let (tx, prevouts) = (p.tx.as_ref()?, p.prevouts.as_ref()?);
     let i = input_idx as usize;
     let (txin, prevout) = (tx.input.get(i)?, prevouts.get(i)?);
     let spk = &prevout.script_pubkey;
@@ -425,6 +458,15 @@ pub(crate) fn legacy_sighash_bytes(raw_tx: &[u8], input_idx: u32) -> u64 {
     let Ok(tx) = deserialize::<Transaction>(raw_tx) else { return 0 };
     match tx.input.get(input_idx as usize) {
         Some(i) if i.witness.is_empty() && !tx.is_coinbase() => raw_tx.len() as u64,
+        _ => 0,
+    }
+}
+
+/// `legacy_sighash_bytes` on a transaction parsed once.
+pub(crate) fn legacy_sighash_bytes_parsed(p: &Parsed, input_idx: u32) -> u64 {
+    let Some(tx) = p.tx.as_ref() else { return 0 };
+    match tx.input.get(input_idx as usize) {
+        Some(i) if i.witness.is_empty() && !tx.is_coinbase() => p.raw_len as u64,
         _ => 0,
     }
 }
@@ -912,10 +954,16 @@ pub(crate) fn write_chunk_inputs(b: &mut impl crate::sink::Sink, w: &BlockWitnes
 
     for (tx_idx, gs, ge) in groups {
         let tx = &w.txs[tx_idx as usize].0;
-        let prevouts = &w.tx_prevouts[tx_idx as usize].0;
+        let full = &w.tx_prevouts[tx_idx as usize].0;
+        // hazync#816: a transaction this chunk holds only part of gets its own inputs' prevouts and every other input's
+        // amount (split_run_prevouts), plus the spent-scripts state and digest the guest chains.
+        let (lo_in, hi_in) = (w.inputs[gs].input_idx as usize, w.inputs[ge - 1].input_idx as usize + 1);
+        let split = split_run_prevouts(full, lo_in, hi_in);
+        let prevouts: &[u8] = split.as_ref().map_or(&full[..], |s| &s.prevouts[..]);
         b.write(&(tx.len() as u32));
         b.write(&(prevouts.len() as u32));
         b.write(&((ge - gs) as u32));
+        b.write(&(if split.is_some() { SPLIT_AUX_WORDS } else { 0u32 }));
         b.write_slice(&padded(tx));
         b.write_slice(&padded(prevouts));
         // Negative-test hook (test-only, inert unless set): send a coinbase coin's flag as 4, which the leaf
@@ -927,7 +975,85 @@ pub(crate) fn write_chunk_inputs(b: &mut impl crate::sink::Sink, w: &BlockWitnes
             b.write(&(if cb2 && inp.coin_is_coinbase == 1 { 4 } else { inp.coin_is_coinbase }));
             b.write(&inp.coin_mtp);
         }
+        if let Some(s) = split {
+            b.write_slice(&s.state_in);
+            let d: Vec<u32> = s.digest.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
+            b.write_slice(&d);
+        }
     }
+}
+
+/// The words after a split run's inputs (the guest's SPLIT_AUX_WORDS): the spent-scripts state, then the digest.
+const SPLIT_AUX_WORDS: u32 = libzync::spk_chain::STATE_WORDS as u32 + 8;
+
+/// A run of a transaction split across chunks (hazync#816): what its chunk receives.
+pub(crate) struct SplitRun {
+    /// Core's serialization of the transaction's spent outputs with every input outside the run's script emptied
+    /// (amounts kept): `CompactSize(n) || (amount || CompactSize(len) || spk)*n`.
+    pub prevouts: Vec<u8>,
+    /// The spent-scripts stream (libzync::spk_chain) over inputs 0..lo, where this run starts.
+    pub state_in: [u32; libzync::spk_chain::STATE_WORDS],
+    /// SHA-256 of the whole stream: BIP341's sha_scriptpubkeys.
+    pub digest: [u8; 32],
+}
+
+/// The entries of a serialized Vec<TxOut>: (offset of the amount, offset of the script's CompactSize, script start,
+/// script length). None if it does not parse (CompactSizes as Core reads them).
+fn txout_entries(b: &[u8]) -> Option<Vec<(usize, usize, usize, usize)>> {
+    fn cs(b: &[u8], o: &mut usize) -> Option<usize> {
+        let f = *b.get(*o)?;
+        *o += 1;
+        let (n, min) = match f { 0xfd => (2, 0xfd), 0xfe => (4, 0x1_0000), 0xff => (8, 0x1_0000_0000), x => return Some(x as usize) };
+        let mut v = 0u64;
+        for i in 0..n { v |= (*b.get(*o + i)? as u64) << (8 * i); }
+        *o += n;
+        (v >= min && v <= 0x0200_0000).then_some(v as usize)
+    }
+    let mut o = 0;
+    let n = cs(b, &mut o)?;
+    let mut v = Vec::with_capacity(n.min(b.len() / 9 + 1));
+    for _ in 0..n {
+        let a = o;
+        o = o.checked_add(8)?;
+        let c = o;
+        let l = cs(b, &mut o)?;
+        v.push((a, c, o, l));
+        o = o.checked_add(l)?;
+        if o > b.len() { return None; }
+    }
+    (o == b.len()).then_some(v)
+}
+
+/// What the chunk holding inputs `lo..hi` of a transaction gets, or None when it holds them all (or the blob does not
+/// parse: then the guest gets it whole and refuses it as before). Linear in the blob.
+///
+/// Negative-test hook (test-only, inert unless set): HAZYNC_TEST_SPLIT_BAD=omit|script|amount|state|digest breaks one
+/// thing in every split run (an entry dropped; another input's script kept; another input's amount + 1; the state of a
+/// run that does not own input 0; the digest). Each must cost the block its proof.
+pub(crate) fn split_run_prevouts(full: &[u8], lo: usize, hi: usize) -> Option<SplitRun> {
+    let e = txout_entries(full)?;
+    if lo == 0 && hi >= e.len() { return None; }
+    let bad = std::env::var("HAZYNC_TEST_SPLIT_BAD").unwrap_or_default();
+    let mut out = Vec::with_capacity(9 + 9 * e.len() + full.len().min(e.get(lo..hi).map_or(0, |r| r.iter().map(|x| x.3 + 9).sum())));
+    let mut c9 = [0u8; 9];
+    let k = libzync::spk_chain::compact_size(e.len() as u64 - (bad == "omit") as u64, &mut c9);
+    out.extend_from_slice(&c9[..k]);
+    let mut chain = libzync::spk_chain::SpkChain::new();
+    let mut state_in = chain.to_words();
+    let other = if lo > 0 { 0 } else { hi.min(e.len() - 1) };   // an input outside the run, for the hook
+    for (i, &(a, c, so, sl)) in e.iter().enumerate() {
+        if i == lo { state_in = chain.to_words(); }
+        chain.absorb(&full[c..so + sl]);
+        if bad == "omit" && i == other { continue; }
+        let mut amount: [u8; 8] = full[a..a + 8].try_into().unwrap();
+        if bad == "amount" && i == other { amount = (u64::from_le_bytes(amount).wrapping_add(1)).to_le_bytes(); }
+        out.extend_from_slice(&amount);
+        if (lo..hi).contains(&i) || (bad == "script" && i == other) { out.extend_from_slice(&full[c..so + sl]); } else { out.push(0); }
+    }
+    let mut digest = chain.finalize();
+    if bad == "digest" { digest[0] ^= 1; }
+    if bad == "state" && lo > 0 { state_in[0] ^= 1; }
+    Some(SplitRun { prevouts: out, state_in, digest })
 }
 
 pub(crate) fn nchunks_env() -> usize {
@@ -1384,6 +1510,107 @@ mod cost_cap_plan_tests {
         for &(lo, hi) in &out {
             let c: u64 = costs[lo..hi].iter().sum::<u64>() * super::ENGINE_COST_PER_UNIT;
             assert!(c <= cap || hi - lo == 1, "{lo}..{hi}: {c} over the cap {cap}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod split_prevouts_tests {
+    //! hazync#816: what a chunk holding part of a transaction receives (split_run_prevouts), and the cost model parsing
+    //! each transaction once.
+    use super::{split_run_prevouts, txout_entries};
+    use libzync::spk_chain::{compact_size, SpkChain};
+    use sha2::{Digest, Sha256};
+
+    /// Core's serialization of spent outputs with these (amount, script) entries.
+    fn blob(e: &[(u64, Vec<u8>)]) -> Vec<u8> {
+        let mut c = [0u8; 9];
+        let mut b = Vec::new();
+        let n = compact_size(e.len() as u64, &mut c); b.extend_from_slice(&c[..n]);
+        for (v, s) in e {
+            b.extend_from_slice(&v.to_le_bytes());
+            let n = compact_size(s.len() as u64, &mut c); b.extend_from_slice(&c[..n]);
+            b.extend_from_slice(s);
+        }
+        b
+    }
+
+    fn entries() -> Vec<(u64, Vec<u8>)> {
+        [22usize, 34, 6_644, 0, 25, 300, 34, 23].iter().enumerate()
+            .map(|(i, &n)| (1000 + i as u64, (0..n).map(|j| (i * 13 + j) as u8).collect())).collect()
+    }
+
+    #[test]
+    fn a_whole_transaction_is_sent_as_it_is() {
+        let e = entries();
+        assert!(split_run_prevouts(&blob(&e), 0, e.len()).is_none());
+    }
+
+    #[test]
+    fn a_split_run_gets_its_own_scripts_every_amount_and_the_chained_stream() {
+        let e = entries();
+        let full = blob(&e);
+        // the BIP341 digest, directly: SHA-256 of every script with its CompactSize
+        let mut stream = Vec::new();
+        let mut c = [0u8; 9];
+        for (_, s) in &e { let n = compact_size(s.len() as u64, &mut c); stream.extend_from_slice(&c[..n]); stream.extend_from_slice(s); }
+        let want: [u8; 32] = Sha256::digest(&stream).into();
+        for (lo, hi) in [(0, 3), (3, 5), (5, 8), (2, 3), (0, 1), (7, 8)] {
+            let r = split_run_prevouts(&full, lo, hi).expect("a split run");
+            assert_eq!(r.digest, want, "run {lo}..{hi}");
+            let want_sparse: Vec<(u64, Vec<u8>)> = e.iter().enumerate()
+                .map(|(i, (v, s))| (*v, if (lo..hi).contains(&i) { s.clone() } else { Vec::new() })).collect();
+            assert_eq!(r.prevouts, blob(&want_sparse), "run {lo}..{hi}: sparse prevouts");
+            assert_eq!(txout_entries(&r.prevouts).unwrap().len(), e.len());
+            // the state the run starts at is the stream over inputs 0..lo
+            let mut s = SpkChain::new();
+            for (_, x) in &e[..lo] { s.absorb_script(x); }
+            assert_eq!(r.state_in, s.to_words(), "run {lo}..{hi}: state in");
+        }
+        // the runs 0..3, 3..5, 5..8 chained as the guest chains them end at the digest
+        let mut s = SpkChain::from_words(&split_run_prevouts(&full, 0, 3).unwrap().state_in).unwrap();
+        for (lo, hi) in [(0, 3), (3, 5), (5, 8)] {
+            let r = split_run_prevouts(&full, lo, hi).unwrap();
+            assert_eq!(s.to_words(), r.state_in);
+            for (_, x) in &e[lo..hi] { s.absorb_script(x); }
+        }
+        assert_eq!(s.finalize(), want);
+        // the sparse blob is far smaller than the whole when the scripts are large
+        assert!(split_run_prevouts(&full, 3, 5).unwrap().prevouts.len() < full.len() / 10);
+    }
+
+    #[test]
+    fn a_blob_that_does_not_parse_is_sent_whole() {
+        let mut b = blob(&entries());
+        b.push(0);
+        assert!(split_run_prevouts(&b, 1, 2).is_none());
+        assert!(split_run_prevouts(&b[..b.len() - 5], 1, 2).is_none());
+    }
+
+    /// The cost model parses each transaction once; every input's cost must be what the per-input form gives.
+    #[test]
+    fn input_costs_parsed_once_equal_the_per_input_form() {
+        let _g = crate::sink::pinned_streams::BUILD_FULL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for f in ["block_962000.json", "block_741000.json", "block_130000.json"] {
+            let p = format!("{}/../{f}", env!("CARGO_MANIFEST_DIR"));
+            let t = std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}"));
+            let (_, w) = crate::build_full_from(serde_json::from_str(&t).unwrap());
+            let per_input: Vec<u64> = w.inputs.iter().map(|inp| {
+                let (tx, pv) = (&w.txs[inp.tx_idx as usize].0, &w.tx_prevouts[inp.tx_idx as usize].0);
+                let f = super::cost_features(tx, inp.input_idx, pv);
+                super::cost_const("HAZYNC_COST_INPUT_BASE", super::COST_INPUT_BASE)
+                    + f.ops.cost()
+                    + super::cost_const("HAZYNC_COST_INPUT_BYTE", super::COST_PER_INPUT_BYTE) * f.share_bytes
+                    + super::cost_const("HAZYNC_COST_LEGACY_POS", super::COST_PER_LEGACY_POS) * f.legacy_pos
+                    + super::cost_const("HAZYNC_COST_SCRIPT_BYTE", super::COST_PER_SCRIPT_BYTE) * f.script_extra
+                    + super::cost_const("HAZYNC_COST_LEGACY_BYTE", super::COST_PER_LEGACY_BYTE)
+                        * super::legacy_sighash_bytes(tx, inp.input_idx)
+            }).collect();
+            assert_eq!(super::input_costs(&w), per_input, "{f}");
+            let rs: Vec<u64> = w.inputs.iter().map(|inp| super::predicted_sig_ops(&w.txs[inp.tx_idx as usize].0, inp.input_idx,
+                &w.tx_prevouts[inp.tx_idx as usize].0).total() * (super::cost_const("HAZYNC_COST_EC_OP", super::COST_PER_EC_OP)
+                .saturating_sub(super::cost_const("HAZYNC_COST_EC_OP_REPEAT", super::COST_PER_EC_OP_REPEAT)))).collect();
+            assert_eq!(super::repeat_savings(&w), rs, "{f}");
         }
     }
 }
