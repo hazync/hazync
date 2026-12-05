@@ -148,7 +148,7 @@ EOF
 if [ "$DRY" = 0 ]; then
     [ -x "$OPT/bin/host" ] || die "$OPT/bin/host is missing: give --host"
     [ "$(sha256sum "$VK" | cut -c1-64)" = "$VK_PIN" ] || die "$VK's SHA-256 is not VK_PIN (give --keys)"
-    mid=$(env -i PATH=/usr/bin:/bin HAZYNC_ENGINE_VK="$VK" HAZYNC_ENGINE_VK_PIN="$VK_PIN" "$OPT/bin/host" method-id 2>/dev/null | tail -1)
+    mid=$(env -i PATH=/usr/bin:/bin HAZYNC_ENGINE_VK="$VK" HAZYNC_ENGINE_VK_PIN="$VK_PIN" "$OPT/bin/host" method-id 2>/dev/null | awk '$1 == "METHOD_ID" { print $2 }')
     [ "$mid" = "$IMAGE" ] || die "the host's method-id under the board's key is '$mid', not IMAGE $IMAGE (another network's host?)"
     gt=$(env -i PATH=/usr/bin:/bin "$OPT/bin/host" libzync-genesis-tip 2>/dev/null | tail -1)
     [ -z "$GENESIS_TIP" ] || [ "$gt" = "$GENESIS_TIP" ] || die "the host's genesis tip $gt is not GENESIS_TIP $GENESIS_TIP"
