@@ -54,7 +54,7 @@ extern "C" {
                            const uint32_t*, uint32_t, uint32_t, int64_t, uint32_t, uint32_t, int64_t*, int64_t*, int64_t*);
     int      verify_inputs_batch_once(const uint8_t*, unsigned, const uint8_t*, unsigned, unsigned, unsigned, const uint32_t*,
                                       const uint32_t*, const uint32_t*, const uint32_t*, int32_t*, uint8_t*, uint32_t*, int32_t*,
-                                      uint8_t*, uint32_t*);
+                                      uint8_t*, uint32_t*, const uint8_t*);
     int      verify_input(const uint8_t*, unsigned, unsigned, const uint8_t*, unsigned, unsigned, uint32_t, uint32_t, uint32_t, uint8_t*);
     void     hz_cache_reset();
 }
@@ -118,7 +118,7 @@ static void hammer_inner(const uint8_t* p, unsigned n, const uint8_t* q, unsigne
         case 18: tx_full_sigops(p, n, q, m, flags); break;
         case 19: hz_tx_rules_c(p, n, q, m, 0, k, ch.data(), cb.data(), mtp.data(), 900000, 1700000000, 1700000000, flags, 1, &a, &b, &c); break;
         case 20: verify_inputs_batch_once(p, n, q, m, flags, k, idx.data(), ch.data(), cb.data(), mtp.data(), res.data(), leaves.data(),
-                                          seqs.data(), &ver, o32, &hw); break;
+                                          seqs.data(), &ver, o32, &hw, (r() & 1) ? o32 : nullptr); break;   // a split run's sha_scriptpubkeys, or none
         default: verify_input(p, n, (unsigned)(r() % 4), q, m, flags, ch[0], cb[0], mtp[0], o32); break;
     }
     if (n >= 80) { check_pow(p); merkle_root(p, n / 32, o32, &m8); }

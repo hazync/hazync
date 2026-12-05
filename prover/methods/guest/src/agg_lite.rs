@@ -12,10 +12,20 @@
 //! - TX BYTES: every txid goes into the merkle root, checked against the header, and every wtxid into
 //!   the BIP141 commitment. A fact committed next to a txid / wtxid is a fact about exactly those bytes
 //!   (same guest image, so the same code computed both).
-//! - PREVOUTS: a transaction's inputs can be split across chunks, each holding its own copy of the
-//!   prevouts blob. Every record carries SHA-256(prevouts) and the aggregate requires all runs of a
-//!   transaction to agree, so the fee and sigops computed by the input-0 chunk used the same coins the
-//!   other chunks verified. The coins themselves are bound by the coin log (each input's leaf opened there).
+//! - PREVOUTS (hazync#816): a run that holds EVERY input of its transaction gets the whole prevouts blob and commits
+//!   zero in the prevouts slot (nothing compares it: no other run of that transaction can exist, COVERAGE). A
+//!   transaction split across chunks: each run gets its own inputs' prevouts in full and, for every other input, the
+//!   amount with an EMPTY script (refused otherwise), so no chunk carries the whole transaction's scripts. Each run
+//!   commits SHA-256(sha_amounts || sha_scriptpubkeys) (BIP341's two digests: of every amount, which the run holds,
+//!   and of every scriptPubKey, which it is given) and the aggregate requires all runs of a transaction to agree. The
+//!   scripts' digest is checked by chaining: each run absorbs its own inputs' scripts into the SHA-256 state it starts
+//!   from (spk_chain.rs) and commits that state and the one it ends with; the run owning input 0 starts from the empty
+//!   state, the aggregate requires each later run to start where the previous one ended, and the run owning the last
+//!   input requires the finished hash to be the digest every run committed. So every amount and every script the runs
+//!   used is the one its own run verified, whose coin leaf the coin log opens (or this block created): the fee and the
+//!   amounts of the input-0 run, and the taproot signature hashes of every run, are over the transaction's real coins.
+//!   Sigops: each run counts its own inputs' P2SH and witness sigops (core_tx_rules.cpp), the input-0 run the legacy
+//!   ones too, and the aggregate adds them.
 //! - COVERAGE: runs must tile every transaction's inputs exactly once, in block order, against the
 //!   input count the input-0 chunk committed.
 //! - CONTEXT: each chunk commits the height, block hash, median-time-past and block time it used; the
@@ -25,7 +35,9 @@
 //! the hints-file convention: the coinbases of 91,722 and 91,812 are never indexed or accounted, and the
 //! coin-txid SMT takes the overwrite at 91,842 / 91,880. Journal layout, all u32 LE words:
 //!   header: KIND_CHUNK_LITE, all_valid, height, block_hash[8], mtp, block_time, n_records
-//!   record: txid[8] wtxid[8] prevouts_hash[8] start count first
+//!   record: txid[8] wtxid[8] prevouts_hash[8] start count first (bit 0: owns input 0; bit 1: a split run)
+//!     if split: state_in[26] state_out[26] sigops[2] (this run's inputs' P2SH + witness sigops; 0 in the input-0 run,
+//!               whose header carries its share)
 //!     if first: has_witness n_vin fee[2] weight[2] sigops[2] [total_out[2] with coinlog] n_out (out_leaf[8] vout value[2])*n_out
 //!     per owned input: leaf[8] flags (bit0 coinbase coin, bit1 coin height == this block) [coinbase_txid[8] if bit0]
 //!       [coin key[8] script hash[8] with the trie] undo digest[8]
@@ -88,17 +100,19 @@ fn tx_io(b: &[u8]) -> Option<(Vec<([u8; 32], u32)>, Vec<(usize, usize)>)> {
     Some((ins, outs))
 }
 
-/// The (amount, scriptPubKey range) of each entry of a serialized Vec<TxOut> (a run's prevouts), read as Core reads it
-/// (the CompactSizes above): the undo records and, with the trie, the spent coins' script hashes.
-fn prevout_fields(b: &[u8]) -> Option<Vec<(u64, usize, usize)>> {
+/// The (amount, scriptPubKey range, start of the script's CompactSize) of each entry of a serialized Vec<TxOut> (a run's
+/// prevouts), read as Core reads it (the CompactSizes above): the undo records, a split run's spent-scripts stream and,
+/// with the trie, the spent coins' script hashes.
+fn prevout_fields(b: &[u8]) -> Option<Vec<(u64, usize, usize, usize)>> {
     let mut o = 0;
     let n = compact_size(b, &mut o)?;
     let mut v = Vec::with_capacity(n);
     for _ in 0..n {
         let val = u64::from_le_bytes(b.get(o..o + 8)?.try_into().ok()?);
         o = o.checked_add(8)?;
+        let cs = o;
         let l = compact_size(b, &mut o)?;
-        v.push((val, o, l));
+        v.push((val, o, l, cs));
         o = o.checked_add(l)?;
         if o > b.len() { return None; }
     }
@@ -229,7 +243,8 @@ impl ChunkCtx {
     #[allow(clippy::too_many_arguments)]
     pub fn record(&mut self, raw_tx: &[u8], prevouts: &[u8], idx: &[u32], ch: &[u32], cb: &[u32],
                   cmtp: &[u32], results: &[i32], leaves: &[u8],
-                  wtxid: &[u8; 32], has_witness: u32) -> bool {
+                  wtxid: &[u8; 32], has_witness: u32,
+                  split: Option<&([u32; spk_chain::STATE_WORDS], [u8; 32])>) -> bool {
         use sha2::{Digest, Sha256};
         let mut ok = true;
         let k = idx.len();
@@ -254,7 +269,6 @@ impl ChunkCtx {
         let tracked_tx = !cb.is_empty() && cb.len() as u32 == n_vin_all && cb.iter().all(|c| c & 2 != 0);
         let n_out = unsafe { tx_out_leaves_mv(tp, tl, self.height, (tracked_tx as u32) << 1, self.mtp, self.out.as_mut_ptr(), txid.as_mut_ptr(),
                                               self.out_vout.as_mut_ptr(), self.out_val.as_mut_ptr()) };
-        let ph: [u8; 32] = Sha256::digest(prevouts).into();
         let start = idx.first().copied().unwrap_or(0);
         // In 64 bits: `start` is the prover's, and a wrap here would let the run reach outside the transaction.
         if start as u64 + idx.len() as u64 > n_vin_all as u64 { ok = false; }
@@ -262,6 +276,46 @@ impl ChunkCtx {
             if *i as u64 != start as u64 + j as u64 { ok = false; }
         }
         let first = start == 0;
+        // The prevouts as Core's reader parses them (C++ coin_leaf reads the same blob): the undo records, a split run's
+        // stream, and the trie's script hashes. A blob this reader refuses, or of another length than vin, fails the run.
+        let pf = prevout_fields(prevouts);
+        if pf.as_ref().map_or(true, |v| v.len() as u64 != n_vin_all as u64) { ok = false; }
+        // hazync#816 (the module doc's PREVOUTS): a run holding every input commits zero; a split run its view of every
+        // coin (sha_amounts, sha_scriptpubkeys), checked as far as this run can: its own inputs' scripts chained onto the
+        // state it was given, from the empty state when it owns input 0, to the digest it was given when it owns the last.
+        let whole = first && k as u64 == n_vin_all as u64;
+        if whole != split.is_none() { ok = false; env::log("agg-lite: a split-transaction record on a whole run, or none on a split one"); }
+        let mut ph = [0u8; 32];
+        let mut chain: Option<([u32; spk_chain::STATE_WORDS], [u32; spk_chain::STATE_WORDS])> = None;
+        if let (Some((st_in, d)), Some(pf)) = (split, pf.as_ref()) {
+            let mut amounts = Vec::with_capacity(8 * pf.len());
+            for (i, (val, _, sl, _)) in pf.iter().enumerate() {
+                amounts.extend_from_slice(&val.to_le_bytes());
+                // another run's input: its amount only (an empty script), so this run's sigop count is its own
+                if (i as u64) < start as u64 || i as u64 >= start as u64 + k as u64 {
+                    if *sl != 0 { ok = false; env::log("agg-lite: a split run carries another run's script"); }
+                }
+            }
+            match spk_chain::SpkChain::from_words(st_in) {
+                Some(mut c) => {
+                    if first && c != spk_chain::SpkChain::new() { ok = false; env::log("agg-lite: the input-0 run does not start the scripts' stream"); }
+                    for &(_, so, sl, cs) in pf.iter().skip(start as usize).take(k) {
+                        c.absorb(prevouts.get(cs..so + sl).unwrap_or(&[]));
+                    }
+                    if start as u64 + k as u64 == n_vin_all as u64 && c.finalize() != *d {
+                        ok = false; env::log("agg-lite: the scripts' stream does not end at the claimed sha_scriptpubkeys");
+                    }
+                    chain = Some((*st_in, c.to_words()));
+                }
+                None => { ok = false; env::log("agg-lite: a malformed scripts' stream state"); }
+            }
+            let ha: [u8; 32] = Sha256::digest(&amounts).into();
+            let mut m = [0u8; 64];
+            m[..32].copy_from_slice(&ha);
+            m[32..].copy_from_slice(d);
+            ph = Sha256::digest(m).into();
+        }
+        if split.is_some() && chain.is_none() { ok = false; }
         // Only the block's first transaction may be a coinbase (Core CheckBlock bad-cb-multiple). A
         // coinbase-shaped transaction here would have fee 0 and outputs from nothing (review 2026-10-30).
         if unsafe { is_coinbase_tx(tp, tl) } != 0 { ok = false; env::log("agg-lite: core-reject: bad-cb-multiple"); }
@@ -273,7 +327,16 @@ impl ChunkCtx {
         push_hash(&mut self.words, &ph);
         self.words.push(start);
         self.words.push(k as u32);
-        self.words.push(first as u32);
+        self.words.push(first as u32 | (split.is_some() as u32) << 1);
+        // A split run's extension (its sigop share is pushed below, once the rules have run): the states it started and
+        // ended at (zeros if it had none: then `ok` is already false).
+        let ext_at = self.words.len();
+        if split.is_some() {
+            let (a, b) = chain.unwrap_or(([0; spk_chain::STATE_WORDS], [0; spk_chain::STATE_WORDS]));
+            self.words.extend_from_slice(&a);
+            self.words.extend_from_slice(&b);
+            push_i64(&mut self.words, 0);
+        }
         // A coin cannot be spent before the block that creates it, and its flag is exactly 0 or 1. These
         // guard what Core's code below is given: Core reads both from its own coin database.
         for j in 0..k {
@@ -293,6 +356,13 @@ impl ChunkCtx {
             if r != 1 { ok = false; log_reject(); }
         } else {
             ok = false;
+        }
+        // A split run that does not own input 0 reports its inputs' sigop share in its extension (the input-0 run's
+        // share, legacy sigops included, goes in its header below).
+        if split.is_some() && !first {
+            let at = ext_at + 2 * spk_chain::STATE_WORDS;
+            self.words[at] = sigops as u64 as u32;
+            self.words[at + 1] = ((sigops as u64) >> 32) as u32;
         }
         // trie: the transaction's inputs and output scripts, parsed once per run
         #[cfg(feature = "trie")]
@@ -322,10 +392,6 @@ impl ChunkCtx {
                 }
             }
         }
-        // The prevouts as Core's reader parses them (C++ coin_leaf reads the same blob): the undo records, and the trie's
-        // script hashes. A blob this reader refuses fails the run.
-        let pf = prevout_fields(prevouts);
-        if pf.is_none() { ok = false; }
         #[cfg(feature = "trie")]
         let io_in = io.as_ref().map(|x| &x.0);
         #[cfg(feature = "trie")]
@@ -349,7 +415,7 @@ impl ChunkCtx {
                 push_hash(&mut self.words, &okey(&t, v));
                 #[cfg(feature = "trie")]
                 {
-                    let (_, so, sl) = pf.as_ref().and_then(|x| x.get(idx[j] as usize).copied()).unwrap_or((0, 0, 0));
+                    let (_, so, sl, _) = pf.as_ref().and_then(|x| x.get(idx[j] as usize).copied()).unwrap_or((0, 0, 0, 0));
                     push_hash(&mut self.words, &shash(prevouts.get(so..so + sl).unwrap_or(&[])));
                 }
             }
@@ -357,7 +423,7 @@ impl ChunkCtx {
             // ch[j] / cb[j], exactly what the coin leaf above commits (C++ coin_leaf: spent[input_idx], coin_height,
             // coin_is_coinbase), so the leaf's check in the aggregate binds this digest too.
             {
-                let (val, so, sl) = pf.as_ref().and_then(|x| x.get(idx[j] as usize).copied()).unwrap_or((0, 0, 0));
+                let (val, so, sl, _) = pf.as_ref().and_then(|x| x.get(idx[j] as usize).copied()).unwrap_or((0, 0, 0, 0));
                 push_hash(&mut self.words, &undo_digest(ch[j], cb[j] & 1 == 1, val, prevouts.get(so..so + sl).unwrap_or(&[])));
             }
         }
@@ -414,12 +480,15 @@ const KEY_WORDS: usize = if cfg!(feature = "trie") { 16 } else { 0 };
 const OUT_KEY_WORDS: usize = if cfg!(feature = "trie") { 8 } else { 0 };
 /// Per input: the spent coin's undo digest (#729).
 const UNDO_WORDS: usize = 8;
+/// A split run's extension: the scripts' stream state in and out, and its sigop share (hazync#816).
+const SPLIT_EXT_WORDS: usize = 2 * spk_chain::STATE_WORDS + 2;
 
 /// Advances `r` past one record (the layout `ChunkCtx::record` writes) without interpreting it.
 fn skip_record(r: &mut Rd) {
     r.i = r.i.saturating_add(24);
-    let (_start, count, first) = (r.u(), r.u(), r.u());
-    if first == 1 {
+    let (_start, count, fw) = (r.u(), r.u(), r.u());
+    if fw & 2 != 0 { r.i = r.i.saturating_add(SPLIT_EXT_WORDS); }
+    if fw & 1 == 1 {
         let _ = (r.u(), r.u());
         r.i = r.i.saturating_add(6);
         { r.i = r.i.saturating_add(2); }
@@ -529,6 +598,8 @@ pub fn validate_block_lite(w: &BlockWitness, mtp: u32, journals: &[Vec<u32>],
 
     // Walk every chunk's records in BLOCK order. `cur` = (txid, wtxid, prevouts hash, n_vin, next input expected).
     let mut cur: Option<([u8; 32], [u8; 32], [u8; 32], u32, u32)> = None;
+    // hazync#816: the scripts' stream state the open transaction's last run ended at (None: not split)
+    let mut chain_out: Option<[u32; spk_chain::STATE_WORDS]> = None;
     let mut tx_pos: u32 = 0;
     // Pass 1: each journal's header, and where each of its records starts. A chunk proved for this block carries its
     // hash and time. txlog (txproofs/README.md §7, Phase A): a SPECULATIVE chunk, proved before the block existed for
@@ -581,7 +652,19 @@ pub fn validate_block_lite(w: &BlockWitness, mtp: u32, journals: &[Vec<u32>],
         let (ji, off) = rec_at[x];
         let mut r = Rd { w: &journals[ji], i: off, bad: false };
         {
-            let (txid, wt, ph, start, count, first) = (r.h(), r.h(), r.h(), r.u(), r.u(), r.u());
+            let (txid, wt, ph, start, count, fw) = (r.h(), r.h(), r.h(), r.u(), r.u(), r.u());
+            if fw > 3 { all_ok = false; }
+            let first = fw & 1;
+            // A split run's extension (the module doc's PREVOUTS): where its scripts' stream started and ended, and its
+            // inputs' sigop share.
+            let ext = (fw & 2 != 0).then(|| {
+                let mut a = [0u32; spk_chain::STATE_WORDS];
+                let mut b = [0u32; spk_chain::STATE_WORDS];
+                for x in a.iter_mut() { *x = r.u(); }
+                for x in b.iter_mut() { *x = r.u(); }
+                (a, b, r.i64())
+            });
+            if let Some((_, _, s)) = ext { total_sigops = total_sigops.saturating_add(s); }
             if first == 1 {
                 if start != 0 { all_ok = false; }
                 if let Some((_, _, _, n, next)) = cur { if next != n { all_ok = false; } }
@@ -615,10 +698,16 @@ pub fn validate_block_lite(w: &BlockWitness, mtp: u32, journals: &[Vec<u32>],
                 }
                 if tr_claim && n_out > 0 { tracked_new.push((txid, n_out)); }
                 cur = Some((txid, wt, ph, n_vin, 0));
+                chain_out = ext.map(|e| e.1);
             } else {
                 match cur {
                     Some((t, w2, p, _, next)) if t == txid && w2 == wt && p == ph && start == next => {}
                     _ => all_ok = false,
+                }
+                // a later run of a transaction is a split run starting where the previous run's stream ended
+                match (ext, chain_out) {
+                    (Some((a, b, _)), Some(prev)) if a == prev => chain_out = Some(b),
+                    _ => { env::log("agg-lite: REJECT a split transaction's scripts' stream is not continuous"); all_ok = false; }
                 }
             }
             let Some(c) = cur.as_mut() else { all_ok = false; break; };
