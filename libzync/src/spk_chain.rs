@@ -16,7 +16,8 @@
 //!
 //! [`SpkChain::to_words`] / [`SpkChain::from_words`]: 26 u32 words, `h[8] len_lo len_hi buf[16]` (the buffer's bytes
 //! as little-endian words, the bytes past `len % 64` zero; `from_words` refuses anything else, so one state has one
-//! encoding). Included by the guest via #[path]: `sha2::compress256` only, no allocation.
+//! encoding). Not a module of the libzync crate (the verifiers built from it stay byte-identical): the guest and the
+//! host include it by #[path]. `sha2::compress256` only, no allocation.
 
 /// Words in an encoded state.
 pub const STATE_WORDS: usize = 26;
@@ -120,9 +121,11 @@ pub fn compact_size(v: u64, out: &mut [u8; 9]) -> usize {
     }
 }
 
+// Tested in the host (prover/host includes this file by path; `cargo test -p host spk_chain`).
 #[cfg(test)]
 mod tests {
     use super::*;
+    extern crate alloc;
     use alloc::vec::Vec;
     use sha2::{Digest, Sha256};
 

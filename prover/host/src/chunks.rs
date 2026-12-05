@@ -946,7 +946,7 @@ pub(crate) fn write_chunk_inputs(b: &mut impl crate::sink::Sink, w: &BlockWitnes
 }
 
 /// The words after a split run's inputs (the guest's SPLIT_AUX_WORDS): the spent-scripts state, then the digest.
-const SPLIT_AUX_WORDS: u32 = libzync::spk_chain::STATE_WORDS as u32 + 8;
+const SPLIT_AUX_WORDS: u32 = crate::spk_chain::STATE_WORDS as u32 + 8;
 
 /// A run of a transaction split across chunks (hazync#816): what its chunk receives.
 pub(crate) struct SplitRun {
@@ -954,7 +954,7 @@ pub(crate) struct SplitRun {
     /// (amounts kept): `CompactSize(n) || (amount || CompactSize(len) || spk)*n`.
     pub prevouts: Vec<u8>,
     /// The spent-scripts stream (libzync::spk_chain) over inputs 0..lo, where this run starts.
-    pub state_in: [u32; libzync::spk_chain::STATE_WORDS],
+    pub state_in: [u32; crate::spk_chain::STATE_WORDS],
     /// SHA-256 of the whole stream: BIP341's sha_scriptpubkeys.
     pub digest: [u8; 32],
 }
@@ -998,9 +998,9 @@ pub(crate) fn split_run_prevouts(full: &[u8], lo: usize, hi: usize) -> Option<Sp
     let bad = std::env::var("HAZYNC_TEST_SPLIT_BAD").unwrap_or_default();
     let mut out = Vec::with_capacity(9 + 9 * e.len() + full.len().min(e.get(lo..hi).map_or(0, |r| r.iter().map(|x| x.3 + 9).sum())));
     let mut c9 = [0u8; 9];
-    let k = libzync::spk_chain::compact_size(e.len() as u64 - (bad == "omit") as u64, &mut c9);
+    let k = crate::spk_chain::compact_size(e.len() as u64 - (bad == "omit") as u64, &mut c9);
     out.extend_from_slice(&c9[..k]);
-    let mut chain = libzync::spk_chain::SpkChain::new();
+    let mut chain = crate::spk_chain::SpkChain::new();
     let mut state_in = chain.to_words();
     let other = if lo > 0 { 0 } else { hi.min(e.len() - 1) };   // an input outside the run, for the hook
     for (i, &(a, c, so, sl)) in e.iter().enumerate() {
@@ -1438,7 +1438,7 @@ mod split_prevouts_tests {
     //! hazync#816: what a chunk holding part of a transaction receives (split_run_prevouts), and the cost model parsing
     //! each transaction once.
     use super::{split_run_prevouts, txout_entries};
-    use libzync::spk_chain::{compact_size, SpkChain};
+    use crate::spk_chain::{compact_size, SpkChain};
     use sha2::{Digest, Sha256};
 
     /// Core's serialization of spent outputs with these (amount, script) entries.
