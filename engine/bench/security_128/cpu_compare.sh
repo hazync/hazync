@@ -11,24 +11,30 @@
 #   KEYS_PRODUCTION KEYS_EXP   each profile's image keys dir (reproduce/engine-ids.sh KEEP_KEYS=1 SECURITY_PROFILE=...)
 #   TXCOUNTS        getchaintxstats pairs for the export's coin-log model (make_inputs.sh txcounts)
 #   CPUS=4-15 NICE=10 BLOCK_TIMEOUT_S=7200
-# Needs bitcoind with txindex (prover/tools/mkblock.py). Spends nothing.
+#   MODE=cpu|gpu (prove_loop.sh's mode; gpu on a pod: no taskset/nice, nvidia-smi sampling)
+#   BUNDLE_PRODUCTION BUNDLE_EXP: unpacked bundles made elsewhere (blocks.tsv + export/h<height>): no mkblock, no export,
+#     so HOST, TXCOUNTS and a node are not needed (the pod case, SECURITY_128_PLAN)
+# Needs bitcoind with txindex (prover/tools/mkblock.py) unless the bundles are given. Spends nothing.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); REPO=$(cd "$HERE/../../.." && pwd)
 H=${1:?height}; R=${2:?rounds}; O=${3:?out dir}
-: "${HZENGINE:?}" "${HOST:?}" "${KEYS_PRODUCTION:?}" "${KEYS_EXP:?}" "${TXCOUNTS:?}"
-CPUS=${CPUS:-4-15}; NICE=${NICE:-10}; export BLOCK_TIMEOUT_S=${BLOCK_TIMEOUT_S:-7200}
-run(){ taskset -c "$CPUS" nice -n "$NICE" "$@"; }
+: "${HZENGINE:?}" "${KEYS_PRODUCTION:?}" "${KEYS_EXP:?}"
+MODE=${MODE:-cpu}; CPUS=${CPUS:-4-15}; NICE=${NICE:-10}; export BLOCK_TIMEOUT_S=${BLOCK_TIMEOUT_S:-7200}
+if [ "$MODE" = gpu ]; then run(){ "$@"; }; else run(){ taskset -c "$CPUS" nice -n "$NICE" "$@"; }; fi
+bundle(){ if [ "$1" = production ]; then echo "${BUNDLE_PRODUCTION:-$O/bundle-production}"; else echo "${BUNDLE_EXP:-$O/bundle-exp-max}"; fi; }
 say(){ echo "[$(date +%H:%M:%S)] $*"; }
 mkdir -p "$O/blocks" || exit 1
 B=$O/blocks/block_$H.json
-if [ ! -s "$B" ]; then
+if [ -z "${BUNDLE_PRODUCTION:-}" ] && [ ! -s "$B" ]; then
+  : "${HOST:?}" "${TXCOUNTS:?}"
   (cd "$O/blocks" && run python3 -I "$REPO/prover/tools/mkblock.py" "$H" > "mk_$H.log" 2>&1 \
      && python3 -I "$REPO/engine/bench/era/pick.py" fix-block "block_$H.json" >> "mk_$H.log" 2>&1) || { say "mkblock failed"; exit 1; }
 fi
 keys(){ [ "$1" = production ] && echo "$KEYS_PRODUCTION" || echo "$KEYS_EXP"; }
 for p in production exp-max; do
-  X=$O/bundle-$p/export/h$H
+  X=$(bundle $p)/export/h$H
   [ -f "$X/agg.in" ] && continue
+  [ -z "${BUNDLE_PRODUCTION:-}" ] || { say "$p: no $X/agg.in in the given bundle"; exit 1; }
   rm -rf "$X" "$X.lzb" "$X.lzb.work"; mkdir -p "$(dirname "$X")"
   K=$(keys $p)
   ( export HZ_SECURITY_PROFILE=$p HAZYNC_BLOCK=$B HAZYNC_PROFILE_LAYOUT=cost HAZYNC_CHUNKS=16 HAZYNC_CHUNK_TARGET=900000000 \
@@ -44,7 +50,7 @@ for r in $(seq 1 "$R"); do
   for p in production exp-max; do
     D=$O/$p/r$r; [ -f "$D/RUN_DONE" ] && continue
     say "round $r $p"
-    HZ_SECURITY_PROFILE=$p run bash "$REPO/engine/bench/era/prove_loop.sh" cpu "$HZENGINE" "$(keys $p)" "$O/bundle-$p" "$D" "h$H" > "$D.log" 2>&1
+    HZ_SECURITY_PROFILE=$p run bash "$REPO/engine/bench/era/prove_loop.sh" "$MODE" "$HZENGINE" "$(keys $p)" "$(bundle $p)" "$D" "h$H" > "$D.log" 2>&1
     tail -1 "$D/times.tsv"
   done
 done
