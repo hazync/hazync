@@ -70,8 +70,9 @@ def records(path):
     b = open(path, "rb").read()
     w = [int.from_bytes(b[i:i + 4], "little") for i in range(0, len(b), 4)]
     assert w[0] == 0xC4A10010, f"{path}: not a chunk journal"
-    i, out = 15, []
-    for _ in range(w[14]):
+    # header: kind all_valid height block_hash[8] mtp block_time n_records (14 words)
+    i, out = 14, []
+    for _ in range(w[13]):
         start, count, fw = w[i + 24], w[i + 25], w[i + 26]
         i += 27
         if fw & 2: i += 2 * 26 + 2
