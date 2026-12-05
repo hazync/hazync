@@ -1,0 +1,4 @@
+NVIDIA RTX PRO 6000 Blackwell Workstation Edition, 580.65.06, 97887 MiB, 12.0, 00000000:81:00.0
+cuda_driver_api 13.0
+gpu_count 1
+hzengine 5c055f5839f99fdace651b3873c443595dc3f8bbeb6b71e68ca456cc9d1ff211

@@ -1,0 +1,6 @@
+SHA_OK
+KEYS_OK
+CUDART_OK
+BUNDLE_OK
+GPU_OK
+warmup r01 62 s (not a measurement: first CUDA start on this pod)

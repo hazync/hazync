@@ -1,0 +1,55 @@
+{
+ "card": "NVIDIA A40",
+ "prefix": "hz-era-tpio429657-",
+ "bundle_sha256": "c02be992836bc9afc736b1283a2f1d0df6ea4b3b49b5d5f9edecf80f46f37018",
+ "image": "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+ "source": "release",
+ "tag": "v1.0.0-beta.2",
+ "key_pin": "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+ "budget_usd": 0.3,
+ "minutes": 28,
+ "events": [
+  [
+   1796380562.8,
+   "create"
+  ],
+  [
+   1796380563.9,
+   "rented xmvggj3ux8ldbu at $0.59/hr: 25 min"
+  ],
+  [
+   1796380576.2,
+   "ssh"
+  ],
+  [
+   1796380602.9,
+   "uploaded"
+  ],
+  [
+   1796380744.5,
+   "booted"
+  ],
+  [
+   1796380745.9,
+   "proving"
+  ],
+  [
+   1796381162.6,
+   "all blocks done"
+  ],
+  [
+   1796381167.6,
+   "harvested"
+  ]
+ ],
+ "pod_id": "xmvggj3ux8ldbu",
+ "created": 1796380563.9131234,
+ "usd_hr": 0.59,
+ "deadline": 1796382118.9131234,
+ "boot": "SHA_OK\nKEYS_OK\nCUDART_OK\nBUNDLE_OK\nGPU_OK\nwarmup r01 133 s (not a measurement: first CUDA start on this pod)\n",
+ "harvest": "ok",
+ "released": 1796381174.064924,
+ "usd_spent_est": 0.1,
+ "release": "released ['xmvggj3ux8ldbu']",
+ "outcome": "all blocks done"
+}

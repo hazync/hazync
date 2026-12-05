@@ -1,0 +1,4 @@
+name	height	group	rc	pod_verify	here_verify	wall_s	leaves_s	aggregate_s	chunks	inputs	chunk_engine_cost	aggregate_exec_cycles	peak_mib	util_pct	usd_block	card	driver	cuda	usd_hr
+r01	962000	variance	0	0	ok	86.583	59.8	23.8	4	8006	16320434709		38027	66	0.02622	NVIDIA L40S	595.112.07	13.2	1.09
+r02	962000	variance	0	0	ok	86.447	59.8	23.8	4	8006	16320434709		37995	63	0.02617	NVIDIA L40S	595.112.07	13.2	1.09
+r03	962000	variance	0	0	ok	87.687	60.6	24.2	4	8006	16320434709		37995	62	0.02655	NVIDIA L40S	595.112.07	13.2	1.09

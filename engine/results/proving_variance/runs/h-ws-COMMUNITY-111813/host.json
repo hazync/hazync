@@ -1,0 +1,39 @@
+{
+ "dataCenterId": null,
+ "gpu": {
+  "count": 1,
+  "id": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+  "memory": 167,
+  "vcpuCount": 37
+ },
+ "ssh": [
+  "64.119.209.250",
+  20829
+ ],
+ "keys": [
+  "actions",
+  "args",
+  "cloud",
+  "cost",
+  "createdAt",
+  "cudaVersion",
+  "dataCenterId",
+  "disk",
+  "env",
+  "globalNetworking",
+  "gpu",
+  "id",
+  "image",
+  "locked",
+  "mounts",
+  "name",
+  "ports",
+  "registry",
+  "runtime",
+  "ssh",
+  "startedAt",
+  "status",
+  "tags",
+  "template"
+ ]
+}

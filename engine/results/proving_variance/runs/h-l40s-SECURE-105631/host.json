@@ -1,0 +1,39 @@
+{
+ "dataCenterId": "OC-AU-1",
+ "gpu": {
+  "count": 1,
+  "id": "NVIDIA L40S",
+  "memory": 94,
+  "vcpuCount": 16
+ },
+ "ssh": [
+  "160.250.71.212",
+  51820
+ ],
+ "keys": [
+  "actions",
+  "args",
+  "cloud",
+  "cost",
+  "createdAt",
+  "cudaVersion",
+  "dataCenterId",
+  "disk",
+  "env",
+  "globalNetworking",
+  "gpu",
+  "id",
+  "image",
+  "locked",
+  "mounts",
+  "name",
+  "ports",
+  "registry",
+  "runtime",
+  "ssh",
+  "startedAt",
+  "status",
+  "tags",
+  "template"
+ ]
+}
