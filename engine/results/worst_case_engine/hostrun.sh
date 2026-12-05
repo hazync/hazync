@@ -4,6 +4,7 @@
 W=$W; N=${1:?name}; shift
 for v in $(compgen -e | grep '^HAZYNC_'); do unset "$v"; done
 export HAZYNC_ENGINE=$W/hosts/hzengine HAZYNC_ENGINE_KEYS=$W/hosts/keys/core-regtest-meter HAZYNC_ENGINE_DEV=1 HAZYNC_RIG=1 HAZYNC_PROFILE_LAYOUT=cost
+# shellcheck disable=SC2163  # each argument is KEY=VALUE, exported as such
 for kv in "$@"; do export "$kv"; done
 env | grep '^HAZYNC_' | sort > $W/r/out/$N.env
 rm -rf $W/r/out/$N $W/r/out/$N.log
