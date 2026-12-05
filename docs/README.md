@@ -31,7 +31,8 @@ of the past and are not kept current.
 | [`../README.md`](../README.md) | what Hazync is and where it stands |
 | [`EXPLAINER.md`](EXPLAINER.md) | Hazync v2 in plain words |
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | prove blocks on your GPU (Linux, Windows natively or via WSL2), verify a proof |
-| [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) | the current release, a pre-release (02.12.2026): the OpenVM engine, 10-15x faster on real blocks, every zyncAPP, Linux and Windows; its notes are on the release page. [releases/latest](https://github.com/hazync/hazync/releases/latest) stays on v0.27.1 until 1.0.0 |
+| [v1.0.0-beta.2](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2) | the current release, a pre-release (04.12.2026): the fixes from a whole-project review, images and keys unchanged |
+| [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) | the first beta (02.12.2026): the OpenVM engine, 10-15x faster on real blocks, every zyncAPP, Linux and Windows; its notes are on the release page. [releases/latest](https://github.com/hazync/hazync/releases/latest) stays on v0.27.1 until 1.0.0 |
 | [`RELEASE_NOTES_v0.27.1.md`](RELEASE_NOTES_v0.27.1.md) | the last RISC Zero release: the Linux GPU prover fixed (a clean build), every release proved on real GPUs first, Linux verifiers on glibc 2.34; images unchanged |
 | [`RELEASE_NOTES_v0.27.0.md`](RELEASE_NOTES_v0.27.0.md) | six zyncAPPs, the header-chain MMR, reorg handling P1–P6, a stricter verifier, the self-updating Windows app; image unchanged |
 | [`RELEASE_NOTES_v0.26.1.md`](RELEASE_NOTES_v0.26.1.md) | the Windows CPU prover, Pascal cards, coordinator fixes; image unchanged |
