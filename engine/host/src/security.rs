@@ -82,22 +82,27 @@ pub fn rebuild(base: &SystemParams, k: &Knobs) -> SystemParams {
     )
 }
 
-// The experiment's knobs per layer (filled in from examples/security_sweep.rs; see RESULTS.md for why each).
+// The experiment's knobs per layer: each layer at the highest total the calculator credits with k_whir = 4, the
+// production blowup and production query-phase grinding (20 bits), i.e. only more queries and more grinding in the
+// earlier rounds (folding, mu, LogUp), and the internal and hook layers moved to unique decoding (under list decoding
+// their out-of-domain term, which no grinding protects, stays lower). The ceiling is set by WHIR's OOD term,
+// |F_ext| - (log_stacked_height - k_whir) + 1 = 124.6 - (h - 4): 104.6 (app, h 24), 107.6 (leaf, 21), 109.6
+// (internal, 19), 108.6 (hook, 20). From `HZ_SWEEP_QPOW=20 security_sweep <published core keys>` (k4-ceiling rows).
 pub const EXP_APP: Knobs = Knobs {
-    log_blowup: 1, proximity: WhirProximityStrategy::UniqueDecoding, query_target: 105, query_pow: 25,
-    folding_pow: 10, mu_pow: 20, logup_pow: 23, k_whir: 4,
+    log_blowup: 1, proximity: WhirProximityStrategy::UniqueDecoding, query_target: 105, query_pow: 20,
+    folding_pow: 6, mu_pow: 18, logup_pow: 21, k_whir: 4,
 };
 pub const EXP_LEAF: Knobs = Knobs {
-    log_blowup: 2, proximity: WhirProximityStrategy::UniqueDecoding, query_target: 108, query_pow: 25,
-    folding_pow: 12, mu_pow: 21, logup_pow: 26, k_whir: 4,
+    log_blowup: 2, proximity: WhirProximityStrategy::UniqueDecoding, query_target: 108, query_pow: 20,
+    folding_pow: 7, mu_pow: 19, logup_pow: 24, k_whir: 4,
 };
 pub const EXP_INTERNAL: Knobs = Knobs {
-    log_blowup: 3, proximity: WhirProximityStrategy::UniqueDecoding, query_target: 110, query_pow: 25,
-    folding_pow: 15, mu_pow: 22, logup_pow: 28, k_whir: 4,
+    log_blowup: 3, proximity: WhirProximityStrategy::UniqueDecoding, query_target: 109, query_pow: 20,
+    folding_pow: 7, mu_pow: 17, logup_pow: 25, k_whir: 4,
 };
 pub const EXP_HOOK: Knobs = Knobs {
-    log_blowup: 2, proximity: WhirProximityStrategy::UniqueDecoding, query_target: 108, query_pow: 25,
-    folding_pow: 12, mu_pow: 20, logup_pow: 26, k_whir: 4,
+    log_blowup: 2, proximity: WhirProximityStrategy::UniqueDecoding, query_target: 109, query_pow: 20,
+    folding_pow: 7, mu_pow: 14, logup_pow: 25, k_whir: 4,
 };
 
 pub fn app_params(log_stacked_height: usize) -> SystemParams {

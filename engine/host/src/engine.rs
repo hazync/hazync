@@ -695,6 +695,20 @@ fn guest_tree(guest: &Path) -> std::path::PathBuf {
     if guest.ends_with("prover/methods/guest") { guest.join("../../..") } else { guest.to_path_buf() }
 }
 
+/// EXPERIMENT (exp/security-128): the verify-stark circuit's child DAG commitment under a keys dir's parameters.
+pub fn child_dag(dir: &Path) -> Result<()> {
+    use openvm_stark_backend::p3_field::PrimeField32;
+    let e = Engine::load(dir)?;
+    let mut c = e.sdk.deferral_circuit_cached_commits(VERIFY_STARK_DEF_IDX)?;
+    ensure!(c.len() == 1, "expected one verify-stark cached commit");
+    let c: openvm_stark_sdk::config::baby_bear_poseidon2::Digest = c.pop().unwrap().into();
+    let words: Vec<String> = c.iter().map(|x| format!("{:#010x}", x.as_canonical_u32())).collect();
+    println!("child_dag [{}]", words.join(", "));
+    println!("profile {:?}: the guest's constant {}", crate::security::profile(),
+             if c == digest_of(child_dag_commit()) { "matches" } else { "DIFFERS" });
+    Ok(())
+}
+
 pub fn build(dir: &Path, guest: &Path) -> Result<()> {
     let e = Engine::load(dir)?;
     let t = std::time::Instant::now();

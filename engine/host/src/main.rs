@@ -40,6 +40,12 @@ enum Cmd {
         #[arg(long)]
         dir: PathBuf,
     },
+    /// EXPERIMENT (exp/security-128): print the verify-stark circuit's child DAG commitment of a keys dir (the
+    /// guest's CHILD_DAG_COMMIT for those parameters), as 8 words for child_dag.rs.
+    ChildDag {
+        #[arg(long)]
+        dir: PathBuf,
+    },
     /// Build the guest against the keys; write the executable, its baseline and its image commitments.
     Build {
         #[arg(long)]
@@ -200,6 +206,7 @@ fn main() -> Result<()> {
 fn run(cli: Cli) -> Result<()> {
     match cli.cmd {
         Cmd::Keygen { dir } => engine::keygen(&dir),
+        Cmd::ChildDag { dir } => engine::child_dag(&dir),
         Cmd::Build { dir, guest } => engine::build(&dir, &guest),
         Cmd::SelftestLeaf { dir, value, out } => selftest::leaf(&dir, value, &out),
         Cmd::SelftestNode { dir, left, right, out } => selftest::node(&dir, &left, &right, &out),
