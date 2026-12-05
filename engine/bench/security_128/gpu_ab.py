@@ -51,6 +51,7 @@ BOOT_TIMEOUT_S = 12 * 60            # both boots together (each: checks + one un
 HARVEST_TRIES = 4
 PRO6000 = ("NVIDIA RTX PRO 6000 Blackwell Workstation Edition", "NVIDIA RTX PRO 6000 Blackwell Server Edition")
 ARMS = (("A", "production"), ("B", "exp-max"))
+EXPORT_FILES = ("chunks", "method_id", "agg.in", "trie.in", "trie.r0journal", "agg.r0journal", "predicted_cost")
 
 
 def log(msg):
@@ -92,7 +93,11 @@ def make_bundle(src_dir, keys_dir, height, out):
     with tarfile.open(out, "w:gz") as tf:
         tf.add(os.path.join(stage, "MANIFEST"), arcname="MANIFEST")
         tf.add(os.path.join(stage, "blocks.tsv"), arcname="blocks.tsv")
-        tf.add(os.path.join(src_dir, "export", name), arcname=f"export/{name}")
+        # the export's inputs only (variance_run.py's list), not the export server's work dir
+        xd = os.path.join(src_dir, "export", name)
+        for f in sorted(os.listdir(xd)):
+            if f in EXPORT_FILES or (f.startswith("chunk_") and f.endswith((".in", ".r0journal", ".cycles"))):
+                tf.add(os.path.join(xd, f), arcname=f"export/{name}/{f}")
     shutil.rmtree(stage)
     return rc.read_bundle(out)
 
