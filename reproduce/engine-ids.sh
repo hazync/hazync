@@ -51,6 +51,9 @@ REPO=$(cd "$(dirname "$SELF")/.." && pwd)
 if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
     [ -f /etc/hazync-engine-build-container ] || { echo "$0: not the build container" >&2; exit 1; }
     for v in $(compgen -e | grep "^HAZYNC_\|^HZ_"); do [ "$v" = HAZYNC_ENGINE_IN_CONTAINER ] || unset "$v"; done
+    # EXPERIMENT (exp/security-128): SECURITY_PROFILE=exp-max makes keygen and build use engine/host/src/security.rs's
+    # experiment parameters (never a release; the ids are not the commit's production ids)
+    if [ -n "${SECURITY_PROFILE:-}" ]; then export HZ_SECURITY_PROFILE=$SECURITY_PROFILE; echo "SECURITY PROFILE $SECURITY_PROFILE (experiment)"; fi
     t0=$(date +%s); say(){ echo "[$(( $(date +%s)-t0 )) s] $*"; }
     # the reference layout, or (LAYOUT=alt) another one: every path different, every depth different, for the check
     # that no id depends on where the kit and the guests are (ROADMAP 4.1, 30.11.2026); the ids must be the same
@@ -155,7 +158,7 @@ docker image inspect "$TAG" > /dev/null 2>&1 || docker build -t "$TAG" -f "$IN/r
 VOL=hazync-engine-cargo
 [ "${HAZYNC_ENGINE_FRESH:-0}" = 1 ] && { docker volume rm -f "$VOL" > /dev/null; }
 rm -rf "$OUT" && mkdir -p "$OUT"
-docker run --rm -e HAZYNC_ENGINE_IN_CONTAINER=1 -e KEEP_VMEXE="${KEEP_VMEXE:-}" -e EXPORT_KEYS="${EXPORT_KEYS:-}" -e KEEP_KEYS="${KEEP_KEYS:-}" -e LAYOUT="${LAYOUT:-}" -e COMMIT="$COMMIT" -e IMAGES="${IMAGES:-core zeroconf}" -e OUT_UID="$(id -u)" -e OUT_GID="$(id -g)" \
+docker run --rm -e HAZYNC_ENGINE_IN_CONTAINER=1 -e SECURITY_PROFILE="${SECURITY_PROFILE:-}" -e KEEP_VMEXE="${KEEP_VMEXE:-}" -e EXPORT_KEYS="${EXPORT_KEYS:-}" -e KEEP_KEYS="${KEEP_KEYS:-}" -e LAYOUT="${LAYOUT:-}" -e COMMIT="$COMMIT" -e IMAGES="${IMAGES:-core zeroconf}" -e OUT_UID="$(id -u)" -e OUT_GID="$(id -g)" \
     ${DOCKER_CPUS:+--cpus "$DOCKER_CPUS"} -v "$REPO":/src:ro -v "$IN":/in:ro -v "$OUT":/out -v "$VOL":/root/.cargo/registry \
     "$TAG" bash /in/engine-ids.sh
 cat "$OUT/ENGINE_IDS"

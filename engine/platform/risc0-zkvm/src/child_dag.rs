@@ -15,9 +15,10 @@ pub const CHILD_DAG_COMMIT_PRODUCTION: [u32; 8] =
     [0x11422bde, 0x1b2faf62, 0x57ef3a1c, 0x33da0213, 0x505f1d9a, 0x234c711f, 0x2a51bc65, 0x53e4dea2];
 
 // EXPERIMENT ONLY (branch exp/security-128): the same commitment under engine/host/src/security.rs's "exp-max"
-// parameters (HZ_SECURITY_PROFILE=exp-max), printed by the host's check when it differs. The guest takes it when built
+// parameters (HZ_SECURITY_PROFILE=exp-max; `hzengine child-dag` on keys made with HZ_GUEST_MEM_BITS=29). The guest takes it when built
 // with `--cfg hz_exp_security` (hzengine build adds the flag under that profile); never in a release.
-pub const CHILD_DAG_COMMIT_EXP_SECURITY: [u32; 8] = [0; 8];
+pub const CHILD_DAG_COMMIT_EXP_SECURITY: [u32; 8] =
+    [0x3a3fd7c9, 0x77c262a4, 0x44794704, 0x291a9409, 0x05c77c80, 0x76d7f947, 0x2d401b7d, 0x4f25c540];
 
 #[cfg(not(hz_exp_security))]
 pub const CHILD_DAG_COMMIT: [u32; 8] = CHILD_DAG_COMMIT_PRODUCTION;
