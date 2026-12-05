@@ -1,0 +1,35 @@
+2026-12-04T09:10:28+01:00 sync -1 -> 50001 (par=2 throttled)
+2026-12-04T09:11:15+01:00 50000 dumped: node at 50003, sync 25 s, dump 22 s, 2935539 bytes; {"coins_written":41531,"base_hash":"000000001aeae195809d120b5d66a39c83eb48792e068f8ea1fea19d84a4278a","base_height":50000,"path":"/root/coinmatch/dumps/utxo_50000.dat","txoutset_hash":"82bc985381323d2fa81ce4f8554c9383ee37908a8b83f6e3a628c79c3f7a1793","nchaintx":50780}
+2026-12-04T09:11:34+01:00 sync 50003 -> 91881 (par=2 throttled)
+2026-12-04T09:12:09+01:00 91880 dumped: node at 91883, sync 30 s, dump 19 s, 4331844 bytes; {"coins_written":63189,"base_hash":"00000000000743f190a18c5577a3c2d2a1f610ae9601ac046a38084ccb7cd721","base_height":91880,"path":"/root/coinmatch/dumps/utxo_91880.dat","txoutset_hash":"f1ae38960c13350777a4d6748cab9022f8221eccf23a4cbf48e6fc3d6b8446b9","nchaintx":142843}
+2026-12-04T09:12:28+01:00 sync 91883 -> 100001 (par=2 throttled)
+2026-12-04T09:12:58+01:00 100000 dumped: node at 100002, sync 24 s, dump 20 s, 4853365 bytes; {"coins_written":71888,"base_hash":"000000000003ba27aa200b1cecaad478d2b00432346c3f1f3986da1afd33e506","base_height":100000,"path":"/root/coinmatch/dumps/utxo_100000.dat","txoutset_hash":"c10e49b7259a620538cdfc13ae927a85b9b83295444e1a333c99d525b6d29a06","nchaintx":216577}
+2026-12-04T09:13:18+01:00 sync 100002 -> 150001 (par=2 throttled)
+2026-12-04T09:14:11+01:00 150000 dumped: node at 150002, sync 51 s, dump 17 s, 46296141 bytes; {"coins_written":1127181,"base_hash":"0000000000000a3290f20e75860d505ce0e948a1d1d846bec7e39015d242884b","base_height":150000,"path":"/root/coinmatch/dumps/utxo_150000.dat","txoutset_hash":"c9c0a3928001d21a20cff79ba4163b4f0d4b4b637f10da6313bc9d310680436a","nchaintx":1718407}
+2026-12-04T09:14:31+01:00 sync 150002 -> 174001 (par=2 throttled)
+2026-12-04T09:15:14+01:00 174000 dumped: node at 174002, sync 40 s, dump 18 s, 61293799 bytes; {"coins_written":1468699,"base_hash":"0000000000000504d3e701deb624eee4370f50c3d688fd1c27be5bbef07d76dd","base_height":174000,"path":"/root/coinmatch/dumps/utxo_174000.dat","txoutset_hash":"8830464dda0f8922cea2286f1cd0b175ef02fc06a42c2bfa722ab2da350a3d17","nchaintx":2739436}
+error: Could not locate RPC credentials. No authentication cookie could be found, and RPC password is not set.  See -rpcpassword and -stdinrpcpass.  Configuration file: (/root/coinmatch/node/bitcoin.conf)
+error code: -28
+error message:
+Loading banlist…
+2026-12-04T09:17:49+01:00 driver restarted (rpc cookie race fix)
+2026-12-04T09:17:49+01:00 50000 already dumped
+2026-12-04T09:17:49+01:00 91880 already dumped
+2026-12-04T09:17:49+01:00 100000 already dumped
+2026-12-04T09:17:49+01:00 150000 already dumped
+2026-12-04T09:17:49+01:00 174000 already dumped
+2026-12-04T09:18:02+01:00 sync 174002 -> 200001 (par=2 throttled)
+2026-12-04T09:20:18+01:00 200000 dumped: node at 200002, sync 124 s, dump 25 s, 102220034 bytes; {"coins_written":2318056,"base_hash":"000000000000034a7dedef4a161fa058a2d67a173a90155f3a2fe6fc132e0ebf","base_height":200000,"path":"/root/coinmatch/dumps/utxo_200000.dat","txoutset_hash":"8cb879bd0d095746fc4c28bc24727e27440e4eaa0499e70dd2bf7a50e5210410","nchaintx":7316696}
+2026-12-04T09:20:39+01:00 sync 200002 -> 227932 (par=2 throttled)
+2026-12-04T09:24:44+01:00 227931 dumped: node at 227932, sync 242 s, dump 19 s, 166522466 bytes; {"coins_written":4027633,"base_hash":"000000000000024b89b42a942fe0d9fea3bb44ab7bd1b19115dd6a759c0808b8","base_height":227931,"path":"/root/coinmatch/dumps/utxo_227931.dat","txoutset_hash":"95d74202be24d5b0c86b25db6df901133247822ee75b5b17048ebdf876f25a5b","nchaintx":14935237}
+2026-12-04T09:25:03+01:00 sync 227932 -> 250001 (par=2 throttled)
+2026-12-04T09:27:26+01:00 250000 dumped: node at 250002, sync 134 s, dump 23 s, 254851087 bytes; {"coins_written":6802755,"base_hash":"000000000000003887df1f29024b06fc2200b55f8af8f35453d7be294df2d214","base_height":250000,"path":"/root/coinmatch/dumps/utxo_250000.dat","txoutset_hash":"dd8e8cfd6fe67f59f1dce40e43cd5b36ad3661f574a9d5c8c4a089048bbd649c","nchaintx":21491097}
+2026-12-04T09:27:44+01:00 sync 250002 -> 300001 (par=2 throttled)
+2026-12-04T09:35:42+01:00 300000 dumped: node at 300001, sync 460 s, dump 31 s, 409792191 bytes; {"coins_written":10852334,"base_hash":"000000000000000082ccf8f1557c5d40b21edabb18d2d691cfbf87118bac7254","base_height":300000,"path":"/root/coinmatch/dumps/utxo_300000.dat","txoutset_hash":"0e99cf24c93b91db83eb40df2a82f1df1c4bbd12c529010c0b787ddb39ae1cf6","nchaintx":38463789}
+2026-12-04T09:36:03+01:00 sync 300001 -> 350001 (par=2 throttled)
+2026-12-04T09:49:10+01:00 350000 dumped: node at 350001, sync 769 s, dump 34 s, 694302920 bytes; {"coins_written":18094255,"base_hash":"0000000000000000053cf64f0400bb38e0c4b3872c38795ddde27acb40a112bb","base_height":350000,"path":"/root/coinmatch/dumps/utxo_350000.dat","txoutset_hash":"65de933ba7c8b5569733b680c53bc2a554f04019382c03d21c07823cfef1967b","nchaintx":63960713}
+2026-12-04T09:49:28+01:00 sync 350001 -> 363726 (par=2 throttled)
+2026-12-04T09:55:29+01:00 363725 dumped: node at 363727, sync 335 s, dump 39 s, 820042877 bytes; {"coins_written":21192631,"base_hash":"00000000000000000379eaa19dce8c9b722d46ae6a57c2f1a988119488b50931","base_height":363725,"path":"/root/coinmatch/dumps/utxo_363725.dat","txoutset_hash":"be688ca76dbc693d3507d12c84e929bd9b50512d8275e246fa913b0f3d8668f9","nchaintx":74420670}
+2026-12-04T09:55:47+01:00 sync 363727 -> 400001 (par=2 throttled)
+2026-12-04T10:16:52+01:00 400000 dumped: node at 400001, sync 1233 s, dump 45 s, 1294575595 bytes; {"coins_written":34820275,"base_hash":"000000000000000004ec466ce4732fe6f1ed1cddc2ed4b328fff5224276e3f6f","base_height":400000,"path":"/root/coinmatch/dumps/utxo_400000.dat","txoutset_hash":"713707b77549656bbc682888086d37abb9d6b164f7b02cc6a85c1d3bb975b1e8","nchaintx":112477766}
+2026-12-04T10:17:10+01:00 sync 400001 -> 450001 (par=2 throttled)
