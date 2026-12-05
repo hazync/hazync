@@ -1,0 +1,23 @@
+production	r1	h170	0	0	0	371.991	156.5	191.7	13975		550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753
+production	r2	h170	0	0	0	406.561	163.1	220.2	13999		550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753
+production	r3	h170	0	0	0	930.161	379.9	525.4	13789		550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753
+exp-max	r1	h170	0	0	0	447.083	173.1	251.2	13662		067d8367de1281cd43e9bbe350f2ed96cc3c114c94a4c0ca4e23722d04435891
+exp-max	r2	h170	0	0	0	643.502	269.2	336.8	13601		067d8367de1281cd43e9bbe350f2ed96cc3c114c94a4c0ca4e23722d04435891
+chunk_00: proved 87.0 s, journal 524 bytes sha256 508021d86fff85cc r0 IDENTICAL
+trie: proved 86.0 s, journal 100 bytes sha256 0862d902a6c64a78 r0 IDENTICAL
+aggregate (2 children verified in-guest): proved 251.2 s, journal 2328 bytes sha256 e6d94e3031b1a3032e5d3947ba50ba7abb15059781c918e3e5bbb1b028d60c5c; vs RISC Zero: None (same length, differing bytes)
+block: leaves 173.1 s + aggregate 251.2 s = 424.8 s; final proof verified in 0.05 s
+chunk_00: proved 82.1 s, journal 524 bytes sha256 508021d86fff85cc r0 IDENTICAL
+trie: proved 74.3 s, journal 100 bytes sha256 0862d902a6c64a78 r0 IDENTICAL
+aggregate (2 children verified in-guest): proved 191.7 s, journal 2328 bytes sha256 e9e949ea32e5c00474d4588ce7c77fd1cfea84dc0239831163b3bc03cf751b6d; vs RISC Zero: None (same length, differing bytes)
+block: leaves 156.5 s + aggregate 191.7 s = 348.4 s; final proof verified in 0.02 s
+pack: /root/sec128/cpu170/exp-max/r1/h170.hze (737939 bytes: proof 735603, journal 2328), verified as the readers verify it
+image 91543939aa302a07b46e8361a4507353a33603ab1b3b4cecdc05181089893028
+key_pin 067d8367de1281cd43e9bbe350f2ed96cc3c114c94a4c0ca4e23722d04435891
+pack: /root/sec128/cpu170/production/r1/h170.hze (275443 bytes: proof 273107, journal 2328), verified as the readers verify it
+image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2
+key_pin 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753
+AMD EPYC 9645 96-Core Processor
+cpus_allowed 12 (4-15)
+mem_total_kib 65838604
+hzengine 1b9f7bf7754fda248fc01fe6641961aec90fc9fc4fa3b66eeb76f21a77836814

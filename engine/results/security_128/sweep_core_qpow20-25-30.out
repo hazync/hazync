@@ -1,0 +1,126 @@
+== app VM: log_stacked_height 24 l_skip 4 w_stack 2048
+production blowup 1 UD   k 4 qpow 20 T 100 | fold  5 mu 15 logup 18 | queries [193, 88, 81, 81] (sum 443) | total 100.1 (logup 102.7 gkr 122.0/123.6 zc 117.7 batch 113.1 stacked 109.9 whir 100.1 [mu 102.6 fold 104.6 ood 104.6 shift 100.1 query 100.1 gamma 116.0])
+ceiling over the grid: 106.63 bits (k_whir 4 only: 104.63)
+>=100 k4   blowup 1 UD   k 4 qpow 30 T 100 | fold  1 mu 13 logup 16 | queries [169, 77, 71, 71] (sum 388) | total 100.0 (logup 100.7 gkr 122.0/123.6 zc 117.7 batch 113.1 stacked 109.9 whir 100.0 [mu 100.6 fold 100.6 ood 104.6 shift 100.0 query 100.0 gamma 116.2])
+>=100 any k blowup 1 UD   k 4 qpow 30 T 100 | fold  1 mu 13 logup 16 | queries [169, 77, 71, 71] (sum 388) | total 100.0 (logup 100.7 gkr 122.0/123.6 zc 117.7 batch 113.1 stacked 109.9 whir 100.0 [mu 100.6 fold 100.6 ood 104.6 shift 100.0 query 100.0 gamma 116.2])
+>=104 k4   blowup 1 UD   k 4 qpow 30 T 104 | fold  5 mu 17 logup 20 | queries [179, 82, 75, 75] (sum 411) | total 104.1 (logup 104.7 gkr 122.0/123.6 zc 117.7 batch 113.1 stacked 109.9 whir 104.1 [mu 104.6 fold 104.6 ood 104.6 shift 104.1 query 104.1 gamma 116.1])
+>=104 any k blowup 1 UD   k 4 qpow 30 T 104 | fold  5 mu 17 logup 20 | queries [179, 82, 75, 75] (sum 411) | total 104.1 (logup 104.7 gkr 122.0/123.6 zc 117.7 batch 113.1 stacked 109.9 whir 104.1 [mu 104.6 fold 104.6 ood 104.6 shift 104.1 query 104.1 gamma 116.1])
+>=106 k4    unreachable
+>=106 any k blowup 1 UD   k 6 qpow 30 T 106 | fold  7 mu 19 logup 22 | queries [184, 78, 77] (sum 339) | total 106.2 (logup 106.7 gkr 122.0/123.6 zc 117.7 batch 113.1 stacked 109.9 whir 106.2 [mu 106.6 fold 106.6 ood 106.6 shift 106.2 query 106.2 gamma 116.1])
+>=108 k4    unreachable
+>=108 any k unreachable
+>=110 k4    unreachable
+>=110 any k unreachable
+>=112 k4    unreachable
+>=112 any k unreachable
+>=120 k4    unreachable
+>=120 any k unreachable
+>=128 k4    unreachable
+>=128 any k unreachable
+k4-ceiling blowup 1 UD   k 4 qpow 30 T 106 | fold  7 mu 19 logup 22 | queries [184, 84, 77, 77] (sum 422) | total 104.6 (logup 106.7 gkr 122.0/123.6 zc 117.7 batch 113.1 stacked 109.9 whir 104.6 [mu 106.6 fold 106.6 ood 104.6 shift 106.0 query 106.0 gamma 116.1])
+
+== leaf: log_stacked_height 21 l_skip 4 w_stack 2048
+production blowup 2 UD   k 4 qpow 20 T 100 | fold  4 mu 13 logup 18 | queries [118, 84, 81] (sum 283) | total 100.0 (logup 102.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.8 whir 100.0 [mu 102.6 fold 105.6 ood 107.6 shift 100.0 query 100.0 gamma 116.7])
+ceiling over the grid: 109.63 bits (k_whir 4 only: 107.63)
+>=100 k4   blowup 2 LD1  k 4 qpow 30 T 100 | fold 11 mu 16 logup 17 | queries [169, 37, 21] (sum 227) | total 100.0 (logup 100.1 gkr 122.0/123.6 zc 115.8 batch 113.8 stacked 110.2 whir 100.0 [mu 100.3 fold 100.3 ood 101.5 shift 100.0 query 100.0 gamma 113.1])
+>=100 any k blowup 2 LD1  k 4 qpow 30 T 100 | fold 11 mu 16 logup 17 | queries [169, 37, 21] (sum 227) | total 100.0 (logup 100.1 gkr 122.0/123.6 zc 115.8 batch 113.8 stacked 110.2 whir 100.0 [mu 100.3 fold 100.3 ood 101.5 shift 100.0 query 100.0 gamma 113.1])
+>=104 k4   blowup 2 UD   k 4 qpow 30 T 104 | fold  3 mu 15 logup 20 | queries [110, 78, 75] (sum 263) | total 104.4 (logup 104.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.8 whir 104.4 [mu 104.6 fold 104.6 ood 107.6 shift 104.4 query 104.4 gamma 116.8])
+>=104 any k blowup 2 UD   k 4 qpow 30 T 104 | fold  3 mu 15 logup 20 | queries [110, 78, 75] (sum 263) | total 104.4 (logup 104.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.8 whir 104.4 [mu 104.6 fold 104.6 ood 107.6 shift 104.4 query 104.4 gamma 116.8])
+>=106 k4   blowup 2 UD   k 4 qpow 30 T 106 | fold  5 mu 17 logup 22 | queries [113, 80, 77] (sum 270) | total 106.4 (logup 106.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.8 whir 106.4 [mu 106.6 fold 106.6 ood 107.6 shift 106.4 query 106.4 gamma 116.8])
+>=106 any k blowup 2 UD   k 4 qpow 30 T 106 | fold  5 mu 17 logup 22 | queries [113, 80, 77] (sum 270) | total 106.4 (logup 106.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.8 whir 106.4 [mu 106.6 fold 106.6 ood 107.6 shift 106.4 query 106.4 gamma 116.8])
+>=108 k4    unreachable
+>=108 any k blowup 2 UD   k 5 qpow 30 T 108 | fold  7 mu 19 logup 24 | queries [116, 80, 79] (sum 275) | total 108.1 (logup 108.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.8 whir 108.1 [mu 108.6 fold 108.6 ood 108.6 shift 108.1 query 108.1 gamma 116.8])
+>=110 k4    unreachable
+>=110 any k unreachable
+>=112 k4    unreachable
+>=112 any k unreachable
+>=120 k4    unreachable
+>=120 any k unreachable
+>=128 k4    unreachable
+>=128 any k unreachable
+k4-ceiling blowup 2 UD   k 4 qpow 30 T 108 | fold  7 mu 19 logup 24 | queries [116, 82, 79] (sum 277) | total 107.6 (logup 108.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.8 whir 107.6 [mu 108.6 fold 108.6 ood 107.6 shift 108.3 query 108.3 gamma 116.8])
+
+== internal (for leaf): log_stacked_height 19 l_skip 2 w_stack 512
+production blowup 3 LD2  k 4 qpow 20 T 100 | fold 18 mu 20 logup 19 | queries [68, 30, 20] (sum 118) | total 100.1 (logup 100.9 gkr 122.0/123.6 zc 116.9 batch 112.6 stacked 109.0 whir 100.1 [mu 102.1 fold 103.1 ood 101.0 shift 100.1 query 100.1 gamma 111.9])
+ceiling over the grid: 111.63 bits (k_whir 4 only: 109.63)
+>=100 k4   blowup 3 LD3  k 4 qpow 30 T 100 | fold 18 mu 21 logup 19 | queries [55, 26, 17] (sum 98) | total 100.0 (logup 100.4 gkr 122.0/123.6 zc 116.4 batch 112.2 stacked 108.5 whir 100.0 [mu 100.7 fold 100.7 ood 100.0 shift 100.2 query 100.2 gamma 111.7])
+>=100 any k blowup 3 LD3  k 4 qpow 30 T 100 | fold 18 mu 21 logup 19 | queries [55, 26, 17] (sum 98) | total 100.0 (logup 100.4 gkr 122.0/123.6 zc 116.4 batch 112.2 stacked 108.5 whir 100.0 [mu 100.7 fold 100.7 ood 100.0 shift 100.2 query 100.2 gamma 111.7])
+>=104 k4   blowup 3 UD   k 4 qpow 30 T 104 | fold  2 mu 12 logup 20 | queries [90, 76, 75] (sum 241) | total 104.2 (logup 104.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 104.2 [mu 104.6 fold 104.6 ood 109.6 shift 104.2 query 104.2 gamma 117.1])
+>=104 any k blowup 3 UD   k 4 qpow 30 T 104 | fold  2 mu 12 logup 20 | queries [90, 76, 75] (sum 241) | total 104.2 (logup 104.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 104.2 [mu 104.6 fold 104.6 ood 109.6 shift 104.2 query 104.2 gamma 117.1])
+>=106 k4   blowup 3 UD   k 4 qpow 30 T 106 | fold  4 mu 14 logup 22 | queries [92, 78, 77] (sum 247) | total 106.2 (logup 106.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 106.2 [mu 106.6 fold 106.6 ood 109.6 shift 106.2 query 106.2 gamma 117.1])
+>=106 any k blowup 3 UD   k 4 qpow 30 T 106 | fold  4 mu 14 logup 22 | queries [92, 78, 77] (sum 247) | total 106.2 (logup 106.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 106.2 [mu 106.6 fold 106.6 ood 109.6 shift 106.2 query 106.2 gamma 117.1])
+>=108 k4   blowup 3 UD   k 4 qpow 30 T 110 | fold  8 mu 18 logup 26 | queries [97, 82, 81] (sum 260) | total 109.6 (logup 110.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 109.6 [mu 110.6 fold 110.6 ood 109.6 shift 110.1 query 110.1 gamma 117.0])
+>=108 any k blowup 3 UD   k 4 qpow 30 T 110 | fold  8 mu 18 logup 26 | queries [97, 82, 81] (sum 260) | total 109.6 (logup 110.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 109.6 [mu 110.6 fold 110.6 ood 109.6 shift 110.1 query 110.1 gamma 117.0])
+>=110 k4    unreachable
+>=110 any k blowup 3 UD   k 5 qpow 30 T 112 | fold 10 mu 20 logup 28 | queries [99, 83] (sum 182) | total 110.6 (logup 112.6 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 110.6 [mu 112.6 fold 112.6 ood 110.6 shift 111.9 query 112.0 gamma 117.0])
+>=112 k4    unreachable
+>=112 any k unreachable
+>=120 k4    unreachable
+>=120 any k unreachable
+>=128 k4    unreachable
+>=128 any k unreachable
+k4-ceiling blowup 3 UD   k 4 qpow 30 T 110 | fold  8 mu 18 logup 26 | queries [97, 82, 81] (sum 260) | total 109.6 (logup 110.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 109.6 [mu 110.6 fold 110.6 ood 109.6 shift 110.1 query 110.1 gamma 117.0])
+
+== internal recursive: log_stacked_height 19 l_skip 2 w_stack 512
+production blowup 3 LD2  k 4 qpow 20 T 100 | fold 18 mu 20 logup 19 | queries [68, 30, 20] (sum 118) | total 100.1 (logup 100.9 gkr 122.0/123.6 zc 116.9 batch 112.6 stacked 109.0 whir 100.1 [mu 102.1 fold 103.1 ood 101.0 shift 100.1 query 100.1 gamma 111.9])
+ceiling over the grid: 111.63 bits (k_whir 4 only: 109.63)
+>=100 k4   blowup 3 LD3  k 4 qpow 30 T 100 | fold 18 mu 21 logup 19 | queries [55, 26, 17] (sum 98) | total 100.0 (logup 100.4 gkr 122.0/123.6 zc 116.4 batch 112.2 stacked 108.5 whir 100.0 [mu 100.7 fold 100.7 ood 100.0 shift 100.2 query 100.2 gamma 111.7])
+>=100 any k blowup 3 LD3  k 4 qpow 30 T 100 | fold 18 mu 21 logup 19 | queries [55, 26, 17] (sum 98) | total 100.0 (logup 100.4 gkr 122.0/123.6 zc 116.4 batch 112.2 stacked 108.5 whir 100.0 [mu 100.7 fold 100.7 ood 100.0 shift 100.2 query 100.2 gamma 111.7])
+>=104 k4   blowup 3 UD   k 4 qpow 30 T 104 | fold  2 mu 12 logup 20 | queries [90, 76, 75] (sum 241) | total 104.2 (logup 104.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 104.2 [mu 104.6 fold 104.6 ood 109.6 shift 104.2 query 104.2 gamma 117.1])
+>=104 any k blowup 3 UD   k 4 qpow 30 T 104 | fold  2 mu 12 logup 20 | queries [90, 76, 75] (sum 241) | total 104.2 (logup 104.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 104.2 [mu 104.6 fold 104.6 ood 109.6 shift 104.2 query 104.2 gamma 117.1])
+>=106 k4   blowup 3 UD   k 4 qpow 30 T 106 | fold  4 mu 14 logup 22 | queries [92, 78, 77] (sum 247) | total 106.2 (logup 106.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 106.2 [mu 106.6 fold 106.6 ood 109.6 shift 106.2 query 106.2 gamma 117.1])
+>=106 any k blowup 3 UD   k 4 qpow 30 T 106 | fold  4 mu 14 logup 22 | queries [92, 78, 77] (sum 247) | total 106.2 (logup 106.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 106.2 [mu 106.6 fold 106.6 ood 109.6 shift 106.2 query 106.2 gamma 117.1])
+>=108 k4   blowup 3 UD   k 4 qpow 30 T 110 | fold  8 mu 18 logup 26 | queries [97, 82, 81] (sum 260) | total 109.6 (logup 110.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 109.6 [mu 110.6 fold 110.6 ood 109.6 shift 110.1 query 110.1 gamma 117.0])
+>=108 any k blowup 3 UD   k 4 qpow 30 T 110 | fold  8 mu 18 logup 26 | queries [97, 82, 81] (sum 260) | total 109.6 (logup 110.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 109.6 [mu 110.6 fold 110.6 ood 109.6 shift 110.1 query 110.1 gamma 117.0])
+>=110 k4    unreachable
+>=110 any k blowup 3 UD   k 5 qpow 30 T 112 | fold 10 mu 20 logup 28 | queries [99, 83] (sum 182) | total 110.6 (logup 112.6 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 110.6 [mu 112.6 fold 112.6 ood 110.6 shift 111.9 query 112.0 gamma 117.0])
+>=112 k4    unreachable
+>=112 any k unreachable
+>=120 k4    unreachable
+>=120 any k unreachable
+>=128 k4    unreachable
+>=128 any k unreachable
+k4-ceiling blowup 3 UD   k 4 qpow 30 T 110 | fold  8 mu 18 logup 26 | queries [97, 82, 81] (sum 260) | total 109.6 (logup 110.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 109.6 [mu 110.6 fold 110.6 ood 109.6 shift 110.1 query 110.1 gamma 117.0])
+
+== deferral circuit 0: leaf: log_stacked_height 21 l_skip 4 w_stack 2048
+production blowup 2 UD   k 4 qpow 20 T 100 | fold  4 mu 13 logup 18 | queries [118, 84, 81] (sum 283) | total 100.0 (logup 102.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.9 whir 100.0 [mu 102.6 fold 105.6 ood 107.6 shift 100.0 query 100.0 gamma 116.7])
+ceiling over the grid: 109.63 bits (k_whir 4 only: 107.63)
+>=100 k4   blowup 2 LD1  k 4 qpow 30 T 100 | fold 11 mu 16 logup 17 | queries [169, 37, 21] (sum 227) | total 100.0 (logup 100.1 gkr 122.0/123.6 zc 115.8 batch 113.8 stacked 110.3 whir 100.0 [mu 100.3 fold 100.3 ood 101.5 shift 100.0 query 100.0 gamma 113.1])
+>=100 any k blowup 2 LD1  k 4 qpow 30 T 100 | fold 11 mu 16 logup 17 | queries [169, 37, 21] (sum 227) | total 100.0 (logup 100.1 gkr 122.0/123.6 zc 115.8 batch 113.8 stacked 110.3 whir 100.0 [mu 100.3 fold 100.3 ood 101.5 shift 100.0 query 100.0 gamma 113.1])
+>=104 k4   blowup 2 UD   k 4 qpow 30 T 104 | fold  3 mu 15 logup 20 | queries [110, 78, 75] (sum 263) | total 104.4 (logup 104.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.9 whir 104.4 [mu 104.6 fold 104.6 ood 107.6 shift 104.4 query 104.4 gamma 116.8])
+>=104 any k blowup 2 UD   k 4 qpow 30 T 104 | fold  3 mu 15 logup 20 | queries [110, 78, 75] (sum 263) | total 104.4 (logup 104.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.9 whir 104.4 [mu 104.6 fold 104.6 ood 107.6 shift 104.4 query 104.4 gamma 116.8])
+>=106 k4   blowup 2 UD   k 4 qpow 30 T 106 | fold  5 mu 17 logup 22 | queries [113, 80, 77] (sum 270) | total 106.4 (logup 106.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.9 whir 106.4 [mu 106.6 fold 106.6 ood 107.6 shift 106.4 query 106.4 gamma 116.8])
+>=106 any k blowup 2 UD   k 4 qpow 30 T 106 | fold  5 mu 17 logup 22 | queries [113, 80, 77] (sum 270) | total 106.4 (logup 106.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.9 whir 106.4 [mu 106.6 fold 106.6 ood 107.6 shift 106.4 query 106.4 gamma 116.8])
+>=108 k4    unreachable
+>=108 any k blowup 2 UD   k 5 qpow 30 T 108 | fold  7 mu 19 logup 24 | queries [116, 80, 79] (sum 275) | total 108.1 (logup 108.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.9 whir 108.1 [mu 108.6 fold 108.6 ood 108.6 shift 108.1 query 108.1 gamma 116.8])
+>=110 k4    unreachable
+>=110 any k unreachable
+>=112 k4    unreachable
+>=112 any k unreachable
+>=120 k4    unreachable
+>=120 any k unreachable
+>=128 k4    unreachable
+>=128 any k unreachable
+k4-ceiling blowup 2 UD   k 4 qpow 30 T 108 | fold  7 mu 19 logup 24 | queries [116, 82, 79] (sum 277) | total 107.6 (logup 108.7 gkr 122.0/123.6 zc 117.4 batch 115.4 stacked 111.9 whir 107.6 [mu 108.6 fold 108.6 ood 107.6 shift 108.3 query 108.3 gamma 116.8])
+
+== deferral hook: log_stacked_height 20 l_skip 2 w_stack 80
+production blowup 2 LD1  k 4 qpow 20 T 100 | fold 12 mu 11 logup 18 | queries [193, 42, 24] (sum 259) | total 100.1 (logup 101.1 gkr 122.0/123.6 zc 118.1 batch 113.9 stacked 110.2 whir 100.1 [mu 101.0 fold 102.3 ood 102.5 shift 100.1 query 100.1 gamma 112.9])
+ceiling over the grid: 110.63 bits (k_whir 4 only: 108.63)
+>=100 k4   blowup 2 LD3  k 4 qpow 30 T 100 | fold 16 mu 17 logup 19 | queries [91, 31, 19] (sum 141) | total 100.0 (logup 100.9 gkr 122.0/123.6 zc 116.9 batch 112.7 stacked 109.0 whir 100.0 [mu 100.9 fold 100.2 ood 100.0 shift 100.5 query 100.5 gamma 112.0])
+>=100 any k blowup 2 LD3  k 4 qpow 30 T 100 | fold 16 mu 17 logup 19 | queries [91, 31, 19] (sum 141) | total 100.0 (logup 100.9 gkr 122.0/123.6 zc 116.9 batch 112.7 stacked 109.0 whir 100.0 [mu 100.9 fold 100.2 ood 100.0 shift 100.5 query 100.5 gamma 112.0])
+>=104 k4   blowup 2 UD   k 4 qpow 30 T 104 | fold  2 mu  9 logup 20 | queries [110, 78, 75] (sum 263) | total 104.3 (logup 104.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 104.3 [mu 104.3 fold 104.6 ood 108.6 shift 104.4 query 104.4 gamma 116.8])
+>=104 any k blowup 2 UD   k 4 qpow 30 T 104 | fold  2 mu  9 logup 20 | queries [110, 78, 75] (sum 263) | total 104.3 (logup 104.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 104.3 [mu 104.3 fold 104.6 ood 108.6 shift 104.4 query 104.4 gamma 116.8])
+>=106 k4   blowup 2 UD   k 4 qpow 30 T 106 | fold  4 mu 11 logup 22 | queries [113, 80, 77] (sum 270) | total 106.3 (logup 106.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 106.3 [mu 106.3 fold 106.6 ood 108.6 shift 106.4 query 106.4 gamma 116.8])
+>=106 any k blowup 2 UD   k 4 qpow 30 T 106 | fold  4 mu 11 logup 22 | queries [113, 80, 77] (sum 270) | total 106.3 (logup 106.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 106.3 [mu 106.3 fold 106.6 ood 108.6 shift 106.4 query 106.4 gamma 116.8])
+>=108 k4   blowup 2 UD   k 4 qpow 30 T 108 | fold  6 mu 13 logup 24 | queries [116, 82, 79] (sum 277) | total 108.3 (logup 108.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 108.3 [mu 108.3 fold 108.6 ood 108.6 shift 108.3 query 108.3 gamma 116.8])
+>=108 any k blowup 2 UD   k 4 qpow 30 T 108 | fold  6 mu 13 logup 24 | queries [116, 82, 79] (sum 277) | total 108.3 (logup 108.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 108.3 [mu 108.3 fold 108.6 ood 108.6 shift 108.3 query 108.3 gamma 116.8])
+>=110 k4    unreachable
+>=110 any k blowup 2 UD   k 6 qpow 30 T 112 | fold 10 mu 17 logup 28 | queries [121, 83] (sum 204) | total 110.6 (logup 112.6 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 110.6 [mu 112.3 fold 112.6 ood 110.6 shift 111.9 query 112.0 gamma 116.7])
+>=112 k4    unreachable
+>=112 any k unreachable
+>=120 k4    unreachable
+>=120 any k unreachable
+>=128 k4    unreachable
+>=128 any k unreachable
+k4-ceiling blowup 2 UD   k 4 qpow 30 T 110 | fold  8 mu 15 logup 26 | queries [118, 84, 81] (sum 283) | total 108.6 (logup 110.7 gkr 122.0/123.6 zc 119.7 batch 115.5 stacked 111.8 whir 108.6 [mu 110.3 fold 110.6 ood 108.6 shift 109.9 query 109.9 gamma 116.7])
+
