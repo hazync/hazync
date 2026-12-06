@@ -41,4 +41,7 @@
 # Re-recorded 06.12.2026 for hazync#832 (prover/host: the re-split on the engine's cost cap, chunks planned under it):
 # one reproduce/host-release.sh build on hazync-coord at 80aba64d (image 5fff9a7e, same lock, smoke OK). CI's
 # host-reproducible job is the second machine. Before: 502dfe52.
-hazync-host-x86_64-linux-gnu c5891cd5d7ac30b0f2a28098bf9cf1ca96bb7d7a535a66890bb552b824038a45
+# Re-recorded 06.12.2026 for the #832 review nits (prover/host/src/chunks.rs: split_chunk only for a chunk over the cap,
+# HAZYNC_PLAN_COST_CAP dropped): CI's host-reproducible on a GitHub runner (fix/832-cost-cap at 991194c9; image 5fff9a7e,
+# same lock, smoke OK, method-id b65280b6... unchanged). Before: c5891cd5.
+hazync-host-x86_64-linux-gnu 39022030846374bcd8fbef60d2965d8f87f84596d20d4f0af430799413c6e558
