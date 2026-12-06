@@ -838,6 +838,58 @@ _PROGRESS_RE = re.compile(r"(segment \d+/\d+|executed, \d+ segments|assembling \
 _SEG_N_RE = re.compile(r"segment (\d+)/(\d+)")
 
 
+# The ENGINE (HAZYNC_ENGINE, OpenVM) prints none of the lines above: no "segment k/n", no assembly heartbeat. What it
+# prints is the host's "engine: <name> proved in N s" once per proof (a block is a few proofs, each up to many minutes
+# on a CPU), and the SDK's progress spans on stderr (hzengine serve; quiet under RUST_LOG=warn). So the segment
+# watchdog saw no progress on any engine prove and killed every one at HAZYNC_FIRST_PROGRESS (1,800 s), and the claim,
+# beaten only on progress, was never beaten (signet board rehearsal, 05.12.2026: block 333,900 on a CPU killed at
+# 1,800 s; blocks 1 and 2 proved in ~1,040 s only with HAZYNC_FIRST_PROGRESS raised).
+#
+# An engine prove is therefore watched for ACTIVITY: any output line (stdout or stderr), or the prover's process group
+# using CPU. Output alone is not enough: an execute phase on a heavy block is single-threaded and silent for as long as
+# it takes. CPU alone is not available everywhere (Linux /proc only; the Windows app runs this same worker). Either one
+# inside HAZYNC_STALL_MIN keeps the prove alive and its claim beaten; a prove with neither (a deadlock, a wedged
+# driver call that sleeps) is killed. Where CPU cannot be read the silence window is the larger of HAZYNC_STALL_MIN and
+# HAZYNC_FIRST_PROGRESS, as before for a prove's first progress.
+_CLK_TCK = None
+
+
+def _group_cpu_s(pgid):
+    """CPU seconds (user + system, with reaped children) of every live process in group `pgid`, or None where this
+    cannot be read (no /proc: Windows, macOS). Only ever compared with an earlier reading of the same group."""
+    global _CLK_TCK
+    if not os.path.isdir("/proc/self"):
+        return None
+    if _CLK_TCK is None:
+        try:
+            _CLK_TCK = os.sysconf("SC_CLK_TCK") or 100
+        except (ValueError, OSError, AttributeError):
+            _CLK_TCK = 100
+    total, seen = 0, False
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return None
+    for d in names:
+        if not d.isdigit():
+            continue
+        try:
+            with open(f"/proc/{d}/stat", "rb") as f:
+                rest = f.read().rsplit(b")", 1)[1].split()
+        except (OSError, IndexError):
+            continue                                  # gone, or not ours to read
+        # after the ")" of comm: state ppid pgrp session tty tpgid flags minflt cminflt majflt cmajflt utime stime
+        # cutime cstime ...
+        try:
+            if int(rest[2]) != pgid:
+                continue
+            total += int(rest[11]) + int(rest[12]) + int(rest[13]) + int(rest[14])
+            seen = True
+        except (IndexError, ValueError):
+            continue
+    return total / _CLK_TCK if seen else None
+
+
 def _prove_watched(argv, env, work, label, _beat_range=None, _beat_pk=None, _beat_sk=None):
     """Run one prove attempt; see _prove_watched_inner. #725: a stop (SIGTERM, Ctrl-C) arrives here as an exception,
     at any point after the prover started. The prover runs in its OWN session, so it would outlive this worker holding
@@ -864,11 +916,17 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     # Only the prove commands report progress (#256). fold-range prints nothing until it returns, so it
     # keeps the old outer bound alone -- a progress window on it would kill every healthy fold.
     watch = bool(argv) and argv[0] in ("prove-range", "prove-range-bridge")
+    # An engine host prints no segment progress; it is watched for activity instead (see _group_cpu_s).
+    engine = watch and bool(env.get("HAZYNC_ENGINE"))
     stall_min = float(os.environ.get("HAZYNC_STALL_MIN", "600"))           # 10 min without a segment
     first_max = float(os.environ.get("HAZYNC_FIRST_PROGRESS", "1800"))    # execute + cold CUDA start
     asm_min = float(os.environ.get("HAZYNC_ASSEMBLY_MIN", "1800"))        # floor for silent lift+join
-    outer = float(os.environ.get("HAZYNC_PROVE_TIMEOUT", "21600" if watch else "5400"))   # finite, not tight
+    # The outer bound is for a prove that is somehow active forever. An engine prove on a CPU can take hours on a heavy
+    # block (a trivial signet block took 1,040-3,640 s on 3-6 threads), so its default is the coordinator's CLAIM_MAX
+    # (24 h), past which the claim is released anyway; a segment-reporting prove keeps 6 h.
+    outer = float(os.environ.get("HAZYNC_PROVE_TIMEOUT", ("86400" if engine else "21600") if watch else "5400"))
     tick_s = float(os.environ.get("HAZYNC_TICK", "60"))
+    cpu_every = float(os.environ.get("HAZYNC_CPU_SAMPLE", "10"))          # seconds between CPU readings (engine)
     # Own process group, so a kill takes the WHOLE prover down -- any child it spawned (an external r0vm,
     # say) would otherwise survive holding GPU memory and the output pipes.
     proc = subprocess.Popen([HOSTBIN, *argv], env=env, cwd=work, stdout=subprocess.PIPE,
@@ -876,12 +934,22 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     started.append(proc)
     t0 = time.time()
     st = {"last": None, "n": 0, "gaps": [], "line": "",      # last progress time, count, inter-segment gaps
-          "assembly_at": None, "nseg": 0}                   # when the final segment landed, and how many
+          "assembly_at": None, "nseg": 0,                   # when the final segment landed, and how many
+          # engine: last activity (output line or CPU), how many activity events, the last "engine:" line, and the
+          # last CPU reading (None = cannot be read here)
+          "alive": t0, "acts": 0, "eline": "", "cpu": None, "cpu_at": None}
     err_chunks = []
+
+    def _active():
+        st["alive"], st["acts"] = time.time(), st["acts"] + 1
 
     def _read_out():
         for line in proc.stdout:
             sys.stdout.write(line); sys.stdout.flush()           # keep the host's output in the worker log
+            if engine:
+                _active()
+                if "engine:" in line or "proved in" in line:
+                    st["eline"] = line.strip()
             if _PROGRESS_RE.search(line):
                 now = time.time()
                 if st["last"] is not None:
@@ -897,6 +965,8 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     def _read_err():
         for line in proc.stderr:
             err_chunks.append(line)
+            if engine:
+                _active()                                        # the SDK's progress spans arrive here
 
     readers = [threading.Thread(target=_read_out, daemon=True), threading.Thread(target=_read_err, daemon=True)]
     for t in readers:
@@ -907,16 +977,23 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
         beaten_at = 0
         while not done.wait(tick_s):
             mins = int(time.time() - t0) // 60
-            where = (f" -- last: {st['line']}" if st["line"] else
-                     " -- no segment finished yet (normal: a segment can take many minutes, on a CPU longer)")
+            if engine:
+                where = (f" -- engine active {time.time() - st['alive']:.0f}s ago"
+                         + (f", CPU {st['cpu']:.0f}s" if st["cpu"] is not None else "")
+                         + (f"; last: {st['eline']}" if st["eline"] else ""))
+            else:
+                where = (f" -- last: {st['line']}" if st["line"] else
+                         " -- no segment finished yet (normal: a segment can take many minutes, on a CPU longer)")
             print(f"  … {label}: still proving, {mins}m elapsed{where}", flush=True)
             # Beat the claim while we work -- but ONLY if a segment finished since the last beat. Without
             # beats a prove longer than CLAIM_TTL has its block handed to someone else mid-flight (block
             # 741,000: 55 min against a 60 min expiry). With beats on a timer alone, a HUNG prover kept its
             # claim alive for hours (#256). Progress-gated: a stuck worker's claim lapses as designed.
             # Signed (audit #5, L-2), INTEGER seconds (the coordinator rebuilds this exact string).
-            if _beat_range and st["n"] > beaten_at:
-                beaten_at = st["n"]
+            # An engine prove counts ACTIVITY (output or CPU) as its progress: it has no segment lines to count.
+            prog = st["n"] + st["acts"]
+            if _beat_range and prog > beaten_at:
+                beaten_at = prog
                 try:
                     _bts = int(time.time())
                     _bsig = _beat_sk.sign(f"{_beat_range}:{_bts}".encode()).hex()
@@ -929,8 +1006,24 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     try:
         while proc.poll() is None:
             now = time.time()
+            if engine and (st["cpu_at"] is None or now - st["cpu_at"] >= cpu_every):
+                cpu = _group_cpu_s(proc.pid)
+                st["cpu_at"] = now
+                if cpu is not None:
+                    if st["cpu"] is not None and cpu > st["cpu"]:
+                        _active()
+                    st["cpu"] = cpu if st["cpu"] is None else max(cpu, st["cpu"])
             if now - t0 > outer:
                 stalled, why = True, f"no result after {outer:.0f}s (HAZYNC_PROVE_TIMEOUT)"
+            elif engine:
+                # No output and no CPU for the whole window: nothing is happening in there. Where CPU cannot be read,
+                # silence alone decides, so the window is the first-progress one (an execute can be long and quiet).
+                window = stall_min if st["cpu"] is not None else max(stall_min, first_max)
+                if now - st["alive"] > window:
+                    stalled, why = True, (f"the engine prove did nothing for {now - st['alive']:.0f}s (no output"
+                                          + (", no CPU" if st["cpu"] is not None else ", CPU not readable here")
+                                          + f"; window {window:.0f}s, HAZYNC_STALL_MIN)"
+                                          + (f" -- last: {st['eline']}" if st["eline"] else ""))
             elif watch and st["last"] is None and now - t0 > first_max:
                 stalled, why = True, f"no segment finished within {first_max:.0f}s of starting (HAZYNC_FIRST_PROGRESS)"
             elif watch and st["assembly_at"] and (st["last"] or 0) <= st["assembly_at"]:

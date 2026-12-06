@@ -1118,6 +1118,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_worker_progress.py --control
+      - name: An engine prove is watched for activity and keeps its claim while it works
+        run: cd coordinator && python3 test_worker_engine_watchdog.py
+      - name: Engine watchdog POSITIVE CONTROL (engine prove not recognised — must FAIL)
+        run: |
+          cd coordinator
+          python3 test_worker_engine_watchdog.py --control
       - name: A worker that stops or keeps failing tells its prover through ntfy (hazync notify)
         run: cd coordinator && python3 test_worker_notify.py
       - name: Worker alerts POSITIVE CONTROL (alerts never sent — must FAIL)
