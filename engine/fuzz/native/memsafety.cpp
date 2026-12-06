@@ -54,7 +54,7 @@ extern "C" {
                            const uint32_t*, uint32_t, uint32_t, int64_t, uint32_t, uint32_t, int64_t*, int64_t*, int64_t*);
     int      verify_inputs_batch_once(const uint8_t*, unsigned, const uint8_t*, unsigned, unsigned, unsigned, const uint32_t*,
                                       const uint32_t*, const uint32_t*, const uint32_t*, int32_t*, uint8_t*, uint32_t*, int32_t*,
-                                      uint8_t*, uint32_t*);
+                                      uint8_t*, uint32_t*, const uint8_t*);
     int      verify_input(const uint8_t*, unsigned, unsigned, const uint8_t*, unsigned, unsigned, uint32_t, uint32_t, uint32_t, uint8_t*);
     void     hz_cache_reset();
 }
@@ -89,7 +89,7 @@ static std::mt19937_64* G;
 // every export, on (p, n) as the transaction and (q, m) as the spent coins
 static void hammer_inner(const uint8_t* p, unsigned n, const uint8_t* q, unsigned m, uint64_t sel) {
     std::mt19937_64 r(sel);
-    uint8_t o32[32], m8 = 0; int64_t a = 0, b = 0, c = 0;
+    uint8_t o32[32], sp32[32] = {0}, m8 = 0; int64_t a = 0, b = 0, c = 0;
     const unsigned k = 1 + (unsigned)(r() % 4);
     std::vector<uint32_t> idx(k), ch(k), cb(k), mtp(k), seqs(k); std::vector<int32_t> res(k);
     for (unsigned i = 0; i < k; i++) { idx[i] = (uint32_t)(r() % 6); ch[i] = (uint32_t)(r() % 900000); cb[i] = (uint32_t)(r() % 4); mtp[i] = 1231006505u + (uint32_t)(r() % 600000000); }
@@ -116,9 +116,10 @@ static void hammer_inner(const uint8_t* p, unsigned n, const uint8_t* q, unsigne
         case 16: check_input_locks_batch(p, n, k, idx.data(), ch.data(), cb.data(), mtp.data(), 900000, 1700000000, res.data()); break;
         case 17: check_tx(p, n, q, m, &a); break;
         case 18: tx_full_sigops(p, n, q, m, flags); break;
-        case 19: hz_tx_rules_c(p, n, q, m, 0, k, ch.data(), cb.data(), mtp.data(), 900000, 1700000000, 1700000000, flags, 1, &a, &b, &c); break;
-        case 20: verify_inputs_batch_once(p, n, q, m, flags, k, idx.data(), ch.data(), cb.data(), mtp.data(), res.data(), leaves.data(),
-                                          seqs.data(), &ver, o32, &hw); break;
+        case 19: hz_tx_rules_c(p, n, q, m, (unsigned)(r() % 4), k, ch.data(), cb.data(), mtp.data(), 900000, 1700000000, 1700000000, flags, 1, &a, &b, &c); break;
+        case 20: for (auto& x : sp32) x = (uint8_t)r();   // a claimed sha_scriptpubkeys (hazync#816), its own buffer
+                 verify_inputs_batch_once(p, n, q, m, flags, k, idx.data(), ch.data(), cb.data(), mtp.data(), res.data(), leaves.data(),
+                                          seqs.data(), &ver, o32, &hw, (r() & 1) ? sp32 : nullptr); break;   // a split run's sha_scriptpubkeys, or none
         default: verify_input(p, n, (unsigned)(r() % 4), q, m, flags, ch[0], cb[0], mtp[0], o32); break;
     }
     if (n >= 80) { check_pow(p); merkle_root(p, n / 32, o32, &m8); }

@@ -94,6 +94,12 @@ recycling), 25.7 MiB block 962,000 in one chunk. A chunk's heap grows with its i
 near the ceiling the lever is more chunks; the fallback, if a SINGLE input ever needed more than 512 MiB, is splitting
 that input's script check across proofs (not built: nothing measured needs it).
 
+A transaction's prevouts were the exception until hazync#816: every chunk holding part of a transaction received ALL its
+prevouts, so a valid block whose one transaction spends ~162 MB of scripts ran out of memory at one input per chunk
+(results/worst_case_engine). Since 05.12.2026 a chunk gets only its own inputs' prevouts (and every input's amount),
+bound across chunks by a chained SHA-256 of the spent scripts (CHANGES.md); the host's cost model parses each
+transaction once instead of once per input (it planned that block for 80 minutes).
+
 Known gap (roadmap 5.1): the chunker's cost model misses heavy scripts by about four orders of magnitude, so on
 adversarial blocks the chunks are badly unbalanced in time (not in memory or correctness).
 
