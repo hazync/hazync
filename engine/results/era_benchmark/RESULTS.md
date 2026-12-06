@@ -52,7 +52,7 @@ What the table says:
 
 engine/bench/era/estimate.py: per run, wall time fitted on each block's inputs and weight (least squares, R2 0.92-0.95;
 block 364,292 left out of the fit and added once at its measured time), summed over a sample of the whole chain
-(chainscan.tsv: every 500th block, 1,957 blocks to 977,501, each standing for 500), plus one join per block (8 s on the
+(chainscan.tsv: every 500th block, 1,957 blocks to 978,001, each standing for 500), plus one join per block (8 s on the
 Server Edition, measured on signet, scaled per card by its time on the empty blocks). Hours x each run's own $/hr.
 
 | card | chain GPU-hours | chain $ (secure cloud) |

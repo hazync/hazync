@@ -1,9 +1,10 @@
 # The header-chain zyncAPP proof at the tip ON THE ENGINE (coordinator/deploy/headers/README.md, ROADMAP 3.4), beside
-# the RISC Zero follower (hazync-headers-follow.service, untouched): its own directories, no publish target. NOT
-# INSTALLED until the engine's images are published. Re-proves base+1..tip with hzengine, verifies the pair under the
+# the RISC Zero follower (hazync-headers-follow.service, untouched): its own directories. Installed on hazync-proof
+# since v1.0.0-beta.2 (02.12.2026), publishing to /headers-live/ through a local drop-in (publish.conf sets PUBLISH and
+# PUBLISH_KEY). Re-proves base+1..tip with hzengine, verifies the pair under the
 # pinned key against the node's own tip hash, and only then writes its pub/ folder.
 [Unit]
-Description=Hazync header chain on the engine: prove the new headers to the tip (NOT INSTALLED)
+Description=Hazync header chain on the engine: prove the new headers to the tip 
 OnFailure=hazync-alert@%n.service
 After=bitcoind.service
 
@@ -15,7 +16,7 @@ Environment=HEADERS_BIN=/opt/hazync-engine-headers/bin
 # HDR_KEYS (the header-chain image's key dir), HDR_IMAGE, HDR_VK and HDR_VK_PIN: from the image's record (the Stage 4
 # freeze). One file, so the published values change in one place; a missing file stops the start (no unpinned follower)
 EnvironmentFile=/etc/hazync-engine/headers.env
-# empty: nothing is uploaded (pub/ is still written). /headers-live/ is the RISC Zero follower's until the switch
+# empty here: nothing is uploaded (pub/ is still written). The live install sets it in publish.conf (see the top)
 Environment=PUBLISH=
 ExecStart=/opt/hazync-engine-headers/bin/hazync-headers-follow
 Nice=19
