@@ -93,10 +93,39 @@ class Worker:
         self.env = None                  # the environment it runs in: a release after a stop needs the same key
 
 
+def window_icon_path():
+    """The logo file for the window's title bar and taskbar button, or None.
+
+    ⛔ The exe's embedded icon (hazync-gui.spec icon=) is what Explorer and the shortcuts show; a Tk window ignores it and
+    draws Tk's feather until it is handed an .ico (beta.2: the window corner showed the feather). Frozen, the spec ships
+    hazync.ico beside the bundled modules (sys._MEIPASS); from source it sits next to this file."""
+    for base in (getattr(sys, "_MEIPASS", None), os.path.dirname(os.path.abspath(__file__))):
+        if base:
+            p = os.path.join(base, "hazync.ico")
+            if os.path.isfile(p):
+                return p
+    return None
+
+
+def apply_window_icon(win, is_windows):
+    """The logo in the title bar, on the taskbar button and on every dialog (default= covers later windows too).
+    Windows only: Tk reads .ico there; elsewhere it would need a PhotoImage, and the app is a Windows app. Returns the
+    path used, or None. A missing or unreadable icon never stops the window opening."""
+    ico = window_icon_path()
+    if not (ico and is_windows):
+        return None
+    try:
+        win.iconbitmap(default=ico)
+    except tk.TclError:
+        return None
+    return ico
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Hazync")
+        apply_window_icon(self, supervisor.IS_WINDOWS)
         self.geometry("1040x740")
         self.minsize(900, 620)
         # ⛔ SETTINGS MUST SURVIVE A RESTART. Re-typing four paths every launch is its own reason to
