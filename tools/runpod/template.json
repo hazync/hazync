@@ -1,6 +1,6 @@
 {
   "_comment": "The RunPod template (docs/RUNPOD.md). tools/runpod/runpod-template.py sends every field below except the ones starting with an underscore and 'readme' (RunPod's API has no README field: paste it in the console once). Env values here are PUBLIC: the key is only ever a RunPod secret reference.",
-  "_disk": "containerDiskInGb 20: the image is 0.94 GB unpacked; each block leaves its leaf bundle and its proof on the container disk (the worker keeps receipts), so 20 GB is room for days of proving at the sizes measured on block 1; the GPU pod test records the growth per hour (tools/runpod/GPU_POD_TEST.md, check 9).",
+  "_disk": "containerDiskInGb 20: the image is 0.94 GB unpacked. The worker keeps each block's receipt and its fetched bundle on the container disk; block 1's leaf bundle is 1.2 KB and a proof's size per block was not measured here, so 20 GB is a margin, not a calculation: GPU_POD_TEST.md check 9 measures the growth per hour before the template is public.",
   "_cuda": "allowedCudaVersions: the CUDA engine is built with CUDA 12.9 (hazync-engine-build.txt). Older 12.x drivers may work by CUDA minor version compatibility, unmeasured; add newer versions when RunPod offers them.",
   "name": "Prove Bitcoin for Hazync",
   "image": "ghcr.io/hazync/hazync-prover:v1.0.0",
