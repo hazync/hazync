@@ -93,10 +93,39 @@ class Worker:
         self.env = None                  # the environment it runs in: a release after a stop needs the same key
 
 
+def window_icon_path():
+    """The logo file for the window's title bar and taskbar button, or None.
+
+    ⛔ The exe's embedded icon (hazync-gui.spec icon=) is what Explorer and the shortcuts show; a Tk window ignores it and
+    draws Tk's feather until it is handed an .ico (beta.2: the window corner showed the feather). Frozen, the spec ships
+    hazync.ico beside the bundled modules (sys._MEIPASS); from source it sits next to this file."""
+    for base in (getattr(sys, "_MEIPASS", None), os.path.dirname(os.path.abspath(__file__))):
+        if base:
+            p = os.path.join(base, "hazync.ico")
+            if os.path.isfile(p):
+                return p
+    return None
+
+
+def apply_window_icon(win, is_windows):
+    """The logo in the title bar, on the taskbar button and on every dialog (default= covers later windows too).
+    Windows only: Tk reads .ico there; elsewhere it would need a PhotoImage, and the app is a Windows app. Returns the
+    path used, or None. A missing or unreadable icon never stops the window opening."""
+    ico = window_icon_path()
+    if not (ico and is_windows):
+        return None
+    try:
+        win.iconbitmap(default=ico)
+    except tk.TclError:
+        return None
+    return ico
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Hazync")
+        apply_window_icon(self, supervisor.IS_WINDOWS)
         self.geometry("1040x740")
         self.minsize(900, 620)
         # ⛔ SETTINGS MUST SURVIVE A RESTART. Re-typing four paths every launch is its own reason to
@@ -308,11 +337,16 @@ class App(tk.Tk):
         self.stats_box = self._card(t, "THIS MACHINE")
         sb_row = tk.Frame(self.stats_box, bg=p["mist"])
         sb_row.pack(fill="x", padx=12, pady=(4, 8))
-        self.stats_rows = tk.Canvas(sb_row, height=66, bg=p["mist"], highlightthickness=0)
-        self.stats_rows.pack(side="left", fill="x", expand=True)
+        # ⭐ TWO COLUMNS THAT SHARE ONE HEIGHT (owner on beta.2: the chart "is not central in height and is tucked to
+        # the right and looks like an afterthought"). The readings take the width their text needs (_stats_render sets
+        # it); the chart fills the rest, starts where the readings start and ends where they end. It was a fixed
+        # 240 px pinned to the far edge, with an empty stretch of the readings' canvas between them.
+        sb_row.columnconfigure(1, weight=1)
+        self.stats_rows = tk.Canvas(sb_row, width=420, height=66, bg=p["mist"], highlightthickness=0)
+        self.stats_rows.grid(row=0, column=0, sticky="nw")
         self.stats_chart = tk.Canvas(sb_row, width=self.CHART_W, height=66, bg=p["mist"], highlightthickness=0)
-        self.stats_chart.pack(side="right", padx=(10, 0))
-        self.stats_rows.bind("<Configure>", lambda _e: self._stats_render())
+        self.stats_chart.grid(row=0, column=1, sticky="nsew", padx=(18, 0))
+        self.stats_chart.bind("<Configure>", lambda _e: self._stats_render())
 
         # "Hazync vX is available": only on screen when a newer release was found (_update_tick).
         self.update_bar = tk.Frame(t, bg=p["mist"], highlightbackground=p["lamp"], highlightthickness=1)
@@ -577,7 +611,8 @@ class App(tk.Tk):
         self.after(1000, self._home_tick)
 
     # ── the live resource panel (stats.py) ──────────────────────────────────────────────────────────────────────────
-    CHART_W = 240
+    CHART_W = 240          # the chart's least width; it grows into whatever the readings leave
+    ROWS_MIN_W = 380       # the readings' least width, so the chart does not jump about as their text changes
     ROW_H = 22
 
     def _stats_tick(self):
@@ -697,14 +732,19 @@ class App(tk.Tk):
             if fraction is not False:
                 self._stats_bar(cv, bar_x, y + 1, bar_w, fraction)
             cv.create_text(bar_x + bar_w + 10, y + 5, text=text, anchor="w", fill=p["ink"], font=("Segoe UI", 9))
-        self._stats_chart_render(max(66, len(rows) * self.ROW_H + 4))
+        box = cv.bbox("all")
+        want = max(self.ROWS_MIN_W, (box[2] if box else 0) + 4)
+        if int(cv.cget("width")) != want:       # only on a change: configure re-fires <Configure> on the chart
+            cv.configure(width=want)
+        self._stats_chart_render(len(rows) * self.ROW_H + 4)
 
     def _stats_chart_render(self, height):
         """The last five minutes: GPU memory (fullest card shown) and CPU, both as a share of the whole."""
         p, cv, h = self.p, self.stats_chart, self._stats_hist
         cv.delete("all")
         cv.configure(height=height)
-        top, w = 14, self.CHART_W
+        # the width the layout gave it (grid sticky), never less than CHART_W; before the first layout winfo says 1
+        top, w = 14, max(self.CHART_W, cv.winfo_width())
         ch = height - top
         cv.create_rectangle(0, top, w - 1, height - 1, outline=p["haze"])
         any_gpu = any(v is not None for v in h.gpu)

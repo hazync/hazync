@@ -72,6 +72,30 @@ def main():
         print(f"  FAIL the module does not even import: {type(e).__name__}: {e}")
         return 1
 
+    # the logo on the WINDOW (beta.2 showed Tk's feather in the title bar): the .ico is found, the frozen build ships it,
+    # the window is handed it on Windows, and Setup tells Explorer to refresh the shortcuts' cached icon
+    ico = hazync_gui.window_icon_path()
+    check(bool(ico) and os.path.basename(ico) == "hazync.ico", "the window icon file is found (hazync.ico)")
+    spec = open(os.path.join(HERE, "hazync-gui.spec"), encoding="utf-8").read()
+    check('("hazync.ico", ".")' in spec, "the frozen build ships hazync.ico as a data file (spec datas)")
+    iss = open(os.path.join(HERE, "installer", "hazync.iss"), encoding="utf-8").read()
+    check("\nChangesAssociations=yes" in iss, "Setup refreshes Explorer's icons when it ends (ChangesAssociations=yes)")
+
+    class _Win:
+        def __init__(self, fail=False):
+            self.calls, self.fail = [], fail
+
+        def iconbitmap(self, **kw):
+            self.calls.append(kw)
+            if self.fail:
+                raise hazync_gui.tk.TclError("bad icon")
+    w = _Win()
+    check(hazync_gui.apply_window_icon(w, True) == ico and w.calls == [{"default": ico}],
+          "on Windows the window is given the logo for itself and every later dialog (iconbitmap default=)")
+    w = _Win()
+    check(hazync_gui.apply_window_icon(w, False) is None and w.calls == [], "off Windows nothing is set")
+    check(hazync_gui.apply_window_icon(_Win(fail=True), True) is None, "an unreadable icon does not stop the window")
+
     try:
         app = hazync_gui.App()
     except Exception as e:             # noqa: BLE001
