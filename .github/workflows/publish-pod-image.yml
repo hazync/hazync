@@ -1,0 +1,155 @@
+name: publish-pod-image
+
+# The RunPod prover image (docs/RUNPOD.md, tools/runpod/): ghcr.io/hazync/hazync-prover:<tag>, built from one
+# release's SIGNED assets and nothing else. The Dockerfile downloads them, checks SHA256SUMS.txt's signature against
+# the release key and every file's SHA-256, and fails the build on any mismatch; nothing is compiled.
+#
+# On `release: published` it waits for release-sign.yml (which runs on the same event) to upload SHA256SUMS.txt.asc,
+# then builds. workflow_dispatch builds any tag again (the betas, or a re-run). `:latest` moves only for a release that
+# is not a pre-release, so a beta never becomes what the template's users get by default.
+#
+# ⚠ A FIRST PUBLISH CREATES A PRIVATE PACKAGE (publish-deps-image.yml, 2026-09-27). The last step pulls with NO
+# credential and fails until the package is flipped public once at
+# https://github.com/orgs/hazync/packages/container/hazync-prover/settings; then re-run this workflow.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build the image from (e.g. v1.0.0)"
+        required: true
+
+permissions:
+  contents: read
+  packages: write        # the only reason this workflow can push
+
+concurrency:
+  group: publish-pod-image-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    # release-sign.yml's own run is the long part of the wait (its gate and builds); 120 leaves room and still ends a
+    # release whose signing failed with a verdict instead of a hang.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0      # build.sh reads the TAG's reproduce/engine-release.tsv (git show <tag>:...)
+
+      # ⛔ EVERY INPUT COMES THROUGH env, NOT ${{ }} INSIDE THE SCRIPT (scripts/check-workflow-injection.sh).
+      - name: Which release, and is it a pre-release
+        id: rel
+        env:
+          TAG_IN: ${{ inputs.tag }}
+          TAG_EV: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="${TAG_IN:-$TAG_EV}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::not a release tag: '$tag'"; exit 1; }
+          git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "::error::no tag $tag in this checkout"; exit 1; }
+          pre=$(gh release view "$tag" --repo "$REPO" --json isPrerelease --jq .isPrerelease)
+          case "$pre" in true|false) ;; *) echo "::error::could not read whether $tag is a pre-release: '$pre'"; exit 1 ;; esac
+          # A tag with a suffix (-beta.2, -rc.1) is a pre-release whatever the release says.
+          latest=false
+          if [ "$pre" = false ] && [[ "$tag" != *-* ]]; then latest=true; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "release $tag, pre-release $pre, moves :latest $latest"
+
+      - name: Wait for the release signature (release-sign.yml uploads SHA256SUMS.txt.asc)
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          for i in $(seq 1 100); do
+            if names=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' 2>&1); then
+              if grep -qx 'SHA256SUMS.txt.asc' <<< "$names" && grep -qx 'SHA256SUMS.txt' <<< "$names"; then
+                echo "signed: SHA256SUMS.txt and SHA256SUMS.txt.asc are on $TAG"; exit 0
+              fi
+              echo "not signed yet (look $i)"
+            else
+              echo "could not list $TAG's assets (look $i): $names"
+            fi
+            sleep 60
+          done
+          echo "::error::$TAG has no SHA256SUMS.txt.asc after 100 minutes: did release-sign.yml fail?"
+          exit 1
+
+      - name: Build the image from the signed assets (the build checks the signature and every SHA-256)
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+          OWNER: ${{ github.repository_owner }}
+        run: tools/runpod/build.sh "$TAG" "ghcr.io/$OWNER/hazync-prover:$TAG"
+
+      - name: The image refuses to prove without a key, and makes one with new-key
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -uo pipefail
+          img="ghcr.io/$OWNER/hazync-prover:$TAG"
+          docker run --rm "$img" > nokey.out 2>&1; rc=$?
+          cat nokey.out
+          if [ "$rc" != 64 ] || ! grep -q 'NO WORKER KEY' nokey.out; then
+            echo "::error::no key: expected exit 64 and a refusal, got $rc"; exit 1
+          fi
+          docker run --rm "$img" new-key | grep -qE '^  [0-9a-f]{64}$' || { echo "::error::new-key printed no key"; exit 1; }
+          docker run --rm --entrypoint /opt/hazync/hazync-host-x86_64-linux-gnu \
+            -e HAZYNC_ENGINE=/opt/hazync/hazync-engine-x86_64-linux-gnu "$img" method-id
+
+      - name: Log in to ghcr as this run
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the release tag, and latest for a full release
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+          LATEST: ${{ steps.rel.outputs.latest }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          img="ghcr.io/$OWNER/hazync-prover"
+          docker push "$img:$TAG"
+          if [ "$LATEST" = true ]; then
+            docker tag "$img:$TAG" "$img:latest"
+            docker push "$img:latest"
+          else
+            echo "pre-release: latest not moved"
+          fi
+          docker inspect --format '{{index .RepoDigests 0}}' "$img:$TAG"
+
+      # ⛔⛔ A PRIVATE PACKAGE PASSES EVERY STEP ABOVE AND NO RUNPOD POD CAN PULL IT. This step uses no credential on
+      # purpose (publish-deps-image.yml has the history).
+      - name: Anyone can pull it without a credential
+        env:
+          TAG: ${{ steps.rel.outputs.tag }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -uo pipefail
+          tok=$(curl -sS --max-time 20 \
+                "https://ghcr.io/token?scope=repository:$OWNER/hazync-prover:pull&service=ghcr.io" \
+                | python3 -c 'import sys,json; print(json.load(sys.stdin).get("token",""))')
+          if [ -z "$tok" ]; then
+            echo "::error::ghcr granted NO anonymous pull token for $OWNER/hazync-prover: the package is PRIVATE. Flip it to public at https://github.com/orgs/$OWNER/packages/container/hazync-prover/settings then re-run."
+            exit 1
+          fi
+          code=$(curl -sS --max-time 25 -o /dev/null -w '%{http_code}' \
+                 -H "Authorization: Bearer $tok" \
+                 -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+                 "https://ghcr.io/v2/$OWNER/hazync-prover/manifests/$TAG")
+          if [ "$code" = 200 ]; then
+            echo "ok   $TAG is anonymously pullable (HTTP $code)"
+          else
+            echo "::error::$TAG is not anonymously pullable (HTTP $code)"; exit 1
+          fi
