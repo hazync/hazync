@@ -26,11 +26,16 @@ impl Sink for Stream {
 /// risc0_zkvm::serde's; RISC Zero left this graph at C8 step 4, so the bytes are pinned instead (the anchor's self_id is
 /// zero since step 4: build_full's states are proved by no image). A change here changes what every guest reads.
 #[cfg(test)]
-mod pinned_streams {
+pub(crate) mod pinned_streams {
     use super::*;
+
+    /// build_full_from sets the block MTP that write_chunk_inputs reads (HZ_BLOCK_MTP, process-wide): a test that
+    /// builds a witness while this one writes streams would change its bytes. Such tests hold this lock.
+    pub(crate) static BUILD_FULL_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
     fn real_blocks_streams_are_pinned() {
+        let _g = BUILD_FULL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let want = [
             ("block_130000.json", "50f1d7f5906f0c3424f345ac1d7f344849083d69a59f1edac4dfb6d16f1ef969"),
             ("block_140000.json", "b1f359580e859529d9ee3f46030c94388ed1a9689fa5014b7502283b91935f27"),

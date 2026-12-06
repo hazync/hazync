@@ -589,7 +589,7 @@ impl Engine {
             (None, Some(emit)) => {
                 let (pvs, out) = crate::capture::stdout_of(|| self.sdk.execute(exe.clone(), emit));
                 let pvs = pvs?;
-                let journal = crate::capture::journal_of(&out);
+                let journal = crate::capture::journal_of(&out)?;
                 ensure!(pvs == self.pvs_of(&journal).as_slice(), "emitted journal does not match the public values");
                 eprintln!("execute: {:.1} s, journal {} bytes", t.elapsed().as_secs_f64(), journal.len());
                 journal
@@ -625,7 +625,7 @@ impl Engine {
         let t = std::time::Instant::now();
         let (pvs, out) = crate::capture::stdout_of(|| self.sdk.execute(exe.clone(), emit));
         let pvs = pvs?;
-        let journal = crate::capture::journal_of(&out);
+        let journal = crate::capture::journal_of(&out)?;
         ensure!(pvs == self.pvs_of(&journal).as_slice(), "emitted journal does not match the public values");
         eprintln!("execute: {:.1} s, journal {} bytes", t.elapsed().as_secs_f64(), journal.len());
         let t = std::time::Instant::now();
