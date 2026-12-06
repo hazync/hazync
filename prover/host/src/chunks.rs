@@ -675,10 +675,8 @@ pub(crate) const PLAN_COST_CAP: u64 = 805_306_368_000;
 pub(crate) const ENGINE_COST_PER_UNIT: u64 = 4;
 
 fn split_over_cap(w: &BlockWitness, b: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
-    // HAZYNC_PLAN_COST_CAP=<engine cost>: a smaller planning cap (test hook; never larger than PLAN_COST_CAP)
-    let cap = std::env::var("HAZYNC_PLAN_COST_CAP").ok().and_then(|v| v.parse::<u64>().ok()).filter(|&c| c > 0)
-        .map_or(PLAN_COST_CAP, |c| c.min(PLAN_COST_CAP));
-    split_over_cap_at(w, b, cap)
+    // a constant, never an environment setting: every command must compute chunk_bounds identically
+    split_over_cap_at(w, b, PLAN_COST_CAP)
 }
 
 /// `split_over_cap` with the cap (engine cost) given.
@@ -687,15 +685,19 @@ pub(crate) fn split_over_cap_at(w: &BlockWitness, b: Vec<(usize, usize)>, cap_en
     let costs = input_costs(w);
     let over = |lo: usize, hi: usize| costs[lo..hi].iter().fold(0u64, |a, c| a.saturating_add(*c)) > cap;
     if !b.iter().any(|&(lo, hi)| over(lo, hi)) { return b }
-    let mut out = Vec::with_capacity(b.len());
+    let planned = b.len();
+    let mut out = Vec::with_capacity(planned);
     let mut todo: Vec<(usize, usize)> = b.into_iter().rev().collect();
     while let Some((lo, hi)) = todo.pop() {
-        match (over(lo, hi), split_chunk(&w.inputs, &costs, lo, hi)) {
-            (true, Ok(mid)) if lo < mid && mid < hi => { todo.push((mid, hi)); todo.push((lo, mid)); }
+        // split_chunk only for a chunk over the cap (the rest are kept as planned)
+        match over(lo, hi).then(|| split_chunk(&w.inputs, &costs, lo, hi)) {
+            Some(Ok(mid)) if lo < mid && mid < hi => { todo.push((mid, hi)); todo.push((lo, mid)); }
             _ => out.push((lo, hi)),
         }
     }
-    eprintln!("  libzync: chunks predicted above the engine's cost cap split by the plan ({} chunks; #832)", out.len());
+    if out.len() != planned {
+        eprintln!("  libzync: chunks predicted above the engine's cost cap split by the plan ({planned} -> {} chunks; #832)", out.len());
+    }
     out
 }
 

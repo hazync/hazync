@@ -197,16 +197,22 @@ pub fn execute(dir: &Path, input: &Path, children: &[PathBuf], self_id_at: Optio
     Ok(())
 }
 
-/// The journal a run printed, or the error that says why there is none: the cost cap (cost above it: the run was
-/// suspended, not finished; hazync#832) or a run that ended without committing.
+/// The journal a run printed, or the error that says why it is not accepted. A cost above the cap is the cap error
+/// whether or not a journal was printed (hazync#832). OpenVM suspends a run as soon as its cost passes the cap (the
+/// interpreter checks before every instruction), so cost > cap is a run stopped short of its terminate instruction
+/// (or, at the very edge, one whose last instruction crossed it). `finalize` (engine/platform/risc0-zkvm/src/lib.rs)
+/// prints `HZJ:` as its last step, but main's return and terminate still follow it: a run suspended there printed a
+/// complete journal yet never finished. Accepting it would rest on `finalize` staying the guest's last work; refusing
+/// it only turns a run within a few instructions of the cap into the same loud failure (and, for a chunk, a re-split).
+/// At or below the cap, a missing journal is a run that ended without committing.
 pub fn no_journal_is_an_error(out: &str, cost: u64, cap: u64) -> Result<Vec<u8>> {
-    match crate::capture::try_journal_of(out) {
-        Some(j) => Ok(j),
-        None if cost > cap => eyre::bail!(
+    if cost > cap {
+        eyre::bail!(
             "{COST_CAP_MARK}: the run's cost passed the engine's metered-cost cap ({cost} > {cap} trace cells) and OpenVM \
-             stopped it unfinished: no journal; run less in one execution (a chunk: fewer inputs)"),
-        None => eyre::bail!("the guest emitted no journal (cost {cost}, below the cap {cap}): the run did not finish"),
+             stopped it unfinished; run less in one execution (fewer inputs, chunks or proofs)");
     }
+    crate::capture::try_journal_of(out)?
+        .ok_or_else(|| eyre::eyre!("the guest emitted no journal (cost {cost}, at most the cap {cap}): the run did not finish"))
 }
 
 pub fn execute_with(e: &Engine, dir: &Path, input: &Path, children: &[PathBuf], self_id_at: Option<usize>, dry: bool, journal_out: Option<&Path>, log: Option<&Path>) -> Result<ExecOut> {
@@ -301,6 +307,11 @@ mod cost_cap_tests {
         assert!(e.contains(COST_CAP_MARK) && e.contains("101 > 100"), "{e}");
         let e = format!("{:#}", no_journal_is_an_error("BATCHREC0 x\n", 99, 100).unwrap_err());
         assert!(!e.contains(COST_CAP_MARK) && e.contains("no journal"), "{e}");
+        // a run suspended past the cap after its journal line is still unfinished: the cap error, not its journal
+        let e = format!("{:#}", no_journal_is_an_error("BATCHREC0 x\nHZJ:0a0b\n", 101, 100).unwrap_err());
+        assert!(e.contains(COST_CAP_MARK) && e.contains("101 > 100"), "{e}");
+        // a malformed journal line is an error, not a panic
+        assert!(no_journal_is_an_error("HZJ:zz\n", 10, 100).is_err());
     }
 
     #[test]

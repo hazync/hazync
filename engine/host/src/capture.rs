@@ -59,11 +59,11 @@ fn nanos() -> u128 {
 
 /// The journal a guest emitted: the line `HZJ:<hex>`, or an error (never a panic: hazync#832).
 pub fn journal_of(out: &str) -> eyre::Result<Vec<u8>> {
-    try_journal_of(out).ok_or_else(|| eyre::eyre!("the guest emitted no journal"))
+    try_journal_of(out)?.ok_or_else(|| eyre::eyre!("the guest emitted no journal"))
 }
 
-/// The journal line, if the guest printed one.
-pub fn try_journal_of(out: &str) -> Option<Vec<u8>> {
-    let line = out.lines().find_map(|l| l.strip_prefix("HZJ:"))?;
-    Some(hex::decode(line.trim()).expect("journal hex"))
+/// The journal line, if the guest printed one (Ok(None) when it did not; an error when the line is not hex).
+pub fn try_journal_of(out: &str) -> eyre::Result<Option<Vec<u8>>> {
+    let Some(line) = out.lines().find_map(|l| l.strip_prefix("HZJ:")) else { return Ok(None) };
+    hex::decode(line.trim()).map(Some).map_err(|e| eyre::eyre!("the guest's journal line is not hex: {e}"))
 }

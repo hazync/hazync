@@ -833,6 +833,7 @@ exact `0` disables (#252/#446).
 | `HAZYNC_CHUNKS` | 2 | chunk count; **= card count**, identical on every command |
 | `HAZYNC_CHUNK` | 0 | chunk index for `seg-serve` chunk mode |
 | `HAZYNC_CHUNK_PACK` | cost | `count` = old equal-input split |
+| `HZ_COST_CAP` | unset (OpenVM's ~1.61e12) | **test hook**, read by `hzengine` (CPU build), inherited from the host: lowers the metered-cost cap (trace cells; never raises it) so a run stopped by it fails loudly and the host re-splits the chunk (#832; `engine/scripts/cost_cap_engine.sh`). Never set in production |
 | `HAZYNC_PROFILE_EXEC` | unset | `chunk-profile` executes for real cycles |
 | `HAZYNC_COST_EC_OP` / `_SCHNORR_OP` / `_INPUT_BASE` / `_INPUT_BYTE` | 417,798 / 462,435 / 41,387 / 2 | chunk cost model (`COST_PER_EC_OP`, `COST_PER_SCHNORR_OP`, `COST_INPUT_BASE`, `COST_PER_INPUT_BYTE`): Core's per-curve fit to execute-mode cycles |
 | `HAZYNC_BLOCK` | `block_full.json` | fixture (not mode 6) |

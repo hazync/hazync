@@ -2018,7 +2018,7 @@ mod resplit_tests {
         const CAP: &str = "engine execute of b5_collect_0_9 failed: GUEST STOPPED AT THE COST CAP: the run's cost passed the engine's metered-cost cap (1700000000000 > 1610612736000 trace cells)";
         assert!(is_cost_cap(CAP) && is_resplittable(CAP) && !is_guest_oom(CAP));
         assert!(is_resplittable(OOM) && !is_cost_cap(OOM));
-        assert!(!is_resplittable("engine execute of b5 failed: the guest emitted no journal (cost 5, below the cap 9)"));
+        assert!(!is_resplittable("engine execute of b5 failed: the guest emitted no journal (cost 5, at most the cap 9)"));
         let halve = |lo: usize, hi: usize| -> Result<usize, &'static str> { if hi - lo > 1 { Ok(lo + (hi - lo) / 2) } else { Err("a single input") } };
         let out = resplit_on_oom(&[(0, 10), (10, 12)], &halve, &mut |todo| {
             todo.iter().map(|&(lo, hi)| if hi - lo > 3 { Err(CAP.to_string()) } else { Ok(hi - lo) }).collect()
