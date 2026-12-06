@@ -8,7 +8,9 @@
 
 > **Design, 16.11.2026; P1 and P2 built the same day** (branch `feat/reorg-p1-p2`, §15), P3 too (§16), P4 and P6 on
 > 18.11.2026 (§17), P5 (followers) the same day (§18). All six are released in v0.27.0 (20.11.2026), with automatic
-> rewinds off (`HAZYNC_REORG_AUTO` unset; §17 says what turning them on requires). **D1, the tip run, on 20.11.2026
+> rewinds off (`HAZYNC_REORG_AUTO` unset; §17 says what turning them on requires). Since 05.12.2026 they are on for the
+> engine's tip run on hazync-proof (`HAZYNC_REORG_AUTO=1` in the `zz-reorg-auto.conf` drop-ins of
+> `hazync-engine-prep` and `hazync-engine-fetch`). **D1, the tip run, on 20.11.2026
 > (§19).** I wrote it from the repo at `797b777e` (main) and a read-only survey of `hazync-proof` the same day.
 > **MEASURED** numbers come from that survey or the files named next to them. **ESTIMATE** numbers are labelled. The
 > user's decisions on the open questions are in §14; what building P1 and P2 corrected in this page is in §15.
@@ -664,7 +666,8 @@ systemctl start libzync-board-prep      # the runner sees out/REWIND, reruns the
 systemctl start libzync-board-fetch     # only if it has exited (after its 3,600 s); it resumes after the rewind
 ```
 
-**Automatic handling stays OFF** (`HAZYNC_REORG_AUTO` unset in every unit), and **must not go on at the tip before P5**
+**Automatic handling stayed OFF here** (`HAZYNC_REORG_AUTO` unset in every unit; on for the engine's tip run since
+05.12.2026, see the top), and **must not go on at the tip before P5**
 (review M4): offsite copies are append-only by name with no depth delay (§9), so an orphaned proof uploaded blocks the
 new chain's proof of the same id for good; and the zAPP follower dies when the spine drops below its stores (§10). §13's
 "P3 and P4 in, gated by P6" is not enough at the tip; a pass far below the tip (the board pass today, J below it) is
