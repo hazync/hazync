@@ -26,7 +26,7 @@ impl Sink for Stream {
 /// risc0_zkvm::serde's; RISC Zero left this graph at C8 step 4, so the bytes are pinned instead (the anchor's self_id is
 /// zero since step 4: build_full's states are proved by no image). A change here changes what every guest reads.
 /// Re-pinned 05.12.2026 for hazync#816: every transaction carries one more word (0, or a split run's state and digest
-/// after it), and a transaction the halves split carries only its own inputs' scripts.
+/// after it), and a transaction the halves split carries only its own inputs' scripts; its pubkey hints are its own inputs' only.
 #[cfg(test)]
 pub(crate) mod pinned_streams {
     use super::*;
@@ -41,7 +41,7 @@ pub(crate) mod pinned_streams {
         let want = [
             ("block_130000.json", "e7f11ea6f1b6db3c4191e0cfa62c69d74aad3a538ebccd009c4c9da7bafc84e7"),
             ("block_140000.json", "ddbb92c317a874f8e80434971de8e741636ef4563ccd94970a15a93560f771b6"),
-            ("block_741000.json", "91f84d34cab851b9e09a9e56b2d4a51fa4516e0246cce12fe00013383dd4ca67"),
+            ("block_741000.json", "5e9e8f2bd4995d51c30ea924675e6a824b8d3df11ea962ceb8e7b585d85672ed"),
             ("block_962000.json", "2f35ccfd55c0abc2ac6b2231cd9907bd12fce2558d0ec9d39f4e163d3ff76307"),
             ("block_965500.json", "17dc4e5d068e8d889c40eec0483891302710c3acc7afc829d3beb93124bcee00"),
         ];

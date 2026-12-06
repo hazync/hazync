@@ -847,25 +847,30 @@ pub(crate) fn liftx_hints(w: &BlockWitness, lo: usize, hi: usize) -> Vec<([u8; 3
         _ => {}
     };
 
-    let mut seen_tx: std::collections::HashSet<u32> = std::collections::HashSet::new();
+    // Only the inputs this chunk VERIFIES (hazync#816): a split transaction's other inputs are another chunk's, and a
+    // chunk no longer holds their scripts. Walking every input of every transaction it touched made each chunk of a
+    // one-transaction block parse that transaction's whole prevouts (162 MB on the worst-case block) for keys it never
+    // lifts. For a transaction the chunk holds whole, the same keys as before.
+    let mut cur: Option<(u32, Option<bitcoin::Transaction>)> = None;
     for inp in &w.inputs[lo..hi] {
-        if !seen_tx.insert(inp.tx_idx) {
-            continue;
+        if cur.as_ref().map(|c| c.0) != Some(inp.tx_idx) {
+            cur = Some((inp.tx_idx, bitcoin::consensus::deserialize::<bitcoin::Transaction>(&w.txs[inp.tx_idx as usize].0).ok()));
         }
-        let raw = &w.txs[inp.tx_idx as usize].0;
-        let Ok(tx) = bitcoin::consensus::deserialize::<bitcoin::Transaction>(raw) else { continue };
-        // The spent outputs' scripts: a taproot output key (OP_1 <32>, lifted on every key-path spend), and P2PK /
+        let Some(tx) = cur.as_ref().and_then(|c| c.1.as_ref()) else { continue };
+        let i = inp.input_idx as usize;
+        // The spent output's script: a taproot output key (OP_1 <32>, lifted on every key-path spend), and P2PK /
         // bare multisig keys.
-        if let Ok(pv) = bitcoin::consensus::deserialize::<Vec<bitcoin::TxOut>>(&w.tx_prevouts[inp.tx_idx as usize].0) {
-            for o in &pv {
-                let spk = o.script_pubkey.as_bytes();
-                if spk.len() == 34 && spk[0] == 0x51 && spk[1] == 0x20 { add_push(&spk[2..34]); continue; }
-                for ins in o.script_pubkey.instructions().flatten() {
+        let full = &w.tx_prevouts[inp.tx_idx as usize].0;
+        if let Some(&(_, _, so, sl)) = tx_prevouts(full).as_ref().and_then(|t| t.entries.get(i)) {
+            let spk = &full[so..so + sl];
+            if spk.len() == 34 && spk[0] == 0x51 && spk[1] == 0x20 { add_push(&spk[2..34]); }
+            else {
+                for ins in bitcoin::Script::from_bytes(spk).instructions().flatten() {
                     if let bitcoin::script::Instruction::PushBytes(pb) = ins { add_push(pb.as_bytes()); }
                 }
             }
         }
-        for txin in &tx.input {
+        if let Some(txin) = tx.input.get(i) {
             // Witness items: the key itself for P2WPKH, and the redeem/tapscript for the rest --
             // walk those as scripts too, which is where multisig keys live.
             for item in txin.witness.iter() {
