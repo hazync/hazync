@@ -35,7 +35,7 @@ ack, nothing applied: as designed.
 | 1 (backfill) | accepted: "the coordinator re-verified your proof and put it on the board" | 1,044 s (3 threads, HAZYNC_FIRST_PROGRESS=14400) |
 | 2 (backfill) | accepted | 1,032 s |
 
-## 3. Board-side reorg replay (IN PROGRESS at the time of writing)
+## 3. Board-side reorg replay
 
 Set-up: a copy of the signet prep's stores at its save point 333,000 (/root/signet-replay, copy_replay.sh, 221 s,
 56 GB), its own prep + fetcher in follow mode with HAZYNC_REORG_ACK=1 (replay_prep.sh), fed by rpc_replay_proxy.py,
@@ -44,10 +44,32 @@ which shows the signet node as it was before the 05.12 fork: chain ends at 333,4
 127.0.0.1:8931, X = 333,438). The copy re-prepped 333,001..333,439 (old branch) on its own.
 
 - 333,438 (shared by both branches): proved on the CPU and accepted by the replay board (3,639 s).
-- 333,439 (OLD branch, 2,851 inputs): proving on the CPU (over 94 min at the time of writing).
+- 333,439 (OLD branch): proved on the CPU and accepted (the first attempts were killed by beta.2's worker watchdog, the
+  #836 bug; see section 4).
 
-Next (not yet done): switch world.json to {"mode": "real"}; expect the fetcher to mark fork 333,438 depth 1, prep to
-move state 333,439 to out/orphaned/1 and write records/1.json, the coordinator to move 333,439's vrange and proof to
-vranges_orphaned / proofs/orphaned/1 and ack, prep to continue on the real chain; then resubmit the old receipt
-(expect 409 reorged, not counted) and prove the new 333,439. ledger.py prints the ledger before and after.
+**The switch (06.12.2026).** world.json set to {"mode": "real"} shortly before 04:55:45 UTC. Every board check passed:
 
+| check | expected | seen |
+|---|---|---|
+| reorg recorded | fork 333,438, depth 1, epoch 1, from prep's tip | epoch 1, fork 333,438, depth 1, source prep-tip, 04:55:45 UTC, 16 s after the switch as I watched it |
+| orphan moved | 333,439's vrange and proof out of the counted set | vranges_orphaned [333439, epoch 1]; proofs/orphaned/1/proof_333439.bin + DONE; moved: 1 vrange, 1 range, 1 proof, 0 claims, 0 sponsorships |
+| ack | the coordinator acks prep's record | reorg-acks-tip/1.ack, record sha 435f7081..., coord_epoch 1 |
+| rewind | prep moves to the new branch, state done | rewinding -> done at 05:05:26 (9 min 41 s) |
+| counted ledger | only 333,438 | ranges: 333,438 verified; frontier unchanged |
+| old receipt resubmitted during the rewind | refused, not counted | "state cannot be read right now ... nothing was counted" |
+| old receipt resubmitted after the rewind | refused as reorged, not counted | "chain reorganised under it ... nothing to do" |
+| api/meta | the reorg visible to everyone | reorg {epoch 1, fork 333,438, depth 1, state done, detail /api/reorg/1}, reorg_alert none |
+
+The new 333,439 (000000058842...) is proving on the CPU with main's worker (#836), for the last row below.
+
+| new block | expected | seen |
+|---|---|---|
+| new 333,439 proved and accepted on the new branch | accepted, counted, frontier moves | [PENDING: proving at the time of writing; chunk c00 proved in 6,450.6 s] |
+
+## 4. Found: the beta.2 worker's watchdog kills engine proves
+
+The old 333,439 was killed twice by beta.2's worker: first at HAZYNC_FIRST_PROGRESS (1,800 s), then, relaunched at
+14,400 s, again at 14,400 s although chunks c00-c02 had proved (2,931, 3,873 and 4,962 s): the old watchdog did not count
+finished engine chunks as progress and never beat the claim. Fixed on main by #836 (activity = any output or the prove's
+process-group CPU; the claim is beaten every tick; 3 h output-quiet and 24 h outer caps, neither retried); the new
+333,439 runs on that worker.
