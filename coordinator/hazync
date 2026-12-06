@@ -40,6 +40,7 @@ import os, sys, json, base64, subprocess, urllib.request, urllib.error, pathlib,
 import secrets, socket
 import signal
 import concurrent.futures
+import collections
 
 # Where this contributor's IDENTITY lives — the signing key and handle, i.e. who gets credit.
 #
@@ -256,7 +257,11 @@ def post(path, body):
     try:
         return json.load(_open(req, timeout=180))        # submit triggers verification — allow time
     except urllib.error.HTTPError as e:                  # coordinator returns JSON {"error": ...} with a 4xx/5xx
-        try: return json.loads(e.read().decode())
+        try:
+            r = json.loads(e.read().decode())
+            if isinstance(r, dict):
+                r.setdefault("http_status", e.code)      # e.g. the beat's 409: the claim is gone, stop beating
+            return r
         except Exception:
             # a proxy's HTML page for a 502/503/504 on a SUBMIT (the coordinator restarting, or its 503 rewritten):
             # retryable like the coordinator's own 503 `retry` (review round 3, LOW 5); elsewhere, as before
@@ -927,6 +932,12 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     outer = float(os.environ.get("HAZYNC_PROVE_TIMEOUT", ("86400" if engine else "21600") if watch else "5400"))
     tick_s = float(os.environ.get("HAZYNC_TICK", "60"))
     cpu_every = float(os.environ.get("HAZYNC_CPU_SAMPLE", "10"))          # seconds between CPU readings (engine)
+    # A second bound for an engine prove: time since its last OUTPUT line, whatever the CPU does. CPU alone would keep a
+    # prove that spins without getting anywhere (a busy-wait on a hung GPU, a livelock) alive to the 24 h outer bound.
+    # The longest silent stretch a healthy engine prove has is one guest execution (the SDK prints spans all through
+    # proving): the largest measured is 94.1 s (12.1 G instructions, engine/results); a CPU 10-20x slower still needs
+    # under 30 min, so 3 h is ample and still ends a spinning prove 21 h sooner.
+    quiet_max = float(os.environ.get("HAZYNC_ENGINE_QUIET_MAX", "10800"))
     # Own process group, so a kill takes the WHOLE prover down -- any child it spawned (an external r0vm,
     # say) would otherwise survive holding GPU memory and the output pipes.
     proc = subprocess.Popen([HOSTBIN, *argv], env=env, cwd=work, stdout=subprocess.PIPE,
@@ -937,17 +948,22 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
           "assembly_at": None, "nseg": 0,                   # when the final segment landed, and how many
           # engine: last activity (output line or CPU), how many activity events, the last "engine:" line, and the
           # last CPU reading (None = cannot be read here)
-          "alive": t0, "acts": 0, "eline": "", "cpu": None, "cpu_at": None}
-    err_chunks = []
+          "alive": t0, "acts": 0, "eline": "", "cpu": None, "cpu_at": None, "out_at": t0}
+    # stderr is kept for the error checks and the log, but only its tail: an engine prove writes the SDK's spans there
+    # for as long as it runs (hours on a CPU), and every failure signature the caller looks for is at the end.
+    err_chunks = collections.deque(maxlen=_ERR_KEEP)
 
-    def _active():
-        st["alive"], st["acts"] = time.time(), st["acts"] + 1
+    def _active(output=False):
+        now = time.time()
+        st["alive"], st["acts"] = now, st["acts"] + 1
+        if output:
+            st["out_at"] = now
 
     def _read_out():
         for line in proc.stdout:
             sys.stdout.write(line); sys.stdout.flush()           # keep the host's output in the worker log
             if engine:
-                _active()
+                _active(output=True)
                 if "engine:" in line or "proved in" in line:
                     st["eline"] = line.strip()
             if _PROGRESS_RE.search(line):
@@ -966,7 +982,7 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
         for line in proc.stderr:
             err_chunks.append(line)
             if engine:
-                _active()                                        # the SDK's progress spans arrive here
+                _active(output=True)                             # the SDK's progress spans arrive here
 
     readers = [threading.Thread(target=_read_out, daemon=True), threading.Thread(target=_read_err, daemon=True)]
     for t in readers:
@@ -974,7 +990,7 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     done = threading.Event()
 
     def _tick():
-        beaten_at = 0
+        beaten_at, beating = 0, bool(_beat_range)
         while not done.wait(tick_s):
             mins = int(time.time() - t0) // 60
             if engine:
@@ -992,16 +1008,27 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
             # Signed (audit #5, L-2), INTEGER seconds (the coordinator rebuilds this exact string).
             # An engine prove counts ACTIVITY (output or CPU) as its progress: it has no segment lines to count.
             prog = st["n"] + st["acts"]
-            if _beat_range and prog > beaten_at:
+            if beating and prog > beaten_at:
                 beaten_at = prog
                 try:
                     _bts = int(time.time())
                     _bsig = _beat_sk.sign(f"{_beat_range}:{_bts}".encode()).hex()
-                    post("/api/beat", {"range": _beat_range, "pubkey": _beat_pk, "ts": _bts, "sig": _bsig})
-                except Exception:
+                    r = post("/api/beat", {"range": _beat_range, "pubkey": _beat_pk, "ts": _bts, "sig": _bsig})
+                    # 409: the claim is not ours any more (expired and handed on, or past CLAIM_MAX). No later beat
+                    # can bring it back; the prove goes on, and a finished proof is still accepted (free-running).
+                    if isinstance(r, dict) and r.get("http_status") == 409:
+                        beating = False
+                        print(f"  {label}: the board no longer holds this block for us ({r.get('error', '409')}); "
+                              f"proving on without beating -- the proof is still accepted when it is done", flush=True)
+                # SystemExit too: post() raises it when the coordinator is unreachable after its retries, and letting it
+                # out would end this thread, and with it every later beat and progress line, silently.
+                except (Exception, SystemExit):
                     pass
 
     threading.Thread(target=_tick, daemon=True).start()
+    if engine and _group_cpu_s(proc.pid) is None:
+        print(f"  {label}: this system's CPU use cannot be read here, so only the prover's output is watched: killed after "
+              f"{max(stall_min, first_max):.0f}s without a line (HAZYNC_STALL_MIN / HAZYNC_FIRST_PROGRESS)", flush=True)
     stalled, why = False, ""
     try:
         while proc.poll() is None:
@@ -1012,9 +1039,15 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
                 if cpu is not None:
                     if st["cpu"] is not None and cpu > st["cpu"]:
                         _active()
-                    st["cpu"] = cpu if st["cpu"] is None else max(cpu, st["cpu"])
+                    st["cpu"] = cpu                          # the previous reading, not a high-water mark
             if now - t0 > outer:
-                stalled, why = True, f"no result after {outer:.0f}s (HAZYNC_PROVE_TIMEOUT)"
+                # An engine prove that ran this long was active the whole time; running it again would take as long.
+                stalled, why = ("cap" if engine else True), f"no result after {outer:.0f}s (HAZYNC_PROVE_TIMEOUT)"
+            elif engine and now - st["out_at"] > quiet_max:
+                stalled, why = "cap", (f"the engine prove printed nothing for {now - st['out_at']:.0f}s although "
+                                       f"{'it kept using CPU' if st['cpu'] is not None else 'it was still running'} "
+                                       f"(HAZYNC_ENGINE_QUIET_MAX {quiet_max:.0f}s): spinning, not proving"
+                                       + (f" -- last: {st['eline']}" if st["eline"] else ""))
             elif engine:
                 # No output and no CPU for the whole window: nothing is happening in there. Where CPU cannot be read,
                 # silence alone decides, so the window is the first-progress one (an execute can be long and quiet).
@@ -1066,6 +1099,12 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     return proc.returncode, "".join(err_chunks), stalled, why
 
 
+# Lines of a prove's stderr kept for the error checks and the log (the tail; the head is dropped as it goes).
+_ERR_KEEP = 4000
+# Lines of that tail written to the log when a prove is killed by the watchdog.
+_STALL_TAIL = 40
+
+
 def _run_with_seg_retry(argv, env, work, label, _beat_range=None, _beat_pk=None, _beat_sk=None):
     # risc0 4.0.5 panics on ~10% of workloads (a preflight segment-boundary bug) — on CPU AND cuda, and on
     # EVERY prove path (single-block prove-range/-bridge AND fold-range). Retry with progressively smaller
@@ -1092,6 +1131,12 @@ def _run_with_seg_retry(argv, env, work, label, _beat_range=None, _beat_pk=None,
         with gpu_lock("prov"):
             rc, err, stalled, why = _prove_watched(argv, _env, work, label, _beat_range, _beat_pk, _beat_sk)
         if stalled:
+            if err:                                     # what the prover said last, before it was killed
+                tail = err.splitlines()[-_STALL_TAIL:]
+                sys.stderr.write(f"  {label}: the prover's last {len(tail)} stderr line(s) before the kill:\n"
+                                 + "\n".join(tail) + "\n"); sys.stderr.flush()
+            if stalled == "cap":                        # ran out its time while active: a retry would only repeat it
+                sys.exit(f"{label}: {why} -- killed, not retried.")
             if not stall_retried:
                 stall_retried = True
                 print(f"  {label}: {why} -- killed; retrying ONCE at the same segment size", flush=True)

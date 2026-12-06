@@ -365,6 +365,9 @@ ENV = {
     "cli:HAZYNC_TICK": "Seconds between progress lines; a beat is sent on a tick only if a segment finished "
                        "(an engine prove: output or CPU use) since the last one.",
     "cli:HAZYNC_CPU_SAMPLE": "Seconds between readings of an engine prove's CPU use (Linux `/proc`).",
+    "cli:HAZYNC_ENGINE_QUIET_MAX": "Seconds an engine prove may go without an output line, whatever its CPU does "
+                                   "(default 3 h). Past it the prove is killed as spinning and not retried; so is one "
+                                   "that reaches `HAZYNC_PROVE_TIMEOUT`.",
     "cli:HAZYNC_FOLD_CONCURRENCY": "Folds run concurrently within one tree level.",
     "cli:HAZYNC_SPINE_VRANGES_TTL": "Seconds `hazync spine` reuses its copy of `/api/vranges`.",
     "cli:HAZYNC_NTFY": "An ntfy topic or URL for alerts when this worker stops or cannot work; overrides what "

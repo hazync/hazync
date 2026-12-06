@@ -11,7 +11,9 @@ printing only the SDK's stderr spans, one asleep (stuck).
   python3 test_worker_engine_watchdog.py            # must PASS
   python3 test_worker_engine_watchdog.py --control  # the worker does not recognise an engine prove; MUST FAIL
 """
+import contextlib
 import importlib.machinery
+import io
 import importlib.util
 import os
 import stat
@@ -37,6 +39,7 @@ if CONTROL:
 
 T = tempfile.mkdtemp(prefix="hz_fakeeng_")
 beats = []
+REAL_POST = hz.post
 hz.post = lambda path, body: beats.append((path, body)) or {"ok": True}
 HAS_PROC = os.path.isdir("/proc/self")
 
@@ -78,6 +81,13 @@ def attempt(host, beat=None, engine=True):
 
 
 fails = 0
+
+
+@contextlib.contextmanager
+def capture():
+    o, e = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(o), contextlib.redirect_stderr(e):
+        yield o, e
 
 
 def check(cond, what):
@@ -132,7 +142,90 @@ h = fake("stuck_nocpu", "sleep 1000")
 code, secs = attempt(h)
 check(isinstance(code, str) and ("CPU not readable" in code or CONTROL) and secs >= 2 * 2,
       f"silent for longer than max(STALL_MIN, FIRST_PROGRESS) -> killed, saying CPU was not readable ({str(code)[:110]!r})")
+h = fake("note_nocpu", "exit 0")
+with capture() as (out, err):
+    attempt(h)
+check("cannot be read here" in out.getvalue() and "only the prover's output is watched" in out.getvalue(),
+      "...and the worker says so when the prove starts, with the window")
 hz._group_cpu_s = _real_cpu
+
+print("== a beat that fails does not stop the ticker ==")
+calls = []
+
+
+def _unreachable(path, body):
+    calls.append(path)
+    raise SystemExit("coordinator http://x unreachable after 4 tries: refused")
+
+
+hz.post = _unreachable
+h = fake("beat_unreachable", 'for k in $(seq 1 8); do sleep 0.4; echo "  engine: b5_c$k proved in 0.4 s"; done; exit 0')
+with capture() as (out, err):
+    code, _ = attempt(h, beat="5")
+ticks = out.getvalue().count("still proving,")
+check(code is None and len(calls) >= 3 and ticks >= 5,
+      f"post() raising SystemExit (coordinator unreachable): beats and progress lines go on (beats tried {len(calls)}, ticks {ticks})")
+
+print("== a 409 on a beat stops the beating, not the prove ==")
+calls.clear()
+hz.post = lambda path, body: calls.append(path) or {"error": "not your claim (or it has expired and been handed on)",
+                                                     "http_status": 409}
+h = fake("beat_409", 'for k in $(seq 1 6); do sleep 0.4; echo "  engine: b5_c$k proved in 0.4 s"; done; exit 0')
+with capture() as (out, err):
+    code, _ = attempt(h, beat="5")
+check(code is None and len(calls) == 1 and out.getvalue().count("no longer holds this block") == 1,
+      f"one beat answered 409 -> said once, no more beats, the prove completes (beats {len(calls)}, code={code!r})")
+hz.post = lambda path, body: beats.append((path, body)) or {"ok": True}
+
+print("== post() keeps the HTTP status of a JSON error reply ==")
+import http.server
+import threading
+
+
+class _H(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        b = b'{"error": "claim held past CLAIM_MAX \\u2014 release it and re-claim"}'
+        self.send_response(409); self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+    def log_message(self, *a):
+        pass
+
+
+srv = http.server.HTTPServer(("127.0.0.1", 0), _H)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+_coord = hz.COORD
+hz.COORD = f"http://127.0.0.1:{srv.server_address[1]}"
+r = REAL_POST("/api/beat", {"range": "5"})
+hz.COORD = _coord
+srv.shutdown()
+check(isinstance(r, dict) and r.get("http_status") == 409 and "CLAIM_MAX" in r.get("error", ""),
+      f"a 409 from the coordinator comes back with http_status 409 ({r!r})")
+
+print("== an engine prove that spins without output, or runs out the outer bound, is killed and NOT retried ==")
+if HAS_PROC:
+    os.environ["HAZYNC_ENGINE_QUIET_MAX"] = "2"
+    h = fake("spinning", BUSY.format(s=8) + "\nexit 0")
+    beats.clear()
+    code, secs = attempt(h, beat="5")
+    del os.environ["HAZYNC_ENGINE_QUIET_MAX"]
+    check(isinstance(code, str) and "printed nothing" in code and "HAZYNC_ENGINE_QUIET_MAX" in code and runs(h) == 1
+          and secs < 6, f"CPU rising, no output past HAZYNC_ENGINE_QUIET_MAX -> killed once, not retried ({str(code)[:120]!r}, runs={runs(h)})")
+os.environ["HAZYNC_PROVE_TIMEOUT"] = "2"
+h = fake("outer_cap", 'for k in $(seq 1 12); do sleep 0.4; echo "  engine: b5_c$k proved in 0.4 s"; done; exit 0')
+code, secs = attempt(h)
+del os.environ["HAZYNC_PROVE_TIMEOUT"]
+check(isinstance(code, str) and "HAZYNC_PROVE_TIMEOUT" in code and "not retried" in code and runs(h) == 1,
+      f"active past HAZYNC_PROVE_TIMEOUT -> killed once, not retried ({str(code)[:100]!r}, runs={runs(h)})")
+
+print("== the prover's last stderr lines reach the log when it is killed ==")
+h = fake("stuck_says", 'for k in 1 2 3; do echo "INFO span $k" >&2; done; echo "LAST-WORDS-MARKER" >&2; sleep 1000')
+with capture() as (out, err):
+    code, _ = attempt(h)
+check("LAST-WORDS-MARKER" in err.getvalue() and "before the kill" in err.getvalue(),
+      "a stall kill writes the tail of the prover's stderr before retrying or giving up")
+check(hz._ERR_KEEP <= 10000, f"the kept stderr is capped ({hz._ERR_KEEP} lines)")
 
 print("== a segment-reporting (RISC Zero) prove keeps its #256 watchdog ==")
 if HAS_PROC:
