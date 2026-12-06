@@ -35,6 +35,14 @@ The checklist below merges the open issues, engine/ROADMAP.md, this plan's open 
 - Signet tip following (A), mainnet tip timing (B), the era benchmark across cards and CPU.
 - Roadmap 3.2: the board on the engine, booted on a real pod and run at scale, before it restarts at v1.0.0.
 
+**Where the beta stands (06.12.2026).** v1.0.0-beta.2 is out (04.12.2026, same images and keys as beta.1). Done
+since: the review round on the open fixes; mainnet prep's automatic reorg rewind (#831); the board installer and its
+signet reorg rehearsal (#835); the 128-bit measurement (roadmap 4.4). beta.3 carries the fixes now in review: #816's
+per-chunk prevouts (#829: moves core, core-signet and zeroconf, so a new image to approve), the cost-cap failure and
+re-split (#834), the worker watchdog for engine proves (#836), the collect-log heap growth on heavy inputs (#833), and
+the Windows app's icon and resource-panel layout (#837). Still to do during the beta: the review round on beta.3's new
+image, OpenVM's answer on 1.7, mainnet tip timing (B), the board dry run, and the Windows gates.
+
 **At v1.0.0:** rc.1 first; then the board restart, the website (wording approved 30.11.2026), the GitHub About, the paper
 and Delving.
 
