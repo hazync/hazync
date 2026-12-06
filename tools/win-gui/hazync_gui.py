@@ -337,11 +337,16 @@ class App(tk.Tk):
         self.stats_box = self._card(t, "THIS MACHINE")
         sb_row = tk.Frame(self.stats_box, bg=p["mist"])
         sb_row.pack(fill="x", padx=12, pady=(4, 8))
-        self.stats_rows = tk.Canvas(sb_row, height=66, bg=p["mist"], highlightthickness=0)
-        self.stats_rows.pack(side="left", fill="x", expand=True)
+        # ⭐ TWO COLUMNS THAT SHARE ONE HEIGHT (owner on beta.2: the chart "is not central in height and is tucked to
+        # the right and looks like an afterthought"). The readings take the width their text needs (_stats_render sets
+        # it); the chart fills the rest, starts where the readings start and ends where they end. It was a fixed
+        # 240 px pinned to the far edge, with an empty stretch of the readings' canvas between them.
+        sb_row.columnconfigure(1, weight=1)
+        self.stats_rows = tk.Canvas(sb_row, width=420, height=66, bg=p["mist"], highlightthickness=0)
+        self.stats_rows.grid(row=0, column=0, sticky="nw")
         self.stats_chart = tk.Canvas(sb_row, width=self.CHART_W, height=66, bg=p["mist"], highlightthickness=0)
-        self.stats_chart.pack(side="right", padx=(10, 0))
-        self.stats_rows.bind("<Configure>", lambda _e: self._stats_render())
+        self.stats_chart.grid(row=0, column=1, sticky="nsew", padx=(18, 0))
+        self.stats_chart.bind("<Configure>", lambda _e: self._stats_render())
 
         # "Hazync vX is available": only on screen when a newer release was found (_update_tick).
         self.update_bar = tk.Frame(t, bg=p["mist"], highlightbackground=p["lamp"], highlightthickness=1)
@@ -606,7 +611,8 @@ class App(tk.Tk):
         self.after(1000, self._home_tick)
 
     # ── the live resource panel (stats.py) ──────────────────────────────────────────────────────────────────────────
-    CHART_W = 240
+    CHART_W = 240          # the chart's least width; it grows into whatever the readings leave
+    ROWS_MIN_W = 380       # the readings' least width, so the chart does not jump about as their text changes
     ROW_H = 22
 
     def _stats_tick(self):
@@ -726,14 +732,19 @@ class App(tk.Tk):
             if fraction is not False:
                 self._stats_bar(cv, bar_x, y + 1, bar_w, fraction)
             cv.create_text(bar_x + bar_w + 10, y + 5, text=text, anchor="w", fill=p["ink"], font=("Segoe UI", 9))
-        self._stats_chart_render(max(66, len(rows) * self.ROW_H + 4))
+        box = cv.bbox("all")
+        want = max(self.ROWS_MIN_W, (box[2] if box else 0) + 4)
+        if int(cv.cget("width")) != want:       # only on a change: configure re-fires <Configure> on the chart
+            cv.configure(width=want)
+        self._stats_chart_render(len(rows) * self.ROW_H + 4)
 
     def _stats_chart_render(self, height):
         """The last five minutes: GPU memory (fullest card shown) and CPU, both as a share of the whole."""
         p, cv, h = self.p, self.stats_chart, self._stats_hist
         cv.delete("all")
         cv.configure(height=height)
-        top, w = 14, self.CHART_W
+        # the width the layout gave it (grid sticky), never less than CHART_W; before the first layout winfo says 1
+        top, w = 14, max(self.CHART_W, cv.winfo_width())
         ch = height - top
         cv.create_rectangle(0, top, w - 1, height - 1, outline=p["haze"])
         any_gpu = any(v is not None for v in h.gpu)
