@@ -179,4 +179,34 @@ mod r1_3 {
         }
         eprintln!("[{}] (c) msm == naive sum at n = 3, 4, 5, 9, 17, 40 (identity base, zero scalar, equal and opposite points)", tag());
     }
+
+    /// hazync#833: the collect line is built without format! (the bump allocator kept ~3 KB per verify); it must be the
+    /// same bytes the old format! line was, for every kind and random fields (the host parses it: libzync::host::sig_records).
+    #[test]
+    fn the_collect_line_is_the_old_format() {
+        let _g = serial();
+        let old = |kind: i32, a: &[u8], b: &[u8], x: &[u8], y: &[u8], r: &[u8]| -> String {
+            let hx = |b: &[u8]| -> String { b.iter().rev().map(|x| format!("{x:02x}")).collect() };
+            format!("BATCHREC{} {}{}{}{}{}", kind, hx(a), hx(b), hx(x), hx(y), hx(r))
+        };
+        let le32 = |l: &[u32; 8]| -> [u8; 32] { core::array::from_fn(|i| l[i / 4].to_le_bytes()[i % 4]) };
+        install(true, Vec::new());
+        risc0_zkvm::guest::env::take_log();
+        for kind in [0, 1, 3, 4] {
+            for _ in 0..8 {
+                let (u1, u2) = (Scalar::random(&mut rand::thread_rng()), Scalar::random(&mut rand::thread_rng()));
+                let q = ProjectivePoint::GENERATOR * Scalar::random(&mut rand::thread_rng());
+                let mut r_be = [0u8; 32];
+                r_be.copy_from_slice(&Scalar::random(&mut rand::thread_rng()).to_repr());
+                assert_eq!(defer(kind, &u1, &u2, &q, &r_be), 0, "collect mode verifies in libsecp");
+                let (qx, qy) = xy(&q);
+                let (a, b, x, y, r) = (sc(&u1), sc(&u2), le_limbs(&qx), le_limbs(&qy), le_limbs(&r_be));
+                let want = old(kind, &le32(&a), &le32(&b), &le32(&x), &le32(&y), &le32(&r));
+                let got = risc0_zkvm::guest::env::take_log();
+                assert_eq!(got, vec![want], "kind {kind}");
+            }
+        }
+        assert!(finish());
+        risc0_zkvm::guest::env::take_log();
+    }
 }

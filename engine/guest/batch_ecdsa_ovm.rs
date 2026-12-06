@@ -57,8 +57,26 @@ pub unsafe extern "C" fn hazync_batch_defer(kind: i32, u1: *const u32, u2: *cons
     // (review R3-1 #1, msm_ovm.rs INVARIANTS)
     if kind == 2 { let s = b.clone(); a = a.div_unsafe(&s); b = rr_s.clone().div_unsafe(&s); kind = 0; }
     if COLLECT {
-        let hx = |b: &[u8]| -> alloc::string::String { b.iter().rev().map(|x| alloc::format!("{x:02x}")).collect() };
-        env::log(&alloc::format!("BATCHREC{} {}{}{}{}{}", kind, hx(a.as_le_bytes()), hx(b.as_le_bytes()), hx(&le(&qxl)), hx(&le(&qyl)), hx(&le(&rl))));
+        // The line is built in a buffer on the stack, not with format!: Rust's heap is the guest's bump allocator, which
+        // never frees, and the per-byte Strings of the old line kept ~3 KB per verify, ~0.55-0.6 MB per heavy input of the
+        // worst-case block (191 verifies each; hazync#833). The same bytes: BATCHREC<kind> <u1><u2><qx><qy><r>, each
+        // field 64 lowercase hex digits, most significant first.
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut line = [0u8; 10 + 5 * 64];
+        line[..8].copy_from_slice(b"BATCHREC");
+        let k = u8::try_from(kind).ok().filter(|k| *k < 10).expect("batch: a signature kind is one digit");
+        line[8] = b'0' + k;
+        line[9] = b' ';
+        let mut at = 10;
+        for f in [a.as_le_bytes(), b.as_le_bytes(), &le(&qxl)[..], &le(&qyl)[..], &le(&rl)[..]] {
+            for x in f.iter().rev() {
+                line[at] = HEX[(x >> 4) as usize];
+                line[at + 1] = HEX[(x & 15) as usize];
+                at += 2;
+            }
+        }
+        debug_assert!(at == line.len());
+        env::log(core::str::from_utf8(&line[..at]).expect("ascii"));
         return 0;
     }
     let i = NEXT; NEXT += 1;
