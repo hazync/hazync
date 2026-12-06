@@ -99,3 +99,8 @@ sign hazync-verify-aarch64
 sign hazync-setup-x86_64-windows.exe
 sign SHA256SUMS.txt
 sign SHA256SUMS.txt.asc
+
+# NOT an asset, published beside the release: the RunPod prover image ghcr.io/hazync/hazync-prover:<tag> (docs/RUNPOD.md),
+# built by .github/workflows/publish-pod-image.yml from the assets above once release-sign.yml has signed them
+# (:latest only for a full release). At 1.0.0 the public RunPod template follows it: tools/runpod/runpod-template.py
+# --apply, with the user's approval.

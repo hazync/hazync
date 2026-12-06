@@ -44,7 +44,9 @@ the Windows app's icon and resource-panel layout (#837). Still to do during the 
 image, OpenVM's answer on 1.7, mainnet tip timing (B), the board dry run, and the Windows gates.
 
 **At v1.0.0:** rc.1 first; then the board restart, the website (wording approved 30.11.2026), the GitHub About, the paper
-and Delving.
+and Delving. With the release, the RunPod prover image (docs/RUNPOD.md: publish-pod-image.yml builds
+ghcr.io/hazync/hazync-prover:v1.0.0 from the signed assets; the package made public once) and, after the GPU pod test
+in tools/runpod/GPU_POD_TEST.md and with the user's approval, the public template (tools/runpod/runpod-template.py --apply).
 
 A draft to go through with the user (feedback: no release without discussing its contents). Nothing here is decided;
 the scripts are unchanged until it is.
