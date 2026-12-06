@@ -535,8 +535,11 @@ def guest(c, name, b, height):
     r = subprocess.run([HOST, "libzync-prove-range", str(height), str(height), d, f"{BLOCKS}/anchor.json", o],
                        env=env, capture_output=True, text=True, errors="replace", timeout=3600 if name in SLOW else 900)
     t = r.stdout + r.stderr
-    if name == "split_tx" or name.endswith("_split"):
-        assert ": 2 chunks" in t, f"{name} did not span two chunks: " + t[-300:]
+    if name == "split_tx":
+        assert ": 2 chunks" in t, "split_tx did not span two chunks: " + t[-300:]
+    if name.endswith("_split"):
+        # a refused block never prints its chunk count; the chunk writer's "libzync: inputs lo..hi" lines show the split
+        assert re.search(r"libzync: inputs [1-9][0-9]*\.\.", t), f"{name} did not span two chunks: " + t[-300:]
     p = [l for l in t.splitlines() if "panicked" in l or "agg-lite: block INVALID" in l or "Guest panicked" in l or "failed" in l.lower()]
     why = " ".join(t[t.find("block INVALID"):][:160].split()) if "block INVALID" in t else (p[-1][:150] if p else "")
     in_guest = "Guest panicked" in t or "block INVALID" in t or "prove chunk" in t
