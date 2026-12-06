@@ -1033,29 +1033,69 @@ fn txout_entries(b: &[u8]) -> Option<Vec<(usize, usize, usize, usize)>> {
 /// thing in every split run (an entry dropped; another input's script kept; another input's amount + 1; the state of a
 /// run that does not own input 0; the digest). Each must cost the block its proof.
 pub(crate) fn split_run_prevouts(full: &[u8], lo: usize, hi: usize) -> Option<SplitRun> {
-    let e = txout_entries(full)?;
+    let t = tx_prevouts(full)?;
+    let e = &t.entries;
     if lo == 0 && hi >= e.len() { return None; }
     let bad = std::env::var("HAZYNC_TEST_SPLIT_BAD").unwrap_or_default();
     let mut out = Vec::with_capacity(9 + 9 * e.len() + full.len().min(e.get(lo..hi).map_or(0, |r| r.iter().map(|x| x.3 + 9).sum())));
     let mut c9 = [0u8; 9];
     let k = crate::spk_chain::compact_size(e.len() as u64 - (bad == "omit") as u64, &mut c9);
     out.extend_from_slice(&c9[..k]);
-    let mut chain = crate::spk_chain::SpkChain::new();
-    let mut state_in = chain.to_words();
     let other = if lo > 0 { 0 } else { hi.min(e.len() - 1) };   // an input outside the run, for the hook
     for (i, &(a, c, so, sl)) in e.iter().enumerate() {
-        if i == lo { state_in = chain.to_words(); }
-        chain.absorb(&full[c..so + sl]);
         if bad == "omit" && i == other { continue; }
         let mut amount: [u8; 8] = full[a..a + 8].try_into().unwrap();
         if bad == "amount" && i == other { amount = (u64::from_le_bytes(amount).wrapping_add(1)).to_le_bytes(); }
         out.extend_from_slice(&amount);
         if (lo..hi).contains(&i) || (bad == "script" && i == other) { out.extend_from_slice(&full[c..so + sl]); } else { out.push(0); }
     }
-    let mut digest = chain.finalize();
+    let (mut state_in, mut digest) = (t.states[lo], t.digest);
     if bad == "digest" { digest[0] ^= 1; }
     if bad == "state" && lo > 0 { state_in[0] ^= 1; }
+    // the two hooks only the AGGREGATE can catch (no chunk can): a MIDDLE run's start state (the run owning the last input
+    // starts from the true state, so the chain breaks between runs), and the digest of the run owning input 0 when that
+    // run spends no taproot output (so no signature hash of its own reads it; the run owning the last input checks the
+    // true digest): the runs' prevouts slots then differ
+    if bad == "state_mid" && lo > 0 && hi < e.len() { state_in[0] ^= 1; }
+    if bad == "digest_one" && lo == 0
+        && !e[lo..hi].iter().any(|&(_, _, so, sl)| sl == 34 && full[so] == 0x51 && full[so + 1] == 0x20) { digest[0] ^= 1; }
     Some(SplitRun { prevouts: out, state_in, digest })
+}
+
+/// One transaction's spent outputs, parsed and hashed ONCE for all its runs: the entries, the spent-scripts state before
+/// each input (and after the last), and the digest. A split transaction is written once per chunk it straddles; without
+/// this every run re-parsed and re-hashed the whole blob (on the #816 worst-case block, runs x 162 MB of SHA-256). Kept
+/// for the last transaction asked about (its runs are written in turn), per thread.
+struct TxPrevouts {
+    entries: Vec<(usize, usize, usize, usize)>,
+    states: Vec<[u32; crate::spk_chain::STATE_WORDS]>,
+    digest: [u8; 32],
+}
+
+/// The cache key: where the blob is, its length, and its first and last 64 bytes (the blobs live in the block's witness
+/// for the whole run; a blob at the same place with the same length and ends but other bytes in between would have to
+/// be another block's, and the key's ends make that a different key in practice). Not a hash of the blob: hashing it
+/// would be the per-run pass this saves.
+type TxKey = (usize, usize, [u8; 64], [u8; 64]);
+
+fn tx_prevouts(full: &[u8]) -> Option<std::rc::Rc<TxPrevouts>> {
+    thread_local! {
+        static LAST: std::cell::RefCell<Option<(TxKey, std::rc::Rc<TxPrevouts>)>> = const { std::cell::RefCell::new(None) };
+    }
+    let end = |b: &[u8]| -> [u8; 64] { let mut o = [0u8; 64]; o[..b.len().min(64)].copy_from_slice(&b[..b.len().min(64)]); o };
+    let key: TxKey = (full.as_ptr() as usize, full.len(), end(full), end(&full[full.len().saturating_sub(64)..]));
+    if let Some(t) = LAST.with(|l| l.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, t)| t.clone())) { return Some(t) }
+    let entries = txout_entries(full)?;
+    let mut chain = crate::spk_chain::SpkChain::new();
+    let mut states = Vec::with_capacity(entries.len() + 1);
+    for &(_, c, so, sl) in &entries {
+        states.push(chain.to_words());
+        chain.absorb(&full[c..so + sl]);
+    }
+    states.push(chain.to_words());
+    let t = std::rc::Rc::new(TxPrevouts { digest: chain.finalize(), entries, states });
+    LAST.with(|l| *l.borrow_mut() = Some((key, t.clone())));
+    Some(t)
 }
 
 pub(crate) fn nchunks_env() -> usize {

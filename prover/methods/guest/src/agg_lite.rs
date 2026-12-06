@@ -700,9 +700,22 @@ pub fn validate_block_lite(w: &BlockWitness, mtp: u32, journals: &[Vec<u32>],
                 if tr_claim && n_out > 0 { tracked_new.push((txid, n_out)); }
                 cur = Some((txid, wt, ph, n_vin, 0));
                 chain_out = ext.map(|e| e.1);
+                // the run owning input 0 starts the scripts' stream from the empty state (its chunk checks it too)
+                if let Some((a, _, _)) = ext {
+                    if a != spk_chain::SpkChain::new().to_words() {
+                        env::log("agg-lite: REJECT the input-0 run of a split transaction does not start the scripts' stream");
+                        all_ok = false;
+                    }
+                }
             } else {
                 match cur {
-                    Some((t, w2, p, _, next)) if t == txid && w2 == wt && p == ph && start == next => {}
+                    Some((t, w2, p, _, next)) if t == txid && w2 == wt && start == next => {
+                        // the same coins in every run: amounts and the scripts' digest (the module doc's PREVOUTS)
+                        if p != ph {
+                            env::log("agg-lite: REJECT a later run of a transaction holds other coins than its first (prevouts slots differ)");
+                            all_ok = false;
+                        }
+                    }
                     _ => all_ok = false,
                 }
                 // a later run of a transaction is a split run starting where the previous run's stream ended

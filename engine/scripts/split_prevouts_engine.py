@@ -10,10 +10,13 @@ one among them and one into three runs or more, and checks:
     split_run_prevouts) breaks one thing in every split run: `omit` drops another input's entry, `script` keeps another
     input's script, `amount` adds 1 to another input's amount, `state` changes the state a later run starts from,
     `digest` changes the claimed sha_scriptpubkeys. Each must be refused by a chunk (all_valid 0) or by the aggregate.
+  - the two breaks only the aggregate can see, each refused by the aggregate by name with every chunk valid:
+    `state_mid` (a middle run's start state: the chain breaks between runs) and `digest_one` (the input-0 run's digest,
+    when it spends no taproot output: the runs' prevouts slots differ).
 Chunks run on the core image (the host's engine-export), the aggregate on the metering image (bench-noverify), as
 negatives_engine.py. The honest block's signature hints are reused for every case. Prints SPLIT_PREVOUTS_OK only if
 every case is as expected."""
-import json, os, re, subprocess, sys
+import glob, json, os, re, subprocess, sys
 H, E, K, KB, B, O = (os.path.abspath(a) for a in sys.argv[1:7])
 os.makedirs(O, exist_ok=True)
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
@@ -105,7 +108,8 @@ def export(name, extra):
         arc = r.returncode
         ao = re.sub(r"\x1b\[[0-9;]*m", "", r.stdout + r.stderr + (open(log, errors="replace").read() if os.path.exists(log) else ""))
     agg_ok = arc == 0 and "EXECUTE_OK" in ao and "INVALID" not in ao
-    why = sorted(set(re.findall(r"agg-lite: (?:REJECT )?[^\n]*", out + ao)))
+    logs = "".join(open(f, errors="replace").read() for f in glob.glob(f"{x}/**/*.log", recursive=True)) if os.path.isdir(x) else ""
+    why = sorted(set(re.findall(r"agg-lite: (?:REJECT )?[^\n]*", out + ao + logs)))
     return rc, valid, split_runs, agg_ok, why
 
 rc, _ = run([H, "libzync-hints", f"{O}/base.lzb"], env, f"{O}/base.hints.log")
@@ -116,7 +120,20 @@ verdict(rc == 0 and valid and all(v == 1 for v in valid) and agg_ok and split_ru
         f"export rc {rc}, {len(valid)} chunks all_valid {set(valid)}, {split_runs} split runs in the journals, aggregate "
         f"{'valid' if agg_ok else 'NOT valid'}")
 
-for case in ["omit", "script", "amount", "state", "digest"]:
+# CASES=a,b: only these (the aggregate-only cases are what a deleted aggregate check must turn red)
+ALL = ["omit", "script", "amount", "state", "digest", "state_mid", "digest_one"]
+CASES = [c for c in os.environ.get("CASES", ",".join(ALL)).split(",") if c]
+# The two breaks no chunk can see: each must be refused by the AGGREGATE, by name, with every chunk valid.
+AGG_ONLY = {"state_mid": "REJECT a split transaction's scripts' stream is not continuous",
+            "digest_one": "REJECT a later run of a transaction holds other coins than its first"}
+for case in [c for c in CASES if c in AGG_ONLY]:
+    rc, valid, _, agg_ok, why = export(case, {"HAZYNC_TEST_SPLIT_BAD": case})
+    line = any(AGG_ONLY[case] in x for x in why)
+    verdict(bool(valid) and all(v == 1 for v in valid) and not agg_ok and line, f"{case}: refused by the aggregate alone",
+            f"export rc {rc}; {len(valid)} chunks, all_valid {set(valid)}; aggregate {'valid' if agg_ok else 'refuses'}; "
+            f"the line '{AGG_ONLY[case]}' {'present' if line else 'ABSENT'}; {'; '.join(why)[:300]}")
+
+for case in [c for c in CASES if c not in AGG_ONLY]:
     rc, valid, _, agg_ok, why = export(case, {"HAZYNC_TEST_SPLIT_BAD": case})
     refused_chunks = [i for i, v in enumerate(valid) if v != 1]
     # refused by a chunk (its all_valid 0, which the aggregate refuses: agg_lite.rs), or by the aggregate with its reason

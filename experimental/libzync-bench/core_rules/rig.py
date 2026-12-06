@@ -413,6 +413,27 @@ def c_sigops_witness_under(c): return many(c, 20, False)
 def c_sigops_witness_over(c): return many(c, 21, False)
 def c_sigops_p2sh_under(c): return many(c, 5, True)
 def c_sigops_p2sh_over(c): return many(c, 6, True)
+# hazync#816: the same four, with the transaction split across TWO chunks so that every heavy input is owned by the run
+# that does NOT own input 0: its P2SH / witness sigops reach the block total only as that run's share (core_tx_rules.cpp,
+# agg_lite.rs). n + 1 light inputs first: with HAZYNC_CHUNK_PACK=count and 2 chunks the first chunk holds the funding
+# transaction's input and n light inputs, the second the last light input and the n heavy ones.
+def many_split(c, n, p2sh):
+    spk = CScript([OP_HASH160, hash160(bytes(HEAVY)), OP_EQUAL]) if p2sh else CScript([OP_0, sha256(bytes(HEAVY))])
+    a, v = fund(c, spk, n)
+    light = mature(c, n + 2)[1:]   # mature(c)[0] is the coin `fund` spends
+    assert len(light) == n + 1, "not enough mature coins"
+    t = spend(c, light + [(a.sha256, i) for i in range(n)], [out(v * n + value(c, light))])
+    if p2sh:
+        for x in t.vin[n + 1:]:
+            x.scriptSig = CScript([bytes(HEAVY)])
+        t.rehash()
+    else:
+        wit(t, [[]] * (n + 1) + [[bytes(HEAVY)]] * n)
+    return c.block([a, t])
+def c_sigops_witness_under_split(c): return many_split(c, 20, False)
+def c_sigops_witness_over_split(c): return many_split(c, 21, False)
+def c_sigops_p2sh_under_split(c): return many_split(c, 5, True)
+def c_sigops_p2sh_over_split(c): return many_split(c, 6, True)
 def c_tx_64_bytes(c):
     x = mature(c); t = spend(c, x, [(value(c, x), b"\x51\x51\x51\x51")]); assert len(t.serialize()) == 64; return c.block([t])
 
@@ -494,7 +515,8 @@ if os.environ.get("RIG_ONLY"):
     assert len(CASES) == len(_only), f"RIG_ONLY names not found: {_only - {n for n, _ in CASES}}"
 # A coin that does not exist fails at H under design B; a coin-log image (RIG_COINLOG=1) refuses it at the block.
 DEFERRED = set() if os.environ.get("RIG_COINLOG") == "1" else {"missing_coin"}
-TWO_CHUNKS = {"split_tx", "split_tx_bad"}
+TWO_CHUNKS = {"split_tx", "split_tx_bad", "sigops_witness_under_split", "sigops_witness_over_split", "sigops_p2sh_under_split",
+              "sigops_p2sh_over_split"}
 SLOW = {"tap_heap_794"}   # ~5.5 G cycles in one chunk: ~6 min on a 16-core box, more on a CI runner
 
 
@@ -513,8 +535,8 @@ def guest(c, name, b, height):
     r = subprocess.run([HOST, "libzync-prove-range", str(height), str(height), d, f"{BLOCKS}/anchor.json", o],
                        env=env, capture_output=True, text=True, errors="replace", timeout=3600 if name in SLOW else 900)
     t = r.stdout + r.stderr
-    if name == "split_tx":
-        assert ": 2 chunks" in t, "split_tx did not span two chunks: " + t[-300:]
+    if name == "split_tx" or name.endswith("_split"):
+        assert ": 2 chunks" in t, f"{name} did not span two chunks: " + t[-300:]
     p = [l for l in t.splitlines() if "panicked" in l or "agg-lite: block INVALID" in l or "Guest panicked" in l or "failed" in l.lower()]
     why = " ".join(t[t.find("block INVALID"):][:160].split()) if "block INVALID" in t else (p[-1][:150] if p else "")
     in_guest = "Guest panicked" in t or "block INVALID" in t or "prove chunk" in t
