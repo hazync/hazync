@@ -44,4 +44,8 @@
 # Re-recorded 06.12.2026 for the #832 review nits (prover/host/src/chunks.rs: split_chunk only for a chunk over the cap,
 # HAZYNC_PLAN_COST_CAP dropped): CI's host-reproducible on a GitHub runner (fix/832-cost-cap at 991194c9; image 5fff9a7e,
 # same lock, smoke OK, method-id b65280b6... unchanged). Before: c5891cd5.
-hazync-host-x86_64-linux-gnu 39022030846374bcd8fbef60d2965d8f87f84596d20d4f0af430799413c6e558
+# Re-recorded 06.12.2026 for hazync#816 (PR #829, rebased onto main 169d6307 with #834): prover/host/src/chunks.rs (a
+# split transaction's chunk stream, prevouts parsed once per transaction, a chunk's own pubkey hints) on top of #834's
+# host: one reproduce/host-release.sh build on hazync-coord at e8009044 (image 5fff9a7e, same lock, smoke OK). CI's
+# host-reproducible job is the second machine. Before it 39022030.
+hazync-host-x86_64-linux-gnu 35d07c8becf9672ac99066cf5e2b7990f59663ac0b3315296cbc78403206a159
