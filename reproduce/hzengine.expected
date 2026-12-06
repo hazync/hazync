@@ -36,5 +36,9 @@
 # SHA256SUMS and HZENGINE_BUILD equal (cmp); CPU 254,111,296 B, CUDA 290,707,400 B; GLIBC_2.34 at most; gpu_code_archs:
 # every module holds 61,70,75,80,86,89,90,120, no system-scope atomics. One machine: CI's hzengine-reproducible and
 # hzengine-cuda-reproducible are the second. Before them: CPU 2f7f2656..., CUDA eb96f2e9....
-hazync-engine-x86_64-linux-gnu 83be7c442e5b7b29ced5ab88c7da5ff28447469200d725584874fd2dec2b02e9
-hazync-engine-x86_64-linux-gnu-cuda 5c055f5839f99fdace651b3873c443595dc3f8bbeb6b71e68ca456cc9d1ff211
+# Re-recorded 06.12.2026 for hazync#832 (engine/host/src/stream.rs, capture.rs, engine.rs: a run stopped at OpenVM's
+# metered-cost cap fails loudly; the HZ_COST_CAP test hook): one reproduce/hzengine-release.sh build of both variants on
+# hazync-coord at 80aba64d (DOCKER_CPUS=8; image + nvcc 1b421603..., rustc 1.97.1, nvcc 12.9.86, the same OpenVM pins,
+# patches and lock). CI's hzengine-reproducible and hzengine-cuda-reproducible jobs are the second machine. Before: 83be7c44, 5c055f58.
+hazync-engine-x86_64-linux-gnu 454eaa6b151fa297d736069bbd156ad87fbbd9a1a9d730daa946a5f2918a77f1
+hazync-engine-x86_64-linux-gnu-cuda 8ee96fa6969c702dfe668391014c3e07f14dd7b0faecd23c9e0046bed96cf871
