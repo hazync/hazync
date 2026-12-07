@@ -64,7 +64,7 @@ The new 333,439 (000000058842...) is proving on the CPU with main's worker (#836
 
 | new block | expected | seen |
 |---|---|---|
-| new 333,439 proved and accepted on the new branch | accepted, counted, frontier moves | [PENDING: proving at the time of writing; chunk c00 proved in 6,450.6 s] |
+| new 333,439 proved and accepted on the new branch | accepted, counted, frontier moves | accepted 07.12.2026 00:26:30 UTC after the board re-verified it (worker: "the coordinator re-verified your proof and put it on the board"); /api/block/333439: status proved, one proof (ghost:e89672), the orphaned proof listed apart under epoch 1 (ghost:f17446). Proved on CPU: chunks c00 6,450.6 s and c02 10,894.2 s, trie 10,728.3 s, final step 7,519.0 s. The frontier stays 0: this is a tip board (leaves only, no genesis spine), so "frontier moves" was the wrong expectation for it |
 
 ## 4. Found: the beta.2 worker's watchdog kills engine proves
 
