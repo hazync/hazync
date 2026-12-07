@@ -27,7 +27,7 @@ engine200.py --card "NVIDIA A40" --budget-usd 1.2 --minutes 120 --runpod-key <ke
 The product host's `libzync-prove-range 1 200 <blocks> genesis`: **rc 0, 2,864 s** (times.tsv: per block); harvested
 (sha-checked against the pod's own sha256sum), the pod released, the account checked empty of pods. The pod ran
 2,958 s from create to release: about **$0.49**. Then here: `hzengine wasm-inputs --dir <keys> --proof
-chain/block_200.ovm` (the release CPU hzengine f6954cc1...): native verify true, the flipped-byte control refused.
+chain/block_200.ovm` (the CPU hzengine f6954cc1..., the release build of main f253f0d1, before #850 moved it to a0e14c3e with serde_json 1.0.157): native verify true, the flipped-byte control refused.
 
 | file | sha256 |
 |---|---|
@@ -40,7 +40,7 @@ fixture's coin, trie and journey facts (coin_*.json, trie_*.json, journey_*.json
 
 ## A second machine
 
-The same command on hazync-coord's CPU (cores 6, 7, 12, 13, nice 10; the same host, the release CPU hzengine f6954cc1
+The same command on hazync-coord's CPU (cores 6, 7, 12, 13, nice 10; the same host, the CPU hzengine f6954cc1
 and the same keys, next to the long fuzz and the memsafety rounds), started before the pod: 700-860 s a block. When
 this was written it had proved blocks 1..10 (7,583 s): every journal sha256 its chain.log prints for them (each
 block's trie and aggregate proof and the block's own, in order: 31 lines) is the same as the pod's chain.log prints
