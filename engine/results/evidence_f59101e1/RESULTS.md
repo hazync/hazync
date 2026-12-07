@@ -54,7 +54,7 @@ adversarial.yml checks), with `test_framework` taken from tag v28.0 `110183746`.
 | **sigbatch**, msm pass | 1 round of 1 h | **RESULT: PASS**: 22,582 runs, 1,194,475 points, 0 findings | 16 rounds: 360,900, all PASS |
 | **block fuzzer faithfulness**, stage B | `engine/fuzz/block/faithful.sh`: 12 mainnet leaf bundles, every execution on hzengine and natively | **114 / 114 executions equal** | 114 / 114 |
 | **block fuzzer faithfulness**, rig | the same, the 101-case rig | **1,367 / 1,367 executions equal**; the rig 101 / 101 | 1,337 / 1,337 (97 cases) |
-| **block-level differential** | `engine/fuzz/block/fuzz.py`, 3 workers x 3 h, one seed (as the first campaign) | see below | 24,458 cases, 0 disagreements |
+| **block-level differential** | `engine/fuzz/block/fuzz.py`, 3 workers x 3 h, one seed (as the first campaign) | **34,758 cases, 45,939 blocks, 0 disagreements**, 0 harness errors | 24,458 cases, 0 disagreements |
 | **native memsafety** (ASan + UBSan) | the old configuration cannot finish (gap 1 of `../fuzz_long_3f300611`); fixed in hazync#846 | see below | 16 rounds, every one cut at 3 h |
 
 Details:
@@ -85,7 +85,37 @@ Details:
 
 ## Block-level differential (3 workers x 3 h, seed 31)
 
-PENDING
+The configuration is that of the first campaign (`../../fuzz/block/RESULTS.md`), with fuzz.py and its 27 mutators as
+at f253f0d1, including `tapms`. Workers 5, 6 and 7 ran the three seeds; the worker number feeds the seed and the
+bitcoind ports. The native regtest guest is the one checked in the faithfulness rows above. hazync-coord, 08:39 to
+11:40 UTC.
+
+| | |
+|---:|---:|
+| cases | 34,758 (11,575 / 11,583 / 11,600) |
+| blocks decided by both | 45,939 |
+| Core accepted / rejected | 23,952 / 21,987 |
+| of these judged in proposal mode | 314 |
+| cases splitting transactions across chunks (`HAZYNC_CHUNKS` > 1) | 1,939 |
+| cases with a `tapms` spend (taproot script path, multisig) | 1,892 |
+| cases carrying a lie about a spent coin (Core-valid, guest refused, as it must) | 771 |
+| both reject, the host refused before the guest | 113 |
+| **disagreements (any kind: verdict, coins, utxo_value, model)** | **0** (no `findings.jsonl` in any worker) |
+| harness errors | 0 |
+
+Core's verdicts covered 31 kinds:
+
+> accept 23,952, bad-txns-inputs-missingorspent 5,724, bad-witness-merkle-match 2,479, block-validation-failed
+> 1,568, bad-txns-inputs-duplicate 1,476, bad-txns-nonfinal 1,298, bad-blk-sigops 849,
+> bad-txns-premature-spend-of-coinbase 599, bad-txns-BIP30 576, bad-txnmrklroot 576, bad-txns-duplicate 571,
+> bad-cb-amount 547, bad-witness-nonce-size 516, bad-txns-vout-empty 486, bad-version 470, bad-cb-height 469,
+> bad-cb-length 450, bad-blk-weight 431, bad-txns-in-belowout 394, bad-txns-txouttotal-toolarge 337,
+> time-too-old 307, high-hash 291, decode-failed 280, bad-cb-multiple 275, bad-blk-length 232,
+> bad-txns-vout-toolarge 219, bad-txns-vout-negative 202, prev-blk-not-found 154, unexpected-witness 148,
+> bad-diffbits 62, bad-cb-missing 1.
+
+The earlier campaigns ran 79,449 cases on the laptop: 3 x 3 h, then 3 x 7 h. This box runs about 3,860 cases per
+worker-hour, against the laptop's ~900.
 
 ## memsafety
 
