@@ -41,5 +41,8 @@ fixture's coin, trie and journey facts (coin_*.json, trie_*.json, journey_*.json
 ## A second machine
 
 The same command on hazync-coord's CPU (cores 6, 7, 12, 13, nice 10; the same host, the release CPU hzengine f6954cc1
-and the same keys), started before the pod: about 700 s a block. Every journal it printed (each block's trie,
-aggregate and block proof, in order) is byte-identical to the pod's for the same block; see CPU_CHECK below.
+and the same keys, next to the long fuzz and the memsafety rounds), started before the pod: 700-860 s a block. When
+this was written it had proved blocks 1..10 (7,583 s): every journal sha256 its chain.log prints for them (each
+block's trie and aggregate proof and the block's own, in order: 31 lines) is the same as the pod's chain.log prints
+for the same blocks. The run continues (about 45 h for all 200); its later blocks are a check to add, not a
+condition of this fixture.
