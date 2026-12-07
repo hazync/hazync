@@ -12,8 +12,8 @@ and every verifier checks engine proofs only. Measured: mainnet 1..200 from gene
 (engine/results/zapp_hints), and again by the published core image on one A40 in 2,887 s
 (engine/results/engine200_b65280b6); block 976,379 in 183 s on one A6000 with three provers (engine/ENGINE.md,
 Defaults); the whole header chain in one proof in 266.2 s on one RTX PRO 6000 (engine/results/zapp_headers; 99.5 min on
-RISC Zero). The engine images were frozen on 01.12.2026 and published with v1.0.0-beta.1: the core mainnet image is
-`b65280b6`, and every image with its key pin is in [`reproduce/engine-release.tsv`](../../reproduce/engine-release.tsv).
+RISC Zero). The engine images were frozen on 01.12.2026 and published with v1.0.0-beta.1; the core images moved in
+v1.0.0-beta.3: the core mainnet image is `f59101e1`, and every image with its key pin is in [`reproduce/engine-release.tsv`](../../reproduce/engine-release.tsv).
 The public chain is proved again from genesis on the board from 1.0.0; beta proofs do not count toward it. Every
 number names what it was measured on and says MEASURED or ESTIMATED. The RISC Zero results below say so.
 

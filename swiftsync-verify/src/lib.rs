@@ -16,12 +16,12 @@
 use serde::{Deserialize, Serialize};
 pub use hazync_journal::Journal;
 
-/// The published core images (reproduce/engine-release.tsv; the S1 container build of 08f9e2fe, engine-ids.expected).
-pub const CORE_MAINNET_ID: &str = "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2";
-pub const CORE_MAINNET_PIN: &str = "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753";
+/// The published core images (reproduce/engine-release.tsv; v1.0.0-beta.3, 07.12.2026: engine-ids.expected's lines).
+pub const CORE_MAINNET_ID: &str = "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb";
+pub const CORE_MAINNET_PIN: &str = "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea";
 pub const CORE_MAINNET_VK: &[u8] = include_bytes!("../keys/core-mainnet.vk");
-pub const CORE_SIGNET_ID: &str = "4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c";
-pub const CORE_SIGNET_PIN: &str = "b85307ad21a9f8270b880b3818102b0500c42c6e841c167d4bd4de5ce9f28956";
+pub const CORE_SIGNET_ID: &str = "2834ce59d238a994e4d3e433dcac6a638f77ce5b6a3d4a7b9407c313f0f543d6";
+pub const CORE_SIGNET_PIN: &str = "b264316dd5b5742763300ab03d658e8175d5276f6730921317704e87516f0091";
 pub const CORE_SIGNET_VK: &[u8] = include_bytes!("../keys/core-signet.vk");
 
 /// A published zAPP image (reproduce/engine-release.tsv): its name, network, id and key pin. The key bytes are not here
@@ -35,9 +35,9 @@ pub struct ZappImage {
     pub pin_hex: &'static str,
 }
 
-/// Every published zAPP image (reproduce/engine-release.tsv, 01.12.2026).
+/// Every published zAPP image (reproduce/engine-release.tsv; zeroconf moved for v1.0.0-beta.3, 07.12.2026).
 pub const ZAPP_IMAGES: &[ZappImage] = &[
-    ZappImage { name: "zeroconf", network: "mainnet", id_hex: "60f49da31f457d42bda6764a7964c25bc818ff6019d6c855afdc558c271970b6", pin_hex: "800604f393f1879a9f207baaac510ebea4c24195f12b101648521dcad4dadb15" },
+    ZappImage { name: "zeroconf", network: "mainnet", id_hex: "154551daf9d9fe013507dcfc9e6897bc922370ad597fb27dec8fde4b3c9d097b", pin_hex: "a592d1a433db98392bf53c9096fc672ca5767b6bb46bf10f33410916b5ac2d05" },
     ZappImage { name: "hints", network: "mainnet", id_hex: "4b871b42b6319aef5dcf23bf59c1f7d066a824f9c504dd3779f2d5d069136585", pin_hex: "66ef9c748930270fae313d46e17a07dba11b2f26b299225746c8103d618c29a9" },
     ZappImage { name: "utreexo", network: "mainnet", id_hex: "c43609d556968a5bddcc0fa5d54f609b4179320b2bc4c954a68a59d59fce0543", pin_hex: "5cb55df3bc44ee547cf9c15d84f8718e88aca563faf09a5f58a4b8f8bb966fe8" },
     ZappImage { name: "utreexo-tip", network: "mainnet", id_hex: "15b04231f3691f4258f6def4fc8f6492e75b191223784ae5b70aaff7192b92b3", pin_hex: "255e13c9ef87f3e827bfecf31dd80cc93f2eb0c759c66dd8ab62b3d6e0092e73" },

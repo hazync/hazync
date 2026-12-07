@@ -60,7 +60,7 @@ IMAGES="core core-signet headers" bash reproduce/engine-ids.sh    # docker; prin
 ```
 
 Compare with [`../reproduce/engine-release.tsv`](../reproduce/engine-release.tsv) (the published images and key
-pins: core mainnet `b65280b6…`, core signet `4d7e85ba…`, headers zyncAPP `77d89201…`, and the other zyncAPPs) and
+pins: core mainnet `f59101e1…`, core signet `2834ce59…`, headers zyncAPP `77d89201…`, and the other zyncAPPs) and
 with [`../reproduce/engine-ids.expected`](../reproduce/engine-ids.expected), and with the records built into the
 verifier (`IMAGES` in `swiftsync-verify/src/lib.rs`; a unit test checks each built-in key against its pin). The
 container fixes the build paths; since 30.11.2026 a second layout (`LAYOUT=alt`) gives the same ids

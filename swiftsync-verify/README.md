@@ -41,8 +41,8 @@ chain but NOT your tip height, so it gives TIP UNCHECKED at best, never CURRENT 
 `--mempool` ask for both themselves. A fact's line is `[ok]` only under CURRENT; under any other verdict a fact that
 holds is `[NOT CURRENT: holds at block H]` (engine/VERIFIER.md "Facts under a verdict").
 
-**The image and its key.** The network's published images (reproduce/engine-release.tsv, released in v1.0.0-beta.1
-on 02.12.2026: core mainnet `b65280b6`, core signet `4d7e85ba`) are built in, each with its verifying key and the key's
+**The image and its key.** The network's published images (reproduce/engine-release.tsv; since v1.0.0-beta.3: core
+mainnet `f59101e1`, core signet `2834ce59`) are built in, each with its verifying key and the key's
 pin, so with no `--image` a proof is checked against the published image of `--network`. For an image you rebuilt,
 give `--image <hex>` (SHA-256(exe || vm)) and `--vk <key file> --vk-sha256 <the key file's pin>`. OpenVM's verifier
 trusts the key it is given, so the key is pinned by YOU: `--vk-sha256` is the key file's SHA-256 from your own build

@@ -39,12 +39,13 @@ Core's rules one by one.
 
 ## The program
 
-A proof names the exact program that produced it. The published images, built on OpenVM v2.1.0 and first released in
-[v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) (a pre-release, 02.12.2026), are
+A proof names the exact program that produced it. The published images, built on OpenVM v2.1.0 (first released in
+[v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1), a pre-release, 02.12.2026; the core
+images moved in v1.0.0-beta.3), are
 
 ```
-core         b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2   mainnet
-core-signet  4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c   signet
+core         f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb   mainnet
+core-signet  2834ce59d238a994e4d3e433dcac6a638f77ce5b6a3d4a7b9407c313f0f543d6   signet
 headers      77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe   (the header-chain zyncAPP, with the MMR)
 ```
 
