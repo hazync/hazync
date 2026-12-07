@@ -42,7 +42,7 @@ pub const ZAPP_IMAGES: &[ZappImage] = &[
     ZappImage { name: "utreexo", network: "mainnet", id_hex: "c43609d556968a5bddcc0fa5d54f609b4179320b2bc4c954a68a59d59fce0543", pin_hex: "5cb55df3bc44ee547cf9c15d84f8718e88aca563faf09a5f58a4b8f8bb966fe8" },
     ZappImage { name: "utreexo-tip", network: "mainnet", id_hex: "15b04231f3691f4258f6def4fc8f6492e75b191223784ae5b70aaff7192b92b3", pin_hex: "255e13c9ef87f3e827bfecf31dd80cc93f2eb0c759c66dd8ab62b3d6e0092e73" },
     ZappImage { name: "headers", network: "mainnet", id_hex: "77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe", pin_hex: "856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb" },
-    ZappImage { name: "handover-verifier", network: "mainnet", id_hex: "0559de2b2695d8d94d19d0ac5b484c3b125df50c7787bead5cd83a64801ce92c", pin_hex: "d84f320dcaed9b419ef5576f83c1c033236ccc3a09c2a02b3d236d44f3717344" },
+    ZappImage { name: "handover-verifier", network: "mainnet", id_hex: "28bdc153bb9ba8e997f738848925a34dc2937ca918268ca83b08e6f8b2344332", pin_hex: "efd2e60b7376566cde87f582138c5a54fd45e7122d408781ec7380276993221c" },
 ];
 
 impl ZappImage {

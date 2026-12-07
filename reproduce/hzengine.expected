@@ -44,5 +44,9 @@
 # error with or without a journal; a malformed journal line is an error, not a panic): CI's hzengine-reproducible and
 # hzengine-cuda-reproducible on GitHub runners (fix/832-cost-cap at 991194c9; image + nvcc 1b421603..., rustc 1.97.1,
 # nvcc 12.9.86, the same OpenVM pins, patches and lock). Before: 454eaa6b, 8ee96fa6.
-hazync-engine-x86_64-linux-gnu f6954cc1859022cf83d3697f8fcb2d7b12f066e2e7de36a84dd5f1845726ff4f
-hazync-engine-x86_64-linux-gnu-cuda d344178abf98d6d35ee8bb4025f380dc83e38ea6c1b6c1344e16a004d6816263
+hazync-engine-x86_64-linux-gnu a0e14c3eaa0ee84456c4876d38c35993f7f1e6b13c447a4576d4fa17423f91d4
+# Re-recorded 07.12.2026 for hazync#850 (serde_json 1.0.154 -> 1.0.157 in engine/host/Cargo.lock, RUSTSEC-2026-0649/
+# -0650): the CUDA line from CI's hzengine-cuda-reproducible on GitHub runners, twice, equal (deps/serde-json-1.0.157 at
+# db88c7c1 and 67c09e11). Before: d344178a. The CPU line from CI's hzengine-reproducible at cec9d5a5 (run
+# 47822148099, 254,203,520 B). Before: f6954cc1.
+hazync-engine-x86_64-linux-gnu-cuda 13b07d70f77a20967212900b91cee9ca694e98aefce7e5f0c77223ac8ddc7298

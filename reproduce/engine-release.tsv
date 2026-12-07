@@ -3,6 +3,8 @@
 # v1.0.0-beta.1 (the user: the full freeze set). Each line is reproduce/engine-ids.expected's for the same image (the S1
 # container build of 08f9e2fe; the GitHub runner reproduced the ids); the self-test images (core-selftest,
 # core-signet-selftest), the metering images and core-regtest are test-only and never published.
+# 07.12.2026 (hazync#850, serde_json 1.0.157 for RUSTSEC-2026-0649/-0650): handover-verifier 0559de2b / d84f320d ->
+# 28bdc153 / efd2e60b (serde_json is compiled into that guest); reproduce/engine-ids.expected's line.
 core mainnet b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753
 core-signet signet 4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c b85307ad21a9f8270b880b3818102b0500c42c6e841c167d4bd4de5ce9f28956
 zeroconf mainnet 60f49da31f457d42bda6764a7964c25bc818ff6019d6c855afdc558c271970b6 800604f393f1879a9f207baaac510ebea4c24195f12b101648521dcad4dadb15
@@ -10,4 +12,4 @@ hints mainnet 4b871b42b6319aef5dcf23bf59c1f7d066a824f9c504dd3779f2d5d069136585 6
 utreexo mainnet c43609d556968a5bddcc0fa5d54f609b4179320b2bc4c954a68a59d59fce0543 5cb55df3bc44ee547cf9c15d84f8718e88aca563faf09a5f58a4b8f8bb966fe8
 utreexo-tip mainnet 15b04231f3691f4258f6def4fc8f6492e75b191223784ae5b70aaff7192b92b3 255e13c9ef87f3e827bfecf31dd80cc93f2eb0c759c66dd8ab62b3d6e0092e73
 headers mainnet 77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe 856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb
-handover-verifier mainnet 0559de2b2695d8d94d19d0ac5b484c3b125df50c7787bead5cd83a64801ce92c d84f320dcaed9b419ef5576f83c1c033236ccc3a09c2a02b3d236d44f3717344
+handover-verifier mainnet 28bdc153bb9ba8e997f738848925a34dc2937ca918268ca83b08e6f8b2344332 efd2e60b7376566cde87f582138c5a54fd45e7122d408781ec7380276993221c
