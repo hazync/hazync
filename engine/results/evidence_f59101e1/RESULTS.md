@@ -114,8 +114,8 @@ Core's verdicts covered 31 kinds:
 > bad-txns-vout-toolarge 219, bad-txns-vout-negative 202, prev-blk-not-found 154, unexpected-witness 148,
 > bad-diffbits 62, bad-cb-missing 1.
 
-The earlier campaigns ran 79,449 cases on the laptop: 3 x 3 h, then 3 x 7 h. This box runs about 3,860 cases per
-worker-hour, against the laptop's ~900.
+The earlier campaigns ran 79,449 cases on the laptop: 3 x 3 h, then 3 x 7 h. This box ran about 3,860 cases per
+worker-hour; the laptop ran about 2,700 (24,458 in 9 worker-hours; 54,991 in 21).
 
 ## memsafety
 
