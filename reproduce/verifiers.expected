@@ -38,13 +38,17 @@
 # headers, hints, utreexo and zeroconf again): CI's verifiers-reproducible on a GitHub runner at 67c09e11; the five
 # CLIs the pin did not touch were the same bytes at db88c7c1. TWO machines, equal: hazync-coord (a fresh clone of
 # 67c09e11, reproduce/verifiers-release.sh, DOCKER_CPUS=4, CARGO_BUILD_JOBS=4) built all ten byte for byte the same.
-hazync-verify-x86_64-linux-gnu 3e8894ccd26610f970242252bafc8892018b1b77c26224042bc51ed9de0e1e7c
-hazync-verify-aarch64 3ea8b49ec927a68611748f7a24d6f22e90220a5c6e7f41b9d05939e42622b853
-hazync-zapp-assume-x86_64-linux-gnu 1950ed552e6c77599c57856092bca8d170d75382cd73de6833b55b2d64846a68
-hazync-zapp-deposit-x86_64-linux-gnu 6d91ea3897a401eb84be4793fdff1732f058a00ece92db91983802126d780ca1
-hazync-zapp-headers-x86_64-linux-gnu fe6be4971941b9e92e32770768336d9302b3fe5fac4bcf0584ede71b13e07896
-hazync-zapp-hints-x86_64-linux-gnu 92789dcb714a3190b446478ed2cfeb4a40b1a8180f5769e91534dd9bb351b08b
-hazync-zapp-liveness-x86_64-linux-gnu e1c39b37ee841e2b5da0e9ce0fd38bc6599c64e9834a01458c7c4a6da5a63d65
-hazync-zapp-statement-x86_64-linux-gnu c0b7a78511aef30ee809314e86b9fb522aeeff63d301431710beba4dbb25d6f0
-hazync-zapp-utreexo-x86_64-linux-gnu fa0d5b103350f43cd37bf9d59112a7e676878608843a7eacba68f84538df3202
-hazync-zapp-zeroconf-x86_64-linux-gnu e199645880ea998d9057cb49db160735d1beef37d8f77cb427be1739cd8611bd
+# Re-recorded 07.12.2026 for v1.0.0-beta.3's published records (core f59101e1 / 69ed5f10, core-signet
+# 2834ce59 / b264316d, zeroconf 154551da / a592d1a4 in swiftsync-verify and the zeroconf crate's key): all ten
+# moved. hazync-coord, a fresh clone of release/beta3-published-records at 764caed2, reproduce/verifiers-release.sh
+# (DOCKER_CPUS=4, CARGO_BUILD_JOBS=4); CI's verifiers-reproducible is the second machine.
+hazync-verify-x86_64-linux-gnu a8faf3eef08918c24160efe8bfb8d8ad6ffd694af7d1a161d7f95b54ff379452
+hazync-verify-aarch64 7df1aeb9ccc2e587661b9ea3e77c94c7ffc71567ce74a6d4a534d209e3b787dc
+hazync-zapp-assume-x86_64-linux-gnu 42c87b0835dc8da04b349150cf92c0a1b578ce9bea67b59def955b7a94f02fa8
+hazync-zapp-deposit-x86_64-linux-gnu 5d1dfa962ac7036a12f205835fe34e68119ae3a92ecf2c3b399c266668e7ba53
+hazync-zapp-headers-x86_64-linux-gnu d21164edff41c40b3711a5a6715a81fbb23e96595f0aadb7cb496391a84285c6
+hazync-zapp-hints-x86_64-linux-gnu e97c663325415eef4a738a2737fc54f67537e7c0bb7350eacb2dae79a47f070f
+hazync-zapp-liveness-x86_64-linux-gnu 142869a157982e5c3ee4d6a5e0be02ccb4c67def00ab922c8965222c9476dab5
+hazync-zapp-statement-x86_64-linux-gnu e172453fa5cefdc1e901728c16a1444e9b9f62c7c900a0e69c9018fb1b531e73
+hazync-zapp-utreexo-x86_64-linux-gnu 251a7e630b904224bf3298b70d2dbeff847962f65725c68271f09b03ee7b8bef
+hazync-zapp-zeroconf-x86_64-linux-gnu 7f512ff6b6e7ef642bc57ee649ea48216c9c82f620a4c5d7b570752e0de93844

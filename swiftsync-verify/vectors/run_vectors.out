@@ -2,7 +2,7 @@ PASS  mainnet_1_200_demo   exit 2 (want 2)  SWIFTSYNC_VERIFY_FROM_GENESIS: the c
 PASS  mainnet_1_200_as_signet exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 2 check(s) failed
 PASS  other_image_id       exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 PASS  published_image_default exit 2 (want 2)  SWIFTSYNC_VERIFY_FROM_GENESIS: the chain and its coin log: a valid chain from genesis to block 200; the proof 
-PASS  key_flipped          exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: "--vk mainnet_1_200_engine_key_flipped.vk: its SHA-256 is 13a6d8d97e6400803f7f2dd8295b9
+PASS  key_flipped          exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: "--vk mainnet_1_200_engine_key_flipped.vk: its SHA-256 is 3e841d98509701ecf7a065b5663ab
 PASS  proof_flipped        exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 PASS  journal_flipped      exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
 PASS  trailing_byte        exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
@@ -15,5 +15,5 @@ PASS  bundle_v1            exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: "bundle_v1.ss
 PASS  hints_arg_refused    exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: no proof takes a SwiftSync hints file any more (design B is retired, E2): give the proo
 PASS  dash_arg_refused     exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: no proof takes a SwiftSync hints file any more (design B is retired, E2): give the proo
 PASS  mainnet_1_200_key_unpinned exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: "--vk needs its pin (--vk-sha256 <64 hex digits>, the SHA-256 of the key file from the 
-PASS  mainnet_1_200_key_wrong_pin exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: "--vk mainnet_1_200_engine.vk: its SHA-256 is 550a26cfe07426f174e07487a736d664f4bf469ea
+PASS  mainnet_1_200_key_wrong_pin exit 1 (want 1)  SWIFTSYNC_VERIFY_FAIL: "--vk mainnet_1_200_engine.vk: its SHA-256 is 69ed5f10c30eb46991ef7179c808e0bb2f8c4146e
 18/18 cases as expected
