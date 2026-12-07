@@ -27,7 +27,8 @@ engine200.py --card "NVIDIA A40" --budget-usd 1.2 --minutes 120 --runpod-key <ke
 The product host's `libzync-prove-range 1 200 <blocks> genesis`: **rc 0, 2,864 s** (times.tsv: per block); harvested
 (sha-checked against the pod's own sha256sum), the pod released, the account checked empty of pods. The pod ran
 2,958 s from create to release: about **$0.49**. Then here: `hzengine wasm-inputs --dir <keys> --proof
-chain/block_200.ovm` (the CPU hzengine f6954cc1..., the release build of main f253f0d1, before #850 moved it to a0e14c3e with serde_json 1.0.157): native verify true, the flipped-byte control refused.
+chain/block_200.ovm` (the CPU hzengine f6954cc1..., the release build of main f253f0d1, before #850 moved it to
+a0e14c3e with serde_json 1.0.157): native verify true, the flipped-byte control refused.
 
 | file | sha256 |
 |---|---|
