@@ -41,6 +41,9 @@ txlog = ["libzync"]
 test-lineage = ["coinlog"]
 # EXPERIMENT ONLY (branch exp/ruben-aggregate): Ruben Somsen's tree-less layout for cycle counting (agg_lite.rs, mode 77)
 exp-ruben = ["utxohash"]
+# EXPERIMENT ONLY (branch exp/minimal-chain-cost): skip scripts and signatures (engine/guest/build.rs defines
+# HAZYNC_NO_SCRIPTS from CARGO_FEATURE_NOSCRIPTS; the profile then reads assumevalid). Metering images only.
+noscripts = []
 xver-v3_0_5 = []
 xver-v3_1_0 = []
 # ENGINE: a handover from an engine predecessor of another OpenVM version (xver_ovm.rs; assemble.sh with HZ_OVM_XVER_KEYS)

@@ -82,6 +82,9 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
          handover-verifier:$HV/guest:handover-verifier:
          core-meter:$C:core:bench-noverify
          core-meter-ruben:$C:core:bench-noverify,exp-ruben
+         core-meter-noscripts:$C:core:bench-noverify,noscripts
+         core-meter-ruben-notrie:$C:core:bench-noverify,exp-ruben
+         core-meter-ruben-notrie-noscripts:$C:core:bench-noverify,exp-ruben,noscripts
          core-regtest-meter:$C:core:regtest,bench-noverify
          core-signet-meter:$C:core:signet,bench-noverify
          core-selftest:$C:core:selftest
@@ -103,8 +106,13 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
         k=/hz/keys-$n; rm -rf $k && mkdir $k && cp /hz/keys/{sdk.pk,agg.vk,openvm.toml} $k/
         # the guest's build.rs requires HAZYNC_NETWORK to agree with a network feature
         net=; case ",$feats," in *,signet,*) net=signet;; *,regtest,*) net=regtest;; esac
+        # EXPERIMENT (exp/minimal-chain-cost): an image named *-notrie* builds without the default feature trie (the
+        # assembled manifest's default line edited for that build only, restored after it)
+        case $n in *-notrie*) cp "$g/Cargo.toml" /hz/Cargo.toml.keep; sed -i 's/^default = \["serde", "libzync", "coinlog", "utxohash", "trie"\]$/default = ["serde", "libzync", "coinlog", "utxohash"]/' "$g/Cargo.toml"
+            grep -q '^default = \["serde", "libzync", "coinlog", "utxohash"\]$' "$g/Cargo.toml" || { echo "$n: default line not edited" >&2; exit 1; };; esac
         HAZYNC_NETWORK=$net HZ_GUEST_FEATURES=$feats OPENVM_BUILD_LOCKED=1 HZ_BASE=/hz/base $E build --dir $k --guest "$g" > /hz/$n.build.log 2>&1 \
             || { echo "$n: build failed; the log's last 60 lines:"; sed 's/\x1b\[[0-9;]*m//g' /hz/$n.build.log | tail -60; exit 1; }
+        case $n in *-notrie*) cp /hz/Cargo.toml.keep "$g/Cargo.toml";; esac
         [ -z "$st" ] || echo "self-test image (guest feature selftest, modes 8, 9, 10, and 16 on signet; hazync#793): never a reader's image" > $k/SELFTEST
         id=$(python3 -c "import json,hashlib;i=json.load(open('$k/image.json'));print(hashlib.sha256(bytes.fromhex(i['exe']+i['vm'])).hexdigest())")
         exe=$(python3 -c "import json;print(json.load(open('$k/image.json'))['exe'])"); vm=$(python3 -c "import json;print(json.load(open('$k/image.json'))['vm'])")
