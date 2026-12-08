@@ -235,7 +235,7 @@ fn block_h_and_the_core_tip() {
 /// The engine's base proof (roots after block 100, tests/data/engine), under its id and pinned key.
 const ENG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/engine");
 const BASE_ID: &str = "c43609d556968a5bddcc0fa5d54f609b4179320b2bc4c954a68a59d59fce0543";
-const CORE_ID: &str = "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2";
+const CORE_ID: &str = "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb";
 const BASE_PIN: &str = "5cb55df3bc44ee547cf9c15d84f8718e88aca563faf09a5f58a4b8f8bb966fe8";
 const H100: &str = "000000007bc154e0fa7ea32218a72fe2c1bb9f86cf8c9ebf9a715ed27fdb229a";
 const H200: &str = "000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320";

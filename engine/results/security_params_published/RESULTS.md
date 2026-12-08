@@ -48,3 +48,45 @@ not). The versions (OpenVM / stark-backend v2.1.0) and the production parameter 
 The caveats of security_params/RESULTS.md stand unchanged: a printed 100.0 lies in 99.95-100.05 ("about 100", not
 "at least 100"); the figures are per circuit and per proof, not for the whole recursive composition; the app VM sits
 exactly at the stacked-height limit (2^24); this is the backend's own calculation, not a review of it (ROADMAP 1.7).
+
+## 07.12.2026: the moved handover-verifier (hazync#850)
+
+serde_json 1.0.154 -> 1.0.157 (RUSTSEC-2026-0649, -0650) moved the handover-verifier image: serde_json is compiled
+into that guest. Its new keys were made by `IMAGES=handover-verifier EXPORT_KEYS=1 reproduce/engine-ids.sh` in a fresh
+clone of deps/serde-json-1.0.157 at 67c09e11 on hazync-coord (DOCKER_CPUS=4): image 28bdc153, pin efd2e60b,
+hazync-keys-handover-verifier.tar.gz 61f1b91f..., the same line and tarball as CI's reproducible-image-id job. `run.sh`
+(unchanged) then ran on the same checkout (cores 0-7, nice 10) over a dist dir holding that tarball and the seven
+beta.1 tarballs of the other images (/root/hz-beta1/dist), checked against reproduce/engine-release.tsv as updated
+in #850: every pin and id matched. Output: `soundness_published_07-12-2026.out`.
+
+| image | network | image id | key pin (SHA-256 vk.bin) | app VM | leaf | internal (for leaf) | internal recursive | deferral leaf / internal / internal rec. / hook | deferral agg leaf / internal rec. | reader's key (vk.bin) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| handover-verifier | mainnet | 28bdc153 | efd2e60b | 100.1 | 100.0 | 100.1 | 100.1 | 100.0 / 100.1 / 100.1 / 100.1 | 100.0 / 100.1 | 100.1 |
+
+Unchanged: the output differs from `soundness_published.out` only in the handover-verifier header line (image and pin);
+all 88 rows (8 images x 11 keys) are byte for byte the 02.12 figures, 24 at 100.0 bits and 64 at 100.1. The table
+above keeps the 02.12 row for 0559de2b / d84f320d as it was measured.
+
+## 07.12.2026: the beta.3 core images (core, core-signet, zeroconf)
+
+hazync#816/#829 (each chunk carries only its own prevouts) and hazync#833 (the collect line on the stack) moved the core
+guest, and with it core, core-signet and zeroconf (which reads chunk records). Their keys were made by
+`IMAGES="core core-signet zeroconf" EXPORT_KEYS=1 DOCKER_CPUS=4 reproduce/engine-ids.sh` in a fresh clone at cec9d5a5
+(deps/serde-json-1.0.157) on hazync-coord: every line equal to reproduce/engine-ids.expected's, pins included;
+hazync-keys-core.tar.gz 812b5c70..., hazync-keys-core-signet.tar.gz 6c5f3e2a..., hazync-keys-zeroconf.tar.gz
+d5844862.... `run.sh` (unchanged) then ran on a checkout of release/beta3-published-records at f0d0572a (its
+reproduce/engine-release.tsv names the moved records; cores 6, 7, 12, 13, nice 10, next to the long fuzz and the
+memsafety rounds) over a dist dir holding those three tarballs, the beta.1 tarballs of hints, utreexo, utreexo-tip and
+headers (/root/hz-beta1/dist) and #850's handover-verifier tarball: every pin and id matched the tsv. Output:
+`soundness_published_beta3_07-12-2026.out`.
+
+| image | network | image id | key pin (SHA-256 vk.bin) | app VM | leaf | internal (for leaf) | internal recursive | deferral leaf / internal / internal rec. / hook | deferral agg leaf / internal rec. | reader's key (vk.bin) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| core | mainnet | f59101e1 | 69ed5f10 | 100.1 | 100.0 | 100.1 | 100.1 | 100.0 / 100.1 / 100.1 / 100.1 | 100.0 / 100.1 | 100.1 |
+| core-signet | signet | 2834ce59 | b264316d | 100.1 | 100.0 | 100.1 | 100.1 | 100.0 / 100.1 / 100.1 / 100.1 | 100.0 / 100.1 | 100.1 |
+| zeroconf | mainnet | 154551da | a592d1a4 | 100.1 | 100.0 | 100.1 | 100.1 | 100.0 / 100.1 / 100.1 / 100.1 | 100.0 / 100.1 | 100.1 |
+
+Unchanged: the output differs from `soundness_published_07-12-2026.out` only in the three moved header lines (image and
+pin); all 88 rows (8 images x 11 keys) are byte for byte the 02.12 figures, 24 at 100.0 bits and 64 at 100.1, none
+below. As above, the parameters follow the VM configuration and the aggregation stack, not the guest program: the
+moved images keep the one `vm` hash 00e00077. The rows above for b65280b6, 4d7e85ba and 60f49da3 stay as measured.

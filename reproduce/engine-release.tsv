@@ -3,11 +3,18 @@
 # v1.0.0-beta.1 (the user: the full freeze set). Each line is reproduce/engine-ids.expected's for the same image (the S1
 # container build of 08f9e2fe; the GitHub runner reproduced the ids); the self-test images (core-selftest,
 # core-signet-selftest), the metering images and core-regtest are test-only and never published.
-core mainnet b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753
-core-signet signet 4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c b85307ad21a9f8270b880b3818102b0500c42c6e841c167d4bd4de5ce9f28956
-zeroconf mainnet 60f49da31f457d42bda6764a7964c25bc818ff6019d6c855afdc558c271970b6 800604f393f1879a9f207baaac510ebea4c24195f12b101648521dcad4dadb15
+# 07.12.2026 (hazync#850, serde_json 1.0.157 for RUSTSEC-2026-0649/-0650): handover-verifier 0559de2b / d84f320d ->
+# 28bdc153 / efd2e60b (serde_json is compiled into that guest); reproduce/engine-ids.expected's line.
+# 07.12.2026, for v1.0.0-beta.3: core b65280b6 / 550a26cf -> f59101e1 / 69ed5f10, core-signet 4d7e85ba / b85307ad ->
+# 2834ce59 / b264316d, zeroconf 60f49da3 / 800604f3 -> 154551da / a592d1a4 (hazync#816/#829, each chunk carries only
+# its own prevouts, and hazync#833, the collect line on the stack, moved the core guest; zeroconf reads chunk records).
+# Each line is reproduce/engine-ids.expected's; the keys are those of `IMAGES="core core-signet zeroconf" EXPORT_KEYS=1
+# reproduce/engine-ids.sh` on hazync-coord. The other five records are unchanged.
+core mainnet f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb 69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea
+core-signet signet 2834ce59d238a994e4d3e433dcac6a638f77ce5b6a3d4a7b9407c313f0f543d6 b264316dd5b5742763300ab03d658e8175d5276f6730921317704e87516f0091
+zeroconf mainnet 154551daf9d9fe013507dcfc9e6897bc922370ad597fb27dec8fde4b3c9d097b a592d1a433db98392bf53c9096fc672ca5767b6bb46bf10f33410916b5ac2d05
 hints mainnet 4b871b42b6319aef5dcf23bf59c1f7d066a824f9c504dd3779f2d5d069136585 66ef9c748930270fae313d46e17a07dba11b2f26b299225746c8103d618c29a9
 utreexo mainnet c43609d556968a5bddcc0fa5d54f609b4179320b2bc4c954a68a59d59fce0543 5cb55df3bc44ee547cf9c15d84f8718e88aca563faf09a5f58a4b8f8bb966fe8
 utreexo-tip mainnet 15b04231f3691f4258f6def4fc8f6492e75b191223784ae5b70aaff7192b92b3 255e13c9ef87f3e827bfecf31dd80cc93f2eb0c759c66dd8ab62b3d6e0092e73
 headers mainnet 77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe 856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb
-handover-verifier mainnet 0559de2b2695d8d94d19d0ac5b484c3b125df50c7787bead5cd83a64801ce92c d84f320dcaed9b419ef5576f83c1c033236ccc3a09c2a02b3d236d44f3717344
+handover-verifier mainnet 28bdc153bb9ba8e997f738848925a34dc2937ca918268ca83b08e6f8b2344332 efd2e60b7376566cde87f582138c5a54fd45e7122d408781ec7380276993221c

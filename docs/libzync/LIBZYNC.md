@@ -9,11 +9,11 @@ that chain stopped on 26.11.2026 and its proofs are checked with v0.27.1's verif
 v28.0's consensus code, libsecp256k1, the coin log, the counting trie, the live-coin hash, the block forest) is now
 proved on OpenVM v2.1.0 ([`engine/ENGINE.md`](../../engine/ENGINE.md), [`engine/ROADMAP.md`](../../engine/ROADMAP.md)),
 and every verifier checks engine proofs only. Measured: mainnet 1..200 from genesis on one RTX A6000 in 2,866 s
-(engine/results/zapp_hints), and again by the published core image on one A40 in 2,887 s
-(engine/results/engine200_b65280b6); block 976,379 in 183 s on one A6000 with three provers (engine/ENGINE.md,
+(engine/results/zapp_hints), and again by the published core image on one A40 in 2,864 s
+(engine/results/engine200_f59101e1); block 976,379 in 183 s on one A6000 with three provers (engine/ENGINE.md,
 Defaults); the whole header chain in one proof in 266.2 s on one RTX PRO 6000 (engine/results/zapp_headers; 99.5 min on
-RISC Zero). The engine images were frozen on 01.12.2026 and published with v1.0.0-beta.1: the core mainnet image is
-`b65280b6`, and every image with its key pin is in [`reproduce/engine-release.tsv`](../../reproduce/engine-release.tsv).
+RISC Zero). The engine images were frozen on 01.12.2026 and published with v1.0.0-beta.1; the core images moved in
+v1.0.0-beta.3: the core mainnet image is `f59101e1`, and every image with its key pin is in [`reproduce/engine-release.tsv`](../../reproduce/engine-release.tsv).
 The public chain is proved again from genesis on the board from 1.0.0; beta proofs do not count toward it. Every
 number names what it was measured on and says MEASURED or ESTIMATED. The RISC Zero results below say so.
 

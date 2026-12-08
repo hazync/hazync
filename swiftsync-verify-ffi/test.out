@@ -1,15 +1,15 @@
-PASS  mainnet_1_200_demo       verdict 2 (want 2)  a valid chain, but from a given anchor, below minimum work, or below the checkpoint height: not shown to be the network'
+PASS  mainnet_1_200_demo       verdict 2 (want 2)  PROVEN FROM GENESIS TO 200: a valid chain from genesis to block 200; the proof has not yet reached Core's minimum chainw
 PASS  mainnet_1_200_as_signet  verdict 1 (want 1)  profile 0xf1 == 0xf5 (libzync, scripts checked, mainnet, coin log, counting trie, live-coin hash, node format 2)
 PASS  other_image_id           verdict 1 (want 1)  engine proof verifies against image abababababababababababababababababababababababababababababababab (mainnet) under the
-PASS  published_image_default  verdict 2 (want 2)  a valid chain, but from a given anchor, below minimum work, or below the checkpoint height: not shown to be the network'
+PASS  published_image_default  verdict 2 (want 2)  PROVEN FROM GENESIS TO 200: a valid chain from genesis to block 200; the proof has not yet reached Core's minimum chainw
 PASS  key_flipped              verdict 1 (want 1)  the verifying key is not the image's pinned key (its SHA-256 is not vk_pin)
 PASS  no_key                   verdict 1 (want 1)  an engine proof needs its verifying key and the key's 32-byte pin
-PASS  proof_flipped            verdict 1 (want 1)  engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 (mainnet) under the
-PASS  journal_flipped          verdict 1 (want 1)  engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 (mainnet) under the
-PASS  trailing_byte            verdict 1 (want 1)  engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 (mainnet) under the
+PASS  proof_flipped            verdict 1 (want 1)  engine proof verifies against image f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb (mainnet) under the
+PASS  journal_flipped          verdict 1 (want 1)  engine proof verifies against image f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb (mainnet) under the
+PASS  trailing_byte            verdict 1 (want 1)  engine proof verifies against image f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb (mainnet) under the
 PASS  truncated                verdict 1 (want 1)  the file is an engine proof (not an engine proof file (HZE1 magic, proof length, journal))
 PASS  length_past_end          verdict 1 (want 1)  the file is an engine proof (not an engine proof file (HZE1 magic, proof length, journal))
-PASS  bundle                   verdict 2 (want 2)  a valid chain, but from a given anchor, below minimum work, or below the checkpoint height: not shown to be the network'
+PASS  bundle                   verdict 2 (want 2)  PROVEN FROM GENESIS TO 200: a valid chain from genesis to block 200; the proof has not yet reached Core's minimum chainw
 PASS  bundle_header_lies       verdict 1 (want 1)  bundle header: height, tip, work and trie_root equal the verified journal's
 PASS  bundle_v1                verdict 1 (want 1)  unsupported bundle version 1
 PASS  bad_image_hex            verdict 1 (want 1)  image id is not 64 hex digits

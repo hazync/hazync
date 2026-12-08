@@ -1,5 +1,5 @@
 /* test_hints.c: the C ABI's swiftsync_verify_hints on the engine's hints proof for H = 200 (tests/data/engine:
- * the freeze hints image 4b871b42 over the freeze core b65280b6's proof of mainnet 1..200, both published) and refusals.
+ * the freeze hints image 4b871b42 over the beta.3 core f59101e1's proof of mainnet 1..200, both published) and refusals.
  *   cc -O2 -Iinclude test_hints.c target/release/libzapp_hints_ffi.a -lpthread -ldl -lm -o test_hints
  *   ./test_hints <tests/data/engine> <hash of block 200> <core image id> */
 #include <stdio.h>

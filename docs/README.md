@@ -3,10 +3,10 @@
 Bitcoin Core's own consensus code, executed inside a zkVM, so that a block's validity can be **proven once and
 verified by anyone** without re-executing it. **Hazync v2** is libzync (`libzync/`, the guest in
 `prover/methods/guest`), proved on the engine, OpenVM v2.1.0 ([`../engine/ENGINE.md`](../engine/ENGINE.md)), since
-release v1.0.0-beta.1 (a pre-release, 02.12.2026): published images core mainnet `b65280b6`, core signet `4d7e85ba`
-and the header-chain zyncAPP `77d89201`, with the other zyncAPPs' images and every image's key pin in
-[`../reproduce/engine-release.tsv`](../reproduce/engine-release.tsv). The engine chain is proved again from genesis,
-on the public board from 1.0.0; proofs made with the beta do not count toward it.
+release v1.0.0-beta.1 (a pre-release, 02.12.2026; the core images moved in v1.0.0-beta.3): published images core
+mainnet `f59101e1`, core signet `2834ce59` and the header-chain zyncAPP `77d89201`, with the other zyncAPPs' images
+and every image's key pin in [`../reproduce/engine-release.tsv`](../reproduce/engine-release.tsv). The engine chain is
+proved again from genesis, on the public board from 1.0.0; proofs made with the beta do not count toward it.
 
 For the engine, start with [`../engine/ENGINE.md`](../engine/ENGINE.md) (the engine),
 [`../engine/VERIFIER.md`](../engine/VERIFIER.md) (what a verifier checks on an engine proof, and its verdicts),
