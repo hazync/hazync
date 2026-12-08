@@ -8,11 +8,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "mainnet_1_200_engine.hze"
    ],
    "expect_exit": 2
@@ -24,11 +24,11 @@
     "--network",
     "signet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "mainnet_1_200_engine.hze"
    ],
    "expect_exit": 1
@@ -44,7 +44,7 @@
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "mainnet_1_200_engine.hze"
    ],
    "expect_exit": 1
@@ -66,11 +66,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine_key_flipped.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "mainnet_1_200_engine.hze"
    ],
    "expect_exit": 1
@@ -82,11 +82,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "mainnet_1_200_engine_proof_flipped.hze"
    ],
    "expect_exit": 1
@@ -98,11 +98,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "mainnet_1_200_engine_journal_flipped.hze"
    ],
    "expect_exit": 1
@@ -114,11 +114,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "mainnet_1_200_engine_trailing_byte.hze"
    ],
    "expect_exit": 1
@@ -130,11 +130,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "mainnet_1_200_engine_truncated.hze"
    ],
    "expect_exit": 1
@@ -146,11 +146,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "mainnet_1_200_engine_length_past_end.hze"
    ],
    "expect_exit": 1
@@ -162,11 +162,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "--now",
     "1231006505",
     "mainnet_1_200_engine.hze"
@@ -180,11 +180,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "mainnet_1_200_engine.sspf"
    ],
    "expect_exit": 2
@@ -196,11 +196,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "bundle_header_lies.sspf"
    ],
    "expect_exit": 1
@@ -212,11 +212,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "bundle_v1.sspf"
    ],
    "expect_exit": 1
@@ -228,11 +228,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "mainnet_1_200_engine.hze",
     "signet2600.hints"
    ],
@@ -246,11 +246,11 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",
-    "550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753",
+    "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
     "mainnet_1_200_engine.hze",
     "-"
    ],
@@ -264,7 +264,7 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "mainnet_1_200_engine.hze"
@@ -279,7 +279,7 @@
     "--network",
     "mainnet",
     "--image",
-    "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2",
+    "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
     "--vk",
     "mainnet_1_200_engine.vk",
     "--vk-sha256",

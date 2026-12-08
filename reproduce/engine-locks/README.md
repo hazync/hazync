@@ -12,3 +12,5 @@ and an id could move with a crate release.
 - `hints`, `utreexo`, `utreexo-tip` (keys-z-hints / -utreexo / -utreexo-tip, 26.11.2026), `headers` (keys-hdr29,
   26.11.2026) and `handover-verifier` (keys-hv, 26.11.2026): the build box's locks behind those images, as they were.
   `core-signet` uses `core`'s (a feature does not change the lock).
+- 07.12.2026: serde_json 1.0.154 -> 1.0.157 in `core`, `handover-verifier` and `hzengine-release` (RUSTSEC-2026-0649, -0650;
+  version and checksum only, edited by hand; serde_json is pulled in by the prover-side openvm crates, not the guest ELF).

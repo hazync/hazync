@@ -8,7 +8,7 @@ use zapp_utreexo::*;
 const D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/engine");
 const BASE_ID: &str = "c43609d556968a5bddcc0fa5d54f609b4179320b2bc4c954a68a59d59fce0543";
 const TIP_ID: &str = "15b04231f3691f4258f6def4fc8f6492e75b191223784ae5b70aaff7192b92b3";
-const CORE_ID: &str = "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2";
+const CORE_ID: &str = "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb";
 const BASE_PIN: &str = "5cb55df3bc44ee547cf9c15d84f8718e88aca563faf09a5f58a4b8f8bb966fe8";
 const TIP_PIN: &str = "255e13c9ef87f3e827bfecf31dd80cc93f2eb0c759c66dd8ab62b3d6e0092e73";
 // mainnet blocks as explorers print them
