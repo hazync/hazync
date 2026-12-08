@@ -55,7 +55,7 @@ adversarial.yml checks), with `test_framework` taken from tag v28.0 `110183746`.
 | **block fuzzer faithfulness**, stage B | `engine/fuzz/block/faithful.sh`: 12 mainnet leaf bundles, every execution on hzengine and natively | **114 / 114 executions equal** | 114 / 114 |
 | **block fuzzer faithfulness**, rig | the same, the 101-case rig | **1,367 / 1,367 executions equal**; the rig 101 / 101 | 1,337 / 1,337 (97 cases) |
 | **block-level differential** | `engine/fuzz/block/fuzz.py`, 3 workers x 3 h, one seed (as the first campaign) | **34,758 cases, 45,939 blocks, 0 disagreements**, 0 harness errors | 24,458 cases, 0 disagreements |
-| **native memsafety** (ASan + UBSan) | the old configuration cannot finish (gap 1 of `../fuzz_long_3f300611`); fixed in hazync#846 | see below | 16 rounds, every one cut at 3 h |
+| **native memsafety** (ASan + UBSan) | the old configuration cannot finish (gap 1 of `../fuzz_long_3f300611`), so this uses hazync#846's 96 rounds | **96 / 96 rounds COVERED, 23,473,051 cases, 0 findings**; every seed and the garbage | 16 rounds, every one cut at 3 h |
 
 Details:
 
@@ -131,20 +131,53 @@ once and were stopped by SIGTERM after 2 h 37 min. They had done 457,765, 423,86
 47 cases/s per round): 1,789,507 cases in all, **0 sanitizer findings**. Each had finished its 20,000 garbage cases
 and reached seeds 197-221 of 656. The garbage section had never run in the earlier campaign.
 
-The 96-shard run over every seed, 6 at a time, is in progress:
+**The full run.** `memsafety_rounds.sh` ran with its defaults (ITERS=2000, 96 shards, 20,000 garbage cases a round,
+3 h timeout) and JOBS=6, from 07.12 11:08 to 08.12 03:49 UTC (16 h 41 min). It used the ASan build of #846's
+`memsafety.cpp` (41ad4752; the later commits change only the script and docs) and the 10,483 transactions of
+`mkcorpus.py --txs` from f253f0d1, plus the minimal coinbase.
 
-PENDING
+> `memsafety rounds: 1 pass(es) x 96 shards, 23473051 cases, ALL COVERED, 0 findings`
+
+- **Coverage.** All 96 rounds exited 0 and printed `COVERED`. Together they covered 10,484 / 10,484 seeds and
+  1,920,000 garbage cases.
+- **Per round.** 243,997-246,208 cases in 3,151-5,709 s (53-95 min), about 67 cases/s.
+- **Outcomes.** 12,054,531 clean, 8,280,737 trapped, 2,463,317 threw, 674,466 asserted, **0 sanitizer or other
+  findings**.
+- **The asserts.** Only the 7 known fail-closed ones, each in all 96 rounds:
+  - export 9, `HzCoinsView::AccessCoin`;
+  - exports 18-21, `flags & SCRIPT_VERIFY_P2SH` / `flags & SCRIPT_VERIFY_WITNESS`.
+- **Coverage gap 1 is closed.** This is gap 1 of `../fuzz_long_3f300611`, and this run closes it on f253f0d1.
+
+The per-round lines are in `memsafety_results.tsv`.
 
 ## Not covered here
 
-- The CONSENSUS_RULES.md re-read (`../consensus_reread_3f300611`) was a read-only review at 3f300611. Since then
-  #816/#829/#833 changed `agg_lite.rs`, `main.rs`, `core_tx_rules.cpp`, `verify_input.cpp` and
-  `batch_ecdsa_ovm.rs`, and added `libzync/src/spk_chain.rs`. CONSENSUS_RULES.md was updated for #816, but those
-  rows have not been re-read on f253f0d1.
+- The CONSENSUS_RULES.md re-read is not part of these runs. Its delta at f253f0d1 is `../consensus_reread_f253f0d1`
+  (#847).
 - The zAPP libFuzzer targets (11 h each in `../fuzz_long_3f300611`) are not part of the core image, so I did not
   re-run them here. The utreexo_verify and deposit_bundle gaps from that campaign remain open.
-- The long differential campaign (48 h of differential cases per worker, engine vs Bitcoin Core 28.0 and engine vs
-  the Python references) is running as `hazync-fuzz-long-f59101e1.service`. It gets its own entry when it finishes.
+- The long differential campaign is still running and gets its own entry when it finishes (see the interim note
+  below).
+
+## The 48 h differential campaign: interim note (08.12.2026 07:24 UTC)
+
+**The unit.** `hazync-fuzz-long-f59101e1.service` on hazync-coord. It is enabled, resumes after a restart, and runs
+on CPUs 0-3, 8 and 9 at nice 15 with MemoryMax 16G. It started 07.12 11:06 UTC. Each worker runs until its own
+counted differential time reaches 48 h.
+
+| worker | counted so far | work | rate |
+|---|---|---|---|
+| 4 block-level workers (engine guest vs Bitcoin Core 28.0, fuzz.py in 4 h segments) | 17.93 h each | 60,462 / 60,532 / 60,498 / 60,648 cases | about 3,375 cases/h each |
+| 2 differential.py workers (engine exports vs the Python references) | 20.2 h each | 655,362,964 / 655,389,458 checks | about 32.4 M checks/h each |
+
+**Disagreements so far: 0. One harness error.** In block1, segment 4 (seed 7004), case 711 died in the generator,
+before Core or the guest saw a block:
+
+- **The cause.** fuzz.py:537 (`m_sig`, variant `flip`) calls `randrange(len(s))` on an empty signature:
+  `ValueError: empty range for randrange()`.
+- **What happened next.** fuzz.py recorded it in `harness_errors.txt`, put Core back on the base tip and went on.
+- **Not a finding.** It is not a disagreement and says nothing about the guest. The generator needs a guard for an
+  empty signature. Fixing fuzz.py waits until the campaign ends, because the running unit reads it.
 
 ## Files
 
@@ -153,6 +186,7 @@ PENDING
 | `rig_reclassified.txt` | the rig's 101 final labels |
 | `selftest_modes.txt` | the self-test modes log |
 | `native_results.tsv` | realvector and the 15 differential rounds: seeds, rc, seconds |
+| `memsafety_results.tsv` | the 96 memsafety rounds: seed, rc, cases, findings, covered, seconds |
 
 The scripts are in `scripts/` here: the copies that ran on hazync-coord under `/root/evidence-b3/`, with only `|| exit 1` added after each `cd` for shellcheck.
 
