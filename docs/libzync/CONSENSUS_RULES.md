@@ -11,8 +11,10 @@ were brought up to c14 by the later reviews and test passes they cite (the check
 96/96 rig on c13 and c14; ROADMAP H6, rounds 9-11 re-checked consensus completeness against Core v28). The
 whole table was then re-read line by line against the ENGINE build at release commit `3f300611` (02.12.2026,
 [`engine/results/consensus_reread_3f300611/RESULTS.md`](../../engine/results/consensus_reread_3f300611/RESULTS.md)):
-every status holds; the discrepancies it found were wording and citations, corrected here (the signature path is
-the engine's, see "Signatures"). Bitcoin Core v28.0 `110183746` and libsecp256k1 v0.5.1
+every status holds. The rows whose code changed by `f253f0d1` (v1.0.0-beta.3, 07.12.2026: hazync#816 split
+prevouts, #832 cost cap, #833) were re-read again (`engine/results/consensus_reread_f253f0d1/RESULTS.md`, hazync#847):
+every status holds. The discrepancies both re-reads found in this document were wording and citations, all corrected
+here (the signature path is the engine's, see "Signatures"). Bitcoin Core v28.0 `110183746` and libsecp256k1 v0.5.1
 `642c885`, with the patches `scripts/libzync-base.sh` applies. `patches/` is unchanged since the byte-for-byte check of the
 patched files at `278c239cd`. In the Core tree read here only `crypto/sha256.cpp`, `hash.h`, `primitives/transaction.{h,cpp}`,
 `pubkey.cpp`, `script/interpreter.cpp` and `serialize.h` differ from v28.0, so `validation.cpp`, `pow.cpp`, `chain.h`,
@@ -31,7 +33,7 @@ Every reject string below came from reading the Core source, not from memory. Ev
 | NOT FOUND | 0 | No enforcing code could be located |
 
 63 rows, plus two limits outside them, both STRICTER by design (below): the image's checkpoint and the height limit
-of the BIP30 tree. 63 rows. Files of this repository are named without line numbers (they drift); Core v28.0's line numbers are
+of the BIP30 tree. Files of this repository are named without line numbers (they drift); Core v28.0's line numbers are
 exact. 45 name a rig case, 18 are "read only". Counted for an image that checks scripts. Rows marked † are rules on
 prevouts; they hold at every block (below).
 
@@ -44,7 +46,7 @@ A WEAKER or NOT ENFORCED row is the kind that matters for soundness: a proof cou
 |---|---|---|
 | A chain that forks below the image's checkpoint | **STRICTER** (by design) | Core v28 has no checkpoint above 295,000: a deeper reorg with more work is valid there. A libzync image pins one block (`checkpoint.rs`: mainnet 970,000 `…f29b5a07`, signet 325,000) and the aggregate refuses any other block at that height, so no proof exists for a chain branching below it (SWIFTSYNC_PROOFS.md step 3b). Liveness only, chosen: it is what lets a proof at or above it show it contains the real chain's checkpoint. Not a Core reject reason, so not counted in the 63 rows |
 | Any block at height 100,000,000 or above | **STRICTER** (by design) | The BIP30 tree tracks repeatable transaction ids up to `bip30::REPEAT_HORIZON` = 100,000,000 (`coinbase-smt/src/bip30.rs`); the aggregate refuses any block at or above it (`agg_lite.rs`). Core has no such limit. Mainnet is near 978,000, so this is centuries away; it costs liveness only. |
-| `bad-txns-oversize`, `bad-blk-length`, `bad-blk-weight` | **SAME** (was WEAKER, fixed) | On rv32 `size_t` is 32 bits, so `tx_check.cpp:20` wraps at a stripped size of 2^30, and Core's `GetTransactionWeight` (`consensus/validation.h:149`, `int32_t`) wraps the same way. The guest now refuses any transaction over 4,000,000 raw bytes before that arithmetic runs (`agg_lite.rs`, coinbase). Below that bound nothing wraps. It rejects nothing Core accepts: weight ≥ raw size, so such a transaction already fails `bad-blk-weight`. |
+| `bad-txns-oversize`, `bad-blk-length`, `bad-blk-weight` | **SAME** (was WEAKER, fixed) | On rv32 `size_t` is 32 bits, so `tx_check.cpp:20` wraps at a stripped size of 2^30, and Core's `GetTransactionWeight` (`consensus/validation.h:149`, `int32_t`) wraps the same way. The guest now refuses any transaction over 4,000,000 raw bytes before that arithmetic runs: the chunk loop (`main.rs`) before it reads a transaction's bytes or calls Core, `agg_lite.rs` again as a second guard, and `agg_lite.rs` for the coinbase. Core's condition is `tx_check.cpp:19`, its reject `:20`. Below that bound nothing wraps. It rejects nothing Core accepts: weight ≥ raw size, so such a transaction already fails `bad-blk-weight`. |
 | `bad-txns-BIP30`, non-coinbase transactions | **SAME** † (tested, rig `bip30_repeat_*`) | The tree tracks every transaction whose inputs are all repeatable coins, the only ones that can repeat: 173 on mainnet. Refused while it has unspent outputs, allowed once it has none, as in Core. |
 | `bad-txns-BIP30`, coinbases | **STRICTER** † on a chain that is not mainnet | Coinbases indicating a future height behave as in Core. An untracked coinbase repeated before BIP34 is refused even when fully spent, which Core allows. Mainnet has no such block: exactly two txids repeat, both grandfathered. Blocks at height 100,000,000 and above are refused. |
 | Spending the coinbase coins of 91,722 and 91,812 | **STRICTER** (known) | These coins are never appended to the coin log (UTREEXO_FORMAT.md §3 rule 2), so a spend of one fails in the block that tries it. Core allows the spend on a chain that holds the block but has not overwritten its coinbase. Mainnet never spent them. Only a fork reaches this, and no proof can be made for that fork |
@@ -125,8 +127,9 @@ rejects passes and no verdict differs from libsecp's; forged hints only make cas
 
 ### Where Core catches an exception, the guest aborts
 
-The guest has no C++ unwinding: a `throw` in Core's code aborts it (no receipt). Core catches in two places the guest can
-reach, and both REJECT the block, so the abort gives the same answer (no proof of a valid chain is ever lost):
+Core's C++ is compiled with `-fexceptions` (`engine/guest/build.rs`). Whether a `throw` unwinds to one of Core's two
+catch sites the guest can reach (`cshims.c` says `bad_alloc` inside `EvalScript` does) or aborts the guest (no receipt),
+the answer is the same, because both catch sites REJECT the block (no proof of a valid chain is ever lost):
 
 | site | Core | the block |
 |---|---|---|
@@ -134,14 +137,14 @@ reach, and both REJECT the block, so the abort gives the same answer (no proof o
 | `signet.cpp` `SignetTxs::Create` | malformed solution -> `nullopt` -> `CheckSignetBlockSolution` false | invalid |
 
 Core's `logging.h` catches and CONTINUES, but `coreshim/logging.h` replaces it. The list is enforced at every guest
-build: `prover/methods/guest/build.rs` walks the include graph from every C++ file the guest compiles (resolving headers
-as the compiler does, shim first) and fails unless the catch sites are exactly `REVIEWED_CATCHES`; a Core bump that adds
+build: `engine/guest/build.rs` (and the RISC Zero build's `prover/methods/guest/build.rs`) walks the include graph from every C++ file the guest compiles (resolving headers
+as the compiler does, shim first) and fails unless the catch sites are exactly `REVIEWED_CATCHES` (`prover/methods/guest/build_guards.rs`, shared by both builds); a Core bump that adds
 one must be reviewed (does Core reject after it?) before the guest builds. The host reports a guest abort as
 `BLOCK REFUSED` (`lz::guest_failure`).
 
 ## How to read the "where enforced" column
 
-The guest compiles these Core sources unmodified (`prover/methods/guest/build.rs`, plus `signet.cpp` on signet at): `script/interpreter.cpp`, `script/script.cpp`, `primitives/transaction.cpp`, `primitives/block.cpp`, `pubkey.cpp`,
+The guest compiles these Core sources unmodified (`engine/guest/build.rs`; the RISC Zero build's `prover/methods/guest/build.rs`; plus `signet.cpp` in a signet image): `script/interpreter.cpp`, `script/script.cpp`, `primitives/transaction.cpp`, `primitives/block.cpp`, `pubkey.cpp`,
 `hash.cpp`, the `crypto/` hashes, `consensus/tx_check.cpp`, `consensus/merkle.cpp`, `arith_uint256.cpp`, `pow.cpp`,
 `chain.cpp`, `kernel/chainparams.cpp`. `consensus/tx_verify.cpp` is also compiled unmodified, by `#include` in
 `core_tx_rules.cpp`, so `IsFinalTx`, `Consensus::CheckTxInputs`, `SequenceLocks`, `GetTransactionSigOpCost` and
@@ -155,7 +158,8 @@ and `pow.cpp` at build time into `core_extract.inc`, and the build fails if one 
 `CheckBlock` and `ConnectBlock` are **not** lifted: each walks a whole block, and no single guest run holds one. Their
 checks are composed instead. `CheckProofOfWork` and `CheckTransaction` are called directly, in a chunk or in the aggregate;
 the merkle, coinbase-position, coin and block-total checks are our Rust and glue around Core's primitives; `bad-blk-length`
-and the legacy `bad-blk-sigops` have no check of their own and follow from a tighter limit. The rows say which.
+and the legacy `bad-blk-sigops` have no Core-shaped check of their own and follow from a tighter limit (a looser raw-size
+guard also logs `bad-blk-length`). The rows say which.
 
 | tag | meaning |
 |---|---|
@@ -163,9 +167,9 @@ and the legacy `bad-blk-sigops` have no check of their own and follow from a tig
 | **Core lifted** | Text of a Core function extracted at build time and compiled, unedited, against our stand-ins |
 | **Core patched** | Core source with a patch from `patches/` in that file (listed at the end) |
 | **Glue** | Hand-written C++ using Core's types, in `verify_input.cpp` or the stand-ins of `core_tx_rules.cpp` and `core_block_rules.cpp` |
-| **Rust** | Guest Rust, `prover/methods/guest/src/` and `coinbase-smt/src/`. "(verifier)" marks Rust outside the guest: `libzync_verify_cmd`, host `main.rs` |
+| **Rust** | Guest Rust, `prover/methods/guest/src/`, `libzync/src/` and `coinbase-smt/src/`. "(verifier)" marks Rust outside the guest: `swiftsync-verify/src/lib.rs` for an engine proof; `libzync_verify_cmd`, host `main.rs` for a RISC Zero one |
 
-Paths: `agg_lite.rs`, `main.rs`, `script_flags.rs`, `batch_ecdsa.rs` are in `prover/methods/guest/src/`; `verify_input.cpp`,
+Paths: `agg_lite.rs`, `main.rs`, `script_flags.rs` are in `prover/methods/guest/src/`; `batch_ecdsa_ovm.rs` and `msm_ovm.rs` are in `engine/guest/` (the engine's replacement for `prover/methods/guest/src/batch_ecdsa.rs`); `spk_chain.rs` is in `libzync/src/`; `verify_input.cpp`,
 `core_tx_rules.cpp` and `core_block_rules.cpp` are in `prover/methods/guest/`; `coinbase-smt/src/bip30.rs` is in `coinbase-smt/src/`; "host
 `main.rs`" is `prover/host/src/main.rs`; `validation.cpp`, `pow.cpp`, `signet.cpp`, `coins.cpp`, `tx_check.cpp`,
 `tx_verify.cpp`, `transaction.h`, `chain.h` and `chainparams.cpp` are Core's.
@@ -185,29 +189,29 @@ aggregate (or a join of two of them). The older transcriptions still in `verify_
 | reject reason | rule | where enforced in the guest | status | Tested |
 |---|---|---|---|---|
 | `high-hash` | `nBits` decodes to a target that is positive, not overflowing and ≤ `powLimit`; block hash ≤ target. `validation.cpp:3913`, `pow.cpp:137` | **Core** `CheckProofOfWork`, through glue `check_pow`, `verify_input.cpp`, which hashes the header; called `agg_lite.rs` | SAME. Core's function and Core's `powLimit` | `high_hash` |
-| `bad-diffbits` | `nBits` equals `GetNextWorkRequired`: the parent's value inside an epoch, a retarget at each 2,016th height over the first and last timestamps of the epoch. `validation.cpp:4168`, `pow.cpp:13` | **Core lifted** `ContextualCheckBlockHeader` and `GetNextWorkRequired`, `core_block_rules.cpp`, called `main.rs`; **Core** `CalculateNextWorkRequired` (`pow.cpp:49`) through glue `core_block_rules.cpp`, `calc_next_bits` `verify_input.cpp`. Epoch start `main.rs` | SAME. Same first block as Core: height − 2,016, carried in `epoch_start` and answered by the stand-in's `GetAncestor`. The min-difficulty branch is now compiled, and dead on mainnet and signet (`chainparams.cpp:102`) | `bad_bits`, inside an epoch only; the retarget is read only |
+| `bad-diffbits` | `nBits` equals `GetNextWorkRequired`: the parent's value inside an epoch, a retarget at each 2,016th height over the first and last timestamps of the epoch. `validation.cpp:4168`, `pow.cpp:13` | **Core lifted** `ContextualCheckBlockHeader` and `GetNextWorkRequired`, `core_block_rules.cpp`, called `main.rs`; **Core** `CalculateNextWorkRequired` (`pow.cpp:49`) through glue `core_block_rules.cpp`, `calc_next_bits` `verify_input.cpp`. Epoch start `main.rs` | SAME. Same first block as Core: height − 2,016, carried in `epoch_start` and answered by the stand-in's `GetAncestor`. The min-difficulty branch is now compiled, and dead on mainnet and signet (`chainparams.cpp:102`, signet `:463`). Live only in a regtest image (`:542`), where every block sits at `powLimit`; the stand-in's `pprev` is unset, so on a min-difficulty network (testnet, not built) its walk would stop at the parent | `bad_bits`, inside an epoch only; the retarget is read only |
 | `time-too-old` | Block time > median of the last 11 timestamps ending at the parent. `validation.cpp:4184`, `chain.h:278` | **Core lifted** `ContextualCheckBlockHeader`; **Core** `CBlockIndex::GetMedianTimePast` through glue `hz_median_time_past`, `verify_input.cpp`, `main.rs`. **Rust** window `main.rs` | SAME | `time_equal_mtp`, `time_above_mtp` |
 | `bad-version(0x%08x)` | Version < 2 from BIP34, < 3 from BIP66, < 4 from BIP65, compared as signed `int32_t`. `validation.cpp:4204-4208` | **Core lifted** `ContextualCheckBlockHeader`. **Glue** `DeploymentActiveAfter`, `core_block_rules.cpp`, on Core's height table | SAME. Signed on both sides. The stand-in is Core's comparison without the version-bits cache | `bad_version`, `version_4`; the version 3 branch only |
-| `time-timewarp-attack` | Testnet4 and regtest only (`enforce_BIP94`). `validation.cpp:4188-4193` | **Core lifted**, compiled and dead: `enforce_BIP94 = false` on mainnet and signet (`chainparams.cpp:103`) | N-A | read only |
+| `time-timewarp-attack` | Testnet4 and regtest only (`enforce_BIP94`). `validation.cpp:4188-4193` | **Core lifted**, compiled and dead: `enforce_BIP94 = false` on mainnet and signet (`chainparams.cpp:103`, signet `:464`); true on regtest (`:543`) | N-A | read only |
 | `prev-blk-not-found` | The parent is known. `validation.cpp:4307` | **Rust** `main.rs`: `hashPrevBlock` equals the verified previous state's tip | SAME | read only |
-| `bad-prevblk` | The parent is not invalid. `validation.cpp:4312` | **Rust** `main.rs`: the previous state is a verified receipt, so an invalid parent has no receipt to build on | SAME | read only |
+| `bad-prevblk` | The parent is not invalid. `validation.cpp:4312` | **Rust** `main.rs`: in a recursive step the previous state is a verified receipt, so an invalid parent has no receipt to build on. A base step takes its start state unverified and commits its digest as `anchor_id`, which the verifier must match (§5 step 3). A handover start is refused in a release image (every `LINEAGE` is empty) | SAME | read only |
 | `bad-signet-blksig` | Signet: the block solution satisfies the challenge. `validation.cpp:4012-4013`, `signet.cpp:124` | **Core** `signet.cpp` through glue `hz_check_signet`, `verify_input.cpp`; called `agg_lite.rs` | SAME on signet, no such rule on mainnet. Non-coinbase transactions are placeholders with their txid seeded from the list the merkle check binds; `signet.cpp:57-64` reads only `GetHash()` from them. The aggregate installs no batch hints (`install` is called only at `main.rs`), so the signature takes the direct check of the Signatures section (`batch_ecdsa_ovm.rs`, `msm_ovm.rs`) | read only |
 
 ## Block structure: `CheckBlock`, `ContextualCheckBlock`
 
 | reject reason | rule | where enforced in the guest | status | Tested |
 |---|---|---|---|---|
-| `bad-txnmrklroot` | The header's merkle root equals the root over the txids. `validation.cpp:3925` | **Core** `ComputeMerkleRoot` (`consensus/merkle.cpp:45`, hash primitive patched) through glue `merkle_root`, `verify_input.cpp`; compared `agg_lite.rs`. The list is the coinbase txid, then each transaction's txid in chunk order (`agg_lite.rs`) | SAME | `bad_merkle` |
-| `bad-txns-duplicate` | No mutation of the tree (CVE-2012-2459). `validation.cpp:3935` | **Core** `mutated` flag, `agg_lite.rs` | SAME. The guest also refuses any two equal txids (`agg_lite.rs`). That rejects nothing new: Core refuses them as a double spend, and a transaction with no inputs fails `bad-txns-vin-empty` | read only, `txns_duplicate` |
-| `bad-blk-length` | At least one transaction; transaction count × 4 and stripped size × 4 ≤ 4,000,000. `validation.cpp:4028-4029` | No check of its own. **Core lifted** weight limit, as `bad-blk-weight`. The coinbase is always present | SAME (see above). Weight ≥ 4 × stripped size and each transaction is at least 60 bytes, so this holds whenever weight is computed without wrapping | `oversize_weight` |
-| `bad-cb-missing` | The first transaction is a coinbase. `validation.cpp:4033` | **Glue** `is_coinbase_tx` (`verify_input.cpp`, Core's `IsCoinBase`), `agg_lite.rs`. Its txid is the first merkle leaf () | SAME | read only |
+| `bad-txnmrklroot` | The header's merkle root equals the root over the txids. `validation.cpp:3925-3927` | **Core** `ComputeMerkleRoot` (`consensus/merkle.cpp:45`, hash primitive patched) through glue `merkle_root`, `verify_input.cpp`; compared `agg_lite.rs`. The list is the coinbase txid, then each transaction's txid in chunk order (`agg_lite.rs`) | SAME | `bad_merkle` |
+| `bad-txns-duplicate` | No mutation of the tree (CVE-2012-2459). `validation.cpp:3935-3937` | **Core** `mutated` flag, `agg_lite.rs` | SAME. The guest also refuses any two equal txids (`agg_lite.rs`). That rejects nothing new: Core refuses them as a double spend, and a transaction with no inputs fails `bad-txns-vin-empty` | read only, `txns_duplicate` |
+| `bad-blk-length` | At least one transaction; transaction count × 4 and stripped size × 4 ≤ 4,000,000. `validation.cpp:4028-4029` | No Core-shaped check of its own: **Core lifted** weight limit, as `bad-blk-weight`. The coinbase is always present. A looser **Rust** guard refuses any transaction over 4,000,000 raw bytes and logs `core-reject: bad-blk-length` (chunk loop `main.rs`, again `agg_lite.rs`; coinbase `agg_lite.rs`) | SAME (see above). Weight ≥ 4 × stripped size and each transaction is at least 60 bytes, so this holds whenever weight is computed without wrapping | `oversize_weight` |
+| `bad-cb-missing` | The first transaction is a coinbase. `validation.cpp:4033` | **Glue** `is_coinbase_tx` (`verify_input.cpp`, Core's `IsCoinBase`), `agg_lite.rs`. Its txid is the first merkle leaf (`agg_lite.rs`) | SAME | read only |
 | `bad-cb-multiple` | No other transaction is a coinbase. `validation.cpp:4036` | **Rust** `agg_lite.rs`, with glue `is_coinbase_tx`, on every run of every transaction | SAME | `cb_multiple`, `tx_null_prevout` |
 | `bad-blk-sigops` (legacy) | Legacy sigops × 4 ≤ 80,000. `validation.cpp:4055-4056` | No check of its own. **Rust** limit `agg_lite.rs` on **Core** `GetTransactionSigOpCost` | SAME. The ConnectBlock total below starts from the same legacy × 4 for every transaction, so it can only be larger | `sigops_limit`, `sigops_at_limit` |
 | `bad-txns-nonfinal` (nLockTime) | Every transaction, coinbase included, is final at this height and cutoff. The cutoff is the parent's MTP from CSV activation, the block time before it. `validation.cpp:4228-4238`, `tx_verify.cpp:17` | **Core** `IsFinalTx`, `core_tx_rules.cpp`, with **Rust** cutoff `agg_lite.rs`; **Core lifted** `ContextualCheckBlock` for the coinbase, `core_block_rules.cpp` | SAME. `height >= csv_height` is `DeploymentActiveAfter` | `locktime_height_future`, `locktime_height_ok`, `locktime_final_seq`, `locktime_time_mtp`, `locktime_time_past`; the coinbase path is read only |
 | `bad-cb-height` | From BIP34, the coinbase scriptSig starts with `CScript() << height`. `validation.cpp:4242-4248` | **Core lifted** `ContextualCheckBlock`, called `agg_lite.rs` | SAME. Mainnet 227,931, signet 1 | `cb_wrong_height` |
-| `unexpected-witness` | No transaction has a witness unless the block carries a valid commitment. `validation.cpp:3989` | **Core lifted** `CheckWitnessMalleation`. **Glue** `core_block_rules.cpp`: one stand-in transaction with a witness says "another transaction has one". `has_witness` covers the coinbase (`agg_lite.rs`) and every transaction () | SAME | `witness_no_commit`, `no_commit_no_witness` |
-| `bad-witness-nonce-size` | With a commitment, the coinbase witness is one 32-byte item. `validation.cpp:3962` | **Core lifted** `CheckWitnessMalleation`, on the real coinbase | SAME. Checked whenever a commitment output exists, even with no witness in the block, as in Core | `nonce_too_big_witness` |
-| `bad-witness-merkle-match` | The last matching output (at least 38 bytes, prefix `6a24aa21a9ed`) holds SHA256d(witness root ‖ reserved value). `validation.cpp:3975` | **Core lifted** `CheckWitnessMalleation`. **Glue** `hz_witness_root`, `core_block_rules.cpp`, over the chunks' wtxids (`agg_lite.rs`) with **Core** `ComputeMerkleRoot` | SAME. Coinbase leaf zero, as in `BlockWitnessMerkleRoot`. Every run of a transaction commits the wtxid and they must agree (`agg_lite.rs`) | `witness_mismatch`, `merkle_mutated` |
+| `unexpected-witness` | No transaction has a witness unless the block carries a valid commitment. `validation.cpp:3989-3991` | **Core lifted** `CheckWitnessMalleation`. **Glue** `core_block_rules.cpp`: one stand-in transaction with a witness says "another transaction has one". `has_witness` covers the coinbase (`agg_lite.rs`) and every transaction (`agg_lite.rs`, from each transaction's input-0 run) | SAME | `witness_no_commit`, `no_commit_no_witness` |
+| `bad-witness-nonce-size` | With a commitment, the coinbase witness is one 32-byte item. `validation.cpp:3962-3964` | **Core lifted** `CheckWitnessMalleation`, on the real coinbase | SAME. Checked whenever a commitment output exists, even with no witness in the block, as in Core | `nonce_too_big_witness` |
+| `bad-witness-merkle-match` | The last matching output (at least 38 bytes, prefix `6a24aa21a9ed`) holds SHA256d(witness root ‖ reserved value). `validation.cpp:3975-3977` | **Core lifted** `CheckWitnessMalleation`. **Glue** `hz_witness_root`, `core_block_rules.cpp`, over the chunks' wtxids (`agg_lite.rs`) with **Core** `ComputeMerkleRoot` | SAME. Coinbase leaf zero, as in `BlockWitnessMerkleRoot`. Every run of a transaction commits the wtxid and they must agree (`agg_lite.rs`) | `witness_mismatch`, `merkle_mutated` |
 | `bad-blk-weight` | Block weight ≤ 4,000,000, at every height. `validation.cpp:4271` | **Core lifted** limit in `ContextualCheckBlock`. **Glue** `GetBlockWeight` answered from the block total, `core_block_rules.cpp`. **Rust** total `agg_lite.rs`, of **Core** `GetTransactionWeight`, `core_tx_rules.cpp` | SAME (see above). `3×stripped + total` per transaction plus `4 × (80 + CompactSize(n))` equals `GetBlockWeight`. Each term is 32-bit here and the size bound keeps it from wrapping | `weight_over`, `weight_under` |
 
 ## Transactions: `CheckTransaction`
@@ -218,9 +222,9 @@ through glue `check_tx` (`verify_input.cpp`, from `agg_lite.rs`).
 
 | reject reason | rule | where enforced in the guest | status | Tested |
 |---|---|---|---|---|
-| `bad-txns-vin-empty` | At least one input | **Core** `tx_check.cpp:15` | SAME | read only |
+| `bad-txns-vin-empty` | At least one input | **Rust** and **Glue**, before Core's `tx_check.cpp:15` can run: a run needs at least one input (`agg_lite.rs`), `hz_tx_rules` refuses a run outside the transaction's inputs (`core_tx_rules.cpp`), and the aggregate refuses a record with no inputs (`agg_lite.rs`) | SAME | read only |
 | `bad-txns-vout-empty` | At least one output | **Core** `tx_check.cpp:17` | SAME | `tx_no_outputs` |
-| `bad-txns-oversize` | Stripped size × 4 ≤ 4,000,000 | **Core** `tx_check.cpp:20` | SAME (see above). On rv32 this `size_t` product would wrap at 2^30 bytes; `agg_lite.rs` refuses first | read only |
+| `bad-txns-oversize` | Stripped size × 4 ≤ 4,000,000 | **Core** `tx_check.cpp:19-20` | SAME (see above). On rv32 this `size_t` product would wrap at 2^30 bytes; the chunk loop (`main.rs`) refuses first, `agg_lite.rs` again, and `agg_lite.rs` for the coinbase | read only |
 | `bad-txns-vout-negative` | No negative output value | **Core** `tx_check.cpp:28` | SAME | `tx_negative_out` |
 | `bad-txns-vout-toolarge` | No output above `MAX_MONEY` | **Core** `tx_check.cpp:30` | SAME | `tx_huge_out` |
 | `bad-txns-txouttotal-toolarge` | Output total stays in range | **Core** `tx_check.cpp:33` | SAME | `tx_total_huge` |
@@ -231,21 +235,24 @@ through glue `check_tx` (`verify_input.cpp`, from `agg_lite.rs`).
 ## Coins and block totals: `ConnectBlock`, `CheckTxInputs`
 
 `hz_tx_rules` (`core_tx_rules.cpp`) calls Core's `CheckTxInputs` and `SequenceLocks` once per run of a transaction's inputs.
-Every run sees all the transaction's prevouts, tied together by their hash (`agg_lite.rs`), but only its own coins'
-height, coinbase flag and MTP. Each input belongs to exactly one run, so the runs together cover the transaction.
+A run holding every input sees all the transaction's prevouts. A run of a split transaction (hazync#816) sees every
+input's amount but only its own inputs' scripts (the others are empty); every run of it commits SHA-256(sha_amounts ‖
+sha_scriptpubkeys) and the aggregate requires them equal, with the scripts' digest checked by the chained stream
+(`agg_lite.rs`, `libzync/src/spk_chain.rs`; see "Rows marked †"). Every run sees only its own coins' height, coinbase
+flag and MTP. Each input belongs to exactly one run, so the runs together cover the transaction.
 
 | reject reason | rule | where enforced in the guest | status | Tested |
 |---|---|---|---|---|
 | `bad-txns-BIP30` (coinbase) † | A coinbase may not create an outpoint that is still unspent. Skipped at 91,842 and 91,880, and from 227,932 to 1,983,701 on a chain through the BIP34 block. `validation.cpp:2505-2575` | **Rust** `coinbase-smt/src/bip30.rs`: the slot must be absent or `REPEATABLE`. Tracked or not: `agg_lite.rs` | STRICTER (see above). The guest has no skip window. In it Core's comment (`validation.cpp:2522-2523`) leaves only 490,897, indicated by 176,684's coinbase, spent at 185,956: `REPEATABLE`, allowed on both sides | read only. The rig's base chain stages allowed repeats at 130 and 131; no case repeats a coinbase while unspent |
 | `bad-txns-BIP30` (non-coinbase) † | A non-coinbase transaction may not create an outpoint that is still unspent. Same conditions | **Rust** `coinbase-smt/src/bip30.rs`, tracked transactions; `agg_lite.rs` derive which they are | SAME. Whether a coin is tracked comes from its leaf flag, opened against the coin log at every block | `bip30_repeat_unspent`, `bip30_repeat_spent`, `bip30_child_of_repeat` |
-| `bad-txns-inputs-missingorspent` † | Every input spends an unspent coin. For a coin made in this block: an earlier transaction made it. `tx_verify.cpp:168` | **Rust**: unknown or already spent coin: its unspent leaf is opened at its position against the coin log's roots (`libzync/src/coinlog_forest.rs`), and the trie update marks it (`libzync/src/ttree.rs`: `Missing`). Same coin twice in a block: `agg_lite.rs`. In-block order and single spend:. Coin claiming a later height:. Coin claiming this height that this block does not create:. Core's `HaveInputs` runs but its stand-in cannot refuse a real input, `core_tx_rules.cpp` | SAME † | `double_spend_in_block`, `spend_later_in_block`, `chain_in_block`; `missing_coin`, `spend_spent_coinbase` (refused: the trie update's `Missing`) |
+| `bad-txns-inputs-missingorspent` † | Every input spends an unspent coin. For a coin made in this block: an earlier transaction made it. `tx_verify.cpp:168` | **Rust**: unknown or already spent coin: its unspent leaf is opened at its position against the coin log's roots (`libzync/src/coinlog_forest.rs`), and the trie update marks it (`libzync/src/ttree.rs`: `Missing`). Same coin twice in a block: `agg_lite.rs`. In-block order and single spend: `agg_lite.rs`. Coin claiming a later height: `agg_lite.rs` (the chunk's record). Coin claiming this height that this block does not create: `agg_lite.rs`. Core's `HaveInputs` runs but its stand-in cannot refuse a real input, `core_tx_rules.cpp` | SAME † | `double_spend_in_block`, `spend_later_in_block`, `chain_in_block`; `missing_coin`, `spend_spent_coinbase` (refused: the trie update's `Missing`) |
 | `bad-txns-premature-spend-of-coinbase` † | A coinbase coin waits 100 blocks. `tx_verify.cpp:180` | **Core** `CheckTxInputs`, `core_tx_rules.cpp`, on this run's coins. **Rust** flag ≤ 3, `agg_lite.rs`; height and flag bound by the leaf (`verify_input.cpp`) | SAME †. Signet is also 100 | `premature`, `one_short_of_mature`, `exactly_mature` |
 | `bad-txns-inputvalues-outofrange` † | Each input value and the running sum stay in `MoneyRange`. `tx_verify.cpp:187` | **Core** `CheckTxInputs` | SAME † | read only |
 | `bad-txns-in-belowout` † | Inputs ≥ outputs. `tx_verify.cpp:193` | **Core** `CheckTxInputs` | SAME † | `in_below_out`, `valid_zero_fee` |
 | `bad-txns-fee-outofrange` † | Fee in `MoneyRange`. `tx_verify.cpp:200` | **Core** `CheckTxInputs` | SAME † | read only |
-| `bad-txns-accumulated-fee-outofrange` † | The block's running fee stays in `MoneyRange`. `validation.cpp:2632` | **Rust** `agg_lite.rs` | SAME †. Checks the final sum, not each step. Every fee is ≥ 0, so the sum only grows and the two agree | read only |
+| `bad-txns-accumulated-fee-outofrange` † | The block's running fee stays in `MoneyRange`. `validation.cpp:2632` | **Rust** `agg_lite.rs` | SAME †. Checks the final sum, not each step. Every fee is ≥ 0, so the sum only grows and the two agree. No flag or log reason of its own: it is part of `money_ok`, so a failure shows as `subsidy=false` | read only |
 | `bad-txns-nonfinal` (BIP68) † | From CSV, for version ≥ 2 and disable bit clear, each input's relative lock has passed. `validation.cpp:2645`, `tx_verify.cpp:39-108` | **Core** `SequenceLocks`, `core_tx_rules.cpp`. **Rust** height gate `agg_lite.rs`. **Glue** block index `core_tx_rules.cpp`: `GetAncestor` answers from the coin's leaf-committed MTP | SAME †. Version is unsigned on both sides (`transaction.h:308`). The coin's MTP is the one `GetAncestor(coin − 1)` gives, and the leaf commits it. A coin made in this block uses this block's parent MTP, as in Core. In a split transaction, inputs outside the run are given `SEQUENCE_FINAL`, which Core's code skips (`core_tx_rules.cpp`) | `bip68_height_unmet`, `bip68_height_met`, `bip68_time_unmet`, `bip68_time_met`, `bip68_disabled`, `bip68_v1_ignored`, `bip68_uint_version`, `split_tx`, `split_tx_bad` |
-| `bad-blk-sigops` (cost) † | Sum of legacy × 4 + P2SH × 4 + witness sigops ≤ 80,000; coinbase legacy only. `validation.cpp:2656`, `tx_verify.cpp:145` | **Core** `GetTransactionSigOpCost`, `core_tx_rules.cpp`; **Rust** sum and limit `agg_lite.rs` | SAME †. Same flags: `GetBlockScriptFlags`, in chunk and aggregate | `sigops_witness_over`, `sigops_witness_under`, `sigops_p2sh_over`, `sigops_p2sh_under` |
+| `bad-blk-sigops` (cost) † | Sum of legacy × 4 + P2SH × 4 + witness sigops ≤ 80,000; coinbase legacy only. `validation.cpp:2654-2657`, `tx_verify.cpp:143-164` | **Core** `GetTransactionSigOpCost`, `core_tx_rules.cpp`, in every run of a transaction; **Rust** sum and limit `agg_lite.rs` | SAME †. Same flags: `GetBlockScriptFlags`, in chunk and aggregate. A transaction in one run: Core's value. A split transaction (hazync#816): each run's view holds only its own inputs' scripts (the others are empty, neither P2SH nor a witness program), so each run counts its own inputs' P2SH × 4 and witness sigops; the input-0 run reports that plus legacy × 4, every other run subtracts Core's own legacy term (`GetLegacySigOpCount(tx) * WITNESS_SCALE_FACTOR`, as `tx_verify.cpp:145` forms it). Core's P2SH and witness terms are per-input sums, so the shares add up to Core's total | `sigops_witness_over`, `sigops_witness_under`, `sigops_p2sh_over`, `sigops_p2sh_under`; split across two chunks: `sigops_witness_over_split`, `sigops_witness_under_split`, `sigops_p2sh_over_split`, `sigops_p2sh_under_split` |
 | `bad-cb-amount` † | Coinbase value ≤ fees + subsidy. `validation.cpp:2689-2692` | **Rust** `agg_lite.rs`; **Core lifted** `GetBlockSubsidy`, `core_block_rules.cpp`; **Glue** `coinbase_value`, `verify_input.cpp` | STRICTER, unreachable. The limit itself is the same. The guest adds subsidy + fees ≤ `MAX_MONEY` | `cb_overpay`, `cb_fee_too_much`, `cb_exact` |
 | `mandatory-script-verify-flag-failed (…)` † | Every input's script passes `VerifyScript` with the block's flags. `validation.cpp:2208` | **Core patched** `script/interpreter.cpp` through glue `verify_inputs_batch_once`, `verify_input.cpp`, `main.rs`; result `agg_lite.rs` | SAME †. Same flags (table below). The interpreter's own script errors are not listed: the file is compiled with only the hunks at the end of this document | read only |
 | `block-validation-failed` † | The same failure, as reported with parallel script threads. `validation.cpp:2697` | As above | SAME † | `script_fails`, `sig_p2wpkh_bad`, `sig_not_der`, `sig_zero_r`, `sig_p2pkh_other_key`, `multisig_order`, `multisig_dummy`, `sig_must_fail_but_good`, `taproot_key_bad`, `taproot_tweak_parity`, `taproot_script_bad_sig` |
@@ -254,11 +261,11 @@ height, coinbase flag and MTP. Each input belongs to exactly one run, so the run
 
 | rule | Core | where enforced in the guest | status | Tested |
 |---|---|---|---|---|
-| Transaction parsing | `transaction.h:216-254`: canonical CompactSize, superfluous witness and unknown flag rejected. A failed parse means no block | **Core patched** `UnserializeTransaction` (`serialize.h` gains 32-bit `int` overloads; parsing unchanged), through glue `cached_tx`, `verify_input.cpp`. A failed parse aborts: no proof | SAME | read only. `tx_no_inputs` stops at the host's parser |
+| Transaction parsing | `transaction.h:216-253`: superfluous witness and unknown flag rejected; canonical CompactSize in `serialize.h:341-365` (`ReadCompactSize`). A failed parse means no block | **Core patched** `UnserializeTransaction` (`serialize.h` gains 32-bit `int` overloads; parsing unchanged), through glue `cached_tx`, `verify_input.cpp`. A failed parse aborts: no proof | SAME | read only. `tx_no_inputs` stops at the host's parser |
 | Block height | From the block index | **Rust** `main.rs`: exactly previous height + 1 | SAME | read only |
-| Genesis and its coinbase | `validation.cpp:2451` skips genesis's transactions; its coin never exists | **Rust** (verifier) §5 step 3, host `main.rs`: the proof must start from `genesis_anchor`, host `main.rs`, with an empty forest and `recent_times = [genesis time]`. The guest commits the digest of its base state at `main.rs` | SAME | read only |
-| Unspendable outputs never become coins | `coins.cpp:72`: OP_RETURN, or script over 10,000 bytes | **Core** `IsUnspendable` in glue `tx_out_leaves`, `verify_input.cpp` | SAME | read only |
-| Grandfathered coinbases 91,842 and 91,880 | `validation.cpp:6304`, height and hash | **Rust** `agg_lite.rs`, `coinbase-smt/src/bip30.rs`; hashes `main.rs` (checked equal to Core's) | SAME. The hash alone fixes the height | read only |
+| Genesis and its coinbase | `validation.cpp:2451` skips genesis's transactions; its coin never exists | **Rust** (verifier) §5 step 3, `swiftsync-verify/src/lib.rs` for an engine proof (the image's pinned `genesis_anchor_hex`; host `main.rs` for a RISC Zero one): the proof must start from `genesis_anchor`, with an empty forest and `recent_times = [genesis time]`. The guest commits the digest of its base state at `main.rs` | SAME | read only |
+| Unspendable outputs never become coins | `coins.cpp:72`: OP_RETURN, or script over 10,000 bytes | **Core** `IsUnspendable` in glue `tx_out_leaves_mv`, `verify_input.cpp` | SAME | read only |
+| Grandfathered coinbases 91,842 and 91,880 | `validation.cpp:6304`, height and hash | **Rust** `agg_lite.rs`, `coinbase-smt/src/bip30.rs`; hashes `main.rs`, compared by hand with Core's (`validation.cpp:6306-6307`): equal. No code checks them (`assert_core_constants` does not cover them) | SAME. The hash alone fixes the height | read only |
 | Spending the coinbase coins of 91,722 and 91,812 | Ordinary coins until overwritten. `IsBIP30Unspendable` (`validation.cpp:6310`) is not consensus code: only `coinstatsindex.cpp` calls it | **Rust** `agg_lite.rs`: never appended to the coin log, so a spend fails in the block that tries it | STRICTER. Same final set as Core on the real chain, where neither was spent. Keyed on height and hash, so signet is unaffected | read only |
 | 64-byte transactions | No consensus rule in v28. `IsBlockMutated` (`validation.cpp:4109`) is called only from `net_processing.cpp`, and tests for them only in a block with no coinbase | None | SAME. Neither side rejects them. The txid list a proof uses is bound by the merkle root, with the same inner-node ambiguity Core has | `tx_64_bytes` |
 
@@ -319,7 +326,7 @@ libzync image. Two Rust gates remain: `BIP34_HEIGHT` (`main.rs`, used at `agg_li
 | BIP141 commitment | `SegwitHeight` | 481,824 | 1 | **Core lifted** `ContextualCheckBlock`, `CheckWitnessMalleation` | SAME | `witness_mismatch`, `nonce_too_big_witness`, `witness_no_commit` |
 | BIP147 NULLDUMMY | `SegwitHeight` | 481,824 | 1 | **Core lifted** `GetBlockScriptFlags` | SAME | `multisig_dummy` |
 
-Mainnet chainparams: `kernel/chainparams.cpp:87-104`. Signet:.
+Mainnet chainparams: `kernel/chainparams.cpp:92-97` (heights), `:88-91` (script-flag exceptions). Signet: `kernel/chainparams.cpp:455-460` (all 1).
 
 ## What is still our own code
 
@@ -332,14 +339,16 @@ not that a case targets it.
 | Block composition: walking the chunk journals, chunk linkage, input coverage, totals across chunks | `agg_lite.rs` | `split_tx`, `split_tx_bad`, `cb_overpay`, `cb_fee_too_much`, `cb_exact`, `weight_*`, `sigops_*`. A journal that lies about coverage cannot be crafted from a block, so no rig case reaches those checks |
 | Coin accounting: the coin log, the trie update, the live-coin hash | the coin-log block of `agg_lite.rs`, `libzync/src/coinlog.rs`, `libzync/src/ttree.rs` (mode 17), `swiftsync.rs` (live-coin hash) | `double_spend_in_block`, `spend_later_in_block`, `chain_in_block`, `missing_coin`, `spend_spent_coinbase` (rig 96/96 on c13 and c14) |
 | BIP30 tree and tracked transactions | `coinbase-smt/src/bip30.rs`, `agg_lite.rs`, `hz_indicated_height` `verify_input.cpp` | `bip30_repeat_unspent`, `bip30_repeat_spent`, `bip30_child_of_repeat`, the rig's staged base chain, and the unit tests in `coinbase-smt/src/bip30.rs` |
-| Batch signature verifier and its libsecp hooks | `batch_ecdsa.rs`, `patches/libzync/0102` | `sig_*`, `multisig_*`, `taproot_*` |
+| Split-transaction runs (hazync#816): the prevouts slot SHA-256(sha_amounts ‖ sha_scriptpubkeys), other inputs' empty scripts, the per-run sigop shares | `agg_lite.rs` (`ChunkCtx::record`, the record walk), `core_tx_rules.cpp`, `verify_input.cpp` (`sha_scriptpubkeys` from the chained digest) | `split_tx`, `split_tx_bad`, `sigops_*_split`; on the engine `engine/scripts/split_prevouts_engine.py` (each wrong or missing prevout, state or digest refused; CI `scripts/libzync/ci/blocks.sh`) |
+| Spent-scripts stream: BIP341's `sha_scriptpubkeys` hashed in pieces across runs, its state handed from run to run | `libzync/src/spk_chain.rs` | Its unit tests (every cut point, one encoding per state, a wrong or missing script changes the digest); `split_prevouts_engine.py` |
+| Batch signature verifier and its libsecp hooks | engine: `engine/guest/batch_ecdsa_ovm.rs`, `msm_ovm.rs`, `engine/guest/secp-0201-openvm-batch-liftx.patch`; RISC Zero: `batch_ecdsa.rs`, `patches/libzync/0102` | `sig_*`, `multisig_*`, `taproot_*`; `engine/guest/msm-test`, `batch-test`; `engine/results/core_vectors_forged` |
 | Host hints the guest checks | `liftx_hint.rs`, ECMH hints in `swiftsync.rs` | Every case with a signature or a coin. No case hands the guest a false hint |
 | Parse cache and txid seeding | `cached_tx` `verify_input.cpp`, `hz_seed_hashes` | Every case. Non-canonical encodings: read only |
 | Coin leaves | `verify_input.cpp` | Every spend case. `premature` and `bip68_*` depend on the fields |
 | Wrappers round Core calls | `check_pow`, `merkle_root`, `coinbase_value`, `is_coinbase_tx`, `check_tx`, `hz_check_signet` in `verify_input.cpp` | `high_hash`, `bad_merkle`, `cb_overpay`, `cb_multiple`, `cb_script_short`. `hz_check_signet`: read only |
 | Rust height gate and lock cutoff | `agg_lite.rs` | `locktime_time_*`, `bip68_*`. CSV is at height 1 on regtest, so the boundary is read only |
 | Chain linkage and state | `main.rs`: previous receipt, prevhash, height, MTP window, epoch start, chainwork (`add_work`) | `time_equal_mtp`, `bad_bits`. The rest: read only |
-| Verifier | `libzync_verify_cmd`, host `main.rs` | Not in the rig |
+| Verifier | `swiftsync-verify/src/lib.rs` (engine); `libzync_verify_cmd`, host `main.rs` (RISC Zero) | Not in the rig |
 | Network constants | `libzync/src/net.rs` | Regtest's values in every case. Mainnet's and signet's: `assert_core_constants` pins them to Core's chainparams |
 | Header shims | `coreshim/logging.h`, `sync.h`, `threadsafety.h`: they replace Core's own headers in every Core file compiled | Every case. They drop logging and locks; a lifted function's `LogPrintf` and `AssertLockHeld` compile to nothing |
 
@@ -362,7 +371,7 @@ None of these changes a rule. Each is a cheaper way to compute the same bytes or
 build's. The engine build (engine/guest/base.sh) keeps 0001, 0002, 0009, 0010 and 0101 on Core, adds
 `core-0201-sha-openvm-native.patch` (SHA-256 on OpenVM's native state layout) and `core-0202-sha-finalize-in-place.patch`,
 and builds a PRISTINE libsecp256k1 v0.5.1 plus `secp-0201-openvm-batch-liftx.patch` (the batch hooks of 0102 at the
-same call sites, plus the sqrt hook) and `secp-0202-sha-openvm-native.patch`: none of the RISC Zero field and group
+same call sites, with a third answer, the direct check (see "Signatures"), plus the sqrt hook) and `secp-0202-sha-openvm-native.patch`: none of the RISC Zero field and group
 patches (0005 0006 0008 0012 0013). On Core v28.0's 22,666 script and transaction vectors the engine's final
 image gives RISC Zero's verdict on all 21,987 it rules on, and refuses all 679 that RISC Zero aborts on, with no
 abort of its own (engine/results/core_vectors, 26.11.2026). The tags above say "Core patched"

@@ -5,7 +5,7 @@ use swiftsync_verify::{hex32, EngineKey, Image, TipStatus, Verdict};
 use zapp_hints::*;
 
 const D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/engine");
-const CORE_ID: &str = "b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2";
+const CORE_ID: &str = "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb";
 const H200: &str = "000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320";
 /// block 200's hash with its last digit changed: not block 200
 const NOT_H200: &str = "000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef321";

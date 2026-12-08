@@ -10,6 +10,9 @@ On the zAPP regtest harness (scripts/zapp-regtest), main branch, tip 110 `2d5cc9
 - `chunk_111.journal`: its SPECULATIVE chunk (HAZYNC_SPECULATIVE=1, HAZYNC_CHUNKS=1, the regtest host): all_valid 1,
   height 111, zero hash and time, MTP = the tip's (1296751602), one record = T (fee 10,000, weight 1,031 = Core's,
   sigops 1). The ENGINE's chunk journal for the same stream (keys-rtch) is byte-identical.
+  Re-exported 07.12.2026 (v1.0.0-beta.3): hazync#816 changed the chunk record (each chunk carries only its own
+  prevouts), so the journal is the regtest host's at cec9d5a5, proved by core-regtest 01ac439d (same size, all_valid
+  1, height 111; zapps/zeroconf/tests/data/engine/README.md).
 - `paths.json`: each input's coin-log path at 110 (`zync-path find` / `coin` on the harness chain's history.bin, from
   native prep with HAZYNC_PREP_HISTORY=1, which gives the proved engine run's history.bin byte for byte on mainnet
   1..200): log positions 105 and 175, both unspent.

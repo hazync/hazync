@@ -1,7 +1,7 @@
 #!/bin/bash
 # The hints reader's refusals (docs/libzync/HINTS_ZAPP.md §8) on a REAL engine hints proof, through the CLI a node runs
 # (zapp-hints, zapps/hints). The RISC Zero version drove `zyncapp hints-verify` and a RISC Zero receipt; CUTOVER C8
-# removed both. Defaults: the repo's fixture (zapps/hints/tests/data/engine: the published hints image's proof for H = 200 over the published core b65280b6's proof of
+# removed both. Defaults: the repo's fixture (zapps/hints/tests/data/engine: the published hints image's proof for H = 200 over the published core f59101e1's proof of
 # mainnet 1..200, DEMO: below minimum work), another H's file made here by hints_ref.py from the repo's mainnet blocks,
 # and the core chain's own proof as "a proof of another image".
 # usage: hints_verify_test.sh <zapp-hints> [fixture dir] [out dir]
@@ -9,7 +9,7 @@ set -u
 SV=$(readlink -f "$1"); Z=$(cd "$(dirname "$0")/../.." && pwd)
 V=$(readlink -f "${2:-$Z/zapps/hints/tests/data/engine}"); O=${3:-$(mktemp -d)}; mkdir -p "$O"
 H=200; X=000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320
-CORE=b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2   # the freeze core (08f9e2fe), the fixture's core image
+CORE=f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb   # the beta.3 core (v1.0.0-beta.3), the fixture's core image
 R=$V/proof.hze; F=$V/mainnet-$H.hints; U=$V/mainnet-$H.undo; OTHERP=$Z/swiftsync-verify/tests/data/engine200/proof.hze
 K=(--image "$(cat "$V/image_id")" --vk "$V/vk.bin" --vk-sha256 "$(sha256sum "$V/vk.bin" | cut -c1-64)" --core-image "$CORE")
 P=0; N=0

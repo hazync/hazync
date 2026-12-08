@@ -1259,9 +1259,9 @@ extern "C" int verify_inputs_batch_once(const uint8_t* tx_bytes, unsigned tx_len
     // amount is there), so the one value of the precomputation that reads other inputs' scripts, BIP341's
     // sha_scriptpubkeys, is the chained digest the run was given (libzync/src/spk_chain.rs), which the chunk binds:
     // the runs commit it, the aggregate requires them equal, and the run owning the last input recomputes it from the
-    // chain. sha_amounts needs no override: every amount is present. Nothing else in Core reads another input's
-    // spent output (SignatureHashSchnorr reads m_spent_outputs[in_pos] only, and in_pos is always this run's).
-    // null: the run holds every input's prevout and Core's own value stands.
+    // chain. sha_amounts needs no override: every amount is present. Init(force=false) above also reads every input's
+    // script to classify it (an empty one with a witness counts as v0: it only adds BIP143 hashes no check here reads;
+    // no verdict changes); SignatureHashSchnorr reads m_spent_outputs[in_pos] only (always this run's). null: Core's.
     if (spent_scripts_hash) std::memcpy(txdata.m_spent_scripts_single_hash.begin(), spent_scripts_hash, 32);
 
     for (unsigned k = 0; k < n; k++) {

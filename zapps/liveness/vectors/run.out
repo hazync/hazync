@@ -30,7 +30,7 @@ ok   another core image id (rc 1)  [FAIL] engine proof verifies against image ab
 ok   a key that is not the image's (rc 1)
 ok   the key without --vk-sha256 (review R1-6 #1) (rc 1)
 ok   the key with another pin (rc 1)
-ok   a proof with one bit flipped (rc 1)  [FAIL] engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 
+ok   a proof with one bit flipped (rc 1)  [FAIL] engine proof verifies against image f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb 
 ok   your node agrees (hash and chainwork) (rc 2)
 ok   your node is 12 blocks on (BEHIND, under DEMO) (rc 2)
 ok   your node's chain ends at 199 (rc 1)  [FAIL] NOT ON YOUR CHAIN: your source's chain ends at block 199; the proof's tip is block 200 000000008f1a70

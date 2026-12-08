@@ -1,12 +1,12 @@
 [Unit]
-Description=Hazync engine board: copy the genesis-anchored spine to Backblaze B2 (second copy) under spine-b65280b6/ (verified first, never overwritten); NOT INSTALLED until the engine board goes live
+Description=Hazync engine board: copy the genesis-anchored spine to Backblaze B2 (second copy) under spine-f59101e1/ (verified first, never overwritten); NOT INSTALLED until the engine board goes live
 After=network-online.target hazync-engine-coordinator.service
 Wants=network-online.target
 OnFailure=hazync-alert@%n.service
 
 # The libzync board's deploy/libzync/hazync-lz-offsite-spine-b2.service on the engine board (engine/BOARD_ENGINE.md,
 # "Open"). What differs, and why:
-#  - --method-id is the published core mainnet image b65280b6 (reproduce/engine-release.tsv), not the libzync 46666b6f.
+#  - --method-id is the published core mainnet image f59101e1 (reproduce/engine-release.tsv), not the libzync 46666b6f.
 #    hazync-offsite-proofs.py uses it ONLY as the bucket prefix (spine-<first 8>/): the engine spine lands beside the
 #    RISC Zero one, never on it (that prefix is append-only).
 #  - the spine, the script and the host are the engine coordinator's (/var/lib/hazync-engine-board,
@@ -23,7 +23,7 @@ Type=oneshot
 EnvironmentFile=/etc/hazync-engine/board.env
 Environment=HAZYNC_HOST=/opt/hazync-engine/bin/host
 # Root only for reading the root-only key file. The copy is verified with the engine host (genesis-anchored) first.
-ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/deploy/hazync-offsite-proofs.py spine --keys /etc/hazync/backup/b2.keys --bucket hazync-backup --spine /var/lib/hazync-engine-board/spine --method-id b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 --depth 6 --tip-file /var/lib/hazync/node_tip --verify /usr/local/sbin/hazync-engine-verify-spine
+ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/deploy/hazync-offsite-proofs.py spine --keys /etc/hazync/backup/b2.keys --bucket hazync-backup --spine /var/lib/hazync-engine-board/spine --method-id f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb --depth 6 --tip-file /var/lib/hazync/node_tip --verify /usr/local/sbin/hazync-engine-verify-spine
 TimeoutStartSec=5min
 Nice=10
 NoNewPrivileges=true

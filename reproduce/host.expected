@@ -48,4 +48,10 @@
 # split transaction's chunk stream, prevouts parsed once per transaction, a chunk's own pubkey hints) on top of #834's
 # host: one reproduce/host-release.sh build on hazync-coord at e8009044 (image 5fff9a7e, same lock, smoke OK). CI's
 # host-reproducible job is the second machine. Before it 39022030.
-hazync-host-x86_64-linux-gnu 35d07c8becf9672ac99066cf5e2b7990f59663ac0b3315296cbc78403206a159
+# Re-recorded 07.12.2026 for hazync#850 (serde_json 1.0.154 -> 1.0.157 in prover/Cargo.lock, RUSTSEC-2026-0649/-0650):
+# CI's host-reproducible on GitHub runners, twice, equal (deps/serde-json-1.0.157 at db88c7c1 and at 67c09e11; image
+# 5fff9a7e, lock 8e8d644a, smoke OK, method-id b65280b6... unchanged). Before it 35d07c8b.
+# Checked 07.12.2026 for v1.0.0-beta.3's published records (the core image f59101e1 and the engine200 fixture it re-made):
+# unchanged. reproduce/host-release.sh at release/beta3-published-records 764caed2 on hazync-coord gave the same bytes, smoke OK
+# (method-id f59101e1..., verify-any --check-end of the new fixture RANGE-OK end=board, forgeries refused).
+hazync-host-x86_64-linux-gnu 49fbe7dfa163c6fae3254126123a2d7a8dd939a84b15f94f732c4742aa3c5529
