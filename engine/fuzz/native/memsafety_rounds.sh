@@ -14,6 +14,8 @@
 # 197-221 of 656, garbage done): ~47 cases/s a round. A seed costs ITERS + ~65 cases (its prefixes), so the 10,484
 # seeds at ITERS=2000 are ~21.6 M cases, ~128 core-hours at that rate. 96 rounds of ~225 k cases take ~1.3 h each,
 # inside the 3 h timeout with more than 2x headroom; 16 rounds (the first default) would each need ~8 h.
+# The first full run (07-08.12.2026, f253f0d1, the defaults, JOBS=6): 96 rounds, all COVERED, 23,473,051 cases, 0
+# findings; each round 243,997-246,208 cases in 3,151-5,709 s (53-95 min), ~67 cases/s; 16 h 41 min wall.
 # (A first probe, 53 seeds at ITERS=50 plus 2,000 garbage cases, ran 296 cases/s: short garbage and few mutants per
 # seed are cheap, so it overstated the rate of a real round six-fold.)
 # The long campaign of 02-04.12.2026 ran ITERS=2000 over all seeds in ONE round under `timeout 3h`: every round was cut
