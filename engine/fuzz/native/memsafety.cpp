@@ -14,7 +14,17 @@
 //
 // Inputs: real transactions (stdin, one hex per line: mkcorpus.py --txs), each truncated at every prefix, bit-flipped,
 // byte-inserted/deleted, its counts and lengths rewritten to huge values; a minimal coinbase; random garbage; and the
-// spent-coin (prevouts) blob likewise. usage: memsafety [iters-per-seed] [seed] < txs.hex
+// spent-coin (prevouts) blob likewise.
+//
+// usage: memsafety [iters-per-seed] [seed] [shard] [of] [garbage] < txs.hex
+//   shard s of k (default 0 of 1) takes seed transactions s, s+k, s+2k, ... (the minimal coinbase is the last seed), so
+//   k rounds with s = 0..k-1 cover every seed once; garbage (default 4 x iters) random cases run FIRST, so a round that
+//   is cut short has still run them. A progress line every 250 seeds gives the count so far. SIGTERM / SIGINT (as from
+//   `timeout`) stop the round at the next case boundary and print the summary with "INTERRUPTED" and how far it got
+//   (exit 3), so a cut round is never mistaken for a covered one. A covered round ends with "COVERED: shard s of k".
+// The long campaign of 02-04.12.2026 ran `memsafety 2000 <seed>` on all 10,485 seeds under `timeout 3h`: about 21.6 M
+// cases a round at ~56 cases/s, so every round was cut after its first ~3% of seeds and none reached the garbage
+// (engine/results/fuzz_long_3f300611, coverage gap 1). memsafety_rounds.sh sizes and shards the rounds.
 #include <cstdio>
 #include <cstdint>
 #include <cstdlib>
@@ -82,6 +92,8 @@ static std::vector<uint8_t> prevouts(std::mt19937_64& rng, unsigned n) {
 }
 
 static long clean = 0, trapped = 0, threw = 0, asserted = 0, findings = 0, calls = 0;
+static volatile sig_atomic_t stop_now = 0;   // SIGTERM / SIGINT: finish the current case, then the summary
+static void on_stop(int) { stop_now = 1; }
 #include <set>
 static std::set<std::string> assert_msgs;
 static std::mt19937_64* G;
@@ -132,6 +144,7 @@ static void run_forked(const std::vector<uint8_t>& t, const std::vector<uint8_t>
     std::fflush(nullptr);
     pid_t pid = fork();
     if (pid == 0) {
+        std::signal(SIGTERM, SIG_IGN); std::signal(SIGINT, SIG_IGN);   // the round's stop signal is the parent's business
         close(fd[0]); dup2(fd[1], 2); close(fd[1]);
         prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);   // a child that traps or aborts must not be handed to the crash reporter (apport): not dumpable
         // exact-size heap copies, so ASan sees the true end of each buffer
@@ -179,34 +192,55 @@ static std::vector<uint8_t> mutate(const std::vector<uint8_t>& b, std::mt19937_6
     return t;
 }
 
+static void summary(const char* how) {
+    std::printf("\n%ld cases: %ld clean, %ld trapped (bounds check), %ld threw (uncaught exception), %ld asserted, %ld SANITIZER/OTHER FINDINGS\n",
+                clean + trapped + threw + asserted + findings, clean, trapped, threw, asserted, findings);
+    std::printf("  trapped, threw and asserted are fail-closed: in the guest each aborts, so no proof.\n%s\n", how);
+    std::fflush(nullptr);
+}
+
 int main(int argc, char** argv) {
     const unsigned long iters = argc > 1 ? std::strtoul(argv[1], nullptr, 10) : 200;
     std::mt19937_64 rng(argc > 2 ? std::strtoull(argv[2], nullptr, 16) : 0xC0FFEE);
+    const unsigned long shard = argc > 3 ? std::strtoul(argv[3], nullptr, 10) : 0;
+    const unsigned long of = argc > 4 ? std::strtoul(argv[4], nullptr, 10) : 1;
+    const unsigned long garbage = argc > 5 ? std::strtoul(argv[5], nullptr, 10) : iters * 4;
+    if (of == 0 || shard >= of) { std::fprintf(stderr, "memsafety: shard %lu of %lu\n", shard, of); return 2; }
     G = &rng;
+    struct sigaction sa {}; sa.sa_handler = on_stop; sa.sa_flags = SA_RESTART; sigemptyset(&sa.sa_mask);   // SA_RESTART: a pending read or waitpid on a child is not cut
+    sigaction(SIGTERM, &sa, nullptr); sigaction(SIGINT, &sa, nullptr);
     std::vector<std::vector<uint8_t>> seeds;
     char line[1 << 20];
     while (std::fgets(line, sizeof line, stdin)) { std::string s(line); while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back(); if (!s.empty()) seeds.push_back(unhex(s)); }
     // a minimal coinbase (BIP34 height push) as one more seed
     seeds.push_back({0x01,0,0,0, 0x01, 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 0xff,0xff,0xff,0xff,
                      0x04, 0x03, 0x5b, 0x79, 0x03, 0xff,0xff,0xff,0xff, 0x01, 0,0xf2,0x05,0x2a,1,0,0,0, 0x01, 0x51, 0,0,0,0});
-    std::printf("== %zu seed transactions, %lu mutants each, every export ==\n", seeds.size(), iters);
-    for (const auto& s : seeds) {
-        for (unsigned n = 0; n <= s.size(); n += 1 + (unsigned)(s.size() / 64)) run_forked(std::vector<uint8_t>(s.begin(), s.begin() + n), prevouts(rng, 1 + (unsigned)(rng() % 3)), rng());
-        for (unsigned long i = 0; i < iters; i++) {
+    const size_t mine = seeds.size() > shard ? (seeds.size() - shard + of - 1) / of : 0;
+    char how[256];
+    std::printf("== %zu seed transactions, shard %lu of %lu: %zu of them, %lu mutants each; %lu garbage cases; every export ==\n",
+                seeds.size(), shard, of, mine, iters, garbage);
+    std::printf("== random garbage ==\n");
+    for (unsigned long i = 0; i < garbage; i++) {
+        if (stop_now) { std::snprintf(how, sizeof how, "INTERRUPTED in the garbage section: %lu of %lu garbage cases, 0 of %zu seeds", i, garbage, mine); summary(how); return findings ? 1 : 3; }
+        std::vector<uint8_t> t(rng() % 400); for (auto& b : t) b = (uint8_t)rng();
+        std::vector<uint8_t> pv(rng() % 200); for (auto& b : pv) b = (uint8_t)rng();
+        run_forked(t, pv, rng());
+    }
+    std::printf("== seed transactions ==\n");
+    size_t done = 0;
+    for (size_t si = shard; si < seeds.size(); si += of) {
+        const auto& s = seeds[si];
+        for (unsigned n = 0; n <= s.size() && !stop_now; n += 1 + (unsigned)(s.size() / 64)) run_forked(std::vector<uint8_t>(s.begin(), s.begin() + n), prevouts(rng, 1 + (unsigned)(rng() % 3)), rng());
+        for (unsigned long i = 0; i < iters && !stop_now; i++) {
             auto t = mutate(s, rng);
             auto pv = prevouts(rng, 1 + (unsigned)(rng() % 4));
             if (rng() % 4 == 0) pv = mutate(pv, rng);
             run_forked(rng() % 8 ? t : s, pv, rng());
         }
+        if (stop_now) { std::snprintf(how, sizeof how, "INTERRUPTED at seed %zu of %zu (index %zu; garbage done: %lu)", done + 1, mine, si, garbage); summary(how); return findings ? 1 : 3; }
+        if (++done % 250 == 0) { std::printf("  progress: %zu of %zu seeds, %ld cases, %ld findings\n", done, mine, clean + trapped + threw + asserted + findings, findings); std::fflush(nullptr); }
     }
-    std::printf("== random garbage ==\n");
-    for (unsigned long i = 0; i < iters * 4; i++) {
-        std::vector<uint8_t> t(rng() % 400); for (auto& b : t) b = (uint8_t)rng();
-        std::vector<uint8_t> pv(rng() % 200); for (auto& b : pv) b = (uint8_t)rng();
-        run_forked(t, pv, rng());
-    }
-    std::printf("\n%ld cases: %ld clean, %ld trapped (bounds check), %ld threw (uncaught exception), %ld asserted, %ld SANITIZER/OTHER FINDINGS\n",
-                clean + trapped + threw + asserted + findings, clean, trapped, threw, asserted, findings);
-    std::printf("  trapped, threw and asserted are fail-closed: in the guest each aborts, so no proof.\n");
+    std::snprintf(how, sizeof how, "COVERED: shard %lu of %lu, %zu of %zu seeds, %lu garbage cases", shard, of, done, seeds.size(), garbage);
+    summary(how);
     return findings ? 1 : 0;
 }

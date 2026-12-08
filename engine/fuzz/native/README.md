@@ -38,4 +38,12 @@ memsafety's classes: `trapped` (MiniReader's bounds check), `threw` (Core refusi
 `asserted` (a C assert; Core only builds with assertions on) are all fail-closed: in the guest each aborts, so no proof.
 Only a sanitizer report or another death is a finding.
 
+Rounds that cover their inputs: `memsafety_rounds.sh <memsafety> <txs.hex> <out>` runs the seed list in SHARDS rounds
+(round s takes seed transactions s, s+k, ...; the garbage section first in every round), each under its own timeout,
+and passes only if every round printed `COVERED: shard s of k` and exited 0. A round cut by its timeout prints
+`INTERRUPTED ...` with how far it got (exit 3) and fails. Defaults (ITERS=2000 as the long campaign, 96 shards, 20,000
+garbage cases a round, 3 h timeout) are sized from a measured rate in the script's header (~47 cases/s a round on
+hazync-coord). One `memsafety 2000 <seed>` over all 10,484 seeds is ~21.6 M cases, ~128 core-hours: the long campaign of 02-04.12.2026 cut each such round at
+3 h, so its rounds never left the head of the list nor reached the garbage (engine/results/fuzz_long_3f300611, gap 1).
+
 Results: RESULTS.md.
