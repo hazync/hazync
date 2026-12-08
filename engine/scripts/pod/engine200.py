@@ -103,6 +103,15 @@ def harvest(runner, pod, outdir, n, stream=None, tries=rc.HARVEST_TRIES):
         want = (r.stdout or "").strip().splitlines()[-1:] if r.returncode == 0 else []
         c = runner.get(pod, "/workspace/e200.tgz", dest, 1800)
         if c.returncode == 0 and want and sha256_file(dest) == want[0]:
+            # A second, independent copy before the pod is released (07.12.2026: one copy was all a run kept). A
+            # failed second copy retries the whole harvest; the first good copy stays in place either way.
+            dest2 = dest + ".copy2"
+            c2 = runner.get(pod, "/workspace/e200.tgz", dest2, 1800)
+            if c2.returncode != 0 or sha256_file(dest2) != want[0]:
+                log(f"harvest: second copy FAILED (try {t} of {tries})")
+                time.sleep(10)
+                continue
+            log(f"harvest: two copies, sha256 {want[0]}")
             with tarfile.open(dest, "r:gz") as tf:
                 tf.extractall(outdir, members=[m for m in tf.getmembers() if not m.name.startswith("/")
                                                and ".." not in m.name.split("/") and (m.isreg() or m.isdir())])
