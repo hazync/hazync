@@ -45,9 +45,12 @@ pub fn main() {
     }
 }
 
-/// args = pk (48) ‖ ctx_len (u8) ‖ ctx ‖ msg_len (LE u32) ‖ msg ‖ sig_len (LE u32) ‖ sig.
-/// Verifies one stateful SHRINCS signature; commits a 1-byte journal (01 accept / 00 reject).
+/// args = repeat (LE u32) ‖ pk (48) ‖ ctx_len (u8) ‖ ctx ‖ msg_len (LE u32) ‖ msg ‖ sig_len (LE u32) ‖ sig.
+/// Verifies the stateful SHRINCS signature `repeat` times; commits a 1-byte journal of the last result.
+/// repeat>1 is for the MARGINAL cost: diff the execute cost of two repeat values, free of fixed overhead.
 fn shrincs_verify(args: &[u8]) {
+    let repeat = u32::from_le_bytes(args[0..4].try_into().unwrap()).max(1);
+    let args = &args[4..];
     let pk = &args[0..48];
     let mut p = 48;
     let ctx_len = args[p] as usize;
@@ -62,7 +65,11 @@ fn shrincs_verify(args: &[u8]) {
     p += 4;
     let sig = &args[p..p + sig_len];
 
-    let ok = shrincs::verify_stateful(pk, msg, ctx, sig);
+    let mut ok = false;
+    for _ in 0..repeat {
+        ok = shrincs::verify_stateful(pk, msg, ctx, sig);
+        core::hint::black_box(ok);
+    }
     commit_journal(&[ok as u8]);
 }
 
