@@ -1,4 +1,4 @@
-# The engine release's real-GPU gate fixtures (made 01.12.2026 from the frozen images)
+# The engine release's real-GPU gate fixtures (made 01.12.2026 from the frozen images; b170 remade 08.12.2026 for beta.3)
 
 scripts/release_gpu_gate.py proves these on rented cards with the release's exact hzengine CUDA build and key
 tarballs, and verifies every proof with the release's verifiers (engine/RELEASE_TOOLING.md). The Windows run
@@ -22,8 +22,17 @@ hdr  headers headers headers_0_975278.stream 975278 00000000...583e3 - OK
 
 ## b170: mainnet block 170 (the first payment, Satoshi to Hal)
 
-On hazync-coord, with the product host e16e8289 (reproduce/host.expected), the freeze core keys (b65280b6, pin
-550a26cf) and the release CPU hzengine (83be7c44), from prover/testdata/libzync/mainnet/block_170.json:
+Remade 08.12.2026 for v1.0.0-beta.3. The beta.1 export (b79dd796..., anchor aced708a..., made 01.12.2026 under core
+b65280b6) failed beta.3's gate on an RTX PRO 6000: `hzengine prove-block` stopped at `parallel leaves: chunk_00: VM
+error: execution error: program exit code 1`. #829 passes each chunk only its own inputs' spent outputs, so beta.3's core
+f59101e1 refuses a chunk input written for the old one (beta.3's CPU hzengine refuses the beta.1 export the same way:
+`VM error: execution error: program exit code 1`). The export and its anchor must be remade under every new core
+(engine/RELEASE_PLAN.md).
+
+On hazync-coord, with beta.3's staged release files (the release dry run's dist/): the product host
+hazync-host-x86_64-linux-gnu (sha256 49fbe7df...), the core keys hazync-keys-core.tar.gz (core f59101e1, pin 69ed5f10,
+sha256 812b5c70...) and the CPU hzengine hazync-engine-x86_64-linux-gnu (sha256 a0e14c3e...), from
+prover/testdata/libzync/mainnet/block_170.json, with HAZYNC_COINLOG_TXCOUNTS=experimental/libzync-bench/cost/txcounts.txt:
 
 ```
 export HAZYNC_BLOCK=block_170.json HAZYNC_COINLOG_TXCOUNTS=<getchaintxstats pairs> HAZYNC_ENGINE=<hzengine> HAZYNC_ENGINE_KEYS=<core keys>
@@ -31,20 +40,25 @@ hazync-host libzync-hints 170.lzb
 HAZYNC_LZ_HINTS=170.lzb hazync-host engine-export export
 ```
 
-`export_170.tgz` (4,250 bytes, sha256 b79dd796...) is that directory without the engine's scratch dir `engine/`, packed
-reproducibly (`tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 --mode=0644`, `gzip -n -9`).
+`export_170.tgz` (4,527 bytes, sha256 9b177370...) is that directory without the engine's scratch dir `engine/`, packed
+reproducibly (`tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 --mode=0644`, `gzip -n -9`). The
+modelled coin log's untouched subtrees are random, so each export (and its anchor) is new bytes.
 
-`state_169.json` (sha256 aced708a..., anchor_id 356ecc92...) is the state the export's aggregate starts from: a
-single-block export models the coin log around the block (lz.rs `cl_synth_around`: a demonstration anchor, so the
+`state_169.json` (2,057 bytes, sha256 c20f2c0e..., anchor_id 39d86e83...) is the state the export's aggregate starts
+from: a single-block export models the coin log around the block (lz.rs `cl_synth_around`: a demonstration anchor, so the
 verdict is DEMO), and that state is not written out by the host, nor is it `libzync-anchor-json`'s (which is the state
 before the modelling: its anchor id differs and the reader refuses it). It is the length-prefixed ChainState journal
 (kind 0xC4A10012) inside `agg.in`, decoded with the core verifier's own `swiftsync_verify::decode_journal::<ChainState>`
 and written as JSON (a 25-line scratch program: scan agg.in's words for a length word followed by the kind word, decode,
-`serde_json::to_string`; one state found, height 169).
+`serde_json::to_string`; one state found, height 169). The same program run on the beta.1 export's agg.in gives the
+beta.1 file byte for byte (aced708a...), so the method is unchanged; the beta.3 state differs in utxo_roots,
+utxo_leaves and trie_root.
 
-Checked: `hzengine prove-block` on CPU (532 s) then `hzengine pack` (image b65280b6, pin 550a26cf), and the core verifier
-as the gate runs it (`--image --vk --vk-sha256 --own-image --anchor state_169.json --expect 170:<hash>@170`): exit 2,
-SWIFTSYNC_VERIFY_DEMO, no failed check, the tip compared (CURRENT line).
+Checked: `hzengine prove-block` on CPU (544.7 s wall: chunk_00 126.5 s, trie 113.5 s, aggregate 264.8 s) then
+`hzengine pack` (image f59101e1, pin 69ed5f10; 275,323 bytes), and beta.3's staged core verifier
+hazync-verify-x86_64-linux-gnu (sha256 a8faf3ee...) as the gate runs it (`--image --vk --vk-sha256 --own-image --anchor
+state_169.json --expect 170:<hash>@170`): exit 2, SWIFTSYNC_VERIFY_DEMO, no failed check, the tip compared (CURRENT
+line). The same proof with one byte flipped: exit 1, SWIFTSYNC_VERIFY_FAIL.
 
 ## hdr: the whole header chain 0..975,278
 
