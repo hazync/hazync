@@ -14,6 +14,8 @@ extern crate alloc;
 
 use alloc::vec::Vec;
 
+mod slhdsa;
+
 openvm::entry!(main);
 
 pub const MODE_SHA_BENCH: u32 = 10;
@@ -35,9 +37,24 @@ pub fn main() {
     let args = &stream[4..];
     match mode {
         MODE_SHA_BENCH => sha_bench(args),
-        MODE_SLHDSA_VERIFY => panic!("slh-dsa verify: M2, not yet implemented"),
+        MODE_SLHDSA_VERIFY => slhdsa_verify(args),
         _ => panic!("unknown mode {mode}"),
     }
+}
+
+/// args = the vector: pk (32) ‖ msg_len (LE u32) ‖ msg ‖ sig (7856).
+/// Commits a 1-byte journal: 01 = signature accepted, 00 = rejected.
+fn slhdsa_verify(args: &[u8]) {
+    let pk = &args[0..slhdsa::PK_LEN];
+    let mut p = slhdsa::PK_LEN;
+    let msg_len = u32::from_le_bytes(args[p..p + 4].try_into().unwrap()) as usize;
+    p += 4;
+    let msg = &args[p..p + msg_len];
+    p += msg_len;
+    let sig = &args[p..p + slhdsa::SIG_LEN];
+
+    let ok = slhdsa::verify(pk, msg, sig);
+    commit_journal(&[ok as u8]);
 }
 
 /// n chained single-block SHA256 compressions: d <- sha256(d), n times, from a fixed seed.

@@ -1,0 +1,12 @@
+[package]
+name = "vectorgen"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+# Host-only tool: generate a known-good SLH-DSA-SHA2-128s (pk, msg, sig) vector with an
+# INDEPENDENT FIPS 205 implementation, to validate our own OpenVM verifier against.
+[dependencies]
+fips205 = "0.4.1"

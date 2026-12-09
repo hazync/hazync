@@ -44,8 +44,9 @@ betting on, measured for real.
   measured via `hzengine execute` (marginal instructions/compression, fixed overhead removed by
   diffing two N). Multiply by the known SLH-DSA-SHA2-128s verify hash count ⇒ a first-order cycle
   estimate today. Labelled an estimate; de-risks the toolchain.
-- **M2 — real SLH-DSA-SHA2-128s verifier, measured.** Correct no_std verifier against an ACVP
-  vector; `hzengine execute` ⇒ the real cycle count. This is the "nobody has this" number.
+- **M2 — real SLH-DSA-SHA2-128s verifier, measured.** ✅ DONE (results/M2.md): correct (accepts a
+  valid fips205-crate sig, rejects a tampered one); **2,271,133 instructions ≈ ~3,600 SHA256
+  compressions** to execute (naive; M2b = constant-first-block opt, ~half).
 - **M3 — proof size + time.** `hzengine prove` on a GPU pod; report proof bytes and wall time; how
   it folds / scales with signature count.
 - **M4 — SHRINCS.** Adapt the verifier to WOTS+C; measure stateful (548 B) and stateless (5,777 B).
