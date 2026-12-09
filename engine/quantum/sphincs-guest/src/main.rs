@@ -14,12 +14,14 @@ extern crate alloc;
 
 use alloc::vec::Vec;
 
+mod shrincs;
 mod slhdsa;
 
 openvm::entry!(main);
 
 pub const MODE_SHA_BENCH: u32 = 10;
 pub const MODE_SLHDSA_VERIFY: u32 = 20;
+pub const MODE_SHRINCS_VERIFY: u32 = 30;
 
 static mut EMIT: bool = false;
 
@@ -38,8 +40,30 @@ pub fn main() {
     match mode {
         MODE_SHA_BENCH => sha_bench(args),
         MODE_SLHDSA_VERIFY => slhdsa_verify(args),
+        MODE_SHRINCS_VERIFY => shrincs_verify(args),
         _ => panic!("unknown mode {mode}"),
     }
+}
+
+/// args = pk (48) ‖ ctx_len (u8) ‖ ctx ‖ msg_len (LE u32) ‖ msg ‖ sig_len (LE u32) ‖ sig.
+/// Verifies one stateful SHRINCS signature; commits a 1-byte journal (01 accept / 00 reject).
+fn shrincs_verify(args: &[u8]) {
+    let pk = &args[0..48];
+    let mut p = 48;
+    let ctx_len = args[p] as usize;
+    p += 1;
+    let ctx = &args[p..p + ctx_len];
+    p += ctx_len;
+    let msg_len = u32::from_le_bytes(args[p..p + 4].try_into().unwrap()) as usize;
+    p += 4;
+    let msg = &args[p..p + msg_len];
+    p += msg_len;
+    let sig_len = u32::from_le_bytes(args[p..p + 4].try_into().unwrap()) as usize;
+    p += 4;
+    let sig = &args[p..p + sig_len];
+
+    let ok = shrincs::verify_stateful(pk, msg, ctx, sig);
+    commit_journal(&[ok as u8]);
 }
 
 /// args = the vector: pk (32) ‖ msg_len (LE u32) ‖ msg ‖ sig (7856).

@@ -48,7 +48,7 @@ betting on, measured for real.
   valid fips205-crate sig, rejects a tampered one); **2,271,133 instructions ≈ ~3,600 SHA256
   compressions** to execute (naive; M2b = constant-first-block opt, ~half).
 - **M3 — proof size + time.** ◑ LOCAL DONE (results/M3.md): one-sig proof **546 KB**, CPU prove 269 s, verifies OK. GPU prover time on PRO 6000 = pending (pod).
-- **M4 — SHRINCS.** ◑ Spec-derived counts done (results/M4.md): stateful 548 B verifies in ~255 SHA256 compressions, stateless 5777 B in 467–2792 — ~10x below SLH-DSA. NOT yet Hazync-measured: verifier build + oracle-vector validation (needs running the spec's Python reference) + execute/prove remain.
+- **M4 — SHRINCS.** ◑ STATEFUL MEASURED (results/M4.md): 548 B verify = 247,482 instr, ~9x cheaper than SLH-DSA-128s; verifier validated 30/30 + 5/5 in-zkVM. Pending: stateless path, proof/GPU time, ECC baseline.
 
 ## Deliverable
 
