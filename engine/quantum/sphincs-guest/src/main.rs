@@ -12,6 +12,8 @@
 
 extern crate alloc;
 
+use alloc::vec::Vec;
+
 openvm::entry!(main);
 
 pub const MODE_SHA_BENCH: u32 = 10;
@@ -19,13 +21,20 @@ pub const MODE_SLHDSA_VERIFY: u32 = 20;
 
 static mut EMIT: bool = false;
 
+/// The engine's execute/prove convention (host/src/stream.rs): StdIn carries two byte blobs —
+/// chunk 0 = control (flags LE u32: bit0 emit, bit1 dry; then a u32 count and that many 32-byte
+/// child commitments), chunk 1 = the stream (this guest's own input bytes). We have no children,
+/// so we read the control only for the emit flag, then parse our stream: mode (LE u32) then args.
 pub fn main() {
-    let mode: u32 = openvm::io::read();
-    // 1 = an execute pass that prints the journal for the host; proving runs pass 0 (same journal).
-    let emit: u32 = openvm::io::read();
-    unsafe { EMIT = emit == 1 };
+    let control = openvm::io::read_vec();
+    let flags = u32::from_le_bytes(control[0..4].try_into().unwrap());
+    unsafe { EMIT = (flags & 1) == 1 };
+
+    let stream = openvm::io::read_vec();
+    let mode = u32::from_le_bytes(stream[0..4].try_into().unwrap());
+    let args = &stream[4..];
     match mode {
-        MODE_SHA_BENCH => sha_bench(),
+        MODE_SHA_BENCH => sha_bench(args),
         MODE_SLHDSA_VERIFY => panic!("slh-dsa verify: M2, not yet implemented"),
         _ => panic!("unknown mode {mode}"),
     }
@@ -33,8 +42,9 @@ pub fn main() {
 
 /// n chained single-block SHA256 compressions: d <- sha256(d), n times, from a fixed seed.
 /// A 32-byte input pads to one 64-byte block, so each iteration is exactly one compression.
-fn sha_bench() {
-    let n: u32 = openvm::io::read();
+/// args = n (LE u32).
+fn sha_bench(args: &[u8]) {
+    let n = u32::from_le_bytes(args[0..4].try_into().unwrap());
     let mut d = [0u8; 32];
     for i in 0..n {
         d = sha256(&d);

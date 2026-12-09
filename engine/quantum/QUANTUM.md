@@ -39,7 +39,8 @@ betting on, measured for real.
 
 ## Milestones
 
-- **M1 — SHA256 precompile cost + hash-count model.** Micro-guest: N chained SHA256 compressions,
+- **M1 — SHA256 precompile cost + hash-count model.** ✅ DONE (results/M1.md): 634 instr/hash, precompile confirmed on; SLH-DSA-128s verify estimated ~2.1k–4k compressions ≈ 1.3–2.5M instr to execute.
+- M1 (orig): Micro-guest: N chained SHA256 compressions,
   measured via `hzengine execute` (marginal instructions/compression, fixed overhead removed by
   diffing two N). Multiply by the known SLH-DSA-SHA2-128s verify hash count ⇒ a first-order cycle
   estimate today. Labelled an estimate; de-risks the toolchain.
