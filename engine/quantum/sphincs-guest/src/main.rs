@@ -15,6 +15,7 @@ extern crate alloc;
 use alloc::vec::Vec;
 
 mod shrincs;
+mod shrincs_sl;
 mod slhdsa;
 
 openvm::entry!(main);
@@ -22,6 +23,7 @@ openvm::entry!(main);
 pub const MODE_SHA_BENCH: u32 = 10;
 pub const MODE_SLHDSA_VERIFY: u32 = 20;
 pub const MODE_SHRINCS_VERIFY: u32 = 30;
+pub const MODE_SHRINCS_SL_VERIFY: u32 = 40;
 
 static mut EMIT: bool = false;
 
@@ -41,6 +43,7 @@ pub fn main() {
         MODE_SHA_BENCH => sha_bench(args),
         MODE_SLHDSA_VERIFY => slhdsa_verify(args),
         MODE_SHRINCS_VERIFY => shrincs_verify(args),
+        MODE_SHRINCS_SL_VERIFY => shrincs_sl_verify(args),
         _ => panic!("unknown mode {mode}"),
     }
 }
@@ -68,6 +71,32 @@ fn shrincs_verify(args: &[u8]) {
     let mut ok = false;
     for _ in 0..repeat {
         ok = shrincs::verify_stateful(pk, msg, ctx, sig);
+        core::hint::black_box(ok);
+    }
+    commit_journal(&[ok as u8]);
+}
+
+/// Same arg layout as `shrincs_verify`, but the stateless (SLH-DSA) path. repeat for marginal cost.
+fn shrincs_sl_verify(args: &[u8]) {
+    let repeat = u32::from_le_bytes(args[0..4].try_into().unwrap()).max(1);
+    let args = &args[4..];
+    let pk = &args[0..48];
+    let mut p = 48;
+    let ctx_len = args[p] as usize;
+    p += 1;
+    let ctx = &args[p..p + ctx_len];
+    p += ctx_len;
+    let msg_len = u32::from_le_bytes(args[p..p + 4].try_into().unwrap()) as usize;
+    p += 4;
+    let msg = &args[p..p + msg_len];
+    p += msg_len;
+    let sig_len = u32::from_le_bytes(args[p..p + 4].try_into().unwrap()) as usize;
+    p += 4;
+    let sig = &args[p..p + sig_len];
+
+    let mut ok = false;
+    for _ in 0..repeat {
+        ok = shrincs_sl::verify_stateless(pk, msg, ctx, sig);
         core::hint::black_box(ok);
     }
     commit_journal(&[ok as u8]);
