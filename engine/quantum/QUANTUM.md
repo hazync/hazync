@@ -47,8 +47,7 @@ betting on, measured for real.
 - **M2 — real SLH-DSA-SHA2-128s verifier, measured.** ✅ DONE (results/M2.md): correct (accepts a
   valid fips205-crate sig, rejects a tampered one); **2,271,133 instructions ≈ ~3,600 SHA256
   compressions** to execute (naive; M2b = constant-first-block opt, ~half).
-- **M3 — proof size + time.** `hzengine prove` on a GPU pod; report proof bytes and wall time; how
-  it folds / scales with signature count.
+- **M3 — proof size + time.** ◑ LOCAL DONE (results/M3.md): one-sig proof **546 KB**, CPU prove 269 s, verifies OK. GPU prover time on PRO 6000 = pending (pod).
 - **M4 — SHRINCS.** Adapt the verifier to WOTS+C; measure stateful (548 B) and stateless (5,777 B).
 
 ## Deliverable
