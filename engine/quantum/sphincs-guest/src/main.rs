@@ -15,6 +15,7 @@ extern crate alloc;
 use alloc::vec::Vec;
 
 mod p521;
+mod secp256k1;
 mod shrincs;
 mod shrincs_sl;
 mod slhdsa;
@@ -27,6 +28,7 @@ pub const MODE_SHRINCS_VERIFY: u32 = 30;
 pub const MODE_SHRINCS_SL_VERIFY: u32 = 40;
 pub const MODE_SHRINCS_SL_BLOCK: u32 = 41;
 pub const MODE_P521_VERIFY: u32 = 50;
+pub const MODE_SECP_SCHNORR: u32 = 60;
 
 static mut EMIT: bool = false;
 
@@ -49,6 +51,7 @@ pub fn main() {
         MODE_SHRINCS_SL_VERIFY => shrincs_sl_verify(args),
         MODE_SHRINCS_SL_BLOCK => shrincs_sl_block(args),
         MODE_P521_VERIFY => p521_verify(args),
+        MODE_SECP_SCHNORR => secp_schnorr(args),
         _ => panic!("unknown mode {mode}"),
     }
 }
@@ -121,6 +124,25 @@ fn p521_verify(args: &[u8]) {
     let mut ok = false;
     for _ in 0..repeat {
         ok = p521::verify_schnorr(pubkey, sig, msg);
+        core::hint::black_box(ok);
+    }
+    commit_journal(&[ok as u8]);
+}
+
+/// args = repeat (LE u32) ‖ px(32) ‖ msg_len (LE u32) ‖ msg ‖ sig(64). Verifies `repeat` times.
+fn secp_schnorr(args: &[u8]) {
+    let repeat = u32::from_le_bytes(args[0..4].try_into().unwrap()).max(1);
+    let a = &args[4..];
+    let px = &a[0..32];
+    let mut p = 32;
+    let msg_len = u32::from_le_bytes(a[p..p + 4].try_into().unwrap()) as usize;
+    p += 4;
+    let msg = &a[p..p + msg_len];
+    p += msg_len;
+    let sig = &a[p..p + 64];
+    let mut ok = false;
+    for _ in 0..repeat {
+        ok = secp256k1::verify_bip340(px, sig, msg);
         core::hint::black_box(ok);
     }
     commit_journal(&[ok as u8]);

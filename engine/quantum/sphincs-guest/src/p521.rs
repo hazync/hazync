@@ -155,48 +155,70 @@ fn be_to_limbs(bytes:&[u8])->Fe{
     r
 }
 
-// ---------- affine curve ----------
-#[derive(Clone)]
-struct Pt{ x:Fe, y:Fe, inf:bool }
-fn infinity()->Pt{ Pt{x:fe_zero(),y:fe_zero(),inf:true} }
-
+// ---------- curve, Jacobian projective (one inverse per verify, not per add) ----------
+// y^2 = x^3 - 3x + B over F_p. Point (X,Y,Z) = affine (X/Z^2, Y/Z^3); Z==0 is infinity.
 fn three()->Fe{ let mut t=fe_zero(); t[0]=3; t }
+fn four()->Fe{ let mut t=fe_zero(); t[0]=4; t }
+fn eight()->Fe{ let mut t=fe_zero(); t[0]=8; t }
+fn one()->Fe{ let mut t=fe_zero(); t[0]=1; t }
 
-fn point_add(a:&Pt,b:&Pt)->Pt{
-    if a.inf { return b.clone(); }
-    if b.inf { return a.clone(); }
-    if fe_cmp(&a.x,&b.x)==core::cmp::Ordering::Equal {
-        let ysum=fe_add(&a.y,&b.y);
-        if is_zero(&ysum){ return infinity(); }
-        // lam = (3*x^2 - 3) / (2y)
-        let x2=fe_sqr(&a.x);
-        let num=fe_sub(&fe_mul(&three(),&x2),&three());
-        let den=fe_add(&a.y,&a.y);
-        let lam=fe_mul(&num,&fe_inv(&den));
-        finish(a,b,&lam)
-    } else {
-        let num=fe_sub(&b.y,&a.y);
-        let den=fe_sub(&b.x,&a.x);
-        let lam=fe_mul(&num,&fe_inv(&den));
-        finish(a,b,&lam)
+#[derive(Clone)]
+struct JPt{ x:Fe, y:Fe, z:Fe }
+fn jinf()->JPt{ JPt{x:one(),y:one(),z:fe_zero()} }
+
+// dbl-2001-b (a = -3)
+fn jdbl(p:&JPt)->JPt{
+    if is_zero(&p.z){ return jinf(); }
+    let delta=fe_sqr(&p.z);
+    let gamma=fe_sqr(&p.y);
+    let beta=fe_mul(&p.x,&gamma);
+    let alpha=fe_mul(&three(),&fe_mul(&fe_sub(&p.x,&delta),&fe_add(&p.x,&delta)));
+    let x3=fe_sub(&fe_sqr(&alpha),&fe_mul(&eight(),&beta));
+    let z3=fe_sub(&fe_sub(&fe_sqr(&fe_add(&p.y,&p.z)),&gamma),&delta);
+    let y3=fe_sub(&fe_mul(&alpha,&fe_sub(&fe_mul(&four(),&beta),&x3)),&fe_mul(&eight(),&fe_sqr(&gamma)));
+    JPt{x:x3,y:y3,z:z3}
+}
+// add-2007-bl
+fn jadd(a:&JPt,b:&JPt)->JPt{
+    if is_zero(&a.z){ return b.clone(); }
+    if is_zero(&b.z){ return a.clone(); }
+    let z1z1=fe_sqr(&a.z);
+    let z2z2=fe_sqr(&b.z);
+    let u1=fe_mul(&a.x,&z2z2);
+    let u2=fe_mul(&b.x,&z1z1);
+    let s1=fe_mul(&fe_mul(&a.y,&b.z),&z2z2);
+    let s2=fe_mul(&fe_mul(&b.y,&a.z),&z1z1);
+    let h=fe_sub(&u2,&u1);
+    if is_zero(&h){
+        if fe_cmp(&s1,&s2)==core::cmp::Ordering::Equal { return jdbl(a); }
+        return jinf();
     }
+    let i=fe_sqr(&fe_add(&h,&h));
+    let j=fe_mul(&h,&i);
+    let s2s1=fe_sub(&s2,&s1);
+    let r=fe_add(&s2s1,&s2s1);
+    let v=fe_mul(&u1,&i);
+    let x3=fe_sub(&fe_sub(&fe_sqr(&r),&j),&fe_add(&v,&v));
+    let y3=fe_sub(&fe_mul(&r,&fe_sub(&v,&x3)),&fe_mul(&fe_add(&s1,&s1),&j));
+    let z3=fe_mul(&fe_sub(&fe_sub(&fe_sqr(&fe_add(&a.z,&b.z)),&z1z1),&z2z2),&h);
+    JPt{x:x3,y:y3,z:z3}
 }
-fn finish(a:&Pt,b:&Pt,lam:&Fe)->Pt{
-    let l2=fe_sqr(lam);
-    let x=fe_sub(&fe_sub(&l2,&a.x),&b.x);
-    let y=fe_sub(&fe_mul(lam,&fe_sub(&a.x,&x)),&a.y);
-    Pt{x,y,inf:false}
-}
-fn point_mul(k:&[u64;9], a:&Pt)->Pt{
-    let mut r=infinity();
+fn jmul(k:&[u64;9], a:&JPt)->JPt{
+    let mut r=jinf();
     let n=scalar_bitlen(k);
     for i in (0..n).rev(){
-        r=point_add(&r,&r);
-        if scalar_bit(k,i)==1 { r=point_add(&r,a); }
+        r=jdbl(&r);
+        if scalar_bit(k,i)==1 { r=jadd(&r,a); }
     }
     r
 }
-fn lift_x(x:&Fe)->Option<Pt>{
+fn to_affine(p:&JPt)->Option<(Fe,Fe)>{
+    if is_zero(&p.z){ return None; }
+    let zinv=fe_inv(&p.z);
+    let zinv2=fe_sqr(&zinv);
+    Some((fe_mul(&p.x,&zinv2), fe_mul(&p.y,&fe_mul(&zinv2,&zinv))))
+}
+fn lift_x(x:&Fe)->Option<(Fe,Fe)>{
     let pp=p();
     if fe_cmp(x,&pp)!=core::cmp::Ordering::Less { return None; }
     // c = x^3 - 3x + B
@@ -206,7 +228,7 @@ fn lift_x(x:&Fe)->Option<Pt>{
     let mut y=c;
     for _ in 0..519 { y=fe_sqr(&y); }
     if fe_cmp(&fe_sqr(&y),&c)!=core::cmp::Ordering::Equal { return None; }
-    if y[0]&1==0 { Some(Pt{x:*x,y,inf:false}) } else { Some(Pt{x:*x,y:fe_sub(&pp,&y),inf:false}) }
+    if y[0]&1==0 { Some((*x,y)) } else { Some((*x,fe_sub(&pp,&y))) }
 }
 
 // ---------- SHA-512 (software) ----------
@@ -265,7 +287,7 @@ fn tagged(tag:&[u8], data:&[u8])->[u8;64]{
 pub fn verify_schnorr(pubkey:&[u8], sig:&[u8], msg:&[u8])->bool{
     if pubkey.len()!=66 || sig.len()!=132 { return false; }
     let px=be_to_limbs(pubkey);
-    let point=match lift_x(&px){ Some(p)=>p, None=>return false };
+    let (ppx,ppy)=match lift_x(&px){ Some(p)=>p, None=>return false };
     let r=be_to_limbs(&sig[0..66]);
     let s=be_to_limbs(&sig[66..132]);
     let pp=p();
@@ -279,9 +301,11 @@ pub fn verify_schnorr(pubkey:&[u8], sig:&[u8], msg:&[u8])->bool{
     let e_bytes=tagged(b"P521Schnorr/challenge",&data);
     let e=be_to_limbs(&e_bytes);           // 64 bytes -> 512-bit scalar
     let neg_e=scalar_sub(&order(),&e);     // ORDER - e  (positive, < 2^521)
-    let gpt=Pt{x:gx(),y:gy(),inf:false};
-    let rr=point_add(&point_mul(&s,&gpt),&point_mul(&neg_e,&point));
-    if rr.inf { return false; }
-    if rr.y[0]&1!=0 { return false; }      // R.y must be even
-    fe_cmp(&rr.x,&r)==core::cmp::Ordering::Equal
+    let g_j=JPt{x:gx(),y:gy(),z:one()};
+    let p_j=JPt{x:ppx,y:ppy,z:one()};
+    let r_j=jadd(&jmul(&s,&g_j),&jmul(&neg_e,&p_j));
+    match to_affine(&r_j){
+        None=>false,
+        Some((rx,ry))=>{ if ry[0]&1!=0 { false } else { fe_cmp(&rx,&r)==core::cmp::Ordering::Equal } }
+    }
 }
