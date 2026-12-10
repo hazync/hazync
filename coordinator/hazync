@@ -40,6 +40,7 @@ import os, sys, json, base64, subprocess, urllib.request, urllib.error, pathlib,
 import secrets, socket
 import signal
 import concurrent.futures
+import collections
 
 # Where this contributor's IDENTITY lives — the signing key and handle, i.e. who gets credit.
 #
@@ -256,7 +257,11 @@ def post(path, body):
     try:
         return json.load(_open(req, timeout=180))        # submit triggers verification — allow time
     except urllib.error.HTTPError as e:                  # coordinator returns JSON {"error": ...} with a 4xx/5xx
-        try: return json.loads(e.read().decode())
+        try:
+            r = json.loads(e.read().decode())
+            if isinstance(r, dict):
+                r.setdefault("http_status", e.code)      # e.g. the beat's 409: the claim is gone, stop beating
+            return r
         except Exception:
             # a proxy's HTML page for a 502/503/504 on a SUBMIT (the coordinator restarting, or its 503 rewritten):
             # retryable like the coordinator's own 503 `retry` (review round 3, LOW 5); elsewhere, as before
@@ -838,6 +843,58 @@ _PROGRESS_RE = re.compile(r"(segment \d+/\d+|executed, \d+ segments|assembling \
 _SEG_N_RE = re.compile(r"segment (\d+)/(\d+)")
 
 
+# The ENGINE (HAZYNC_ENGINE, OpenVM) prints none of the lines above: no "segment k/n", no assembly heartbeat. What it
+# prints is the host's "engine: <name> proved in N s" once per proof (a block is a few proofs, each up to many minutes
+# on a CPU), and the SDK's progress spans on stderr (hzengine serve; quiet under RUST_LOG=warn). So the segment
+# watchdog saw no progress on any engine prove and killed every one at HAZYNC_FIRST_PROGRESS (1,800 s), and the claim,
+# beaten only on progress, was never beaten (signet board rehearsal, 05.12.2026: block 333,900 on a CPU killed at
+# 1,800 s; blocks 1 and 2 proved in ~1,040 s only with HAZYNC_FIRST_PROGRESS raised).
+#
+# An engine prove is therefore watched for ACTIVITY: any output line (stdout or stderr), or the prover's process group
+# using CPU. Output alone is not enough: an execute phase on a heavy block is single-threaded and silent for as long as
+# it takes. CPU alone is not available everywhere (Linux /proc only; the Windows app runs this same worker). Either one
+# inside HAZYNC_STALL_MIN keeps the prove alive and its claim beaten; a prove with neither (a deadlock, a wedged
+# driver call that sleeps) is killed. Where CPU cannot be read the silence window is the larger of HAZYNC_STALL_MIN and
+# HAZYNC_FIRST_PROGRESS, as before for a prove's first progress.
+_CLK_TCK = None
+
+
+def _group_cpu_s(pgid):
+    """CPU seconds (user + system, with reaped children) of every live process in group `pgid`, or None where this
+    cannot be read (no /proc: Windows, macOS). Only ever compared with an earlier reading of the same group."""
+    global _CLK_TCK
+    if not os.path.isdir("/proc/self"):
+        return None
+    if _CLK_TCK is None:
+        try:
+            _CLK_TCK = os.sysconf("SC_CLK_TCK") or 100
+        except (ValueError, OSError, AttributeError):
+            _CLK_TCK = 100
+    total, seen = 0, False
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return None
+    for d in names:
+        if not d.isdigit():
+            continue
+        try:
+            with open(f"/proc/{d}/stat", "rb") as f:
+                rest = f.read().rsplit(b")", 1)[1].split()
+        except (OSError, IndexError):
+            continue                                  # gone, or not ours to read
+        # after the ")" of comm: state ppid pgrp session tty tpgid flags minflt cminflt majflt cmajflt utime stime
+        # cutime cstime ...
+        try:
+            if int(rest[2]) != pgid:
+                continue
+            total += int(rest[11]) + int(rest[12]) + int(rest[13]) + int(rest[14])
+            seen = True
+        except (IndexError, ValueError):
+            continue
+    return total / _CLK_TCK if seen else None
+
+
 def _prove_watched(argv, env, work, label, _beat_range=None, _beat_pk=None, _beat_sk=None):
     """Run one prove attempt; see _prove_watched_inner. #725: a stop (SIGTERM, Ctrl-C) arrives here as an exception,
     at any point after the prover started. The prover runs in its OWN session, so it would outlive this worker holding
@@ -864,11 +921,23 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     # Only the prove commands report progress (#256). fold-range prints nothing until it returns, so it
     # keeps the old outer bound alone -- a progress window on it would kill every healthy fold.
     watch = bool(argv) and argv[0] in ("prove-range", "prove-range-bridge")
+    # An engine host prints no segment progress; it is watched for activity instead (see _group_cpu_s).
+    engine = watch and bool(env.get("HAZYNC_ENGINE"))
     stall_min = float(os.environ.get("HAZYNC_STALL_MIN", "600"))           # 10 min without a segment
     first_max = float(os.environ.get("HAZYNC_FIRST_PROGRESS", "1800"))    # execute + cold CUDA start
     asm_min = float(os.environ.get("HAZYNC_ASSEMBLY_MIN", "1800"))        # floor for silent lift+join
-    outer = float(os.environ.get("HAZYNC_PROVE_TIMEOUT", "21600" if watch else "5400"))   # finite, not tight
+    # The outer bound is for a prove that is somehow active forever. An engine prove on a CPU can take hours on a heavy
+    # block (a trivial signet block took 1,040-3,640 s on 3-6 threads), so its default is the coordinator's CLAIM_MAX
+    # (24 h), past which the claim is released anyway; a segment-reporting prove keeps 6 h.
+    outer = float(os.environ.get("HAZYNC_PROVE_TIMEOUT", ("86400" if engine else "21600") if watch else "5400"))
     tick_s = float(os.environ.get("HAZYNC_TICK", "60"))
+    cpu_every = float(os.environ.get("HAZYNC_CPU_SAMPLE", "10"))          # seconds between CPU readings (engine)
+    # A second bound for an engine prove: time since its last OUTPUT line, whatever the CPU does. CPU alone would keep a
+    # prove that spins without getting anywhere (a busy-wait on a hung GPU, a livelock) alive to the 24 h outer bound.
+    # The longest silent stretch a healthy engine prove has is one guest execution (the SDK prints spans all through
+    # proving): the largest measured is 94.1 s (12.1 G instructions, engine/results); a CPU 10-20x slower still needs
+    # under 30 min, so 3 h is ample and still ends a spinning prove 21 h sooner.
+    quiet_max = float(os.environ.get("HAZYNC_ENGINE_QUIET_MAX", "10800"))
     # Own process group, so a kill takes the WHOLE prover down -- any child it spawned (an external r0vm,
     # say) would otherwise survive holding GPU memory and the output pipes.
     proc = subprocess.Popen([HOSTBIN, *argv], env=env, cwd=work, stdout=subprocess.PIPE,
@@ -876,12 +945,27 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     started.append(proc)
     t0 = time.time()
     st = {"last": None, "n": 0, "gaps": [], "line": "",      # last progress time, count, inter-segment gaps
-          "assembly_at": None, "nseg": 0}                   # when the final segment landed, and how many
-    err_chunks = []
+          "assembly_at": None, "nseg": 0,                   # when the final segment landed, and how many
+          # engine: last activity (output line or CPU), how many activity events, the last "engine:" line, and the
+          # last CPU reading (None = cannot be read here)
+          "alive": t0, "acts": 0, "eline": "", "cpu": None, "cpu_at": None, "out_at": t0}
+    # stderr is kept for the error checks and the log, but only its tail: an engine prove writes the SDK's spans there
+    # for as long as it runs (hours on a CPU), and every failure signature the caller looks for is at the end.
+    err_chunks = collections.deque(maxlen=_ERR_KEEP)
+
+    def _active(output=False):
+        now = time.time()
+        st["alive"], st["acts"] = now, st["acts"] + 1
+        if output:
+            st["out_at"] = now
 
     def _read_out():
         for line in proc.stdout:
             sys.stdout.write(line); sys.stdout.flush()           # keep the host's output in the worker log
+            if engine:
+                _active(output=True)
+                if "engine:" in line or "proved in" in line:
+                    st["eline"] = line.strip()
             if _PROGRESS_RE.search(line):
                 now = time.time()
                 if st["last"] is not None:
@@ -897,6 +981,8 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     def _read_err():
         for line in proc.stderr:
             err_chunks.append(line)
+            if engine:
+                _active(output=True)                             # the SDK's progress spans arrive here
 
     readers = [threading.Thread(target=_read_out, daemon=True), threading.Thread(target=_read_err, daemon=True)]
     for t in readers:
@@ -904,33 +990,73 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     done = threading.Event()
 
     def _tick():
-        beaten_at = 0
+        beaten_at, beating = 0, bool(_beat_range)
         while not done.wait(tick_s):
             mins = int(time.time() - t0) // 60
-            where = (f" -- last: {st['line']}" if st["line"] else
-                     " -- no segment finished yet (normal: a segment can take many minutes, on a CPU longer)")
+            if engine:
+                where = (f" -- engine active {time.time() - st['alive']:.0f}s ago"
+                         + (f", CPU {st['cpu']:.0f}s" if st["cpu"] is not None else "")
+                         + (f"; last: {st['eline']}" if st["eline"] else ""))
+            else:
+                where = (f" -- last: {st['line']}" if st["line"] else
+                         " -- no segment finished yet (normal: a segment can take many minutes, on a CPU longer)")
             print(f"  … {label}: still proving, {mins}m elapsed{where}", flush=True)
             # Beat the claim while we work -- but ONLY if a segment finished since the last beat. Without
             # beats a prove longer than CLAIM_TTL has its block handed to someone else mid-flight (block
             # 741,000: 55 min against a 60 min expiry). With beats on a timer alone, a HUNG prover kept its
             # claim alive for hours (#256). Progress-gated: a stuck worker's claim lapses as designed.
             # Signed (audit #5, L-2), INTEGER seconds (the coordinator rebuilds this exact string).
-            if _beat_range and st["n"] > beaten_at:
-                beaten_at = st["n"]
+            # An engine prove counts ACTIVITY (output or CPU) as its progress: it has no segment lines to count.
+            prog = st["n"] + st["acts"]
+            if beating and prog > beaten_at:
+                beaten_at = prog
                 try:
                     _bts = int(time.time())
                     _bsig = _beat_sk.sign(f"{_beat_range}:{_bts}".encode()).hex()
-                    post("/api/beat", {"range": _beat_range, "pubkey": _beat_pk, "ts": _bts, "sig": _bsig})
-                except Exception:
+                    r = post("/api/beat", {"range": _beat_range, "pubkey": _beat_pk, "ts": _bts, "sig": _bsig})
+                    # 409: the claim is not ours any more (expired and handed on, or past CLAIM_MAX). No later beat
+                    # can bring it back; the prove goes on, and a finished proof is still accepted (free-running).
+                    if isinstance(r, dict) and r.get("http_status") == 409:
+                        beating = False
+                        print(f"  {label}: the board no longer holds this block for us ({r.get('error', '409')}); "
+                              f"proving on without beating -- the proof is still accepted when it is done", flush=True)
+                # SystemExit too: post() raises it when the coordinator is unreachable after its retries, and letting it
+                # out would end this thread, and with it every later beat and progress line, silently.
+                except (Exception, SystemExit):
                     pass
 
     threading.Thread(target=_tick, daemon=True).start()
+    if engine and _group_cpu_s(proc.pid) is None:
+        print(f"  {label}: this system's CPU use cannot be read here, so only the prover's output is watched: killed after "
+              f"{max(stall_min, first_max):.0f}s without a line (HAZYNC_STALL_MIN / HAZYNC_FIRST_PROGRESS)", flush=True)
     stalled, why = False, ""
     try:
         while proc.poll() is None:
             now = time.time()
+            if engine and (st["cpu_at"] is None or now - st["cpu_at"] >= cpu_every):
+                cpu = _group_cpu_s(proc.pid)
+                st["cpu_at"] = now
+                if cpu is not None:
+                    if st["cpu"] is not None and cpu > st["cpu"]:
+                        _active()
+                    st["cpu"] = cpu                          # the previous reading, not a high-water mark
             if now - t0 > outer:
-                stalled, why = True, f"no result after {outer:.0f}s (HAZYNC_PROVE_TIMEOUT)"
+                # An engine prove that ran this long was active the whole time; running it again would take as long.
+                stalled, why = ("cap" if engine else True), f"no result after {outer:.0f}s (HAZYNC_PROVE_TIMEOUT)"
+            elif engine and now - st["out_at"] > quiet_max:
+                stalled, why = "cap", (f"the engine prove printed nothing for {now - st['out_at']:.0f}s although "
+                                       f"{'it kept using CPU' if st['cpu'] is not None else 'it was still running'} "
+                                       f"(HAZYNC_ENGINE_QUIET_MAX {quiet_max:.0f}s): spinning, not proving"
+                                       + (f" -- last: {st['eline']}" if st["eline"] else ""))
+            elif engine:
+                # No output and no CPU for the whole window: nothing is happening in there. Where CPU cannot be read,
+                # silence alone decides, so the window is the first-progress one (an execute can be long and quiet).
+                window = stall_min if st["cpu"] is not None else max(stall_min, first_max)
+                if now - st["alive"] > window:
+                    stalled, why = True, (f"the engine prove did nothing for {now - st['alive']:.0f}s (no output"
+                                          + (", no CPU" if st["cpu"] is not None else ", CPU not readable here")
+                                          + f"; window {window:.0f}s, HAZYNC_STALL_MIN)"
+                                          + (f" -- last: {st['eline']}" if st["eline"] else ""))
             elif watch and st["last"] is None and now - t0 > first_max:
                 stalled, why = True, f"no segment finished within {first_max:.0f}s of starting (HAZYNC_FIRST_PROGRESS)"
             elif watch and st["assembly_at"] and (st["last"] or 0) <= st["assembly_at"]:
@@ -973,6 +1099,12 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     return proc.returncode, "".join(err_chunks), stalled, why
 
 
+# Lines of a prove's stderr kept for the error checks and the log (the tail; the head is dropped as it goes).
+_ERR_KEEP = 4000
+# Lines of that tail written to the log when a prove is killed by the watchdog.
+_STALL_TAIL = 40
+
+
 def _run_with_seg_retry(argv, env, work, label, _beat_range=None, _beat_pk=None, _beat_sk=None):
     # risc0 4.0.5 panics on ~10% of workloads (a preflight segment-boundary bug) — on CPU AND cuda, and on
     # EVERY prove path (single-block prove-range/-bridge AND fold-range). Retry with progressively smaller
@@ -999,6 +1131,12 @@ def _run_with_seg_retry(argv, env, work, label, _beat_range=None, _beat_pk=None,
         with gpu_lock("prov"):
             rc, err, stalled, why = _prove_watched(argv, _env, work, label, _beat_range, _beat_pk, _beat_sk)
         if stalled:
+            if err:                                     # what the prover said last, before it was killed
+                tail = err.splitlines()[-_STALL_TAIL:]
+                sys.stderr.write(f"  {label}: the prover's last {len(tail)} stderr line(s) before the kill:\n"
+                                 + "\n".join(tail) + "\n"); sys.stderr.flush()
+            if stalled == "cap":                        # ran out its time while active: a retry would only repeat it
+                sys.exit(f"{label}: {why} -- killed, not retried.")
             if not stall_retried:
                 stall_retried = True
                 print(f"  {label}: {why} -- killed; retrying ONCE at the same segment size", flush=True)

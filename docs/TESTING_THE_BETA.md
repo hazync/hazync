@@ -21,11 +21,11 @@ https://github.com/hazync/hazync/security/advisories/new instead, never a public
 
 ## Windows (NVIDIA card)
 
-1. From https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1 download `hazync-engine-x86_64-windows-cuda.zip`
+1. From https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2 download `hazync-engine-x86_64-windows-cuda.zip`
    and `hazync-keys-core.tar.gz`, and unzip the zip into a new folder.
 2. Into that folder, download the block and the test script:
-   - https://raw.githubusercontent.com/hazync/hazync/v1.0.0-beta.1/engine/gpu-gate/export_170.tgz
-   - https://raw.githubusercontent.com/hazync/hazync/v1.0.0-beta.1/scripts/release-gpu-gate-windows.ps1
+   - https://raw.githubusercontent.com/hazync/hazync/v1.0.0-beta.2/engine/gpu-gate/export_170.tgz
+   - https://raw.githubusercontent.com/hazync/hazync/v1.0.0-beta.2/scripts/release-gpu-gate-windows.ps1
 3. In PowerShell, in that folder:
 
    ```powershell
@@ -46,7 +46,7 @@ Every command below runs in one empty folder. With an NVIDIA card use the CUDA b
 (`hazync-engine-x86_64-linux-gnu`, much slower).
 
 ```bash
-TAG=v1.0.0-beta.1
+TAG=v1.0.0-beta.2
 REL=https://github.com/hazync/hazync/releases/download/$TAG
 RAW=https://raw.githubusercontent.com/hazync/hazync/$TAG/engine/gpu-gate
 ENGINE=hazync-engine-x86_64-linux-gnu-cuda            # or hazync-engine-x86_64-linux-gnu (CPU)

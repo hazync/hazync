@@ -38,4 +38,20 @@
 # seek_read on Windows; lines in prover/host/src/lz.rs moved, and panic messages carry line numbers): TWO machines, equal:
 # CI's host-reproducible on a GitHub runner (run 47044623485, fix/hist-append-windows at 6f0bdd0b) and a fresh clone of
 # the same commit on hazync-coord (reproduce/host-release.sh). Before it a1df4e6d.
-hazync-host-x86_64-linux-gnu 502dfe52ec4fafc9169511e57d936cba134c6300fdd4a7a01ea2cfbcec1c3d13
+# Re-recorded 06.12.2026 for hazync#832 (prover/host: the re-split on the engine's cost cap, chunks planned under it):
+# one reproduce/host-release.sh build on hazync-coord at 80aba64d (image 5fff9a7e, same lock, smoke OK). CI's
+# host-reproducible job is the second machine. Before: 502dfe52.
+# Re-recorded 06.12.2026 for the #832 review nits (prover/host/src/chunks.rs: split_chunk only for a chunk over the cap,
+# HAZYNC_PLAN_COST_CAP dropped): CI's host-reproducible on a GitHub runner (fix/832-cost-cap at 991194c9; image 5fff9a7e,
+# same lock, smoke OK, method-id b65280b6... unchanged). Before: c5891cd5.
+# Re-recorded 06.12.2026 for hazync#816 (PR #829, rebased onto main 169d6307 with #834): prover/host/src/chunks.rs (a
+# split transaction's chunk stream, prevouts parsed once per transaction, a chunk's own pubkey hints) on top of #834's
+# host: one reproduce/host-release.sh build on hazync-coord at e8009044 (image 5fff9a7e, same lock, smoke OK). CI's
+# host-reproducible job is the second machine. Before it 39022030.
+# Re-recorded 07.12.2026 for hazync#850 (serde_json 1.0.154 -> 1.0.157 in prover/Cargo.lock, RUSTSEC-2026-0649/-0650):
+# CI's host-reproducible on GitHub runners, twice, equal (deps/serde-json-1.0.157 at db88c7c1 and at 67c09e11; image
+# 5fff9a7e, lock 8e8d644a, smoke OK, method-id b65280b6... unchanged). Before it 35d07c8b.
+# Checked 07.12.2026 for v1.0.0-beta.3's published records (the core image f59101e1 and the engine200 fixture it re-made):
+# unchanged. reproduce/host-release.sh at release/beta3-published-records 764caed2 on hazync-coord gave the same bytes, smoke OK
+# (method-id f59101e1..., verify-any --check-end of the new fixture RANGE-OK end=board, forgeries refused).
+hazync-host-x86_64-linux-gnu 49fbe7dfa163c6fae3254126123a2d7a8dd939a84b15f94f732c4742aa3c5529

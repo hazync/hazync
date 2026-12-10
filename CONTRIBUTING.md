@@ -13,10 +13,10 @@
 > record. That board's proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4): the pass that prepares new blocks to
 > prove is off, and the board stays up, read-only, until the move to the engine, so nothing below can be claimed now.
 > Hazync now proves on OpenVM v2.1.0 (the engine: [`engine/ENGINE.md`](engine/ENGINE.md)). The engine's first release,
-> [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) (a pre-release, 02.12.2026), ships its
+> [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) (a pre-release, 02.12.2026; the current one is [v1.0.0-beta.2](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2), 04.12.2026, same images and keys), ships its
 > provers (`hazync-engine-*`, Linux and Windows, CPU and CUDA), verifiers, zyncAPPs and image keys: try it, but proofs
 > made with the beta do not count toward the public chain. At 1.0.0 the board opens on the engine and proves the chain
-> from genesis on its own image (core `b65280b6`, [`reproduce/engine-release.tsv`](reproduce/engine-release.tsv)), and
+> from genesis on its own image (core `f59101e1`, [`reproduce/engine-release.tsv`](reproduce/engine-release.tsv)), and
 > this guide is rewritten for it. Until then v0.27.1 is the last RISC Zero release, its verifiers keep checking this
 > board's proofs, and the [latest release](https://github.com/hazync/hazync/releases/latest) link stays on it. What
 > changes for a contributor, as built and tested: the worker and launcher stay; proving is `hzengine` (CPU, or CUDA

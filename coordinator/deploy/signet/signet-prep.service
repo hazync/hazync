@@ -1,0 +1,14 @@
+[Unit]
+Description=Hazync signet engine prep (follows the signet tip; automatic reorg rewind within 288 blocks)
+After=signet-fetch.service
+
+[Service]
+CPUAffinity=0 1 2 3 4 5 6 7
+Nice=10
+StandardOutput=append:/root/signet-prep/prep.log
+StandardError=append:/root/signet-prep/prep.log
+Environment="HOME=/root" "LZ_ROOT=/root/signet-prep" "LZ_HI=follow" "HAZYNC_PREP_SAVE_EVERY=1000" "HAZYNC_PREP_REPORT_EVERY=1000" "HAZYNC_PREP_MIN_FREE_GB=50" "HAZYNC_TRIE_CACHE_MB=8192" "HAZYNC_PREP_HISTORY=1" "HAZYNC_REORG_ACK=0" "HAZYNC_REORG_AUTO=1"
+ExecStart=/bin/sh -c "exec /root/signet-prep/bin/libzync-prep-run.sh"
+Restart=on-failure
+RestartSec=30
+RestartPreventExitStatus=3 4

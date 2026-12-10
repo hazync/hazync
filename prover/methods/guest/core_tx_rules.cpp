@@ -97,7 +97,13 @@ public:
 
 // Everything Core checks of one transaction from its coins, for the run of inputs [start, start + k).
 // Returns 1, or a negative code. `first`: this run owns input 0, so it also does the whole-transaction rules
-// once and reports fee, weight and sigop cost.
+// once and reports fee and weight. Every run reports its share of the sigop cost (`out_sigops`, below).
+//
+// hazync#816: a run of a SPLIT transaction holds only its own inputs' scriptPubKeys; the other inputs' prevouts carry
+// their amounts and an EMPTY script (agg_lite.rs refuses any other), so the values and the fee are Core's, and an empty
+// script is neither P2SH nor a witness program: Core's GetTransactionSigOpCost over this run's coins counts the legacy
+// sigops plus exactly THIS run's inputs' P2SH and witness sigops. Its P2SH and witness terms are per-input sums, so
+// the runs' shares add up to Core's total.
 int hz_tx_rules(const CTransaction& tx, const std::vector<CTxOut>& spent, unsigned start, unsigned k,
                 const uint32_t* ch, const uint32_t* cb, const uint32_t* cmtp,
                 int height, int64_t mtp, int64_t lock_cutoff, uint32_t script_flags, bool csv_active,
@@ -149,8 +155,13 @@ int hz_tx_rules(const CTransaction& tx, const std::vector<CTxOut>& spent, unsign
     if (first) {
         *out_fee = fee;
         *out_weight = GetTransactionWeight(tx);
-        *out_sigops = GetTransactionSigOpCost(tx, view, script_flags);
     }
+    // The run owning input 0 reports the legacy sigops (all of the transaction's scripts, no coin) and its own inputs'
+    // share; every other run only its own inputs' share. A whole transaction is one run: Core's value, unchanged.
+    // (The legacy term exactly as Core's GetTransactionSigOpCost forms it, so the subtraction removes what it added;
+    // counted only when it is subtracted: it walks every script of the transaction.)
+    *out_sigops = GetTransactionSigOpCost(tx, view, script_flags);
+    if (!first) *out_sigops -= int64_t{GetLegacySigOpCount(tx) * WITNESS_SCALE_FACTOR};
     return 1;
 }
 

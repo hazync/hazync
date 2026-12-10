@@ -2,7 +2,7 @@
 # The zeroconf zAPP's tests, run from this directory: the library on the real engine proof (tests/engine.rs), then the
 # CLI on the same proof (the regtest harness: the dev-profile build with the tests-only regtest-test feature), each
 # case with the exit code it must give (0 CURRENT, 3 BEHIND, 4 TIP UNCHECKED, 5 NOT ON YOUR CHAIN, 2 DEMO, 1 FAIL; the
-# fixture's core chain is anchored at genesis (01.12.2026: the freeze source's regtest core, 1..110 from genesis), so
+# fixture's core chain is anchored at genesis (since 01.12.2026: the fixture source's regtest core, 1..110 from genesis), so
 # images you named cap it at DEMO and --own-image gives the tip's verdict; a tip source not on the chain is NOT ON YOUR
 # CHAIN (5) either way; every
 # verdict on the statement itself is tests/engine.rs every_verdict_on_the_statement).

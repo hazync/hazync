@@ -137,6 +137,23 @@ thread_local! {
     static COST_VM: std::cell::RefCell<Option<([u8; 32], CostInst)>> = const { std::cell::RefCell::new(None) };
 }
 
+/// OpenVM's metered-cost execution STOPS (suspends, and returns Ok) once the run's cost passes its cap,
+/// `DEFAULT_MAX_COST` = 100 x 15 GiB = 1.61e12 trace cells, without finishing the program (hazync#832): no journal, no
+/// error. `execute_with` turns that into a loud failure carrying [`COST_CAP_MARK`], which the product host re-splits
+/// on, as it re-splits a chunk that ran out of guest memory (#794). The cap bounds only this execution mode (the prove
+/// path's pure execution and segmentation have none), so it is kept, not raised: one rule for the CPU and the CUDA
+/// build (whose SDK call cannot be given another cap).
+pub const COST_CAP_DEFAULT: u64 = openvm_sdk::openvm_circuit::arch::execution_mode::metered_cost::DEFAULT_MAX_COST;
+/// The text a run stopped by the cost cap fails with (the product host's lz::is_cost_cap reads it).
+pub const COST_CAP_MARK: &str = "GUEST STOPPED AT THE COST CAP";
+
+/// The cap this process meters under: OpenVM's default; `HZ_COST_CAP=<trace cells>` lowers it (a TEST HOOK, CPU build
+/// only: it makes the cap reachable on an ordinary block; it can only make runs fail, never pass).
+pub fn cost_cap() -> u64 {
+    std::env::var("HZ_COST_CAP").ok().and_then(|v| v.parse::<u64>().ok()).filter(|&c| c > 0)
+        .map_or(COST_CAP_DEFAULT, |c| c.min(COST_CAP_DEFAULT))
+}
+
 /// `Sdk::execute_metered_cost` on this process's cached instance: (public values, (cost, instructions)).
 #[cfg(not(feature = "cuda"))]
 fn metered_cost(e: &Engine, dir: &Path, exe: std::sync::Arc<openvm_sdk::openvm_circuit::arch::instructions::exe::VmExe<openvm_sdk::F>>, s: StdIn)
@@ -153,7 +170,7 @@ fn metered_cost(e: &Engine, dir: &Path, exe: std::sync::Arc<openvm_sdk::openvm_c
         }
         let inst = &c.as_ref().expect("just set").1;
         let exe = inst.exe().clone();
-        let ctx = inst.vm.build_metered_cost_ctx();
+        let ctx = inst.vm.build_metered_cost_ctx().with_max_execution_cost(cost_cap());
         let interp = inst.vm.metered_cost_interpreter(&exe)?;
         let (ctx, st) = interp.execute_metered_cost(s, ctx)?;
         let pvs = extract_public_values(inst.vm.config().as_ref().num_public_values, &st.memory.memory);
@@ -178,6 +195,24 @@ pub fn execute(dir: &Path, input: &Path, children: &[PathBuf], self_id_at: Optio
         Some(c) => println!("EXECUTE_EXIT {c}"),
     }
     Ok(())
+}
+
+/// The journal a run printed, or the error that says why it is not accepted. A cost above the cap is the cap error
+/// whether or not a journal was printed (hazync#832). OpenVM suspends a run as soon as its cost passes the cap (the
+/// interpreter checks before every instruction), so cost > cap is a run stopped short of its terminate instruction
+/// (or, at the very edge, one whose last instruction crossed it). `finalize` (engine/platform/risc0-zkvm/src/lib.rs)
+/// prints `HZJ:` as its last step, but main's return and terminate still follow it: a run suspended there printed a
+/// complete journal yet never finished. Accepting it would rest on `finalize` staying the guest's last work; refusing
+/// it only turns a run within a few instructions of the cap into the same loud failure (and, for a chunk, a re-split).
+/// At or below the cap, a missing journal is a run that ended without committing.
+pub fn no_journal_is_an_error(out: &str, cost: u64, cap: u64) -> Result<Vec<u8>> {
+    if cost > cap {
+        eyre::bail!(
+            "{COST_CAP_MARK}: the run's cost passed the engine's metered-cost cap ({cost} > {cap} trace cells) and OpenVM \
+             stopped it unfinished; run less in one execution (fewer inputs, chunks or proofs)");
+    }
+    crate::capture::try_journal_of(out)?
+        .ok_or_else(|| eyre::eyre!("the guest emitted no journal (cost {cost}, at most the cap {cap}): the run did not finish"))
 }
 
 pub fn execute_with(e: &Engine, dir: &Path, input: &Path, children: &[PathBuf], self_id_at: Option<usize>, dry: bool, journal_out: Option<&Path>, log: Option<&Path>) -> Result<ExecOut> {
@@ -236,7 +271,13 @@ pub fn execute_with(e: &Engine, dir: &Path, input: &Path, children: &[PathBuf], 
     let exit = out.lines().find_map(|l| l.strip_prefix("HZEXIT:")).map(|c| c.trim().to_string());
     match (r, exit) {
         (Ok((pvs, (cost, instret))), _) => {
-            let journal = crate::capture::journal_of(&out);
+            // A finished run printed its journal; one that did not finish was stopped by the cost cap (hazync#832):
+            // OpenVM returns Ok either way, so this is where it fails, loudly, never as a run without a journal.
+            #[cfg(not(feature = "cuda"))]
+            let cap = cost_cap();
+            #[cfg(feature = "cuda")]
+            let cap = COST_CAP_DEFAULT;
+            let journal = no_journal_is_an_error(&out, cost, cap)?;
             ensure!(pvs == e.pvs_of(&journal).as_slice(), "journal does not match the public values");
             eprintln!("execute: {:.1} s, cost {cost}, instructions {instret}, journal {} bytes sha256 {}",
                       t.elapsed().as_secs_f64(), journal.len(), hex::encode(Sha256::digest(&journal)));
@@ -250,5 +291,38 @@ pub fn execute_with(e: &Engine, dir: &Path, input: &Path, children: &[PathBuf], 
             Ok(ExecOut { exit: Some(code), cost: 0, instret: 0 })
         }
         (Err(err), None) => Err(err.into()),
+    }
+}
+
+#[cfg(test)]
+mod cost_cap_tests {
+    //! hazync#832: a run OpenVM stopped at the metered-cost cap is a loud failure, never a run without a journal.
+    use super::*;
+
+    #[test]
+    fn a_run_without_a_journal_fails_and_names_the_cap() {
+        let j = no_journal_is_an_error("BATCHREC0 x\nHZJ:0a0b\n", 10, 100).unwrap();
+        assert_eq!(j, vec![0x0a, 0x0b]);
+        let e = format!("{:#}", no_journal_is_an_error("BATCHREC0 x\n", 101, 100).unwrap_err());
+        assert!(e.contains(COST_CAP_MARK) && e.contains("101 > 100"), "{e}");
+        let e = format!("{:#}", no_journal_is_an_error("BATCHREC0 x\n", 99, 100).unwrap_err());
+        assert!(!e.contains(COST_CAP_MARK) && e.contains("no journal"), "{e}");
+        // a run suspended past the cap after its journal line is still unfinished: the cap error, not its journal
+        let e = format!("{:#}", no_journal_is_an_error("BATCHREC0 x\nHZJ:0a0b\n", 101, 100).unwrap_err());
+        assert!(e.contains(COST_CAP_MARK) && e.contains("101 > 100"), "{e}");
+        // a malformed journal line is an error, not a panic
+        assert!(no_journal_is_an_error("HZJ:zz\n", 10, 100).is_err());
+    }
+
+    #[test]
+    fn the_cap_is_openvm_s_and_the_hook_only_lowers_it() {
+        assert_eq!(COST_CAP_DEFAULT, 100 * (15u64 << 30));
+        // (cost_cap reads HZ_COST_CAP; set in this test only, read back, cleared)
+        std::env::set_var("HZ_COST_CAP", "1000");
+        assert_eq!(cost_cap(), 1000);
+        std::env::set_var("HZ_COST_CAP", u64::MAX.to_string());
+        assert_eq!(cost_cap(), COST_CAP_DEFAULT);
+        std::env::remove_var("HZ_COST_CAP");
+        assert_eq!(cost_cap(), COST_CAP_DEFAULT);
     }
 }

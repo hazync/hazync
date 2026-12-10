@@ -59,6 +59,9 @@ UninstallDisplayName=Hazync
 UninstallDisplayIcon={app}\Hazync.exe
 ; the setup program's own icon: the same logo (tools/win-gui/hazync.ico, make_icon.py)
 SetupIconFile=..\hazync.ico
+; tell Explorer to refresh its icons when Setup ends: an upgrade replaces Hazync.exe at the same path, and without
+; this the desktop and Start shortcuts kept showing the old cached icon (beta.2 over beta.1)
+ChangesAssociations=yes
 ; the app (and its workers) must be closed before files are replaced
 CloseApplications=yes
 ; ⛔ and before anything is DELETED ([InstallDelete] runs outside the Restart Manager's file list): the app holds this

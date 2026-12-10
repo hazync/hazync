@@ -13,6 +13,39 @@ Hazync v2's release notes are in [`docs/`](docs/README.md).
 Releases up to v0.22.1 are **Hazync v1** (the original per-signature CORE design, image `37987b85` since v0.21.0);
 v0.23.0 onwards are **Hazync v2** (the libzync engine).
 
+## v1.0.0-beta.3 — 2026-12-10 — **re-baseline** — third beta: the worst-case block now fits (new core image `f59101e1`)
+A pre-release. The core image moves, so v1.0.0-beta.1 and v1.0.0-beta.2 proofs stop verifying; the board starts again from
+block 1 at 1.0.0 in any case. A valid block can carry about 162 MB of spent coins across its inputs; before this beta every
+chunk of such a block received all of them, more than the engine's memory, so the block could not be proved. Now each chunk
+receives only the coins its own inputs spend, and all 2,032 chunks of the worst-case block run inside memory, with no change
+to what a proof means — each chunk is still checked against the coin log and the final step still reconciles every chunk of a
+transaction (#829, fixes #816). A chunk that reaches the engine's cost limit now fails loudly and is split again instead of
+finishing with no result (#834, fixes #832); the batch signature check no longer leaks about 3 KB per signature, checking the
+same signatures (#838, fixes #833). A worker keeps its claim while an engine prove is working, so a long block is not given
+away mid-proof (#836); the utreexo and hints checks cache the core image instead of loading it each time (#827, fixes #818);
+the Windows app shows the Hazync logo on the window and taskbar (#837). serde_json is 1.0.157 everywhere, for
+RUSTSEC-2026-0649 and -0650 — hostile JSON could crash a verifier or a prover, but could never make a false proof verify —
+which also moves the handover verifier image to `28bdc153` (key pin `efd2e60b`, security parameters unchanged at 100 bits)
+(#850). Notes: the [release page](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.3).
+
+## v1.0.0-beta.2 — 2026-12-04 — second beta: the fixes from a whole-project review; images unchanged (`b65280b6`)
+A pre-release. The proving images and keys are unchanged, so beta.1's proofs and verdicts stand. Eight reviewers each tried
+to make a false statement verify, and nobody could; what the review found is fixed: release signing (the installer's packed
+files are checked against the signed ones, the Windows zips are signed only if they match a CI build of the release commit,
+the release gate counts only runs of the commit's own workflow), the utreexo library takes only the published key for the
+published images, a deposit check reads PROVEN FROM GENESIS TO h at the fully validated height, the Windows app no longer
+hangs on a full disk, and the board's handling of failing blocks and reorgs (a failing block stays parked; workers fetch
+current inputs; the preparation no longer needs memory for its whole history on a restart; tip following re-proves from a
+fork). Notes: the [release page](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2).
+
+## v1.0.0-beta.1 — 2026-12-02 — first beta of 1.0: the OpenVM engine, 10-15x faster on real blocks — **re-baseline** (`b65280b6`)
+A pre-release. Every Hazync proof is now made by an OpenVM v2.1.0 engine proving the same chain state as before, on Linux
+and Windows, on CPU and on GPUs from a GTX 1080 Ti to an RTX PRO 6000 Blackwell. Same card, same block against v0.27.1:
+block 962,000 in 49.2 s against 577.9 s on an RTX PRO 6000 (11.7x), the header chain 0 to 975,278 in 277 s against
+5,969.5 s (21.5x). Everything is signed, and every Linux binary, browser module and image rebuilds byte for byte from
+source. The Windows app updater and the "latest" links stay on v0.27.1 until 1.0.0. Notes: the
+[release page](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1).
+
 ## v0.27.1 — 2026-11-21 — fix release: the Linux GPU prover works again; images unchanged (`46666b6f`)
 The images are unchanged (mainnet `46666b6f`, signet `01a80f17`, headers `de54b94f`). The Linux CUDA host of v0.26.1 and
 v0.27.0 stopped on its first GPU step: a stale sppark build cache mixed two layouts of one structure (#739's header change);

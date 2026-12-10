@@ -16,8 +16,8 @@ finding that matters most.
 
 This page covers the **Hazync engine** (v1.0.0-beta.1 and later): Hazync's prover running on **OpenVM v2.1.0**,
 which replaced RISC Zero on 26.11.2026. The chain is proved again from genesis on it. The published images and their
-pinned keys are [`reproduce/engine-release.tsv`](reproduce/engine-release.tsv); the core mainnet image is `b65280b6`
-under key `550a26cf`. What a proof rests on is set out in [`docs/SOUNDNESS.md`](docs/SOUNDNESS.md), what the verifier
+pinned keys are [`reproduce/engine-release.tsv`](reproduce/engine-release.tsv); the core mainnet image is `f59101e1`
+under key `69ed5f10` (since v1.0.0-beta.3). What a proof rests on is set out in [`docs/SOUNDNESS.md`](docs/SOUNDNESS.md), what the verifier
 checks and what its verdicts mean in [`engine/VERIFIER.md`](engine/VERIFIER.md), and how to review it in
 [`docs/EXTERNAL_REVIEW.md`](docs/EXTERNAL_REVIEW.md).
 
@@ -58,7 +58,7 @@ From a release's assets, download the binary **keeping its asset filename** (her
 
 ```bash
 command -v gpg || sudo apt install -y gnupg   # a minimal Ubuntu (container, cloud image) has no gpg; as root, drop sudo
-TAG=v1.0.0-beta.1
+TAG=v1.0.0-beta.2
 curl -LO https://github.com/hazync/hazync/releases/download/$TAG/hazync-verify-x86_64-linux-gnu
 curl -LO https://github.com/hazync/hazync/releases/download/$TAG/SHA256SUMS.txt
 curl -LO https://github.com/hazync/hazync/releases/download/$TAG/SHA256SUMS.txt.asc

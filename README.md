@@ -39,12 +39,13 @@ Core's rules one by one.
 
 ## The program
 
-A proof names the exact program that produced it. The published images, built on OpenVM v2.1.0 and first released in
-[v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) (a pre-release, 02.12.2026), are
+A proof names the exact program that produced it. The published images, built on OpenVM v2.1.0 (first released in
+[v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1), a pre-release, 02.12.2026; the core
+images moved in v1.0.0-beta.3), are
 
 ```
-core         b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2   mainnet
-core-signet  4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c   signet
+core         f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb   mainnet
+core-signet  2834ce59d238a994e4d3e433dcac6a638f77ce5b6a3d4a7b9407c313f0f543d6   signet
 headers      77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe   (the header-chain zyncAPP, with the MMR)
 ```
 
@@ -61,12 +62,12 @@ proofs only. The engine chain starts again from genesis.
 ## Where it actually stands
 
 Honest, because overclaiming here would be the whole problem again. Every figure below was measured; the release
-notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) and
+notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) and [v1.0.0-beta.2](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2) and
 [`engine/results/`](engine/results/) are the sources.
 
 **Works today**
 
-- **v1.0.0-beta.1, the engine's first release** (a pre-release: the [releases/latest](https://github.com/hazync/hazync/releases/latest)
+- **v1.0.0-beta.2, the engine's current release** (the second beta, 04.12.2026, with the fixes from a whole-project review; a pre-release: the [releases/latest](https://github.com/hazync/hazync/releases/latest)
   link and the Windows app's updater stay on v0.27.1 until 1.0.0). Provers for Linux and Windows, CPU and CUDA, every
   verifier and zyncAPP as a command-line tool and a browser module, the image keys; all signed.
 - **10-15x faster than v0.27.1 on real blocks**, same card and block, both provers on the same pod: block 976,379 in
@@ -77,8 +78,8 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
   follower on my server keeps an engine header proof within a block or two of the tip
   ([`engine/results/headers_follow_live/`](engine/results/headers_follow_live/RESULTS.md)); serving it publicly comes
   with 1.0.0.
-- A real proof of mainnet from **genesis to block 200** by the published core image: 2,887 s on one A40, a 275 KB
-  proof file ([`engine/results/engine200_b65280b6/`](engine/results/engine200_b65280b6/README.md)). Until a proof
+- A real proof of mainnet from **genesis to block 200** by the published core image: 2,864 s on one A40, a 275 KB
+  proof file ([`engine/results/engine200_f59101e1/`](engine/results/engine200_f59101e1/README.md)). Until a proof
   passes the checkpoint (block 970,000) a verifier reads it as **PROVEN FROM GENESIS TO h**
   ([`engine/VERIFIER.md`](engine/VERIFIER.md) "Verdicts").
 - **zyncAPPs**, separate programs that answer one question from a core proof
@@ -109,7 +110,7 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
 
 ## How you can help
 
-1. **Try the beta.** Download [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) (every
+1. **Try the beta.** Download [v1.0.0-beta.2](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2) (every
    sha256 is in the PGP-signed `SHA256SUMS.txt`), prove a block or check a proof, and tell me in an issue how it went,
    above all on cards and systems I have not tested. On Windows, `hazync-setup-x86_64-windows.exe` installs it with no
    admin rights, Python or git. An NVIDIA card is best; without one the CPU prover still proves, slowly.
@@ -131,7 +132,7 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
 | **The proof statement, and what a verifier checks** | [`docs/libzync/SWIFTSYNC_PROOFS.md`](docs/libzync/SWIFTSYNC_PROOFS.md), the verdicts: [`engine/VERIFIER.md`](engine/VERIFIER.md) |
 | **What is built and what is open** | [`engine/ROADMAP.md`](engine/ROADMAP.md) |
 | **Prove blocks on your GPU** | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
-| **The current release** | [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) (pre-release, 02.12.2026); [releases/latest](https://github.com/hazync/hazync/releases/latest) is v0.27.1, the last RISC Zero release, until 1.0.0. Every release: [`CHANGELOG.md`](CHANGELOG.md) |
+| **The current release** | [v1.0.0-beta.2](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2) (pre-release, 04.12.2026; the images and keys are beta.1's); [releases/latest](https://github.com/hazync/hazync/releases/latest) is v0.27.1, the last RISC Zero release, until 1.0.0. Every release: [`CHANGELOG.md`](CHANGELOG.md) |
 | **Every document** | [`docs/README.md`](docs/README.md) |
 | **Discussion** | [Delving Bitcoin](https://delvingbitcoin.org/t/running-cores-real-consensus-code-inside-a-zkvm/2811) |
 

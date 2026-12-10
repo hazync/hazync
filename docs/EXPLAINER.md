@@ -184,7 +184,7 @@ If Hazync is finished:
 ## How you can help
 
 - **Try the test release.** Prove a block or check a proof with
-  [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1) and tell me how it went, above all on
+  [v1.0.0-beta.2](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2) and tell me how it went, above all on
   a graphics card I have not tested.
 - **Lend a graphics card, from 1.0.0.** The board splits the work into one job per block.
   [`../CONTRIBUTING.md`](../CONTRIBUTING.md) explains how to join, and [hazync.org](https://hazync.org/) shows your

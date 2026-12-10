@@ -3,7 +3,7 @@
 # (prover/testdata/libzync/mainnet), with the real zAPP host (zyncapp --stream), prover (hzengine), checker
 # (zapp-utreexo) and the engine chain's proofs: the base = zapps/utreexo/tests/data/engine/base100.hze (roots after block
 # 100, under the utreexo image c43609d5...), the core = swiftsync-verify/tests/data/engine200/proof.hze (mainnet 1..200,
-# image b65280b6...). Image ids and pins come from those directories' records (ids.txt, image_id, the key files).
+# image f59101e1...). Image ids and pins come from those directories' records (ids.txt, image_id, the key files).
 #   test_follow.sh <zyncapp> <zapp-utreexo> <hzengine> <tip keys> <base keys> <core keys> <tip key file>
 #   test_follow.sh <zyncapp> <zapp-utreexo> <hzengine> <tip keys> <base keys> <core keys> --execute
 # The key dirs: the utreexo-tip image's (proves the steps), the utreexo base image's and the core image's (their

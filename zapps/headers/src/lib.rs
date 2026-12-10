@@ -557,7 +557,8 @@ fn dsha(b: &[u8]) -> [u8; 32] { Sha256::digest(Sha256::digest(b)).into() }
 ///      coinbase pins the depth because it cannot be faked at another depth: one level SHORTER, the "coinbase" would be
 ///      a 64-byte inner node (refused); one level LONGER, the block's real coinbase would have to be the 64-byte
 ///      concatenation of two hashes, the first being dsha of the presented coinbase, but a real coinbase's bytes 5..36
-///      are its null previous txid (zeros), so that first hash would need ~216 leading zero bits: infeasible.
+///      are its null previous txid (zeros), so that first hash would have to match 28 fixed bytes (the input count 0x01, then
+///      27 zero bytes): about 2^224 work, infeasible.
 /// With the depth pinned the transaction's branch ends on a real leaf, and rule 1 makes that leaf this transaction.
 /// Also checked: the header hashes (dsha) to `block_hash`, and the odd-level and position rules of merkle_climb.
 pub fn verify_tx_in_header(block_hash: &[u8; 32], tx: &TxInclusion) -> Result<String, String> {

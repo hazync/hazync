@@ -369,8 +369,9 @@ it runs once per artifact. `SKIP_GROTH16=1` boxes cannot `snark-wrap` at all.
 
 ### 2.7 METHOD_ID and reproducibility
 
-**Releases.** The current release is **v1.0.0-beta.2** (04.12.2026, a pre-release; same images and keys as v1.0.0-beta.1): the engine, OpenVM v2.1.0, core
-image `b65280b6` (reproduce/engine-release.tsv); `scripts/check-versions.sh` requires this line to name the newest tag
+**Releases.** The current release is **v1.0.0-beta.3** (10.12.2026, a pre-release; a re-baseline — the core image moved, so
+v1.0.0-beta.1 and v1.0.0-beta.2 proofs stop verifying): the engine, OpenVM v2.1.0, core
+image `f59101e1` (reproduce/engine-release.tsv); `scripts/check-versions.sh` requires this line to name the newest tag
 (or one ahead of it). The last full release, v0.27.1 (libzync on RISC Zero 3.1.0), ships the published libzync image `46666b6f` (unchanged since v0.26.0,
 a new chain from genesis; v0.24.0/v0.25.0 shipped `8888d59c`). v0.23.0 (`863c9ce3`, risc0
 3.0.5) was the first libzync release and v0.22.1 (`37987b85`) the CORE design's last; 3.0.5 receipts do not verify under 3.1.0.
@@ -833,6 +834,7 @@ exact `0` disables (#252/#446).
 | `HAZYNC_CHUNKS` | 2 | chunk count; **= card count**, identical on every command |
 | `HAZYNC_CHUNK` | 0 | chunk index for `seg-serve` chunk mode |
 | `HAZYNC_CHUNK_PACK` | cost | `count` = old equal-input split |
+| `HZ_COST_CAP` | unset (OpenVM's ~1.61e12) | **test hook**, read by `hzengine` (CPU build), inherited from the host: lowers the metered-cost cap (trace cells; never raises it) so a run stopped by it fails loudly and the host re-splits the chunk (#832; `engine/scripts/cost_cap_engine.sh`). Never set in production |
 | `HAZYNC_PROFILE_EXEC` | unset | `chunk-profile` executes for real cycles |
 | `HAZYNC_COST_EC_OP` / `_SCHNORR_OP` / `_INPUT_BASE` / `_INPUT_BYTE` | 417,798 / 462,435 / 41,387 / 2 | chunk cost model (`COST_PER_EC_OP`, `COST_PER_SCHNORR_OP`, `COST_INPUT_BASE`, `COST_PER_INPUT_BYTE`): Core's per-curve fit to execute-mode cycles |
 | `HAZYNC_BLOCK` | `block_full.json` | fixture (not mode 6) |

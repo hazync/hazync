@@ -48,6 +48,9 @@ a = Analysis(
         ("winshim/fcntl.py", "winshim"),
         # the honest state of things travels with the program, not just the repo
         ("README.md", "."),
+        # the logo as a file too, for the WINDOW: icon= below only marks the exe (Explorer, shortcuts), and Tk draws its
+        # own feather in the title bar and taskbar unless the window is given an .ico (hazync_gui.window_icon_path)
+        ("hazync.ico", "."),
     ],
     hiddenimports=[
         # imported by path at runtime rather than statically, so PyInstaller cannot see them

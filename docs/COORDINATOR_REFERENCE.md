@@ -225,11 +225,13 @@ From `main()`'s dispatch table; usage and summary from the module docstring.
 | `HAZYNC_NTFY` | `''` / — | `_ntfy_url()`, `cmd_notify()` | An ntfy topic or URL for alerts when this worker stops or cannot work; overrides what `hazync notify` saved. `off` disables. |
 | `HAZYNC_NTFY_REPEAT` | `'3600'` | `notify()` | Seconds before the same problem is pushed again. |
 | `HAZYNC_GPU_LOCK` | `'/tmp/hazync-gpu.lock'` | `gpu_lock()` | Lock file serialising GPU jobs on one box; `none` disables it. |
-| `HAZYNC_STALL_MIN` | `'600'` | `_prove_watched_inner()` | Minimum seconds without segment progress before a prove is killed. |
+| `HAZYNC_STALL_MIN` | `'600'` | `_prove_watched_inner()` | Minimum seconds without segment progress before a prove is killed. An engine prove (`HAZYNC_ENGINE` set) prints no segment lines: it is killed after this long with no output line and no CPU use by its process group (where CPU cannot be read, the larger of this and `HAZYNC_FIRST_PROGRESS`). |
 | `HAZYNC_FIRST_PROGRESS` | `'1800'` | `_prove_watched_inner()` | Seconds allowed before the first segment completes. |
 | `HAZYNC_ASSEMBLY_MIN` | `'1800'` | `_prove_watched_inner()` | Floor, in seconds, of the silent lift-and-join budget after the last segment. |
-| `HAZYNC_PROVE_TIMEOUT` | `'21600' if watch else '5400'` | `_prove_watched_inner()` | Outer bound, seconds, for one host invocation (6 h for a watched prove, 90 min otherwise). |
-| `HAZYNC_TICK` | `'60'` | `_prove_watched_inner()` | Seconds between progress lines; a beat is sent on a tick only if a segment finished since the last one. |
+| `HAZYNC_PROVE_TIMEOUT` | `('86400' if engine else '21600') if watch else '5400'` | `_prove_watched_inner()` | Outer bound, seconds, for one host invocation (24 h for an engine prove, 6 h for another watched prove, 90 min otherwise). |
+| `HAZYNC_TICK` | `'60'` | `_prove_watched_inner()` | Seconds between progress lines; a beat is sent on a tick only if a segment finished (an engine prove: output or CPU use) since the last one. |
+| `HAZYNC_CPU_SAMPLE` | `'10'` | `_prove_watched_inner()` | Seconds between readings of an engine prove's CPU use (Linux `/proc`). |
+| `HAZYNC_ENGINE_QUIET_MAX` | `'10800'` | `_prove_watched_inner()` | Seconds an engine prove may go without an output line, whatever its CPU does (default 3 h). Past it the prove is killed as spinning and not retried; so is one that reaches `HAZYNC_PROVE_TIMEOUT`. |
 | `HAZYNC_FOLD_CONCURRENCY` | `'1'` | `_fold_conc()` | Folds run concurrently within one tree level. |
 | `HAZYNC_SUBMIT_RETRIES` | `'5'` | `_submit_retries()` | How often a submission answered 503 `retry` (the board could not read a state just then) is sent again. Default 5. |
 | `HAZYNC_TIP` | — | `claim_body()` | `1`: this box can prove a mainnet tip block in reasonable time; claims say `tip: true` and a board with TIP_CLAIM_FIRST offers tip blocks first. |

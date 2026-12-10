@@ -8,6 +8,8 @@
 #      engine/results/negatives_962000), each beside a passing control;
 #   3. the undo-data commitment (docs/libzync/UNDO.md): the guest's undo hash of each edge block == undo_ref.py, and its
 #      control (a reference without the coinbase flag disagrees on 185956).
+#   4. hazync#816: block 962,000 split so that transactions straddle chunks (a taproot one among them); the honest block
+#      valid, and a wrong or missing prevout in a split run refused (engine/scripts/split_prevouts_engine.py).
 # usage: blocks.sh <mainnet host> <hzengine> <core keys dir> <metering keys dir (core-meter)> <out dir>
 . "$(dirname "$0")/lib.sh"
 H=$(readlink -f "${1:?mainnet host}"); E=$(readlink -f "${2:?hzengine}"); K=$(readlink -f "${3:?core keys}"); KM=$(readlink -f "${4:?metering keys}")
@@ -60,4 +62,12 @@ got = re.search(r"undo: block 185956 inputs \d+ hash ([0-9a-f]{64})", open(sys.a
 print("UNDO_CONTROL_OK" if bad != got else "UNDO_CONTROL_BLIND")
 P
 want "$O/undo_control.log" "UNDO_CONTROL_OK" "control: a reference without the coinbase flag disagrees with the guest on 185956"
+step "the engine's metered-cost cap (hazync#832): a run stopped by it fails loudly, and the host re-splits"
+THREADS=$HAZYNC_HINT_THREADS bash "$Z/engine/scripts/cost_cap_engine.sh" "$H" "$E" "$K" "$Z/prover/block_962000.json" "$O/costcap" > "$O/costcap.log" 2>&1
+cat "$O/costcap.log"
+want "$O/costcap.log" "COST_CAP_OK" "one chunk executes; under a lowered cap it is refused naming the cap; libzync-hints re-splits and finishes"
+step "4. split transactions carry only their own prevouts (hazync#816): 962,000 split across chunks, and each wrong or missing prevout refused"
+python3 "$Z/engine/scripts/split_prevouts_engine.py" "$H" "$E" "$K" "$KM" "$Z/prover/block_962000.json" "$O/split" > "$O/split.log" 2>&1
+cat "$O/split.log"
+want "$O/split.log" "SPLIT_PREVOUTS_OK" "the honest block valid with split runs; omit, script, amount, state and digest each refused"
 finish blocks

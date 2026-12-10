@@ -1,0 +1,27 @@
+commit 0ac4343d4f08fa268dfc366ca1bd4a4bc7fb87e4
+Author: x <x@x>
+Date:   Sun Dec 6 00:40:08 2026 +0000
+
+    SCRATCH: streams-only export
+
+diff --git a/prover/host/src/lz.rs b/prover/host/src/lz.rs
+index a6e63a65..cbc249f7 100644
+--- a/prover/host/src/lz.rs
++++ b/prover/host/src/lz.rs
+@@ -332,6 +332,8 @@ pub(crate) fn engine_export(dir: &str) {
+         }
+         write_chunk_inputs(&mut st, &w, lo, hi);
+         put(&format!("chunk_{i:02}.in"), &st.0);
++        // SCRATCH (not for a PR): write the streams only, for executing them in parallel outside the host
++        if std::env::var("HAZYNC_SCRATCH_STREAMS_ONLY").is_ok() { continue; }
+         let x = crate::engine_backend::with(dir, |e| e.try_execute(&format!("chunk_{i:02}"), &st.0))
+             .unwrap_or_else(|e| panic!("chunk {i} execution on the engine: {e}"));
+         let j = x.journal.unwrap_or_else(|| panic!("chunk {i}: exit {:?}, no journal", x.exit));
+@@ -340,6 +342,7 @@ pub(crate) fn engine_export(dir: &str) {
+         println!("  chunk {i:>3} [{lo}..{hi}) exported: {} bytes in, engine cost {}", st.0.len(), x.cost);
+         receipts.push(JournalOnly(j));
+     }
++    if std::env::var("HAZYNC_SCRATCH_STREAMS_ONLY").is_ok() { println!("SCRATCH_STREAMS_DONE {}", bounds.len()); return; }
+     libzync_agg_prep(&mut w);
+     let mut anchor = anchor;
+     if methods::COINLOG { cl_synth_around(&receipts, &mut anchor, &mut w); }

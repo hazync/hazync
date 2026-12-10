@@ -36,5 +36,17 @@
 # SHA256SUMS and HZENGINE_BUILD equal (cmp); CPU 254,111,296 B, CUDA 290,707,400 B; GLIBC_2.34 at most; gpu_code_archs:
 # every module holds 61,70,75,80,86,89,90,120, no system-scope atomics. One machine: CI's hzengine-reproducible and
 # hzengine-cuda-reproducible are the second. Before them: CPU 2f7f2656..., CUDA eb96f2e9....
-hazync-engine-x86_64-linux-gnu 83be7c442e5b7b29ced5ab88c7da5ff28447469200d725584874fd2dec2b02e9
-hazync-engine-x86_64-linux-gnu-cuda 5c055f5839f99fdace651b3873c443595dc3f8bbeb6b71e68ca456cc9d1ff211
+# Re-recorded 06.12.2026 for hazync#832 (engine/host/src/stream.rs, capture.rs, engine.rs: a run stopped at OpenVM's
+# metered-cost cap fails loudly; the HZ_COST_CAP test hook): one reproduce/hzengine-release.sh build of both variants on
+# hazync-coord at 80aba64d (DOCKER_CPUS=8; image + nvcc 1b421603..., rustc 1.97.1, nvcc 12.9.86, the same OpenVM pins,
+# patches and lock). CI's hzengine-reproducible and hzengine-cuda-reproducible jobs are the second machine. Before: 83be7c44, 5c055f58.
+# Re-recorded 06.12.2026 for the #832 review nits (engine/host/src/stream.rs, capture.rs: a cost above the cap is the cap
+# error with or without a journal; a malformed journal line is an error, not a panic): CI's hzengine-reproducible and
+# hzengine-cuda-reproducible on GitHub runners (fix/832-cost-cap at 991194c9; image + nvcc 1b421603..., rustc 1.97.1,
+# nvcc 12.9.86, the same OpenVM pins, patches and lock). Before: 454eaa6b, 8ee96fa6.
+hazync-engine-x86_64-linux-gnu a0e14c3eaa0ee84456c4876d38c35993f7f1e6b13c447a4576d4fa17423f91d4
+# Re-recorded 07.12.2026 for hazync#850 (serde_json 1.0.154 -> 1.0.157 in engine/host/Cargo.lock, RUSTSEC-2026-0649/
+# -0650): the CUDA line from CI's hzengine-cuda-reproducible on GitHub runners, twice, equal (deps/serde-json-1.0.157 at
+# db88c7c1 and 67c09e11). Before: d344178a. The CPU line from CI's hzengine-reproducible at cec9d5a5 (run
+# 47822148099, 254,203,520 B). Before: f6954cc1.
+hazync-engine-x86_64-linux-gnu-cuda 13b07d70f77a20967212900b91cee9ca694e98aefce7e5f0c77223ac8ddc7298
