@@ -24,6 +24,7 @@ pub const MODE_SHA_BENCH: u32 = 10;
 pub const MODE_SLHDSA_VERIFY: u32 = 20;
 pub const MODE_SHRINCS_VERIFY: u32 = 30;
 pub const MODE_SHRINCS_SL_VERIFY: u32 = 40;
+pub const MODE_SHRINCS_SL_BLOCK: u32 = 41;
 
 static mut EMIT: bool = false;
 
@@ -44,6 +45,7 @@ pub fn main() {
         MODE_SLHDSA_VERIFY => slhdsa_verify(args),
         MODE_SHRINCS_VERIFY => shrincs_verify(args),
         MODE_SHRINCS_SL_VERIFY => shrincs_sl_verify(args),
+        MODE_SHRINCS_SL_BLOCK => shrincs_sl_block(args),
         _ => panic!("unknown mode {mode}"),
     }
 }
@@ -100,6 +102,29 @@ fn shrincs_sl_verify(args: &[u8]) {
         core::hint::black_box(ok);
     }
     commit_journal(&[ok as u8]);
+}
+
+/// A real block's signature workload: count (LE u32) then that many records
+/// [pk(48) ‖ msg(32) ‖ sig_len(LE u32) ‖ sig]. All verified with empty ctx (P2MR signs
+/// the bare sighash). Commits the number that verified (LE u32) so the block check is in-VM.
+fn shrincs_sl_block(args: &[u8]) {
+    let n = u32::from_le_bytes(args[0..4].try_into().unwrap());
+    let mut p = 4usize;
+    let mut passed: u32 = 0;
+    for _ in 0..n {
+        let pk = &args[p..p + 48];
+        p += 48;
+        let msg = &args[p..p + 32];
+        p += 32;
+        let sig_len = u32::from_le_bytes(args[p..p + 4].try_into().unwrap()) as usize;
+        p += 4;
+        let sig = &args[p..p + sig_len];
+        p += sig_len;
+        if shrincs_sl::verify_stateless(pk, msg, &[], sig) {
+            passed += 1;
+        }
+    }
+    commit_journal(&passed.to_le_bytes());
 }
 
 /// args = the vector: pk (32) ‖ msg_len (LE u32) ‖ msg ‖ sig (7856).
