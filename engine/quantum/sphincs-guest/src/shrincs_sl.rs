@@ -194,7 +194,8 @@ fn to_u64(b: &[u8]) -> u64 {
 
 /// Verify a **stateless** SHRINCS signature. `pk` = 48 bytes (pk_seed ‖ sl_root ‖ sf_root).
 pub fn verify_stateless(pk: &[u8], message: &[u8], ctx: &[u8], signature: &[u8]) -> bool {
-    if pk.len() != 48 || signature.is_empty() {
+    // BIP: a context over 255 bytes is invalid. Without this, `ctx.len() as u8` below wraps.
+    if ctx.len() > 255 || pk.len() != 48 || signature.is_empty() {
         return false;
     }
     let pk_seed = &pk[0..16];

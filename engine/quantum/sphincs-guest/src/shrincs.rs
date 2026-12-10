@@ -137,7 +137,9 @@ fn fxmss_pubkey_from_sig(li: u64, lh: u8, sig: &[u8], digest: &[u8], pk_seed: &[
     }
     let mut node = wots_c_pubkey_from_sig(ws, digest, pk_seed, lh, li)?;
     for level in 0..leaf_depth {
-        let ancestor = li >> level;
+        // BIP: "x >> n is zero for n >= w". Leaf depth can exceed 64 (unbalanced trees), and a
+        // native u64 shift by >= 64 panics in debug / masks the amount in release (UB in C++).
+        let ancestor = if level < 64 { li >> level } else { 0 };
         let ph = ((lh as u16 + level as u16 + 1) & 0xff) as u8;
         let sib = &auth[level * 16..(level + 1) * 16];
         let mut m = [0u8; 32];
@@ -156,7 +158,8 @@ fn fxmss_pubkey_from_sig(li: u64, lh: u8, sig: &[u8], digest: &[u8], pk_seed: &[
 /// Verify a **stateful** SHRINCS signature. `pk` is the 48-byte key (pk_seed ‖ sl_root ‖ sf_root).
 /// Returns false for a stateless signature (indicator == 255); route those to the stateless verifier.
 pub fn verify_stateful(pk: &[u8], message: &[u8], ctx: &[u8], signature: &[u8]) -> bool {
-    if pk.len() != 48 || signature.is_empty() {
+    // BIP: a context over 255 bytes is invalid. Without this, `ctx.len() as u8` below wraps.
+    if ctx.len() > 255 || pk.len() != 48 || signature.is_empty() {
         return false;
     }
     let pk_seed = &pk[0..16];
