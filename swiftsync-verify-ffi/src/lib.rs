@@ -206,11 +206,11 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
     code
 }
 
-/// The published engine image ids, NUL-terminated, by network (0 mainnet, 1 signet): the Stage 4 freeze's
-/// (reproduce/engine-release.tsv, 01.12.2026); `ids_match_the_library` checks them against the built-in records.
+/// The published engine image ids, NUL-terminated, by network (0 mainnet, 1 signet): reproduce/engine-release.tsv's
+/// (v1.0.0-beta.3, 07.12.2026); `ids_match_the_library` checks them against the built-in records.
 static IDS: [Option<&str>; 2] = [
-    Some("b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2\0"),
-    Some("4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c\0"),
+    Some("f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb\0"),
+    Some("2834ce59d238a994e4d3e433dcac6a638f77ce5b6a3d4a7b9407c313f0f543d6\0"),
 ];
 
 /// See include/swiftsync_verify.h.

@@ -77,7 +77,7 @@ if [ "${1:-}" = "--cli" ]; then CLI_ONLY=1; V="${2:?usage: $0 --cli <binary>}"; 
 read -ra WRAP <<< "${CLI_WRAP:-}"
 D=swiftsync-verify/tests/data/engine200
 RCPT=$D/proof.hze
-RCPT_SHA=3ac9b37f2b16750239ff9ace6425b456f5ee5c26931d044c756bd742d061d98b
+RCPT_SHA=a7666fa1c4b3417eef24783a492cedfe21f59caa6e11d537e0c9da42f5194631
 RCPT_HEIGHT=200
 RCPT_TIP=000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320
 IMAGE=$(cat "$D/image_id" 2>/dev/null); VK=$D/vk.bin; PIN=$(cat "$D/vk.sha256" 2>/dev/null)

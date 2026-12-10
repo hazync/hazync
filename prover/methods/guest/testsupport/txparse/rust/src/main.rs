@@ -82,7 +82,7 @@ fn main() {
             b'P' => match prevout_fields(&b) {
                 None => writeln!(w, "P err").unwrap(),
                 Some(v) => {
-                    let s: Option<Vec<String>> = v.iter().map(|(val, o, l)| Some(format!("{val}:{}", script(b.get(*o..o.checked_add(*l)?)?)))).collect();
+                    let s: Option<Vec<String>> = v.iter().map(|(val, o, l, _)| Some(format!("{val}:{}", script(b.get(*o..o.checked_add(*l)?)?)))).collect();
                     match s {
                         None => writeln!(w, "P ok {} range-outside", v.len()).unwrap(),
                         Some(s) => writeln!(w, "P ok {} {}", v.len(), if s.is_empty() { ".".into() } else { s.join(",") }).unwrap(),

@@ -1,37 +1,37 @@
-throwaway node: sync 203 blocks 31 s; dumptxoutset rollback=200 14 s; headers + tracked list 0 s
-Core: {"coins_written":204,"base_hash":"000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320","base_height":200,"path":"/root/oc/assume-check/utxo_200.dat","txoutset_hash":"a51f51aea7cf42fc9f1ab491532de766675e983fde7166fa6273a6d6a6439d67","nchaintx":206}
+throwaway node: sync 206 blocks 29 s; dumptxoutset rollback=200 14 s; headers + tracked list 0 s
+Core: {"coins_written":204,"base_hash":"000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320","base_height":200,"path":"/root/b3rec/assume-check/utxo_200.dat","txoutset_hash":"a51f51aea7cf42fc9f1ab491532de766675e983fde7166fa6273a6d6a6439d67","nchaintx":206}
 tracked coins unspent at 200: 0
 == assumeutxo
-  image id given on the command line: b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2; its key "/root/793-agent/repo/swiftsync-verify/vectors/mainnet_1_200_engine.vk" matches the pin you gave
-  the receipt verified against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 (mainnet)
-  [ ok ] your node's tip is block 978305; its block 200 is 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320
+  image id f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb; its key "/root/b3rec/br/swiftsync-verify/vectors/mainnet_1_200_engine.vk" matches the pin you gave
+  the receipt verified against image f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb (mainnet)
+  [ ok ] your node's tip is block 979170; its block 200 is 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320
   [ ok ] your node's chainwork at block 200 equals the proven chainwork 000000000000000000000000000000000000000000000000000000c900c900c9 (node: 000000000000000000000000000000000000000000000000000000c900c900c9)
-  [ ok ] engine proof verifies against image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 (mainnet) under the pinned key 550a26cfe07426f174e07487a736d664f4bf469ea9554b3068c9538e00ade753
-  [ ok ] the core image b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2 is one you named, not a published one: this checker does not know its code, so the verdict is at most DEMO; if you built it yourself, say so (--own-image; the C ABI's own-image bit 0x80, the WASM frame's own-image chunk) for the verdicts of a published one
+  [ ok ] engine proof verifies against image f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb (mainnet) under the pinned key 69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea
+  [ ok ] the core image f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb is the published one, built into this checker
   [ ok ] journal is a ChainState v2 committed by this image (kind, version, self_id)
   [ ok ] profile 0xf1 == 0xf1 (libzync, scripts checked, mainnet, coin log, counting trie, live-coin hash, node format 2)
-  [ ok ] time-too-new: largest block time 1231753120 <= this clock 1796115000 + 7200 s
+  [ ok ] time-too-new: largest block time 1231753120 <= this clock 1796658909 + 7200 s
   [ ok ] block forest has one leaf per block (201 leaves at height 200)
   [ ok ] lineage 0000000000000000000000000000000000000000000000000000000000000000 is this image's (0 handover(s) stated)
   [ ok ] anchor_id is genesis
   [ ok ] the image keeps its coins in the coin log (design B, the hints-file images, is retired)
-  [ ok ] cum_work 0x000000000000000000000000000000000000000000000000000000c900c900c9 < Core's nMinimumChainWork 0x000000000000000000000000000000000000000145ec036acc5ba740052af1a0 -- a valid chain, but NOT shown to be the network's: verdict at best DEMO
-  [ ok ] height 200 < the image's checkpoint height 970000 -- the pinned checkpoint is not reached: verdict at best DEMO
-  [ ok ] BEHIND 978105: the proof's tip, block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320, is in your source's chain, whose tip is block 978305: the proof shows the chain to block 200 and nothing after it
+  [ ok ] cum_work 0x000000000000000000000000000000000000000000000000000000c900c900c9 < Core's nMinimumChainWork 0x000000000000000000000000000000000000000145ec036acc5ba740052af1a0 -- a valid chain, but NOT shown to be the network's: verdict at best PROVEN FROM GENESIS (DEMO from an anchor or under a caller-named image)
+  [ ok ] height 200 < the image's checkpoint height 970000 -- the pinned checkpoint is not reached: verdict at best PROVEN FROM GENESIS (DEMO from an anchor or under a caller-named image)
+  [ ok ] BEHIND 978970: the proof's tip, block 200 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320, is in your source's chain, whose tip is block 979170: the proof shows the chain to block 200 and nothing after it
   [ ok ] headers: 201 headers, heights 0..200, linked, the last one the proven tip
-  [ ok ] assumeutxo: snapshot of 204 coins, 1000000000000 sat, base block 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 = the proven tip; its live-coin ECMH equals the proof's (0 coin(s) BIP30-tracked, of 0 listed) ["/root/oc/assume-check/utxo_200.dat"; 0.01 s]
-  assumeutxo: "/root/oc/assume-check/utxo_200.dat" is the proven UTXO set at height 200; Core's hash_serialized_3 of it: a51f51aea7cf42fc9f1ab491532de766675e983fde7166fa6273a6d6a6439d67
+  [ ok ] assumeutxo: snapshot of 204 coins, 1000000000000 sat, base block 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 = the proven tip; its live-coin ECMH equals the proof's (0 coin(s) BIP30-tracked, of 0 listed) ["/root/b3rec/assume-check/utxo_200.dat"; 0.01 s]
+  assumeutxo: "/root/b3rec/assume-check/utxo_200.dat" is the proven UTXO set at height 200; Core's hash_serialized_3 of it: a51f51aea7cf42fc9f1ab491532de766675e983fde7166fa6273a6d6a6439d67
   live_hash x 55ea17b13729c536c0ae31f7f95b9bbf2d9f755f157065d1f6448eecc9863d01 y fd4c22f9288d986e7cf327f3792f8dd3261225db0b7b665422a508605ed26e06
-SWIFTSYNC_VERIFY_DEMO: the chain and its coin log; the snapshot is the proven UTXO set: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain
+SWIFTSYNC_VERIFY_FROM_GENESIS: the chain and its coin log; the snapshot is the proven UTXO set: a valid chain from genesis to block 200; the proof has not yet reached Core's minimum chainwork and the checkpoint (block 970000) for mainnet, so it is not yet compared with your chain
 exit=2
 == assumevalid, the tip and block 100
   [ ok ] assumevalid: block 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 at height 200 is in the proven chain (0..200), whose every script and signature the proof checked
   assumevalid: -assumevalid=000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 (height 200; scripts proven valid for blocks 0..200)
-SWIFTSYNC_VERIFY_DEMO: the chain and its coin log; -assumevalid block proven: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain
+SWIFTSYNC_VERIFY_FROM_GENESIS: the chain and its coin log; -assumevalid block proven: a valid chain from genesis to block 200; the proof has not yet reached Core's minimum chainwork and the checkpoint (block 970000) for mainnet, so it is not yet compared with your chain
 exit=2
   [ ok ] assumevalid: block 000000007bc154e0fa7ea32218a72fe2c1bb9f86cf8c9ebf9a715ed27fdb229a at height 100 is in the proven chain (0..200), whose every script and signature the proof checked
   assumevalid: -assumevalid=000000007bc154e0fa7ea32218a72fe2c1bb9f86cf8c9ebf9a715ed27fdb229a (height 100; scripts proven valid for blocks 0..200)
-SWIFTSYNC_VERIFY_DEMO: the chain and its coin log; -assumevalid block proven: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain
+SWIFTSYNC_VERIFY_FROM_GENESIS: the chain and its coin log; -assumevalid block proven: a valid chain from genesis to block 200; the proof has not yet reached Core's minimum chainwork and the checkpoint (block 970000) for mainnet, so it is not yet compared with your chain
 exit=2
 == independent reference (scripts/libzync/assume_ref.py)
 base 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320  height 200  coins 204  value 1000000000000

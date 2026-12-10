@@ -147,9 +147,13 @@ fn main() {
     let trie_build = j.profile & facts::PROFILE_TRIE != 0;
     let mut out = None;
     for k in 0..n_rec {
-        let (txid, wtxid, _ph, start, count, first) = (r.h(), r.h(), r.h(), r.u(), r.u(), r.u());
+        let (txid, wtxid, _ph, start, count, fw) = (r.h(), r.h(), r.h(), r.u(), r.u(), r.u());
+        assert!(fw <= 3, "chunk record: unknown flags");
+        // bit 1: a run of a transaction split across chunks (hazync#816): its scripts' stream states (2 x 26 words) and
+        // its sigop share (2). Never the record read below, which covers every input of its transaction.
+        if fw & 2 != 0 { r.i += 2 * 26 + 2; }
         let mut head = None;
-        if first == 1 {
+        if fw & 1 == 1 {
             let (_hw, n_vin) = (r.u(), r.u());
             let (fee, weight, sigops) = (r.i64(), r.i64(), r.i64());
             if coinlog_build { let _ = r.i64(); }

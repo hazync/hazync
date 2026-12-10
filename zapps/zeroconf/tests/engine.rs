@@ -1,15 +1,15 @@
 //! The zeroconf zAPP's ENGINE proof in its verifier: the fixture's T (engine/zapps/zeroconf/fixture: Core v31.1
-//! accepts it at 110) proved valid for block 111 on the regtest harness's tip 110, by the freeze zeroconf image
-//! (60f49da3..., 01.12.2026) with REAL children: the core proof of block 110 by the freeze source's regtest core
-//! (core-regtest 7f74b938..., the chain 1..110 proved from genesis) and the speculative chunk. Then the refusals.
+//! accepts it at 110) proved valid for block 111 on the regtest harness's tip 110, by the published zeroconf image
+//! (154551da..., v1.0.0-beta.3, 07.12.2026) with REAL children: the core proof of block 110 by the same source's regtest
+//! core (core-regtest 01ac439d..., the chain 1..110 proved from genesis) and the speculative chunk. Then the refusals.
 use swiftsync_verify::{hex32, ChainState, EngineKey, Image, TipStatus, Verdict};
 use zapp_zeroconf::*;
 
 const D: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/engine");
-/// the freeze zeroconf image (S1 of 08f9e2fe; its own kind 0x5A5A0001)
-const ZC_ID: &str = "60f49da31f457d42bda6764a7964c25bc818ff6019d6c855afdc558c271970b6";
-/// core-regtest of the freeze source (reproduce/engine-ids.sh, built only when named; never a release image)
-const CORE_ID: &str = "7f74b938bfe37eb89edb1677e3c6acf7598c80b7f7a75ed8678134dd0f9ec901";
+/// the published zeroconf image (v1.0.0-beta.3, reproduce/engine-release.tsv; its own kind 0x5A5A0001)
+const ZC_ID: &str = "154551daf9d9fe013507dcfc9e6897bc922370ad597fb27dec8fde4b3c9d097b";
+/// core-regtest of the same source, cec9d5a5 (reproduce/engine-ids.sh, built only when named; never a release image)
+const CORE_ID: &str = "01ac439d8309fb354702623a134b5f6c4cad0b39dff6e49b894ead4adc6a3e69";
 /// the harness's block 110, as getblockhash prints it (scripts/zapp-regtest/oracle/snap_110.json, Core's own)
 const TIP: &str = "2d5cc9c833f072d2744d26a9354e94111e77d05669b5004f7d68641c42ae9d53";
 const TXID: &str = "6c00b169f8895e0a7027c2f74753041f979f44d15015d12310913a3f140dbf38";
@@ -41,13 +41,13 @@ fn core() -> &'static Image {
     }))
 }
 
-/// The published zeroconf image (01.12.2026): its built-in key is the record's (pin), the fixture's proof is of it, and
+/// The published zeroconf image (v1.0.0-beta.3): its built-in key is the record's (pin), the fixture's proof is of it, and
 /// the report names it published. A key under another pin is refused before the proof is read (Fable f2 #3), and the
 /// built-in key does not vouch for another id.
 #[test]
 fn published_key_is_the_record() {
     let p = published();
-    assert_eq!((p.id_hex, p.pin_hex), (ZC_ID, "800604f393f1879a9f207baaac510ebea4c24195f12b101648521dcad4dadb15"));
+    assert_eq!((p.id_hex, p.pin_hex), (ZC_ID, "a592d1a433db98392bf53c9096fc672ca5767b6bb46bf10f33410916b5ac2d05"));
     assert!(p.key(PUBLISHED_VK).is_some(), "keys/zeroconf.vk is the published pin's");
     assert_eq!(PUBLISHED_VK, &rd("vk.bin")[..], "the fixture's key is the published one");
     let file = rd("proof.hze");
@@ -85,7 +85,7 @@ fn engine_zeroconf_t_at_110() {
     assert!(r.checks.iter().all(|(ok, _)| *ok));
     assert_eq!(r.verdict, Verdict::Demo, "images the call names: at most DEMO");
     assert_eq!(r.tip, TipStatus::Current);
-    // anchored at genesis (the freeze source's regtest chain 1..110): with --own-image the verdict is the tip's
+    // anchored at genesis (the fixture source's regtest chain 1..110): with --own-image the verdict is the tip's
     assert_eq!(run(&file, ZC_ID, &key, core().as_own_build(), None, TXID, Some(&format!("{}@110", *TIP110))).verdict, Verdict::Current);
     // a bare h:hash names a block of the caller's chain, not its tip height (29.11.2026): the tip unplaced
     assert_eq!(run(&file, ZC_ID, &key, core(), None, TXID, Some(TIP110.as_str())).tip, TipStatus::Unchecked);

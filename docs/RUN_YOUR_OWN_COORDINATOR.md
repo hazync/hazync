@@ -13,8 +13,8 @@
 > [`../engine/BOARD_ENGINE.md`](../engine/BOARD_ENGINE.md): the same pieces and the same `server.py`; the host proves
 > through `hzengine` with `HAZYNC_ENGINE` + `HAZYNC_ENGINE_KEYS`, and verifies HZE1 proofs under the release's pinned
 > key with `HAZYNC_ENGINE_VK` + `HAZYNC_ENGINE_VK_PIN`; `method-id` then prints that key's image. For the core mainnet
-> image that is the `core` line of [`../reproduce/engine-release.tsv`](../reproduce/engine-release.tsv) (`b65280b6`,
-> key pin `550a26cf`; the key files are `hazync-keys-core.tar.gz`). The units are
+> image that is the `core` line of [`../reproduce/engine-release.tsv`](../reproduce/engine-release.tsv) (`f59101e1`,
+> key pin `69ed5f10`; the key files are `hazync-keys-core.tar.gz`). The units are
 > [`../coordinator/deploy/engine/`](../coordinator/deploy/engine/) (prep, fetch and the header follower installed on
 > hazync-proof; the coordinator unit, port 8920, written and not installed).
 

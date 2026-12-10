@@ -42,6 +42,19 @@ field/group patches (0005 0006 0008 0012 0013), and not 0103 (libsecp's SHA on t
 
 Fat LTO + codegen-units=1, as the product.
 
+## Split transactions carry only their own prevouts (05.12.2026, hazync#816, in the shared guest source)
+
+A chunk used to receive the whole prevouts blob of every transaction it held part of, so one transaction spending
+~162 MB of scripts could not be proved at all (engine/results/worst_case_engine: `Maximum memory exceeded` at one input
+per chunk). Now a run of a split transaction gets its own inputs' prevouts, every other input's amount with an empty
+script, the spent-scripts SHA-256 state it starts from and the claimed BIP341 sha_scriptpubkeys; a whole transaction in
+one chunk is sent as before (one more stream word, 0). The chunk journal: a split run's record sets bit 1 of its
+`first` word and carries the states it started and ended at and its inputs' sigop share; its prevouts slot is
+SHA-256(sha_amounts ‖ sha_scriptpubkeys) (zero for a whole run, which nothing compares). The aggregate requires the
+runs' slots equal and their states continuous, and adds the sigop shares. Why that binds every coin: agg_lite.rs's
+module doc (PREVOUTS) and docs/libzync/CONSENSUS_RULES.md "Rows marked †". Every image id moves (core, core-signet,
+the metering and self-test images; zeroconf, which reads chunk records).
+
 ## Split trie proofs (24.11.2026, in the shared guest source, so RISC Zero's image has them too)
 
 The block's trie update can be proved as parts plus a combine, instead of one proof (mode 17, unchanged and still

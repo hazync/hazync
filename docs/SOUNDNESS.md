@@ -23,12 +23,12 @@ UNCHECKED** (§3), says:
 > image, and `ChainState` is the state after the last one.
 
 The engine's published images and their key pins are in [`../reproduce/engine-release.tsv`](../reproduce/engine-release.tsv)
-(v1.0.0-beta.1, 02.12.2026):
+(the core images as moved for v1.0.0-beta.3, 07.12.2026):
 
 | image | id | key pin (SHA-256 of `vk.bin`) |
 |---|---|---|
-| core, mainnet | `b65280b6ca504eded846fcae266a0ea463841f05930176de879d020f5d695bb2` | `550a26cf…` |
-| core, signet | `4d7e85baa1d32232b518327ad34dbce4a3301f77b43a9844f73fe2184177d48c` | `b85307ad…` |
+| core, mainnet | `f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb` | `69ed5f10…` |
+| core, signet | `2834ce59d238a994e4d3e433dcac6a638f77ce5b6a3d4a7b9407c313f0f543d6` | `b264316d…` |
 | header-chain zyncAPP (mainnet, with the MMR) | `77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe` | `85606113…` |
 
 The RISC Zero images, a record of the chain proved on RISC Zero until 26.11.2026 (pinned in

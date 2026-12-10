@@ -75,6 +75,9 @@ mod script_flags;
 mod lz_wire;
 #[path = "../../../../libzync/src/net.rs"]
 mod net;
+// hazync#816: a split transaction's spent-scripts stream, hashed run by run (the host computes the same states)
+#[path = "../../../../libzync/src/spk_chain.rs"]
+mod spk_chain;
 /// The network this guest validates. Fixed at build time (HAZYNC_NETWORK), so a signet proof and a
 /// mainnet proof can never share an image id.
 #[cfg(feature = "regtest")]
@@ -216,6 +219,7 @@ extern "C" {
         out_results: *mut i32, out_leaves: *mut u8,
         out_seqs: *mut u32, out_version: *mut i32,
         out_wtxid: *mut u8, out_has_witness: *mut u32,
+        spent_scripts_hash: *const u8,
     ) -> i32;
     // Absolute locktime finality (real Core IsFinalTx). 1 = final.
     fn is_final_tx(tx: *const u8, tx_len: u32, height: i64, block_time: i64) -> i32;
@@ -1862,6 +1866,9 @@ fn multi_check() {
 }
 
 // ---- Segmentation: chunk (map) + aggregate (reduce) ----
+/// hazync#816: the words after a split run's inputs in the chunk stream: the spent-scripts state the run starts from
+/// and the claimed sha_scriptpubkeys (8).
+const SPLIT_AUX_WORDS: u32 = spk_chain::STATE_WORDS as u32 + 8;
 #[derive(Serialize, Deserialize)]
 struct ChunkOut {
     kind: u32,
@@ -1984,6 +1991,11 @@ fn chunk_prove() {
         }
         let prevouts_len: u32 = env::read();
         let n_owned: u32 = env::read();
+        // hazync#816: 0 when this chunk holds every input of the transaction (the prevouts are all of them, as Core
+        // serializes them), else SPLIT_AUX_WORDS: the run's inputs' prevouts in full and every other input's amount
+        // with an empty script, then the spent-scripts state before this run and the claimed sha_scriptpubkeys
+        // (agg_lite.rs ChunkCtx::record checks both, and that the shape matches the run).
+        let aux_n: u32 = env::read();
         let raw_tx = read_bytes(tx_len);
         let prevouts = read_bytes(prevouts_len);
 
@@ -1996,6 +2008,23 @@ fn chunk_prove() {
             cb.push(env::read::<u32>());
             mtp.push(env::read::<u32>());
         }
+        let split: Option<([u32; spk_chain::STATE_WORDS], [u8; 32])> = match aux_n {
+            0 => None,
+            SPLIT_AUX_WORDS => {
+                let mut st = [0u32; spk_chain::STATE_WORDS];
+                env::read_slice(&mut st);
+                let mut d = [0u32; 8];
+                env::read_slice(&mut d);
+                let mut db = [0u8; 32];
+                for (c, x) in db.chunks_exact_mut(4).zip(d) { c.copy_from_slice(&x.to_le_bytes()); }
+                Some((st, db))
+            }
+            _ => panic!("chunk: a malformed split-transaction record"),
+        };
+        // Only the agg-lite chunk binds a split run's prevouts (its record); the older chunk's bind hashes the whole
+        // prevouts blob, which a split run does not have, so it refuses one.
+        #[cfg(not(feature = "agg-lite"))]
+        assert!(split.is_none(), "chunk: a split-transaction record needs the agg-lite chunk");
 
         let mut results = vec![0i32; k];
         let mut leaves = vec![0u8; k.checked_mul(32).expect("input leaf buffer size")];
@@ -2015,6 +2044,7 @@ fn chunk_prove() {
                     results.as_mut_ptr(), leaves.as_mut_ptr(),
                     seqbuf.as_mut_ptr(), &mut verbuf as *mut i32,
                     wt.as_mut_ptr(), &mut hw as *mut u32,
+                    split.as_ref().map_or(core::ptr::null(), |s| s.1.as_ptr()),
                 )
             };
             (s, hw)
@@ -2033,7 +2063,7 @@ fn chunk_prove() {
         #[cfg(feature = "agg-lite")]
         {
             let _ = (&mut binds, &mut tx_wtxids, &mut leaves_out, &mut seqs_out, &mut vers_out);
-            if !lite.record(&raw_tx, &prevouts, &idx, &ch, &cb, &mtp, &results, &leaves, &wt, hw) {
+            if !lite.record(&raw_tx, &prevouts, &idx, &ch, &cb, &mtp, &results, &leaves, &wt, hw, split.as_ref()) {
                 all_valid = false;
             }
             #[cfg(feature = "tx-cycles")]
