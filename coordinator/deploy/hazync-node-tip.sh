@@ -14,8 +14,12 @@ set -u
 DATADIR="${HAZYNC_BITCOIN_DATADIR:-/root/.bitcoin}"
 OUT="${TIP_FILE:-/var/lib/hazync/node_tip}"
 OWNER="${TIP_FILE_OWNER:-hazync:hazync}"
+# HAZYNC_BITCOIN_CHAIN (main, signet, ...): the node's chain, for a board on another network (the engine board's
+# installer, coordinator/deploy/engine/install-board.sh). Unset: bitcoin-cli's default (mainnet, or the datadir's conf).
+CHAIN=()
+[ -n "${HAZYNC_BITCOIN_CHAIN:-}" ] && CHAIN=("-chain=$HAZYNC_BITCOIN_CHAIN")
 
-h=$(bitcoin-cli -datadir="$DATADIR" getblockcount 2>/dev/null)
+h=$(bitcoin-cli "${CHAIN[@]}" -datadir="$DATADIR" getblockcount 2>/dev/null)
 
 # Refuse anything that is not a plain positive integer. `getblockcount` on a node that is still starting
 # up prints an error to stderr and nothing to stdout, and an empty file would parse as garbage.

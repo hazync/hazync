@@ -842,6 +842,11 @@ _PROGRESS_RE = re.compile(r"(segment \d+/\d+|executed, \d+ segments|assembling \
 # of the 39,318 failure where the budget existed precisely BECAUSE nothing was being printed.
 _SEG_N_RE = re.compile(r"segment (\d+)/(\d+)")
 
+# The host's line for each engine proof it COMPLETES (prover/host/src/engine_backend.rs: "engine: <name> proved in N s",
+# or "engine: <name> EXECUTED" in dev mode). The one engine line that says work got done: activity (any output line, CPU
+# use) only says the prover is running (#844).
+_ENGINE_DONE_RE = re.compile(r"\bengine: \S+ (?:proved in |EXECUTED)")
+
 
 # The ENGINE (HAZYNC_ENGINE, OpenVM) prints none of the lines above: no "segment k/n", no assembly heartbeat. What it
 # prints is the host's "engine: <name> proved in N s" once per proof (a block is a few proofs, each up to many minutes
@@ -938,6 +943,13 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     # proving): the largest measured is 94.1 s (12.1 G instructions, engine/results); a CPU 10-20x slower still needs
     # under 30 min, so 3 h is ample and still ends a spinning prove 21 h sooner.
     quiet_max = float(os.environ.get("HAZYNC_ENGINE_QUIET_MAX", "10800"))
+    # A third bound for an engine prove: time since it last COMPLETED a proof (_ENGINE_DONE_RE), or since it started
+    # (#844). Activity alone kept a prove that logs without getting anywhere (a retry loop, a wedged prover still printing)
+    # alive, and its claim beaten, to the 24 h outer bound. One proof is the longest a healthy prove goes without such a
+    # line: the heaviest measured on a CPU took 6,373 s (block 962,000's chunk 0, 3.5 G engine cost, 4 cores, a 4 GiB
+    # segment cap: engine/results/cpu_segment_cap), so 12 h leaves a slower CPU or a heavier chunk ~6x, and still ends a
+    # prove that never completes a proof 12 h sooner. A machine slower than that sets it higher.
+    proof_max = float(os.environ.get("HAZYNC_ENGINE_PROOF_MAX", "43200"))
     # Own process group, so a kill takes the WHOLE prover down -- any child it spawned (an external r0vm,
     # say) would otherwise survive holding GPU memory and the output pipes.
     proc = subprocess.Popen([HOSTBIN, *argv], env=env, cwd=work, stdout=subprocess.PIPE,
@@ -948,7 +960,8 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
           "assembly_at": None, "nseg": 0,                   # when the final segment landed, and how many
           # engine: last activity (output line or CPU), how many activity events, the last "engine:" line, and the
           # last CPU reading (None = cannot be read here)
-          "alive": t0, "acts": 0, "eline": "", "cpu": None, "cpu_at": None, "out_at": t0}
+          "alive": t0, "acts": 0, "eline": "", "cpu": None, "cpu_at": None, "out_at": t0,
+          "proof_at": t0}                                   # engine: when it last completed a proof (or started)
     # stderr is kept for the error checks and the log, but only its tail: an engine prove writes the SDK's spans there
     # for as long as it runs (hours on a CPU), and every failure signature the caller looks for is at the end.
     err_chunks = collections.deque(maxlen=_ERR_KEEP)
@@ -966,6 +979,8 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
                 _active(output=True)
                 if "engine:" in line or "proved in" in line:
                     st["eline"] = line.strip()
+                if _ENGINE_DONE_RE.search(line):
+                    st["proof_at"] = time.time()
             if _PROGRESS_RE.search(line):
                 now = time.time()
                 if st["last"] is not None:
@@ -1047,6 +1062,10 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
                 stalled, why = "cap", (f"the engine prove printed nothing for {now - st['out_at']:.0f}s although "
                                        f"{'it kept using CPU' if st['cpu'] is not None else 'it was still running'} "
                                        f"(HAZYNC_ENGINE_QUIET_MAX {quiet_max:.0f}s): spinning, not proving"
+                                       + (f" -- last: {st['eline']}" if st["eline"] else ""))
+            elif engine and now - st["proof_at"] > proof_max:
+                stalled, why = "cap", (f"the engine prove completed no proof for {now - st['proof_at']:.0f}s although it "
+                                       f"kept running (HAZYNC_ENGINE_PROOF_MAX {proof_max:.0f}s): busy, not proving"
                                        + (f" -- last: {st['eline']}" if st["eline"] else ""))
             elif engine:
                 # No output and no CPU for the whole window: nothing is happening in there. Where CPU cannot be read,

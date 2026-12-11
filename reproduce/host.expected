@@ -54,8 +54,8 @@
 # Checked 07.12.2026 for v1.0.0-beta.3's published records (the core image f59101e1 and the engine200 fixture it re-made):
 # unchanged. reproduce/host-release.sh at release/beta3-published-records 764caed2 on hazync-coord gave the same bytes, smoke OK
 # (method-id f59101e1..., verify-any --check-end of the new fixture RANGE-OK end=board, forgeries refused).
-# Re-recorded 11.12.2026 for the batched trie apply (ops/trie-batch-and-reorg-auto: libzync/src/trie_batch.rs, reached
-# by trie_store.rs, links into the host): TWO machines, equal: CI's host-reproducible on a GitHub runner (run
-# 48655297610 at 2c343833) and a fresh reproduce/host-release.sh build of 2c343833 on hazync-coord (DOCKER_CPUS=6;
+# Re-recorded 11.12.2026 for hazync#842 (PR #854, prover/host: the prevouts cache keyed by the blob's content, not its
+# address and ends): TWO machines, equal: CI's host-reproducible on a GitHub runner (fix/842-prevouts-cache-key at
+# 79c38a3d, run 48655272908) and a fresh reproduce/host-release.sh build of 79c38a3d on hazync-coord (DOCKER_CPUS=6;
 # image 5fff9a7e, lock 8e8d644a, smoke OK, method-id f59101e1... unchanged). Before it 49fbe7df.
-hazync-host-x86_64-linux-gnu 21131b569581b9c4b1c66f626f5ab78089fb8848b6d91b12de059c875a613782
+hazync-host-x86_64-linux-gnu 30916456a609e2812dad28a7550179d021590f2b7f1c8ce3eadddf775b926335

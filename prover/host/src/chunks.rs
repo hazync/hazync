@@ -851,17 +851,19 @@ pub(crate) fn liftx_hints(w: &BlockWitness, lo: usize, hi: usize) -> Vec<([u8; 3
     // chunk no longer holds their scripts. Walking every input of every transaction it touched made each chunk of a
     // one-transaction block parse that transaction's whole prevouts (162 MB on the worst-case block) for keys it never
     // lifts. For a transaction the chunk holds whole, the same keys as before.
-    let mut cur: Option<(u32, Option<bitcoin::Transaction>)> = None;
+    // The transaction and its parsed prevouts, once per transaction (tx_prevouts compares the whole blob per call).
+    let mut cur: Option<(u32, Option<bitcoin::Transaction>, Option<std::rc::Rc<TxPrevouts>>)> = None;
     for inp in &w.inputs[lo..hi] {
         if cur.as_ref().map(|c| c.0) != Some(inp.tx_idx) {
-            cur = Some((inp.tx_idx, bitcoin::consensus::deserialize::<bitcoin::Transaction>(&w.txs[inp.tx_idx as usize].0).ok()));
+            cur = Some((inp.tx_idx, bitcoin::consensus::deserialize::<bitcoin::Transaction>(&w.txs[inp.tx_idx as usize].0).ok(),
+                        tx_prevouts(&w.tx_prevouts[inp.tx_idx as usize].0)));
         }
-        let Some(tx) = cur.as_ref().and_then(|c| c.1.as_ref()) else { continue };
+        let Some((_, Some(tx), tp)) = cur.as_ref() else { continue };
         let i = inp.input_idx as usize;
         // The spent output's script: a taproot output key (OP_1 <32>, lifted on every key-path spend), and P2PK /
         // bare multisig keys.
         let full = &w.tx_prevouts[inp.tx_idx as usize].0;
-        if let Some(&(_, _, so, sl)) = tx_prevouts(full).as_ref().and_then(|t| t.entries.get(i)) {
+        if let Some(&(_, _, so, sl)) = tp.as_ref().and_then(|t| t.entries.get(i)) {
             let spk = &full[so..so + sl];
             if spk.len() == 34 && spk[0] == 0x51 && spk[1] == 0x20 { add_push(&spk[2..34]); }
             else {
@@ -1077,19 +1079,16 @@ struct TxPrevouts {
     digest: [u8; 32],
 }
 
-/// The cache key: where the blob is, its length, and its first and last 64 bytes (the blobs live in the block's witness
-/// for the whole run; a blob at the same place with the same length and ends but other bytes in between would have to
-/// be another block's, and the key's ends make that a different key in practice). Not a hash of the blob: hashing it
-/// would be the per-run pass this saves.
-type TxKey = (usize, usize, [u8; 64], [u8; 64]);
-
+/// The cached transaction is keyed by the blob's whole CONTENT (hazync#842): a copy, compared byte for byte. The key was
+/// the blob's address, length and first and last 64 bytes, and a later blob at a reused address with the same length
+/// and ends but other bytes in between got the earlier one's states and digest (the guest then refused the chunk: a
+/// valid block failed to prove). The compare is one memcmp of the blob per call, far cheaper than the SHA-256 pass the
+/// cache saves; callers ask once per transaction, not once per input (liftx_hints), so it is never one per input.
 fn tx_prevouts(full: &[u8]) -> Option<std::rc::Rc<TxPrevouts>> {
     thread_local! {
-        static LAST: std::cell::RefCell<Option<(TxKey, std::rc::Rc<TxPrevouts>)>> = const { std::cell::RefCell::new(None) };
+        static LAST: std::cell::RefCell<Option<(Vec<u8>, std::rc::Rc<TxPrevouts>)>> = const { std::cell::RefCell::new(None) };
     }
-    let end = |b: &[u8]| -> [u8; 64] { let mut o = [0u8; 64]; o[..b.len().min(64)].copy_from_slice(&b[..b.len().min(64)]); o };
-    let key: TxKey = (full.as_ptr() as usize, full.len(), end(full), end(&full[full.len().saturating_sub(64)..]));
-    if let Some(t) = LAST.with(|l| l.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, t)| t.clone())) { return Some(t) }
+    if let Some(t) = LAST.with(|l| l.borrow().as_ref().filter(|(b, _)| b[..] == *full).map(|(_, t)| t.clone())) { return Some(t) }
     let entries = txout_entries(full)?;
     let mut chain = crate::spk_chain::SpkChain::new();
     let mut states = Vec::with_capacity(entries.len() + 1);
@@ -1099,7 +1098,7 @@ fn tx_prevouts(full: &[u8]) -> Option<std::rc::Rc<TxPrevouts>> {
     }
     states.push(chain.to_words());
     let t = std::rc::Rc::new(TxPrevouts { digest: chain.finalize(), entries, states });
-    LAST.with(|l| *l.borrow_mut() = Some((key, t.clone())));
+    LAST.with(|l| *l.borrow_mut() = Some((full.to_vec(), t.clone())));
     Some(t)
 }
 
@@ -1624,6 +1623,27 @@ mod split_prevouts_tests {
         assert_eq!(s.finalize(), want);
         // the sparse blob is far smaller than the whole when the scripts are large
         assert!(split_run_prevouts(&full, 3, 5).unwrap().prevouts.len() < full.len() / 10);
+    }
+
+    /// hazync#842: a blob at the address an earlier one had, with the same length and first and last 64 bytes but
+    /// other bytes in between (a later block's witness reusing the allocation), gets its OWN states and digest, not the
+    /// earlier blob's cached ones.
+    #[test]
+    fn a_blob_reusing_an_address_with_the_same_ends_is_not_served_stale() {
+        let e = entries();
+        let mut e2 = e.clone();
+        e2[2].1[3000] ^= 0xff;                        // a byte in the middle of the 6,644-byte script: ends unchanged
+        let want = split_run_prevouts(&blob(&e2), 3, 5).unwrap();
+        let mut buf = blob(&e);
+        let first = split_run_prevouts(&buf, 3, 5).unwrap();
+        assert_ne!(first.state_in, want.state_in);
+        let at = buf.as_ptr();
+        buf.copy_from_slice(&blob(&e2));              // the same allocation, length and ends; another middle
+        assert_eq!(buf.as_ptr(), at);
+        let got = split_run_prevouts(&buf, 3, 5).unwrap();
+        assert_eq!(got.state_in, want.state_in, "the start state is the new blob's");
+        assert_eq!(got.digest, want.digest, "the digest is the new blob's");
+        assert_eq!(got.prevouts, want.prevouts);
     }
 
     #[test]

@@ -1,0 +1,10 @@
+[Unit]
+Description=Hazync engine board leaf pruner, every 10 minutes
+
+# The libzync unit's schedule (deploy/libzync/hazync-lz-prune-leaves.timer). Installed by install-board.sh.
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target

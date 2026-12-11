@@ -4,7 +4,8 @@
 The engine host (HAZYNC_ENGINE, OpenVM) prints no "segment k/n" line, so the #256 watchdog killed every engine prove
 at HAZYNC_FIRST_PROGRESS (1,800 s) and never beat its claim (signet board rehearsal, 05.12.2026: a CPU prove of block
 333,900 killed at 1,800 s). Now any output line (stdout or stderr) or the prover's process group using CPU keeps it
-alive and beaten; a prove with none of them for HAZYNC_STALL_MIN is still killed. Fake hosts stand in for the engine:
+alive and beaten; a prove with none of them for HAZYNC_STALL_MIN is still killed, and so is one that completes no proof
+(the host's "engine: ... proved in" line) for HAZYNC_ENGINE_PROOF_MAX, whatever else it prints (#844). Fake hosts stand in for the engine:
 one silent but busy on the CPU (a long execute), one printing only the host's "engine: ... proved in" lines, one
 printing only the SDK's stderr spans, one asleep (stuck).
 
@@ -203,7 +204,7 @@ srv.shutdown()
 check(isinstance(r, dict) and r.get("http_status") == 409 and "CLAIM_MAX" in r.get("error", ""),
       f"a 409 from the coordinator comes back with http_status 409 ({r!r})")
 
-print("== an engine prove that spins without output, or runs out the outer bound, is killed and NOT retried ==")
+print("== an engine prove that spins without output, completes no proof, or runs out the outer bound, is killed and NOT retried ==")
 if HAS_PROC:
     os.environ["HAZYNC_ENGINE_QUIET_MAX"] = "2"
     h = fake("spinning", BUSY.format(s=8) + "\nexit 0")
@@ -212,6 +213,21 @@ if HAS_PROC:
     del os.environ["HAZYNC_ENGINE_QUIET_MAX"]
     check(isinstance(code, str) and "printed nothing" in code and "HAZYNC_ENGINE_QUIET_MAX" in code and runs(h) == 1
           and secs < 6, f"CPU rising, no output past HAZYNC_ENGINE_QUIET_MAX -> killed once, not retried ({str(code)[:120]!r}, runs={runs(h)})")
+# #844: output (or CPU) only says the prover is running; a proof completed says it got somewhere
+os.environ["HAZYNC_ENGINE_PROOF_MAX"] = "2"
+h = fake("logs_never_proves", 'for k in $(seq 1 20); do sleep 0.3; echo "INFO span $k" >&2; echo "  engine: serving"; done; exit 0')
+beats.clear()
+code, secs = attempt(h, beat="5")
+check(isinstance(code, str) and "completed no proof" in code and "HAZYNC_ENGINE_PROOF_MAX" in code and runs(h) == 1
+      and secs < 5, f"output all along but no proof completed past HAZYNC_ENGINE_PROOF_MAX -> killed once, not retried "
+                    f"({str(code)[:120]!r}, runs={runs(h)}, {secs:.1f} s)")
+h = fake("proves_steadily", 'for k in $(seq 1 6); do sleep 0.9; echo "  engine: b5_c$k proved in 0.9 s"; done; exit 0')
+code, _ = attempt(h)
+check(code is None and runs(h) == 1, f"a proof every 0.9 s for 5.4 s (HAZYNC_ENGINE_PROOF_MAX 2 s) -- not killed (code={code!r})")
+h = fake("dev_executes", 'for k in $(seq 1 6); do sleep 0.9; echo "  engine: b5_c$k EXECUTED (dev mode: no proof)"; done; exit 0')
+code, _ = attempt(h)
+check(code is None and runs(h) == 1, f"dev mode's 'EXECUTED' lines count as completed proofs -- not killed (code={code!r})")
+del os.environ["HAZYNC_ENGINE_PROOF_MAX"]
 os.environ["HAZYNC_PROVE_TIMEOUT"] = "2"
 h = fake("outer_cap", 'for k in $(seq 1 12); do sleep 0.4; echo "  engine: b5_c$k proved in 0.4 s"; done; exit 0')
 code, secs = attempt(h)

@@ -1,0 +1,24 @@
+{
+  "_comment": "The RunPod template (docs/RUNPOD.md). tools/runpod/runpod-template.py sends every field below except the ones starting with an underscore and 'readme' (RunPod's API has no README field: paste it in the console once). Env values here are PUBLIC: the key is only ever a RunPod secret reference.",
+  "_disk": "containerDiskInGb 20: the image is 0.94 GB unpacked. The worker keeps each block's receipt and its fetched bundle on the container disk; block 1's leaf bundle is 1.2 KB and a proof's size per block was not measured here, so 20 GB is a margin, not a calculation: GPU_POD_TEST.md check 9 measures the growth per hour before the template is public.",
+  "_cuda": "allowedCudaVersions: the CUDA engine is built with CUDA 12.9 (hazync-engine-build.txt). Older 12.x drivers may work by CUDA minor version compatibility, unmeasured; add newer versions when RunPod offers them.",
+  "name": "Prove Bitcoin for Hazync",
+  "image": "ghcr.io/hazync/hazync-prover:v1.0.0",
+  "category": "NVIDIA",
+  "disk": 20,
+  "ports": [],
+  "env": {
+    "HAZYNC_KEY_HEX": "{{ RUNPOD_SECRET_hazync_key }}",
+    "HAZYNC_HANDLE": "{{ RUNPOD_SECRET_hazync_handle }}",
+    "COORD_URL": "https://api.hazync.org",
+    "HAZYNC_WORKERS": "2"
+  },
+  "allowedCudaVersions": [
+    "12.9",
+    "13.0"
+  ],
+  "startSsh": false,
+  "startJupyter": false,
+  "public": true,
+  "readme": "# Prove Bitcoin for Hazync\n\nThis pod proves Bitcoin blocks for the Hazync engine board, under your own name. It runs the signed release files\nof Hazync, checked against my release key when the image was built. No build and no shell: set two secrets, pick a\nGPU, deploy.\n\n## Before the first deploy\n\n1. Make a worker key on your own machine (never on a pod): `docker run --rm ghcr.io/hazync/hazync-prover:v1.0.0 new-key`\n2. Back it up. If you lose it, the blocks you proved stay under a name nobody can sign for again.\n3. In RunPod, Settings > Secrets, create `hazync_key` (the 64 hex digits) and `hazync_handle` (your name on the board).\n\n## Deploy\n\nPick any NVIDIA GPU and deploy. The log shows the selftest (it proves block 1 first), then each worker's blocks.\nWithout the `hazync_key` secret the pod refuses to prove and tells you what to do; stop it then, because RunPod\nbills a running pod either way.\n\n## Stop\n\nStop or terminate the pod from the console. The workers hand their claimed blocks back to the board as they stop.\n\nYou pay RunPod for the GPU. The board credits your name. Nothing is paid back.\n\nGuide: https://github.com/hazync/hazync/blob/main/docs/RUNPOD.md\n"
+}

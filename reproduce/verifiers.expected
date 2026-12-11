@@ -42,12 +42,16 @@
 # 2834ce59 / b264316d, zeroconf 154551da / a592d1a4 in swiftsync-verify and the zeroconf crate's key): all ten
 # moved. hazync-coord, a fresh clone of release/beta3-published-records at 764caed2, reproduce/verifiers-release.sh
 # (DOCKER_CPUS=4, CARGO_BUILD_JOBS=4); CI's verifiers-reproducible is the second machine.
+# Re-recorded 11.12.2026 for hazync#843 (PR #855, zapps/hints: the hints zAPP never caches or refuses the default core
+# image; its wasm re-pinned 5dcb7252): hazync-zapp-hints only. TWO machines, equal: CI's verifiers-reproducible on a
+# GitHub runner (fix/843-hints-default-image at 94068cab, run 48655281186) and hazync-coord (a fresh
+# reproduce/verifiers-release.sh build of 94068cab, the hints asset, DOCKER_CPUS=6). Before it e97c6633.
 hazync-verify-x86_64-linux-gnu a8faf3eef08918c24160efe8bfb8d8ad6ffd694af7d1a161d7f95b54ff379452
 hazync-verify-aarch64 7df1aeb9ccc2e587661b9ea3e77c94c7ffc71567ce74a6d4a534d209e3b787dc
 hazync-zapp-assume-x86_64-linux-gnu 42c87b0835dc8da04b349150cf92c0a1b578ce9bea67b59def955b7a94f02fa8
 hazync-zapp-deposit-x86_64-linux-gnu 5d1dfa962ac7036a12f205835fe34e68119ae3a92ecf2c3b399c266668e7ba53
 hazync-zapp-headers-x86_64-linux-gnu d21164edff41c40b3711a5a6715a81fbb23e96595f0aadb7cb496391a84285c6
-hazync-zapp-hints-x86_64-linux-gnu e97c663325415eef4a738a2737fc54f67537e7c0bb7350eacb2dae79a47f070f
+hazync-zapp-hints-x86_64-linux-gnu 759a80f860ffbe6b01e7e78060545402e6b517587a82360d9a57c833074a82b3
 hazync-zapp-liveness-x86_64-linux-gnu 142869a157982e5c3ee4d6a5e0be02ccb4c67def00ab922c8965222c9476dab5
 hazync-zapp-statement-x86_64-linux-gnu e172453fa5cefdc1e901728c16a1444e9b9f62c7c900a0e69c9018fb1b531e73
 hazync-zapp-utreexo-x86_64-linux-gnu 251a7e630b904224bf3298b70d2dbeff847962f65725c68271f09b03ee7b8bef
