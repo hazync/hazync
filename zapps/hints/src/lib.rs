@@ -194,10 +194,7 @@ pub fn verify_hints(receipt: &[u8], file: &[u8], undo: Option<&[u8]>, image_hex:
     }
     let core_hex = core_image_hex.trim().to_lowercase();
     // the call's own-image statement covers the core image too; cached, as the with_* helpers leak (#818)
-    let img = cached_image((net.to_string(), core_hex.clone(), ask.own_image), || {
-        let i = Image::by_network(net).and_then(|i| if core_hex.is_empty() { Some(i) } else { i.with_method_id(&core_hex) })?;
-        Some(if ask.own_image { i.as_own_build() } else { i })
-    });
+    let img = core_image(net, &core_hex, ask.own_image);
     let img = match img {
         Ok(Some(i)) => i,
         Ok(None) => {
@@ -361,6 +358,20 @@ pub(crate) const MAX_CACHED_IMAGES: usize = 64;
 /// (network, core image id, own build) → the leaked Image.
 type ImageCache = std::sync::Mutex<std::collections::HashMap<(String, String, bool), &'static Image>>;
 
+/// The core image a call names: `core_hex` empty for the network's published core image, else that id; `own` the call's
+/// statement that the caller built it. The published image itself leaks nothing (it is the built-in table's), so it is
+/// never cached and never refused (#843: it counted against MAX_CACHED_IMAGES, and after that many distinct ids every
+/// call was refused, the default included; utreexo's core_image exempts it the same way).
+fn core_image(net: &str, core_hex: &str, own: bool) -> Result<Option<&'static Image>, String> {
+    if core_hex.is_empty() && !own {
+        return Ok(Image::by_network(net));
+    }
+    cached_image((net.to_string(), core_hex.to_string(), own), || {
+        let i = Image::by_network(net).and_then(|i| if core_hex.is_empty() { Some(i) } else { i.with_method_id(core_hex) })?;
+        Some(if own { i.as_own_build() } else { i })
+    })
+}
+
 fn cached_image(key: (String, String, bool), make: impl FnOnce() -> Option<&'static Image>) -> Result<Option<&'static Image>, String> {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
@@ -415,5 +426,26 @@ mod image_cache_tests {
         assert!(std::ptr::eq(mk(false), mk(false)));
         assert!(std::ptr::eq(mk(true), mk(true)));
         assert!(!std::ptr::eq(mk(false), mk(true)));
+    }
+
+    /// #843: once the cache is full of distinct ids, a new id is refused but the network's published core image (no id
+    /// named) still resolves, to the built-in one. The cache is the process's, shared with core_image_is_cached: that
+    /// test's two keys are cached here first, so it only ever hits, whichever test runs first.
+    #[test]
+    fn the_default_core_image_is_never_refused() {
+        let id = "cd".repeat(32);
+        for own in [false, true] {
+            super::core_image("mainnet", &id, own).unwrap().unwrap();
+        }
+        let mut k = 0u32;
+        while super::core_image("mainnet", &format!("{k:064x}"), false).is_ok() {
+            k += 1;
+            assert!(k <= super::MAX_CACHED_IMAGES as u32, "the cache never filled");
+        }
+        assert!(super::core_image("mainnet", &format!("{:064x}", u32::MAX), false).is_err(), "a new id is refused when full");
+        for net in ["mainnet", "signet"] {
+            let i = super::core_image(net, "", false).expect("the default is not refused").unwrap();
+            assert!(std::ptr::eq(i, swiftsync_verify::Image::by_network(net).unwrap()));
+        }
     }
 }
