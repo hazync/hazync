@@ -58,4 +58,10 @@
 # address and ends): TWO machines, equal: CI's host-reproducible on a GitHub runner (fix/842-prevouts-cache-key at
 # 79c38a3d, run 48655272908) and a fresh reproduce/host-release.sh build of 79c38a3d on hazync-coord (DOCKER_CPUS=6;
 # image 5fff9a7e, lock 8e8d644a, smoke OK, method-id f59101e1... unchanged). Before it 49fbe7df.
-hazync-host-x86_64-linux-gnu 30916456a609e2812dad28a7550179d021590f2b7f1c8ce3eadddf775b926335
+# Re-recorded 11.12.2026 for hazync#828 (PR's ops/trie-batch-and-reorg-auto merged with main: libzync/src/trie_batch.rs
+# links into the host via trie_store.rs, so the host moves again on top of #842's move). This is the COMBINED tree:
+# #828's own standalone recording was 21131b56, #842/#854's was 30916456 above; the merge of both (488483a3) builds a
+# third hash, neither of those. Measured on hazync-coord: a fresh reproduce/host-release.sh build of 488483a3
+# (DOCKER_CPUS=12; image 5fff9a7e, rustc 1.99.1, smoke OK, method-id f59101e1... unchanged), c768e41d. The second
+# machine is CI's host-reproducible on this commit. Before it 30916456 (the #854-only tree).
+hazync-host-x86_64-linux-gnu c768e41dea338e08e3f089fca10b754a2879e7a5bd3328ade3f2faf4bf060a40

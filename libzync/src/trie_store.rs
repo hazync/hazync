@@ -636,10 +636,10 @@ impl Arena for DiskArena {
             std::fs::File::open(&rd).and_then(|d| d.sync_all()).map_err(e)?;
         }
         cp!(4);
-        // reuse slots in ascending address order (put() pops from the end; the meta keeps the order for a restart):
-        // the next interval's writes then walk the file forwards, several to a page, instead of one 64-byte record per
-        // 4 KiB page at random (11-08: past RAM, prep spent half its time throttled on dirty pages). Layout only.
-        all.sort_unstable_by(|a, b| b.cmp(a));
+        // reuse order (put() pops from the end; the meta keeps the order for a restart): the pages with the most free
+        // slots first, each in ascending order, so a block's new records share pages (trie_batch::order_free; 11-08:
+        // one 64-byte record per 4 KiB page at random throttled prep on dirty pages). Layout only.
+        batch::order_free(&mut all);
         let mut b = Vec::with_capacity(73 + 8 * all.len());
         b.extend_from_slice(Self::MAGIC);
         b.extend_from_slice(&root.to_le_bytes());
@@ -3079,3 +3079,9 @@ fn find_root(dir: &std::path::Path, height: u64, hash: &[u8; 32]) -> Result<Opti
         .find(|e| u32::from_le_bytes(e[..4].try_into().unwrap()) as u64 == height && &e[4..36] == hash)
         .map(|e| (u64::from_le_bytes(e[36..44].try_into().unwrap()), e[44..76].try_into().unwrap())))
 }
+
+// The batched apply (`TrieStore::apply_batched`), host only. Declared HERE, at the end, and only with `std`, so nothing
+// above moves for the builds that compile this file without `std` (the WASM verifier, the guests).
+#[cfg(feature = "std")]
+#[path = "trie_batch.rs"]
+mod batch;
