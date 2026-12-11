@@ -1651,6 +1651,13 @@ jobs:
         run: ./scripts/test-check-unit-drift.sh
       - name: Drop-in attribution POSITIVE CONTROL (old glob — must reproduce the collision)
         run: ./scripts/test-check-unit-drift.sh --control
+      - name: RunPod image entrypoint keeps the worker key safe (refuses without one, never prints or passes it on)
+        # tools/runpod/entrypoint.sh, the pod image's PID 1 under tini (docs/RUNPOD.md). Stubs for the release files, no
+        # docker and no GPU: no key or a malformed one is refused with exit 64; a valid one lands in key.hex 0600 and in
+        # no output, child environment or command line; SIGTERM drains through the launcher.
+        run: tools/runpod/test-entrypoint.sh
+      - name: RunPod entrypoint POSITIVE CONTROL (each key-safety property broken in a copy — every one must be caught)
+        run: tools/runpod/test-entrypoint.sh --control
       - name: check-dist attestation path (#248)
         # A CUDA host that cannot execute here must PASS when attested (no FAIL line), and FAIL when
         # unattested or attested with the wrong id. Against the pre-#248 script it fails 2 checks.
