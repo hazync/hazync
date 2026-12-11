@@ -21,8 +21,10 @@ What the product host relies on: `hzengine serve` (engine/host/src/serve.rs) and
 2. ✅ **Done 27.11: `hzengine pack --dir --proof --out file.hze [--key key.bin]`.** It needs only agg.vk and baseline.json (0.17 s, against ~25 s for wasm-inputs, which loads sdk.pk). It checks the file with the readers' own verifier (verify-core) and writes nothing that fails; it prints the image id and the key's pin. Checked on the box: zeroconf's and hints' files and key byte-identical to wasm-inputs'; a changed journal and another image's keys refused, no file written. Before: Its help still says "FEASIBILITY Q11 ... proof.zst". It writes
    proof.hze (HZE1), the file every verifier takes, plus vk.bin and vk.sha256. A product needs a plainly named command for
    this (e.g. `hzengine pack`). That is a CLI decision: scripts and docs call `wasm-inputs` today.
-3. **Self-test commands in the product binary.** `selftest-leaf`, `selftest-node` and `selftest-negative` are M1 development
-   checks. Keep them (cheap, useful on a new machine), or hide them behind a feature.
+3. ✅ **Decided 11.12.2026 (user): keep the selftests visible, hide `wasm-inputs`.** `selftest-leaf`, `selftest-node` and
+   `selftest-negative` stay in `--help`: on a new machine they are a "does my card work" check, which fits the
+   help-prove mission. `wasm-inputs` (the verifier-build dev tool `pack` superseded) is now `#[command(hide = true)]`:
+   still runnable (the reproduce/ scripts call it by name), just out of the product's `--help`.
 4. **Engine failures panic in the host** (exit 101 with the message), as the RISC Zero path does. A proving run cannot go on
    after either failure, so this is consistent. A long-lived service would want errors instead: Stage 3 (board, tip
    controller).
@@ -33,6 +35,9 @@ What the product host relies on: `hzengine serve` (engine/host/src/serve.rs) and
    inside `serve` would keep a process whose GPU state may be half torn down: not done. Re-check for the tip
    controller (3.1), the one long-lived caller.
 
-5. **Logs.** The SDK's progress spans are INFO on stderr and land in the host's log. RUST_LOG=warn quiets them (now in
-   serve's header). The default stays INFO, because the timings in the results come from those spans.
+5. ✅ **Decided 11.12.2026 (user): the default stays INFO.** The SDK's progress spans are INFO on stderr and land in the
+   host's log; a prover should show progress on a long run. RUST_LOG=warn quiets them (now in serve's header). INFO is
+   also what the timings in the results come from.
+
+All items resolved: 1, 2, 3, 5, 6 done; 4 is consistent by design (re-check only for the long-lived tip controller, 3.1).
 6. ✅ **Done 27.11: zeroconf's own kind (0x5A5A0001).** See engine/zapps/zeroconf/fixture/README.md.

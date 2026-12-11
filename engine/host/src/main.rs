@@ -169,6 +169,9 @@ enum Cmd {
     },
     /// Test inputs for the verifier builds (FEASIBILITY Q11): <out>/vk.bin, proof.hze and vk.sha256 (as `pack`), plus
     /// proof.bin, proof.zst and proof_bad.zst (one byte flipped) for the WASM probe and the negative controls.
+    /// A dev tool for the verifier builds; `pack` superseded it for the product. Hidden from --help (still runnable);
+    /// the reproduce/ scripts call it by name (ROADMAP 2.7, user 11.12.2026).
+    #[command(hide = true)]
     WasmInputs {
         #[arg(long)]
         dir: PathBuf,
