@@ -318,6 +318,24 @@ done
 [ "$npins" -gt 0 ] || bad "no image pin (HAZYNC_METHOD_ID= / --method-id) found in coordinator/deploy/engine/*.service: the check read nothing"
 [ "$fail" -eq "$prev_fail" ] && note "ok   the engine board's deploy units pin the published core mainnet id ${ENG_CORE:0:8} ($npins pins)"
 
+# ── 9c. the engine board installer's configs pin the published images and key pins ───────────────────────────────
+# coordinator/deploy/engine/board-<network>.conf (install-board.sh): IMAGE and VK_PIN must be reproduce/engine-release.tsv's
+# line for that network's core image (core mainnet / core-signet signet). The installer refuses a host or key that
+# disagrees with the config, so a stale config would refuse the release's own artefacts on the day.
+prev_fail=$fail
+nconf=0
+for f in coordinator/deploy/engine/board-*.conf; do
+    [ -f "$f" ] || continue
+    net=$(sed -n 's/^NETWORK=//p' "$f"); img=$(sed -n 's/^IMAGE=//p' "$f"); pin=$(sed -n 's/^VK_PIN=//p' "$f")
+    case "$net" in mainnet) want=$(awk '$1 == "core" && $2 == "mainnet" { print $3, $4 }' reproduce/engine-release.tsv);;
+                   signet) want=$(awk '$1 == "core-signet" && $2 == "signet" { print $3, $4 }' reproduce/engine-release.tsv);;
+                   *) bad "$f: NETWORK=$net has no core image in reproduce/engine-release.tsv"; continue;; esac
+    nconf=$((nconf + 1))
+    [ "$img $pin" = "$want" ] || bad "$f pins image ${img:0:8} / key ${pin:0:8}, not reproduce/engine-release.tsv's $net core ${want:0:8} / ${want:65:8}"
+done
+[ "$nconf" -gt 0 ] || bad "no coordinator/deploy/engine/board-*.conf found: the check read nothing"
+[ "$fail" -eq "$prev_fail" ] && note "ok   the engine board installer's configs pin the published core images ($nconf configs)"
+
 if [ "$fail" -ne 0 ]; then
     echo
     echo "Version/id drift detected. If this was an intentional re-baseline, update reproduce/METHOD_ID"
