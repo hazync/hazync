@@ -234,3 +234,65 @@ handover, the verifier and its verdicts). Findings, and where each stands:
 - **beta.2:** zapp_utreexo's library entry points take any key for the published utreexo ids (the CLI and WASM check
   it); the deposit verdict's PROVEN FROM GENESIS names the header tip, not the validated height; the Windows app stops
   reading a worker's output after a failed log write (the worker then blocks).
+
+## rc.1 pre-tag checklist (11.12.2026)
+
+The single list of what v1.0.0-rc.1 needs before the tag, from every source (open issues, open PRs, this plan, the
+roadmap's gates, the review rounds). rc.1 is "every issue PR except the external node-sync umbrella #819–#825"; then
+the gates below; then v1.0.0 (board restart, website, GitHub About, paper, Delving) is a separate step after rc.1.
+
+**Code (the merge train) — done or landing.** #857 (keystone), #856 (fix-844 watchdog), #835 (board installer), #840
+(RunPod template) are merged. #854 (fix-842 prevouts cache key), #855 (fix-843 hints default-image), #828 (batched trie
+apply + reorg-auto units) are fixed and finishing CI; merge each when green. #842/#843 close with #854/#855. No other
+issue PR is open; #819–#825 are out of rc.1 by decision.
+
+**Gates (must pass on the actual rc.1 binaries, before the tag):**
+
+- **Era benchmark (ROADMAP 5.1).** ~50 blocks across every era and transaction type, the automatic chunk sizing checked
+  on each kind, run as a benchmark once the candidate is near — for the cost model and the paper. The cost-model terms
+  are fitted (results/cost_model_scripts) and the new splits executed; the benchmark run itself is what is left.
+- **GPU gate (ROADMAP 3.6, RELEASE_PLAN Gates).** The release's CUDA hzengine proves a block and the header chain on an
+  RTX PRO 6000 (268.0 s reference) and on one Ada/Ampere card (A6000, 722.0 s), verified on Linux. The exact released
+  binaries, not a rebuild.
+- **Windows gate via Xesktop (ROADMAP 2.9 c/d; engine/WINDOWS_TEST.md).** Needs an Xesktop RDP session the user starts
+  (the box dials hazync-proof's `xtunnel` account, approved then deleted). Steps 1–3 (block 170 CUDA, verify on Linux,
+  the whole header chain) are done on a GTX 1080 Ti (28.11, results/pascal_1080ti). Left in a session:
+  - step 4: the Windows app itself drives the engine on a real Windows machine (host.exe + hzengine.exe + keys\, Setup
+    tab says it proves with the engine);
+  - step 5: the CPU-only Windows prove (block 170 on the processor), and replace the app's CPU sentence / CPU_BLOCK1_S,
+    which still quote a RISC Zero figure (tools/win-gui/supervisor.py);
+  - step 6: the GTX 1050 Ti laptop, the small-card option (2.8 / 2.9 d).
+- **Board dry run (Gate 3 / ROADMAP 3.2).** The signet board rehearsal is done (#835, results/board_signet_rehearsal).
+  The dry run itself remains: the board claiming, proving and folding from genesis at low heights, the zAPPs served and
+  the web verifier live.
+- **OpenVM v2.1.0 audit-delta (ROADMAP 1.7, Gate 4).** Is v2.1.0's post-audit diff reviewed, and do the 1.x ECC/algebra
+  audits carry to 2.x. The external question was asked 30.11; the answer is a Gate-4 blocker.
+- **Pod test (#840).** The one-shot RunPod-template test ($8 cap) via publish-pod-image.yml now that #840 is merged — the
+  released image, not a hand-built one (project_runpod_template_test_plan).
+- **Stranger test (NOT previously enumerated here; added 11.12.2026).** A newcomer walks the *published* rc.1 page with
+  no inside knowledge — downloads the released verifier (and keys), checks SHA256SUMS.txt is PGP-signed and matches,
+  verifies the chain and proves a block — in a pristine environment. Precedent: #211 (v0.20), #766 (v0.27.0), the
+  libzync run of 11-12 that found the verifier-default defect (libzync ROADMAP O8). The only script today is the
+  RISC-Zero/libzync-era history/scripts/stranger-test.sh; rc.1 needs an engine-era version (engine/stranger-test.sh,
+  DRAFT 11.12.2026) walking the engine release's assets and commands. The test runs the README's own commands verbatim,
+  so the README must point at rc.1 first (see release hygiene).
+
+**Release hygiene (at or just before the tag):**
+
+- **A full CI gate run at the rc.1 commit** (scripts/release-ci-gate.sh): libzync-vectors and every shard count only
+  from a FULL run (the nightly schedule or a dispatch of adversarial at the commit), not an ordinary push. CI minutes
+  cost money — the user approves the run.
+- **Docs current for rc.1.** README and the "how you can help" path still point at beta.1/beta.2; a stranger runs those
+  commands verbatim, so they must name rc.1 and its assets before the stranger test is meaningful. CHANGELOG, the site
+  wasm shas and deploy.sh updated with the release.
+- **Reproducible records re-recorded only if the image moves.** rc.1 so far is image-neutral (core image f59101e1,
+  method-id unchanged): host.expected and verifiers.expected were re-recorded for #854/#855/#828 and need nothing more
+  unless a late change moves a binary. If the engine image does change, re-record hzengine (host.expected,
+  hzengine.expected, hzengine-cuda-reproducible), the engine keys and reproduce/engine-ids.expected at the freeze.
+- **The user's calls at the tag:** release notes in the user's voice (ROADMAP 6.1); the GitHub About text (approved
+  30.11); approving the `release` environment's sign job; the aarch64 verifier CI build (CI minutes). No release before
+  the review rounds and the 1.7 audit (user, 27.11).
+
+**After the tag (not rc.1):** deploy and check-deployed (scripts/check-deployment.sh, check-deployed-verifier.sh; sweep
+with no name filter — merged is not deployed); the genesis re-prove in public (Stage 5, way A: the core chain is DEMO
+until the public re-prove passes Core's minimum work and the checkpoint); then v1.0.0.
