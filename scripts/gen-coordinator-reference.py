@@ -368,6 +368,9 @@ ENV = {
     "cli:HAZYNC_ENGINE_QUIET_MAX": "Seconds an engine prove may go without an output line, whatever its CPU does "
                                    "(default 3 h). Past it the prove is killed as spinning and not retried; so is one "
                                    "that reaches `HAZYNC_PROVE_TIMEOUT`.",
+    "cli:HAZYNC_ENGINE_PROOF_MAX": "Seconds an engine prove may go without completing a proof (the host's `engine: "
+                                   "<name> proved in` line), counted from its start or its last one, whatever its "
+                                   "output or CPU does (default 12 h). Past it the prove is killed and not retried.",
     "cli:HAZYNC_FOLD_CONCURRENCY": "Folds run concurrently within one tree level.",
     "cli:HAZYNC_SPINE_VRANGES_TTL": "Seconds `hazync spine` reuses its copy of `/api/vranges`.",
     "cli:HAZYNC_NTFY": "An ntfy topic or URL for alerts when this worker stops or cannot work; overrides what "

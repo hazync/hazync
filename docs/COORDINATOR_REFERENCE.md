@@ -232,6 +232,7 @@ From `main()`'s dispatch table; usage and summary from the module docstring.
 | `HAZYNC_TICK` | `'60'` | `_prove_watched_inner()` | Seconds between progress lines; a beat is sent on a tick only if a segment finished (an engine prove: output or CPU use) since the last one. |
 | `HAZYNC_CPU_SAMPLE` | `'10'` | `_prove_watched_inner()` | Seconds between readings of an engine prove's CPU use (Linux `/proc`). |
 | `HAZYNC_ENGINE_QUIET_MAX` | `'10800'` | `_prove_watched_inner()` | Seconds an engine prove may go without an output line, whatever its CPU does (default 3 h). Past it the prove is killed as spinning and not retried; so is one that reaches `HAZYNC_PROVE_TIMEOUT`. |
+| `HAZYNC_ENGINE_PROOF_MAX` | `'43200'` | `_prove_watched_inner()` | Seconds an engine prove may go without completing a proof (the host's `engine: <name> proved in` line), counted from its start or its last one, whatever its output or CPU does (default 12 h). Past it the prove is killed and not retried. |
 | `HAZYNC_FOLD_CONCURRENCY` | `'1'` | `_fold_conc()` | Folds run concurrently within one tree level. |
 | `HAZYNC_SUBMIT_RETRIES` | `'5'` | `_submit_retries()` | How often a submission answered 503 `retry` (the board could not read a state just then) is sent again. Default 5. |
 | `HAZYNC_TIP` | — | `claim_body()` | `1`: this box can prove a mainnet tip block in reasonable time; claims say `tip: true` and a board with TIP_CLAIM_FIRST offers tip blocks first. |
