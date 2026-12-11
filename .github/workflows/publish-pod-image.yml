@@ -68,7 +68,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          set -uo pipefail
+          set +e -uo pipefail  # errexit OFF: these steps capture expected-nonzero exits (rc=$?) and guard with ||
           for i in $(seq 1 100); do
             if names=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' 2>&1); then
               if grep -qx 'SHA256SUMS.txt.asc' <<< "$names" && grep -qx 'SHA256SUMS.txt' <<< "$names"; then
@@ -94,7 +94,7 @@ jobs:
           TAG: ${{ steps.rel.outputs.tag }}
           OWNER: ${{ github.repository_owner }}
         run: |
-          set -uo pipefail
+          set +e -uo pipefail  # errexit OFF: these steps capture expected-nonzero exits (rc=$?) and guard with ||
           img="ghcr.io/$OWNER/hazync-prover:$TAG"
           docker run --rm "$img" > nokey.out 2>&1; rc=$?
           cat nokey.out
@@ -136,7 +136,7 @@ jobs:
           TAG: ${{ steps.rel.outputs.tag }}
           OWNER: ${{ github.repository_owner }}
         run: |
-          set -uo pipefail
+          set +e -uo pipefail  # errexit OFF: these steps capture expected-nonzero exits (rc=$?) and guard with ||
           tok=$(curl -sS --max-time 20 \
                 "https://ghcr.io/token?scope=repository:$OWNER/hazync-prover:pull&service=ghcr.io" \
                 | python3 -c 'import sys,json; print(json.load(sys.stdin).get("token",""))')
