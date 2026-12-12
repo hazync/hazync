@@ -173,9 +173,17 @@ check "$( [ "$(rc flav)" = 64 ] && echo 0 || echo 1)" "an unknown engine flavour
 echo "== CUDA path =="
 run_entry nogpu "HAZYNC_KEY_HEX=$KEY" HAZYNC_ENGINE_FLAVOUR=cuda -- prove
 check "$( [ "$(rc nogpu)" = 69 ] && [ ! -e "$REC/worker.argv" ] && echo 0 || echo 1)" "no GPU visible: exit 69, nothing started"
+# Default on 2 GPUs: data-parallel, a different block on each card. HAZYNC_ENGINE_GPUS stays unset (the launcher
+# pins each worker to its own card and runs one per card); the old default proved one block across all the GPUs.
+# STUB_SELFTEST_RC=3 stops after the environment is recorded, before the launcher.
 run_entry gpu2 "HAZYNC_KEY_HEX=$KEY" HAZYNC_ENGINE_FLAVOUR=cuda STUB_GPUS=2 "PATH=$GPU_PATH" STUB_SELFTEST_RC=3 -- prove
-check "$(grep -q '^HAZYNC_ENGINE_GPUS=2$' "$REC/worker.env" && echo 0 || echo 1)" "two GPUs listed: HAZYNC_ENGINE_GPUS=2"
+check "$(grep -q '^HAZYNC_ENGINE_GPUS=' "$REC/worker.env" && echo 1 || echo 0)" "default on 2 GPUs: HAZYNC_ENGINE_GPUS unset (data-parallel)"
+check "$(has gpu2 'one block per card')" "default on 2 GPUs: one worker per card"
 check "$(grep -q "^HAZYNC_ENGINE=$OPT/hazync-engine-x86_64-linux-gnu-cuda\$" "$REC/worker.env" && echo 0 || echo 1)" "the CUDA engine is the one used"
+# Intra-block opt-in: HAZYNC_ENGINE_GPUS=2 asks one host to split each block across the two cards.
+run_entry gpu2x "HAZYNC_KEY_HEX=$KEY" HAZYNC_ENGINE_FLAVOUR=cuda STUB_GPUS=2 HAZYNC_ENGINE_GPUS=2 "PATH=$GPU_PATH" STUB_SELFTEST_RC=3 -- prove
+check "$(grep -q '^HAZYNC_ENGINE_GPUS=2$' "$REC/worker.env" && echo 0 || echo 1)" "HAZYNC_ENGINE_GPUS=2: intra-block, two GPUs listed"
+check "$(has gpu2x 'intra-block')" "HAZYNC_ENGINE_GPUS=2: says intra-block on the two cards"
 
 echo "== loops that all stop =="
 run_entry dies "HAZYNC_KEY_HEX=$KEY" HAZYNC_WORKERS=1 STUB_LOOP_LIFE=1 -- prove
