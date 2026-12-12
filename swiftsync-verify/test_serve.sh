@@ -57,7 +57,9 @@ ctl "a history whose tip block is not the proof's: refused" "tip hash is not the
 python3 -c 'import sys; b=bytearray(open(sys.argv[1],"rb").read()); b[-40]^=1; open(sys.argv[2],"wb").write(b)' $TRIE "$W/bad.trie"
 r=$(start "$W/c.log" $D/history.bin 127.0.0.1:$PORT "$W/bad.trie" "${K[@]}"); stop
 t "a trie that is not the proven one: refused" "refused 1" "$([ "$r" != up ] && echo refused) $(grep -c 'not a trie snapshot\|not the proven trie root' "$W/c.log")"
-# control of the controls: without --proof the bad history is served (only the proof check refuses it)
-t "control: without --proof the same bad history starts (the refusal above is the proof check's)" up "$(start "$W/c.log" "$W/hist_bad.bin" 127.0.0.1:$PORT)"; stop
+# control of the controls: without --proof the bad history is served (only the proof check refuses it).
+# A fresh port: $PORT held the ok instance, which served requests, so it lingers in TIME_WAIT; this control is the
+# only later check that actually binds (the refusals exit before binding), so it must not race that reservation.
+t "control: without --proof the same bad history starts (the refusal above is the proof check's)" up "$(start "$W/c.log" "$W/hist_bad.bin" 127.0.0.1:$((PORT + 1)))"; stop
 
 [ "$fails" = 0 ] && echo ZYNC_SERVE_PROOF_TESTS_OK || { echo "ZYNC_SERVE_PROOF_TESTS_FAILED ($fails)"; exit 1; }

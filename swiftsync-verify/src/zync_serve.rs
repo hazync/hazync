@@ -166,7 +166,7 @@ fn serve(addr: &str, mut handle: impl FnMut(&str) -> (u16, String)) {
 }
 
 fn serve_bytes(addr: &str, mut handle: impl FnMut(&str) -> (u16, Vec<u8>, &'static str)) {
-    let l = std::net::TcpListener::bind(addr).unwrap_or_else(|e| panic!("{addr}: {e}"));
+    let l = std::net::TcpListener::bind(addr).unwrap_or_else(|e| { eprintln!("zync-serve: cannot bind {addr}: {e}"); std::process::exit(1) });
     for s in l.incoming().flatten() {
         // One request line, at most 8 KiB, within 10 s: a slow or endless client cannot stall or exhaust the service.
         let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(10)));
