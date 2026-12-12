@@ -395,6 +395,9 @@ ENV = {
     "launcher:CUDA_VISIBLE_DEVICES": "Honoured if the operator sets it: the launcher then leaves worker-to-GPU "
                                      "placement as given and does not spread. Left unset on a multi-GPU box under the "
                                      "data-parallel default so the launcher can pin each worker to its own card.",
+    "launcher:HAZYNC_GPU_LOCK": "Honoured if the operator sets it: the GPU lock path used while proving. Left unset "
+                                "under the data-parallel default so the launcher can give each pinned card its own "
+                                "(`/tmp/hazync-gpu-<device>.lock`), which stops the cards serialising on one lock.",
     "launcher:HAZYNC_HOME": "Where the handle check looks for `handle`.",
     "launcher:NOTIFY_FAIL_STREAK": "Failures in a row before a worker loop pushes an alert (`hazync notify`); exit 75, "
                                   "nothing to claim right now, does not count.",
@@ -415,6 +418,9 @@ PASSED = {
                                      "intra-block proving.",
     "launcher:HAZYNC_ENGINE_GPUS": "Forced to `1` for each spread worker, so its engine prove stays on the single "
                                    "card it was pinned to.",
+    "launcher:CUDA_DEVICE_ORDER": "Set to `PCI_BUS_ID` for each spread worker so the pinned `CUDA_VISIBLE_DEVICES` "
+                                  "index matches `nvidia-smi`'s; CUDA's default fastest-first order would point the "
+                                  "engine's per-card memory probe at the wrong card on a mixed-card box.",
 }
 
 MODES = {

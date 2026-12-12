@@ -269,12 +269,14 @@ From `main()`'s dispatch table; usage and summary from the module docstring.
 | `HAZYNC_HOME` | `$HOME/.hazync` | Where the handle check looks for `handle`. |
 | `HAZYNC_ENGINE_GPUS` | `1` | How many GPUs one engine prove spans (intra-block). Default 1: data-parallel, one worker pinned per card, each proving a different block. Set `>1` to split a single block's segments across that many cards instead; the launcher then leaves worker placement alone and does not spread. |
 | `CUDA_VISIBLE_DEVICES` | `(empty)` | Honoured if the operator sets it: the launcher then leaves worker-to-GPU placement as given and does not spread. Left unset on a multi-GPU box under the data-parallel default so the launcher can pin each worker to its own card. |
+| `HAZYNC_GPU_LOCK` | `/tmp/hazync-gpu-$CUDA_VISIBLE_DEVICES.lock` | Honoured if the operator sets it: the GPU lock path used while proving. Left unset under the data-parallel default so the launcher can give each pinned card its own (`/tmp/hazync-gpu-<device>.lock`), which stops the cards serialising on one lock. |
 | `NOTIFY_FAIL_STREAK` | `5` | Failures in a row before a worker loop pushes an alert (`hazync notify`); exit 75, nothing to claim right now, does not count. |
 
 ### Set for the workers
 
 | variable | value | meaning |
 |---|---|---|
+| `CUDA_DEVICE_ORDER` | `PCI_BUS_ID` | Set to `PCI_BUS_ID` for each spread worker so the pinned `CUDA_VISIBLE_DEVICES` index matches `nvidia-smi`'s; CUDA's default fastest-first order would point the engine's per-card memory probe at the wrong card on a mixed-card box. |
 | `CUDA_VISIBLE_DEVICES` | `$(( (i - 1) % _ngpu ))` | In the data-parallel default on a multi-GPU box, pins worker `i` to GPU `(i-1) % _ngpu`, so each worker proves a different block on its own card. Not set when the operator already set it, or when `HAZYNC_ENGINE_GPUS` opts into intra-block proving. |
 | `HAZYNC_ENGINE_GPUS` | `1` | Forced to `1` for each spread worker, so its engine prove stays on the single card it was pinned to. |
 | `BUNDLE_DIR` | `$LOG_DIR/bundles_$i` | One bundle directory per worker loop. |
