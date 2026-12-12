@@ -112,6 +112,14 @@ bash -n coordinator/run-workers.sh \
 cp coordinator/run-workers.sh "$OUT/hazync-run-workers.sh"
 chmod +x "$OUT/hazync-run-workers.sh"
 
+# ---- sample proof -------------------------------------------------------------------------------
+# A real proof BY the published core image (mainnet 1..200, from genesis) — the very fixture release.sh
+# itself verifies the staged verifiers against (step 4/7b/8, FX=swiftsync-verify/tests/data/engine200).
+# Shipping it lets a stranger verify a proof with ONLY the download, before the public board is live at
+# 1.0.0: the engine stranger test's step 3 and the README's "verify a proof" command. release_records.py
+# checks it byte-for-byte against the commit's fixture.
+cp swiftsync-verify/tests/data/engine200/proof.hze "$OUT/hazync-sample-proof.hze"
+
 # Named `hazync-*` deliberately: release-sign.yml downloads the release assets by that glob, so an
 # asset outside it is published and then silently left out of the signed manifest — the exact failure
 # step 7 of release.sh exists to catch.
@@ -297,7 +305,7 @@ fi
 echo "packaged into $OUT:"
 # List everything this script stages, not a subset. A summary that under-reports is how an asset gets
 # dropped without anyone noticing — the operator reads the summary, not the source.
-for f in hazync-worker hazync-coordinator.py hazync-run-workers.sh hazync-verify-x86_64-linux-gnu hazync-verify.wasm hazync-verify.js \
+for f in hazync-worker hazync-coordinator.py hazync-run-workers.sh hazync-sample-proof.hze hazync-verify-x86_64-linux-gnu hazync-verify.wasm hazync-verify.js \
          hazync-zapp-* hazync-keys-* hazync-engine-x86_64-linux-gnu hazync-engine-x86_64-linux-gnu-cuda hazync-engine-build.txt; do
     for g in "$OUT"/$f; do
         [ -f "$g" ] && printf '  %-40s %10d bytes  %s\n' "$(basename "$g")" "$(stat -c%s "$g")" "$(sha256sum "$g" | cut -c1-16)"

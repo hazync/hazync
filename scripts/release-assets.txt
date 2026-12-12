@@ -47,6 +47,10 @@ release hazync-host-x86_64-windows-cpu.zip
 release hazync-verify-x86_64-linux-gnu
 release hazync-verify.wasm
 release hazync-verify.js
+# A sample proof so a stranger can VERIFY with only the download, before the public board is live at 1.0.0: a real proof
+# BY the published core image of mainnet 1..200 from genesis (swiftsync-verify/tests/data/engine200/proof.hze, the fixture
+# release.sh checks the staged verifiers against). `hazync-verify hazync-sample-proof.hze` -> SWIFTSYNC_VERIFY_FROM_GENESIS.
+release hazync-sample-proof.hze
 # Every zAPP's CLI (scripts/build-linux-verifier.sh with the zAPP's crate: the hosts' glibc floor).
 release hazync-zapp-assume-x86_64-linux-gnu
 release hazync-zapp-deposit-x86_64-linux-gnu

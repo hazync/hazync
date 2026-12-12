@@ -79,9 +79,10 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
   ([`engine/results/headers_follow_live/`](engine/results/headers_follow_live/RESULTS.md)); serving it publicly comes
   with 1.0.0.
 - A real proof of mainnet from **genesis to block 200** by the published core image: 2,864 s on one A40, a 275 KB
-  proof file ([`engine/results/engine200_f59101e1/`](engine/results/engine200_f59101e1/README.md)). Until a proof
-  passes the checkpoint (block 970,000) a verifier reads it as **PROVEN FROM GENESIS TO h**
-  ([`engine/VERIFIER.md`](engine/VERIFIER.md) "Verdicts").
+  proof file ([`engine/results/engine200_f59101e1/`](engine/results/engine200_f59101e1/README.md)). It ships with the
+  release as `hazync-sample-proof.hze`, so you can check a proof with only the download — `hazync-verify
+  hazync-sample-proof.hze` — before the public board opens at 1.0.0. Until a proof passes the checkpoint (block
+  970,000) a verifier reads it as **PROVEN FROM GENESIS TO h** ([`engine/VERIFIER.md`](engine/VERIFIER.md) "Verdicts").
 - **zyncAPPs**, separate programs that answer one question from a core proof
   ([`docs/libzync/ZYNCAPPS.md`](docs/libzync/ZYNCAPPS.md)): a **coin check** that verifies the proof on your own device
   and refuses a server that alters one word of an answer; **assumevalid / assumeutxo** checkers for a Core node;
