@@ -84,7 +84,7 @@ exit 0
     shutil.copy(SRC, os.path.join(rundir, "run-workers.sh"))
     writ(os.path.join(rundir, "hazync-worker"), """#!/bin/bash
 case "$1" in
-  run) printf '%%s|%%s\\n' "${CUDA_VISIBLE_DEVICES-unset}" "${HAZYNC_ENGINE_GPUS-unset}" >> "%s"; exit 78 ;;
+  run) printf '%%s|%%s|%%s\\n' "${CUDA_VISIBLE_DEVICES-unset}" "${HAZYNC_ENGINE_GPUS-unset}" "${HAZYNC_GPU_LOCK-unset}" >> "%s"; exit 78 ;;
   notify) exit 0 ;;
   *) exit 0 ;;
 esac
@@ -129,8 +129,9 @@ esac
         time.sleep(0.3)
 
     pairs = [tuple(ln.split("|")) for ln in lines]
-    devices = sorted(d for d, _ in pairs)
-    gpus = sorted(g for _, g in pairs)
+    devices = sorted(d for d, _, _ in pairs)
+    gpus = sorted(g for _, g, _ in pairs)
+    locks = sorted(lk for _, _, lk in pairs)
     print("  workers recorded:", pairs)
 
     check(len(pairs) >= NGPU, "both workers ran (got %d)" % len(pairs))
@@ -138,6 +139,10 @@ esac
           "each worker pinned to a distinct GPU (CUDA_VISIBLE_DEVICES %s)" % devices)
     check(all(g == "1" for g in gpus),
           "each worker proves on one card (HAZYNC_ENGINE_GPUS %s)" % gpus)
+    # The whole point of pinning: distinct cards must NOT share one GPU lock, or they serialise and the
+    # second card sits idle. Each worker gets its own per-device lock path.
+    check(len(set(locks)) == NGPU and all(lk == "/tmp/hazync-gpu-%s.lock" % d for d, _, lk in pairs),
+          "each card has its own GPU lock (HAZYNC_GPU_LOCK %s)" % locks)
 finally:
     shutil.rmtree(work, ignore_errors=True)
 

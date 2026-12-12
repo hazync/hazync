@@ -205,7 +205,7 @@ say "credited to: $handle_now   public key: $pub"
 # -- the engine and the board ----------------------------------------------------------------------------------------
 export COORD_URL="${COORD_URL:-https://api.hazync.org}"
 [[ "$COORD_URL" =~ ^https?://[^[:space:]]+$ ]] || die "$EX_CONFIG" "COORD_URL is not a URL: $COORD_URL"
-WORKERS_SET="${HAZYNC_WORKERS+1}"   # distinguish "operator chose 2" from the default, which CUDA sizes to the GPUs
+WORKERS_SET="${HAZYNC_WORKERS:+1}"   # distinguish "operator chose a count" from default/blank, which sizes to the GPUs
 N="${HAZYNC_WORKERS:-2}"
 [[ "$N" =~ ^[1-4]$ ]] || die "$EX_CONFIG" "HAZYNC_WORKERS must be 1 to 4 (one key holds at most 4 open claims), got: $N"
 DRAIN="${HAZYNC_DRAIN_WAIT:-0}"
@@ -222,22 +222,26 @@ case "${HAZYNC_ENGINE_FLAVOUR:-cuda}" in
             die 69 "the CUDA engine cannot find the driver's libcuda.so.1 (the pod's NVIDIA driver is not mounted)."
         fi
         if [ -n "${HAZYNC_ENGINE_GPUS:-}" ]; then
+            [[ "$HAZYNC_ENGINE_GPUS" =~ ^[1-9][0-9]*$ ]] && [ "$HAZYNC_ENGINE_GPUS" -le "$ngpu" ] \
+                || die "$EX_CONFIG" "HAZYNC_ENGINE_GPUS must be 1 to $ngpu (the GPUs nvidia-smi lists), got: $HAZYNC_ENGINE_GPUS"
+        fi
+        if [ "${HAZYNC_ENGINE_GPUS:-1}" -gt 1 ]; then
             # Intra-block: the operator asked one host to split each block across this many cards. Worth
             # it only for blocks large enough to fill them (a late block); on small blocks the extra
             # cards idle. Left to the operator because it is the exception, not the board-prover default.
-            GPUS="$HAZYNC_ENGINE_GPUS"
-            [[ "$GPUS" =~ ^[1-9][0-9]*$ ]] && [ "$GPUS" -le "$ngpu" ] \
-                || die "$EX_CONFIG" "HAZYNC_ENGINE_GPUS must be 1 to $ngpu (the GPUs nvidia-smi lists), got: $GPUS"
-            export HAZYNC_ENGINE_GPUS="$GPUS"
-            say "engine: CUDA, $ngpu GPU(s); intra-block proving on $GPUS of them (HAZYNC_ENGINE_GPUS set)"
+            # Only >1 opts in; =1 (or unset) is data-parallel, matching run-workers.sh's own threshold.
+            export HAZYNC_ENGINE_GPUS
+            say "engine: CUDA, $ngpu GPU(s); intra-block proving on $HAZYNC_ENGINE_GPUS of them (HAZYNC_ENGINE_GPUS set)"
         else
             # Default: data-parallel, one block per card. Leave HAZYNC_ENGINE_GPUS unset so the launcher
             # pins each worker to its own GPU (run-workers.sh), and — unless the operator fixed the count —
-            # run one worker per card (capped at 4, the open claims one key holds). This keeps every card
-            # busy on blocks of any size; intra-block above only wins on big blocks.
+            # run one worker per card, but never fewer than 2 (a second worker keeps the card busy during
+            # fetch and submit, which is why the single-GPU pod has always run 2), capped at 4 (the open
+            # claims one key holds). This keeps every card busy on blocks of any size; intra-block above
+            # only wins on big blocks.
             unset HAZYNC_ENGINE_GPUS
-            [ -n "$WORKERS_SET" ] || N=$(( ngpu > 4 ? 4 : ngpu ))
-            say "engine: CUDA, $ngpu GPU(s), one block per card"
+            [ -n "$WORKERS_SET" ] || N=$(( ngpu >= 4 ? 4 : (ngpu <= 2 ? 2 : ngpu) ))
+            say "engine: CUDA, $ngpu GPU(s), one block per card ($N worker(s))"
         fi
         ;;
     cpu)

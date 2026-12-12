@@ -14,7 +14,8 @@
 #     environment and on no child's command line; pasted whitespace and upper case are normalised
 #   * a network volume's key.hex is used; a DIFFERENT key in the secret as well is refused
 #   * a failed selftest starts no launcher; SIGTERM drains through the launcher; a pod whose loops all stopped exits 1
-#   * the CUDA path counts the GPUs nvidia-smi lists into HAZYNC_ENGINE_GPUS; new-key prints a key, and refuses on a pod
+#   * the CUDA path runs one worker per GPU (floor 2, cap 4), leaves HAZYNC_ENGINE_GPUS unset so the launcher pins
+#     each to its own card; only HAZYNC_ENGINE_GPUS>1 opts into intra-block; new-key prints a key, and refuses on a pod
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REAL_ENTRY="$HERE/entrypoint.sh"
@@ -178,8 +179,24 @@ check "$( [ "$(rc nogpu)" = 69 ] && [ ! -e "$REC/worker.argv" ] && echo 0 || ech
 # STUB_SELFTEST_RC=3 stops after the environment is recorded, before the launcher.
 run_entry gpu2 "HAZYNC_KEY_HEX=$KEY" HAZYNC_ENGINE_FLAVOUR=cuda STUB_GPUS=2 "PATH=$GPU_PATH" STUB_SELFTEST_RC=3 -- prove
 check "$(grep -q '^HAZYNC_ENGINE_GPUS=' "$REC/worker.env" && echo 1 || echo 0)" "default on 2 GPUs: HAZYNC_ENGINE_GPUS unset (data-parallel)"
-check "$(has gpu2 'one block per card')" "default on 2 GPUs: one worker per card"
+check "$(has gpu2 'one block per card (2 worker')" "default on 2 GPUs: 2 workers, one per card"
 check "$(grep -q "^HAZYNC_ENGINE=$OPT/hazync-engine-x86_64-linux-gnu-cuda\$" "$REC/worker.env" && echo 0 || echo 1)" "the CUDA engine is the one used"
+# 1 GPU: still 2 workers (the floor — the second keeps the card busy during fetch/submit), not 1.
+run_entry gpu1 "HAZYNC_KEY_HEX=$KEY" HAZYNC_ENGINE_FLAVOUR=cuda STUB_GPUS=1 "PATH=$GPU_PATH" STUB_SELFTEST_RC=3 -- prove
+check "$(has gpu1 'one block per card (2 worker')" "1 GPU: floor of 2 workers (fetch/submit overlap kept)"
+# More than 4 GPUs: capped at 4 (one key holds at most 4 open claims).
+run_entry gpu6 "HAZYNC_KEY_HEX=$KEY" HAZYNC_ENGINE_FLAVOUR=cuda STUB_GPUS=6 "PATH=$GPU_PATH" STUB_SELFTEST_RC=3 -- prove
+check "$(has gpu6 'one block per card (4 worker')" "6 GPUs: capped at 4 workers"
+# HAZYNC_ENGINE_GPUS=1 is data-parallel, NOT intra-block (only >1 opts in) — consistent with run-workers.sh.
+run_entry gpu1eg "HAZYNC_KEY_HEX=$KEY" HAZYNC_ENGINE_FLAVOUR=cuda STUB_GPUS=2 HAZYNC_ENGINE_GPUS=1 "PATH=$GPU_PATH" STUB_SELFTEST_RC=3 -- prove
+check "$(grep -q '^HAZYNC_ENGINE_GPUS=' "$REC/worker.env" && echo 1 || echo 0)" "HAZYNC_ENGINE_GPUS=1: treated as data-parallel (unset), not intra-block"
+check "$(has gpu1eg 'one block per card')" "HAZYNC_ENGINE_GPUS=1: one worker per card"
+# A blanked HAZYNC_WORKERS (empty string from a cleared template field) is NOT an operator choice: size to GPUs.
+run_entry gpuew "HAZYNC_KEY_HEX=$KEY" HAZYNC_ENGINE_FLAVOUR=cuda STUB_GPUS=2 HAZYNC_WORKERS= "PATH=$GPU_PATH" STUB_SELFTEST_RC=3 -- prove
+check "$(has gpuew 'one block per card (2 worker')" "empty HAZYNC_WORKERS: sized to the 2 GPUs, not 1"
+# An explicit HAZYNC_WORKERS is honoured over the per-GPU default.
+run_entry gpuw1 "HAZYNC_KEY_HEX=$KEY" HAZYNC_ENGINE_FLAVOUR=cuda STUB_GPUS=2 HAZYNC_WORKERS=1 "PATH=$GPU_PATH" STUB_SELFTEST_RC=3 -- prove
+check "$(has gpuw1 'one block per card (1 worker')" "explicit HAZYNC_WORKERS=1 overrides the per-GPU default"
 # Intra-block opt-in: HAZYNC_ENGINE_GPUS=2 asks one host to split each block across the two cards.
 run_entry gpu2x "HAZYNC_KEY_HEX=$KEY" HAZYNC_ENGINE_FLAVOUR=cuda STUB_GPUS=2 HAZYNC_ENGINE_GPUS=2 "PATH=$GPU_PATH" STUB_SELFTEST_RC=3 -- prove
 check "$(grep -q '^HAZYNC_ENGINE_GPUS=2$' "$REC/worker.env" && echo 0 || echo 1)" "HAZYNC_ENGINE_GPUS=2: intra-block, two GPUs listed"

@@ -293,7 +293,11 @@ _ngpu=0
 # and stops `set -o pipefail` aborting on it.
 if command -v nvidia-smi >/dev/null 2>&1; then _ngpu=$(nvidia-smi -L 2>/dev/null | grep -c '^GPU') || true; fi
 _pin_gpu=0
-if [ -n "${HAZYNC_ENGINE:-}" ] && [ "${_ngpu:-0}" -gt 1 ] && [ "${HAZYNC_ENGINE_GPUS:-1}" -le 1 ] \
+# >1 means intra-block (the engine splits one block across that many cards); 1 or unset means data-parallel
+# (pin one card per worker). A non-numeric value is not a valid count, so treat it as data-parallel rather than
+# let `-le` print "integer expression expected".
+_eg="${HAZYNC_ENGINE_GPUS:-1}"; [[ "$_eg" =~ ^[0-9]+$ ]] || _eg=1
+if [ -n "${HAZYNC_ENGINE:-}" ] && [ "${_ngpu:-0}" -gt 1 ] && [ "$_eg" -le 1 ] \
    && [ -z "${CUDA_VISIBLE_DEVICES:-}" ]; then
     _pin_gpu=1
     echo "spreading $N worker(s) across $_ngpu GPUs, one block per card" \
@@ -323,8 +327,17 @@ for i in $(seq 1 "$N"); do
         if [ "$_pin_gpu" = 1 ]; then
             # This worker proves on exactly one card. CUDA_VISIBLE_DEVICES makes that GPU the only one
             # the engine can see, and HAZYNC_ENGINE_GPUS=1 keeps it from trying to split across cards.
+            # PCI_BUS_ID so this bare index matches nvidia-smi's: CUDA's default order is fastest-first,
+            # which on a mixed-card box would point the engine's memory probe (nvidia-smi -i) at the
+            # wrong card.
+            export CUDA_DEVICE_ORDER=PCI_BUS_ID
             export CUDA_VISIBLE_DEVICES=$(( (i - 1) % _ngpu ))
             export HAZYNC_ENGINE_GPUS=1
+            # Pinned workers must NOT share the one box-wide GPU lock, or the cards would take turns
+            # instead of all proving at once — which would defeat the pinning. Give each card its own
+            # lock, keyed by the visible device so workers that wrap onto the same card (N > GPUs) still
+            # queue correctly. Honour an operator-set lock.
+            export HAZYNC_GPU_LOCK="${HAZYNC_GPU_LOCK:-/tmp/hazync-gpu-$CUDA_VISIBLE_DEVICES.lock}"
         fi
         exec -a "$tag" bash -c '
             export BUNDLE_DIR="'"$LOG_DIR"'/bundles_'"$i"'"
