@@ -19,9 +19,10 @@
 #   HAZYNC_KEY_HEX         the worker key, 64 hex digits (the worker's key.hex format: the raw ed25519 secret)
 #   HAZYNC_HANDLE          the name the board credits (the template fills it from the secret hazync_handle)
 #   COORD_URL              the board (default https://api.hazync.org, as the worker and the launcher)
-#   HAZYNC_WORKERS         workers on this pod, 1 to 4 (default 2: they take turns on the GPUs, and the second keeps
-#                          them busy while the first fetches or submits; one key holds at most 4 open claims)
-#   HAZYNC_ENGINE_GPUS     GPUs one host proves on (default: every GPU `nvidia-smi -L` lists)
+#   HAZYNC_WORKERS         workers on this pod, 1 to 4 (default: one per GPU, capped at 4 — the open claims one key
+#                          holds; each proves its own block on its own card). Set it to override the per-GPU default.
+#   HAZYNC_ENGINE_GPUS     set this to prove ONE block at a time across this many cards (intra-block), instead of the
+#                          default of a different block on each card. Only faster on blocks big enough to fill them.
 #   HAZYNC_DRAIN_WAIT      seconds a stop waits for blocks in flight before stopping the workers (default 0, below)
 #   HAZYNC_ENGINE_FLAVOUR  cuda (default) | cpu: the release's CPU engine, ONLY for testing the image without a GPU
 #   MODE                   the launcher's job: prove (default) | fold | spine | mixed
@@ -204,6 +205,7 @@ say "credited to: $handle_now   public key: $pub"
 # -- the engine and the board ----------------------------------------------------------------------------------------
 export COORD_URL="${COORD_URL:-https://api.hazync.org}"
 [[ "$COORD_URL" =~ ^https?://[^[:space:]]+$ ]] || die "$EX_CONFIG" "COORD_URL is not a URL: $COORD_URL"
+WORKERS_SET="${HAZYNC_WORKERS+1}"   # distinguish "operator chose 2" from the default, which CUDA sizes to the GPUs
 N="${HAZYNC_WORKERS:-2}"
 [[ "$N" =~ ^[1-4]$ ]] || die "$EX_CONFIG" "HAZYNC_WORKERS must be 1 to 4 (one key holds at most 4 open claims), got: $N"
 DRAIN="${HAZYNC_DRAIN_WAIT:-0}"
@@ -219,11 +221,24 @@ case "${HAZYNC_ENGINE_FLAVOUR:-cuda}" in
         if ! ldd "$HAZYNC_ENGINE" 2>/dev/null | grep -q 'libcuda.so.1 => /'; then
             die 69 "the CUDA engine cannot find the driver's libcuda.so.1 (the pod's NVIDIA driver is not mounted)."
         fi
-        GPUS="${HAZYNC_ENGINE_GPUS:-$ngpu}"
-        [[ "$GPUS" =~ ^[1-9][0-9]*$ ]] && [ "$GPUS" -le "$ngpu" ] \
-            || die "$EX_CONFIG" "HAZYNC_ENGINE_GPUS must be 1 to $ngpu (the GPUs nvidia-smi lists), got: $GPUS"
-        export HAZYNC_ENGINE_GPUS="$GPUS"
-        say "engine: CUDA, $GPUS GPU(s)"
+        if [ -n "${HAZYNC_ENGINE_GPUS:-}" ]; then
+            # Intra-block: the operator asked one host to split each block across this many cards. Worth
+            # it only for blocks large enough to fill them (a late block); on small blocks the extra
+            # cards idle. Left to the operator because it is the exception, not the board-prover default.
+            GPUS="$HAZYNC_ENGINE_GPUS"
+            [[ "$GPUS" =~ ^[1-9][0-9]*$ ]] && [ "$GPUS" -le "$ngpu" ] \
+                || die "$EX_CONFIG" "HAZYNC_ENGINE_GPUS must be 1 to $ngpu (the GPUs nvidia-smi lists), got: $GPUS"
+            export HAZYNC_ENGINE_GPUS="$GPUS"
+            say "engine: CUDA, $ngpu GPU(s); intra-block proving on $GPUS of them (HAZYNC_ENGINE_GPUS set)"
+        else
+            # Default: data-parallel, one block per card. Leave HAZYNC_ENGINE_GPUS unset so the launcher
+            # pins each worker to its own GPU (run-workers.sh), and — unless the operator fixed the count —
+            # run one worker per card (capped at 4, the open claims one key holds). This keeps every card
+            # busy on blocks of any size; intra-block above only wins on big blocks.
+            unset HAZYNC_ENGINE_GPUS
+            [ -n "$WORKERS_SET" ] || N=$(( ngpu > 4 ? 4 : ngpu ))
+            say "engine: CUDA, $ngpu GPU(s), one block per card"
+        fi
         ;;
     cpu)
         export HAZYNC_ENGINE="$OPT/hazync-engine-x86_64-linux-gnu"

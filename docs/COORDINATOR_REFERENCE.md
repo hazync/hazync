@@ -267,12 +267,16 @@ From `main()`'s dispatch table; usage and summary from the module docstring.
 | `HAZYNC_BASE` | `$HOME/hazync-build` | Core/secp source root, exported to the workers. |
 | `SKIP_GPU_SMOKE` | `(empty)` | Non-empty skips the pre-flight `prove-block` on a box with a GPU (#261). |
 | `HAZYNC_HOME` | `$HOME/.hazync` | Where the handle check looks for `handle`. |
+| `HAZYNC_ENGINE_GPUS` | `1` | How many GPUs one engine prove spans (intra-block). Default 1: data-parallel, one worker pinned per card, each proving a different block. Set `>1` to split a single block's segments across that many cards instead; the launcher then leaves worker placement alone and does not spread. |
+| `CUDA_VISIBLE_DEVICES` | `(empty)` | Honoured if the operator sets it: the launcher then leaves worker-to-GPU placement as given and does not spread. Left unset on a multi-GPU box under the data-parallel default so the launcher can pin each worker to its own card. |
 | `NOTIFY_FAIL_STREAK` | `5` | Failures in a row before a worker loop pushes an alert (`hazync notify`); exit 75, nothing to claim right now, does not count. |
 
 ### Set for the workers
 
 | variable | value | meaning |
 |---|---|---|
+| `CUDA_VISIBLE_DEVICES` | `$(( (i - 1) % _ngpu ))` | In the data-parallel default on a multi-GPU box, pins worker `i` to GPU `(i-1) % _ngpu`, so each worker proves a different block on its own card. Not set when the operator already set it, or when `HAZYNC_ENGINE_GPUS` opts into intra-block proving. |
+| `HAZYNC_ENGINE_GPUS` | `1` | Forced to `1` for each spread worker, so its engine prove stays on the single card it was pinned to. |
 | `BUNDLE_DIR` | `$LOG_DIR/bundles_$i` | One bundle directory per worker loop. |
 
 ### Modes

@@ -10,9 +10,9 @@
   "env": {
     "HAZYNC_KEY_HEX": "{{ RUNPOD_SECRET_hazync_key }}",
     "HAZYNC_HANDLE": "{{ RUNPOD_SECRET_hazync_handle }}",
-    "COORD_URL": "https://api.hazync.org",
-    "HAZYNC_WORKERS": "2"
+    "COORD_URL": "https://api.hazync.org"
   },
+  "_workers": "HAZYNC_WORKERS is intentionally not set: the entrypoint defaults to one worker per GPU (capped at 4, the open claims one key holds), each proving its own block on its own card. Set HAZYNC_WORKERS (1-4) to override, or HAZYNC_ENGINE_GPUS to prove one block across several cards (intra-block, only faster on big blocks). GPU_POD_TEST.md check 6.",
   "allowedCudaVersions": [
     "12.9",
     "13.0"
