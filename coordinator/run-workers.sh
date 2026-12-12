@@ -279,6 +279,27 @@ if [ ! -f "${HAZYNC_HOME:-$HOME/.hazync}/handle" ]; then
     sleep 5
 fi
 
+# ── spread the workers across the GPUs (data-parallel) ───────────────────────────────────────────
+# The engine's own multi-GPU is INTRA-block: HAZYNC_ENGINE_GPUS>1 splits ONE block's segments across
+# that many cards, and a block only has enough segments to fill them once it is large (a late block).
+# A board prover works a QUEUE of blocks of every size, so the throughput win is DATA-parallel: one
+# worker per card, each proving a DIFFERENT block on its own GPU. Without a device set, N engine
+# workers all pick GPU 0 and the other cards idle — measured on a 2-card pod, GPU 1 at 0% the whole
+# run (GPU_POD_TEST.md check 6). So unless the operator asked for intra-block (HAZYNC_ENGINE_GPUS>1),
+# pin worker i to GPU (i-1) mod <#GPUs> and let its engine use that one card. One GPU, or a non-engine
+# run, changes nothing. CUDA_VISIBLE_DEVICES already set by the operator is honoured and disables this.
+_ngpu=0
+# grep -c prints the count and exits 1 when it is 0; `|| true` keeps that clean integer (not "0\n0")
+# and stops `set -o pipefail` aborting on it.
+if command -v nvidia-smi >/dev/null 2>&1; then _ngpu=$(nvidia-smi -L 2>/dev/null | grep -c '^GPU') || true; fi
+_pin_gpu=0
+if [ -n "${HAZYNC_ENGINE:-}" ] && [ "${_ngpu:-0}" -gt 1 ] && [ "${HAZYNC_ENGINE_GPUS:-1}" -le 1 ] \
+   && [ -z "${CUDA_VISIBLE_DEVICES:-}" ]; then
+    _pin_gpu=1
+    echo "spreading $N worker(s) across $_ngpu GPUs, one block per card" \
+         "(set HAZYNC_ENGINE_GPUS>1 for intra-block proving on fewer, bigger blocks)" >&2
+fi
+
 for i in $(seq 1 "$N"); do
     # In `mixed`, the LAST worker folds and the rest prove — so `MODE=mixed run-workers.sh 1` still
     # proves, rather than silently starting a box with nothing generating new proofs.
@@ -299,6 +320,12 @@ for i in $(seq 1 "$N"); do
         job="run";  tag="hazync-worker-loop-$i"
     fi
     (
+        if [ "$_pin_gpu" = 1 ]; then
+            # This worker proves on exactly one card. CUDA_VISIBLE_DEVICES makes that GPU the only one
+            # the engine can see, and HAZYNC_ENGINE_GPUS=1 keeps it from trying to split across cards.
+            export CUDA_VISIBLE_DEVICES=$(( (i - 1) % _ngpu ))
+            export HAZYNC_ENGINE_GPUS=1
+        fi
         exec -a "$tag" bash -c '
             export BUNDLE_DIR="'"$LOG_DIR"'/bundles_'"$i"'"
             mkdir -p "$BUNDLE_DIR"
