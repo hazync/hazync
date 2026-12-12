@@ -388,6 +388,13 @@ ENV = {
     "launcher:HAZYNC_ENGINE_VK_PIN": "The release's published core key pin (64 hex digits). Required with `HAZYNC_ENGINE`: the image id does not authenticate a key file, the pin does (engine/VERIFIER.md).",
     "launcher:DRAIN_WAIT": "Seconds `--drain` waits for blocks in flight to be submitted before it stops them anyway (default 7200).",
     "launcher:SKIP_GPU_SMOKE": "Non-empty skips the pre-flight `prove-block` on a box with a GPU (#261).",
+    "launcher:HAZYNC_ENGINE_GPUS": "How many GPUs one engine prove spans (intra-block). Default 1: data-parallel, "
+                                   "one worker pinned per card, each proving a different block. Set `>1` to split a "
+                                   "single block's segments across that many cards instead; the launcher then leaves "
+                                   "worker placement alone and does not spread.",
+    "launcher:CUDA_VISIBLE_DEVICES": "Honoured if the operator sets it: the launcher then leaves worker-to-GPU "
+                                     "placement as given and does not spread. Left unset on a multi-GPU box under the "
+                                     "data-parallel default so the launcher can pin each worker to its own card.",
     "launcher:HAZYNC_HOME": "Where the handle check looks for `handle`.",
     "launcher:NOTIFY_FAIL_STREAK": "Failures in a row before a worker loop pushes an alert (`hazync notify`); exit 75, "
                                   "nothing to claim right now, does not count.",
@@ -402,6 +409,12 @@ PASSED = {
     "cli:HAZYNC_PROGRESS_EVERY": "Makes the host print one line per completed segment, which the watchdog "
                                  "reads (#256).",
     "launcher:BUNDLE_DIR": "One bundle directory per worker loop.",
+    "launcher:CUDA_VISIBLE_DEVICES": "In the data-parallel default on a multi-GPU box, pins worker `i` to GPU "
+                                     "`(i-1) % _ngpu`, so each worker proves a different block on its own card. Not set "
+                                     "when the operator already set it, or when `HAZYNC_ENGINE_GPUS` opts into "
+                                     "intra-block proving.",
+    "launcher:HAZYNC_ENGINE_GPUS": "Forced to `1` for each spread worker, so its engine prove stays on the single "
+                                   "card it was pinned to.",
 }
 
 MODES = {
