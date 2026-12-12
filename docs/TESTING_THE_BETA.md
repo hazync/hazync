@@ -21,11 +21,11 @@ https://github.com/hazync/hazync/security/advisories/new instead, never a public
 
 ## Windows (NVIDIA card)
 
-1. From https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2 download `hazync-engine-x86_64-windows-cuda.zip`
+1. From https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.3 download `hazync-engine-x86_64-windows-cuda.zip`
    and `hazync-keys-core.tar.gz`, and unzip the zip into a new folder.
 2. Into that folder, download the block and the test script:
-   - https://raw.githubusercontent.com/hazync/hazync/v1.0.0-beta.2/engine/gpu-gate/export_170.tgz
-   - https://raw.githubusercontent.com/hazync/hazync/v1.0.0-beta.2/scripts/release-gpu-gate-windows.ps1
+   - https://raw.githubusercontent.com/hazync/hazync/v1.0.0-beta.3/engine/gpu-gate/export_170.tgz
+   - https://raw.githubusercontent.com/hazync/hazync/v1.0.0-beta.3/scripts/release-gpu-gate-windows.ps1
 3. In PowerShell, in that folder:
 
    ```powershell
@@ -46,7 +46,7 @@ Every command below runs in one empty folder. With an NVIDIA card use the CUDA b
 (`hazync-engine-x86_64-linux-gnu`, much slower).
 
 ```bash
-TAG=v1.0.0-beta.2
+TAG=v1.0.0-beta.3
 REL=https://github.com/hazync/hazync/releases/download/$TAG
 RAW=https://raw.githubusercontent.com/hazync/hazync/$TAG/engine/gpu-gate
 ENGINE=hazync-engine-x86_64-linux-gnu-cuda            # or hazync-engine-x86_64-linux-gnu (CPU)
@@ -54,7 +54,7 @@ for f in $ENGINE hazync-verify-x86_64-linux-gnu hazync-keys-core.tar.gz SHA256SU
     curl -fLO "$REL/$f"; done
 curl -fLO $RAW/export_170.tgz; curl -fLO $RAW/state_169.json
 sha256sum -c --ignore-missing SHA256SUMS.txt          # every release file you fetched: OK (SECURITY.md checks the signature)
-sha256sum export_170.tgz state_169.json               # b79dd796... and aced708a... (engine/gpu-gate/SHA256SUMS)
+sha256sum export_170.tgz state_169.json               # 9b177370... and c20f2c0e... (engine/gpu-gate/SHA256SUMS)
 chmod +x $ENGINE hazync-verify-x86_64-linux-gnu
 mkdir -p keys block && tar xzf hazync-keys-core.tar.gz -C keys && tar xzf export_170.tgz -C block
 ```
