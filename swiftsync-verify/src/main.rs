@@ -87,6 +87,19 @@ fn main() {
         let _ = writeln!(std::io::stdout(), "SWIFTSYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
         exit(1);
     }));
+    // `--version` / `-V`: self-identify as the ENGINE verifier and name each network's published image, exit 0. A
+    // stranger's first instinct is to run it (engine/stranger-test.sh step 1); without this it fell through to usage()
+    // and printed `SWIFTSYNC_VERIFY_FAIL: bad arguments`, which reads as a broken download of the headline asset.
+    if std::env::args().skip(1).any(|a| a == "--version" || a == "-V") {
+        println!("hazync-verify {} — Hazync engine chain verifier (swiftsync-verify)", env!("CARGO_PKG_VERSION"));
+        println!("verifies engine (OpenVM) chain proofs; the published image's verifying key is built in");
+        for net in ["mainnet", "signet"] {
+            if let Some(img) = swiftsync_verify::Image::by_network(net) {
+                println!("published {net} image: {}", img.method_id_hex);
+            }
+        }
+        exit(0);
+    }
     let mut args = std::env::args().skip(1);
     let (mut network, mut anchor, mut cli, mut image_hex, mut files) = ("mainnet".to_string(), None, None, None, Vec::new());
     let mut now_arg: Option<String> = None;

@@ -96,9 +96,9 @@ if [ -s SHA256SUMS.txt.asc ]; then
 fi
 
 hdr "3. A stranger can VERIFY a proof with only the download"
-# Prefer a sample proof shipped with the release; fall back to the live board once it exists (>= 1.0.0).
-# TODO(finalise): confirm the sample-proof asset name on the published rc.1 page.
-SAMPLE_ASSET=${SAMPLE_ASSET:-hazync-sample-proof.bin}
+# Prefer the sample proof shipped with the release (hazync-sample-proof.hze: mainnet 1..200 by the published core
+# image, scripts/release-assets.txt); fall back to the live board once it exists (>= 1.0.0).
+SAMPLE_ASSET=${SAMPLE_ASSET:-hazync-sample-proof.hze}
 if curl -fLsS -o proof.bin "$REL/$SAMPLE_ASSET" 2>/dev/null && [ -s proof.bin ]; then
   out=$(./hazync-verify proof.bin 2>&1); rc=$?; echo "$out" | sed 's/^/       /'
   { [ $rc -eq 0 ] && echo "$out" | grep -qiE "VERIFIED|RANGE-OK|OK"; } \
@@ -153,5 +153,6 @@ fi
 hdr "RESULT"
 printf '  %d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
 [ "$FAIL" -eq 0 ] || echo "  a stranger would hit $FAIL problem(s)"
-echo "  NOTE: DRAFT — finalise the sample-proof asset, the PROVE path and the board/site steps against the published rc.1 page."
+echo "  NOTE: the sample-proof asset is wired (hazync-sample-proof.hze); still to finalise against the published rc.1"
+echo "        page: the PROVE path (step 5) and the board/site steps (3 fallback, 4) once the board/site are live at 1.0.0."
 exit $(( FAIL > 0 ? 1 : 0 ))

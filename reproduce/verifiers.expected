@@ -46,8 +46,8 @@
 # image; its wasm re-pinned 5dcb7252): hazync-zapp-hints only. TWO machines, equal: CI's verifiers-reproducible on a
 # GitHub runner (fix/843-hints-default-image at 94068cab, run 48655281186) and hazync-coord (a fresh
 # reproduce/verifiers-release.sh build of 94068cab, the hints asset, DOCKER_CPUS=6). Before it e97c6633.
-hazync-verify-x86_64-linux-gnu a8faf3eef08918c24160efe8bfb8d8ad6ffd694af7d1a161d7f95b54ff379452
-hazync-verify-aarch64 7df1aeb9ccc2e587661b9ea3e77c94c7ffc71567ce74a6d4a534d209e3b787dc
+hazync-verify-x86_64-linux-gnu 1b21abf1e2421681584cb465d0b5089236f7c16dd5f50cb40851da84a91b95a6
+hazync-verify-aarch64 b1c6ea168101896a57a60a26ef2d75deaca95ce34d12ff99560831920bdb3316
 hazync-zapp-assume-x86_64-linux-gnu 42c87b0835dc8da04b349150cf92c0a1b578ce9bea67b59def955b7a94f02fa8
 hazync-zapp-deposit-x86_64-linux-gnu 5d1dfa962ac7036a12f205835fe34e68119ae3a92ecf2c3b399c266668e7ba53
 hazync-zapp-headers-x86_64-linux-gnu d21164edff41c40b3711a5a6715a81fbb23e96595f0aadb7cb496391a84285c6

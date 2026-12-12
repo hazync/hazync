@@ -150,6 +150,11 @@ def main():
         if n in ("hazync-coordinator.py", "hazync-run-workers.sh"):
             src = {"hazync-coordinator.py": "coordinator/server.py", "hazync-run-workers.sh": "coordinator/run-workers.sh"}[n]
             return src, [] if t.get(src) == rd(n) else [f"not COMMIT's {src}"]
+        if n == "hazync-sample-proof.hze":
+            # The sample proof a stranger verifies with only the download: byte-for-byte the commit's fixture, the same
+            # proof BY the published core image that release.sh verifies the staged verifiers against (step 4/7b/8).
+            src = "swiftsync-verify/tests/data/engine200/proof.hze"
+            return src, [] if t.get(src) == rd(n) else [f"not COMMIT's {src}"]
         if n == "hazync-worker":
             stamped, k = re.subn(rb'(?m)^VERSION = "dev"$', b'VERSION = "' + a.tag[1:].encode() + b'"', t.get("coordinator/hazync") or b"")
             return "coordinator/hazync, VERSION stamped", [] if k == 1 and rd(n) == stamped else [f'not coordinator/hazync with VERSION = "{a.tag[1:]}"']
