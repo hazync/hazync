@@ -22,6 +22,10 @@ check() { if [ "$1" = 1 ]; then echo "  ok   $2"; else echo "  FAIL $2"; fails=$
 KNOBS="IMAGE HAZYNC_VERIFIER_TOOLCHAIN HZENGINE_BIN KEEP_KEYS KEEP_VMEXE HAZYNC_WASM_WRITE_LOCK HAZYNC_WASM_DRY_RUN HAZYNC_WASM_IN_CONTAINER HAZYNC_WASM_TOOLCHAIN HAZYNC_WASM_WITH_C"
 
 R=$T/repo; mkdir -p "$R/scripts" "$R/coordinator" "$R/reproduce" "$T/bin"
+# package-release.sh now ships the engine200 sample proof (hazync-sample-proof.hze); stage that fixture into the
+# scratch tree so its copy succeeds, the same as a real checkout where the fixture is committed.
+mkdir -p "$R/swiftsync-verify/tests/data/engine200"
+cp swiftsync-verify/tests/data/engine200/proof.hze "$R/swiftsync-verify/tests/data/engine200/"
 if [ "$CONTROL" = 1 ]; then
     # the script as it was: no scrub, no pin check
     sed -e 's/"\${NO_DEV_ENV\[@\]}" //' -e 's/^    wasm_sha_is_the_readmes .*\\$/    true \\/' -e 's/^        wasm_sha_is_the_readmes .*\\$/        true \\/' \

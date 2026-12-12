@@ -177,6 +177,8 @@ for w in sorted(glob.glob(os.path.join(d, "hazync-zapp-*.wasm"))):
     put(f"zapps/{n}/wasm/zapp-{n}.js", js + (b"//changed" if mode == "bad-glue" and n == "deposit" else b""))
 put("coordinator/server.py", rb("hazync-coordinator.py") + (b"#x" if mode == "bad-coord" else b""))
 put("coordinator/run-workers.sh", rb("hazync-run-workers.sh"))
+# the sample proof: release_records.py checks it byte-for-byte against the tag's engine200 fixture
+put("swiftsync-verify/tests/data/engine200/proof.hze", rb("hazync-sample-proof.hze"))
 # the worker: the tree's copy says VERSION = "dev"; the release's is stamped with the tag (package-release.sh)
 src = b'#!/usr/bin/env python3\nVERSION = "dev"\n' + os.urandom(16).hex().encode() + b"\n"
 stamped = src.replace(b'VERSION = "dev"', b'VERSION = "9.9.9"')
