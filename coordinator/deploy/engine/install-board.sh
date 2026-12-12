@@ -112,7 +112,9 @@ put() {   # put <dest> <mode> < content: write only if different; records the pa
     mkdir -p "$(dirname "$dest")"; install -m "$mode" "$tmp" "$dest"; rm -f "$tmp"
 }
 mkd() {   # mkd <owner> <dir>...: create missing dirs; an existing one is left as it is (owner included)
-    local o=$1; shift
+    # `d` MUST be local: a caller that loops over its own `d` (BOARD_FAST builds cl/trie/out that way) and
+    # calls mkd inside that loop otherwise has its loop variable clobbered here, and builds broken symlinks.
+    local o=$1 d; shift
     for d in "$@"; do [ -d "$d" ] && continue; echo "mkdir $d ($o)"; [ "$DRY" = 1 ] || install -d -o "${o%%:*}" -g "${o##*:}" "$d"; done
 }
 
