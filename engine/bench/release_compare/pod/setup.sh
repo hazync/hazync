@@ -1,7 +1,11 @@
 #!/bin/bash
 # On the pod (launch.sh sends it): unpack the bundle and check every binary and key against its record. Nothing is built.
-#   engine:     bundle/hzengine = reproduce/hzengine.expected's hazync-engine-x86_64-linux-gnu-cuda; bundle/keys.tgz = the
-#               published core image's keys (vk.bin = the core record's pin, reproduce/engine-release.tsv)
+# These hashes are the ones the recorded study used (engine/results/release_compare/RESULTS.md, 01.12.2026, for the
+# v1.0.0-beta.1 notes), pinned so that study reproduces byte-for-byte. They are NOT the current release, and must not be
+# bumped to a newer image: the recorded RISC Zero vs engine speed-ups are tied to these exact binaries. A later release's
+# comparison is a new RESULTS.md with its own pins, not an edit here.
+#   engine:     bundle/hzengine = the beta.1 release CUDA hzengine, HZ_SHA 5c055f58 (reproduce/hzengine.expected as of
+#               that study); bundle/keys.tgz = core image b65280b6's keys (vk.bin = PIN 550a26cf, reproduce/engine-release.tsv then)
 #   RISC Zero:  v0.27.1's hazync-host-x86_64-linux-gnu-cuda (image 46666b6f), downloaded from the release and checked
 #               against the sha in v0.27.1's SHA256SUMS.txt (signature checked off the pod: GOODSIG 777FE81F...B928)
 cd /workspace || exit 1
