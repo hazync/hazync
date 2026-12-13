@@ -133,14 +133,29 @@ if [ -z "$(git status --porcelain)" ]; then ok "working tree clean"
 else refuse "working tree is dirty — commit or stash first.
        The container builds read this tree, so uncommitted changes end up in a binary with nothing recording it."; fi
 
-git fetch -q origin main 2>/dev/null
+git fetch -q origin main 2>/dev/null || refuse "cannot fetch origin/main — the remote is needed to confirm HEAD is main and the tag is free"
 if [ "$(git rev-parse origin/main 2>/dev/null)" = "$HEAD_SHA" ]; then ok "HEAD == origin/main (${HEAD_SHA:0:12})"
 else refuse "HEAD (${HEAD_SHA:0:12}) is not origin/main ($(git rev-parse --short origin/main 2>/dev/null)).
        Release from main: release-sign.yml refuses a commit main never had, and the CI results are main's."; fi
 
-if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1; then
-    refuse "tag $TAG already exists (locally or on origin): a tag is never moved; pick the next version"
-else ok "tag $TAG is free"; fi
+# The release tag is NEVER moved. Outcomes: free (cut it); a resumable re-run (the tag is already THIS
+# commit, locally and on origin, and no release is published yet — a prior run died after the push, see
+# step 5); or refuse. A remote probe that ERRORS (ls-remote exit != 0) must not read as "absent": the old
+# `ls-remote --exit-code` returned 128 on a network/auth drop, which the else-branch took as "tag is free".
+LOCAL_TAG=$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" 2>/dev/null || true)
+REMOTE_LS=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" 2>/dev/null) \
+    || refuse "cannot reach origin to check tag $TAG — refusing rather than assume it is free"
+REMOTE_TAG=$(printf '%s\n' "$REMOTE_LS" | awk '/\^\{\}$/{print $1; f=1} END{if(!f) exit 1}') \
+    || REMOTE_TAG=$(printf '%s\n' "$REMOTE_LS" | awk 'NR==1{print $1}')
+if [ -z "$LOCAL_TAG" ] && [ -z "$REMOTE_TAG" ]; then
+    ok "tag $TAG is free"
+elif { [ -z "$LOCAL_TAG" ] || [ "$LOCAL_TAG" = "$HEAD_SHA" ]; } \
+    && { [ -z "$REMOTE_TAG" ] || [ "$REMOTE_TAG" = "$HEAD_SHA" ]; } \
+    && ! gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .id >/dev/null 2>&1; then
+    ok "tag $TAG is already ${HEAD_SHA:0:12} and no release is published: a resumable re-run"
+else
+    refuse "tag $TAG already exists (local ${LOCAL_TAG:0:12} / remote ${REMOTE_TAG:0:12}): a tag is never moved; pick the next version"
+fi
 
 if ./scripts/check-versions.sh >/dev/null 2>&1; then ok "check-versions"
 else ./scripts/check-versions.sh | tail -5; refuse "check-versions failed"; fi
@@ -323,9 +338,16 @@ NOTES="${NOTES:-}"
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null \
     || git tag -a "$TAG" "$HEAD_SHA" -m "$TAG" || die "could not create tag"
 [ "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$HEAD_SHA" ] || die "the local tag $TAG is not ${HEAD_SHA:0:12}: delete the LOCAL tag (never a pushed one) and re-run"
-git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1 \
-    || git push origin "refs/tags/$TAG" || die "could not push tag"
-ok "tag $TAG pushed"
+# Push only if origin has no such tag; if it already has one, it MUST be this commit (a resumed run) —
+# never skip the push on a remote tag at a different commit (that published HEAD's assets on the wrong tag).
+RLS=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" 2>/dev/null) || die "cannot reach origin to check the remote tag before pushing"
+RSHA=$(printf '%s\n' "$RLS" | awk '/\^\{\}$/{print $1; f=1} END{if(!f) exit 1}') || RSHA=$(printf '%s\n' "$RLS" | awk 'NR==1{print $1}')
+if [ -z "$RSHA" ]; then
+    git push origin "refs/tags/$TAG" || die "could not push tag"
+elif [ "$RSHA" != "$HEAD_SHA" ]; then
+    die "origin already has tag $TAG at ${RSHA:0:12}, not ${HEAD_SHA:0:12}: a tag is never moved; pick the next version"
+fi
+ok "tag $TAG pushed (origin $TAG = ${HEAD_SHA:0:12})"
 
 if ! gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .id >/dev/null 2>&1; then
     echo "  uploading $(echo $BINS | wc -w) assets (slow links take a while)…"
