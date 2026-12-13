@@ -361,11 +361,12 @@ if ! gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .id >/dev/null 2>&1; then
     echo "  uploading $(echo $BINS | wc -w) assets (slow links take a while)…"
     # shellcheck disable=SC2086  # BINS: plain asset names
     # Fable rc.1 review (F5): EVERY release is created as a pre-release, so GitHub never auto-points `latest` at it while
-    # its assets are still UNSIGNED. A non-prerelease release defaults to make_latest=true the instant it is published —
+    # its assets are still UNSIGNED. A non-prerelease release becomes 'latest' the instant it is published —
     # minutes before release-sign.yml runs — which would leave /releases/latest on unsigned binaries. A full release is
     # promoted to a non-prerelease AND latest at step 8, only after step 7 confirmed a GOOD signature; a -beta.N / -rc.N
     # stays a pre-release.
-    ( cd "$DIST" && gh release create "$TAG" --title "$TAG" --prerelease --notes-file "$(cd - >/dev/null; realpath "$NOTES")" $BINS ) \
+    PREFLAG=(--prerelease)   # F5: unconditional — every release is created as a pre-release, promoted (if full) at step 8
+    ( cd "$DIST" && gh release create "$TAG" --title "$TAG" "${PREFLAG[@]}" --notes-file "$(cd - >/dev/null; realpath "$NOTES")" $BINS ) \
         || die "release create failed. The tag exists, so fix and re-run: this step is resumable."
 fi
 # Read back what the release ACTUALLY carries: the exact set, each the size of the staged file. A
