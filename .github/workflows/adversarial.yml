@@ -1112,6 +1112,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_worker_device.py --control
+      - name: Engine workers spread across the GPUs, one block per card (GPU_POD_TEST.md check 6)
+        run: cd coordinator && python3 test_worker_gpu_pin.py
+      - name: GPU-spread POSITIVE CONTROL (pinning disabled, every worker on GPU 0 — must FAIL)
+        run: |
+          cd coordinator
+          python3 test_worker_gpu_pin.py --control
       - name: Worker watches a prove for progress, not silence (#256)
         run: cd coordinator && python3 test_worker_progress.py
       - name: Progress watchdog POSITIVE CONTROL (progress lines unrecognised — must FAIL)
