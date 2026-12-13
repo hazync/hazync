@@ -1,0 +1,55 @@
+name: engine-id-home-independence
+# ROADMAP 4.1 / Fable rc.1 review F9. The engine core image id must not depend on CARGO_HOME or HZ_BASE — CARGO_HOME is
+# where the guest id used to leak before the 4.1 remap (the guest id followed ~/.cargo). reproduce/engine-ids.sh's
+# LAYOUT=alt already varies the kit/guest roots; ALTHOME=1 additionally varies CARGO_HOME and HZ_BASE. This job builds the
+# core image at the reference layout AND at LAYOUT=alt+ALTHOME=1 and asserts both equal the recorded id
+# (reproduce/engine-ids.expected): positive proof of independence, not just the in-script nesting guard's assertion.
+#
+# NON-BLOCKING BY DESIGN. A from-scratch double build is ~30 min and must never gate a merge, so this is dispatch + a
+# weekly schedule, never on push/pull_request. The per-PR protection is the nesting guard inside engine-ids.sh (it
+# refuses a remap set whose roots nest); this workflow is the slower, positive check that bakes on a cadence. Only `core`
+# is built (one image is enough to exercise the remap paths); the full recorded set is checked by adversarial.yml's
+# reproducible-image-id job.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 4 * * 0'   # Sundays 04:41 UTC, clear of adversarial.yml's nightly 03:17
+
+permissions:
+  contents: read
+
+jobs:
+  home-independence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Free disk space (the runner's unused SDKs)
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+
+      - name: Build core at the reference layout
+        run: IMAGES=core reproduce/engine-ids.sh --out "$RUNNER_TEMP/ref"
+
+      - name: Build core at LAYOUT=alt ALTHOME=1 (vary the kit/guest roots AND CARGO_HOME + HZ_BASE)
+        run: IMAGES=core LAYOUT=alt ALTHOME=1 reproduce/engine-ids.sh --out "$RUNNER_TEMP/alt"
+
+      - name: Assert both builds equal the recorded core id (reproduce/engine-ids.expected)
+        run: |
+          rec=$(grep -E '^core ' reproduce/engine-ids.expected | head -1)
+          ref=$(grep -E '^core ' "$RUNNER_TEMP/ref/ENGINE_IDS" | head -1)
+          alt=$(grep -E '^core ' "$RUNNER_TEMP/alt/ENGINE_IDS" | head -1)
+          echo "record   : $rec"
+          echo "reference: $ref"
+          echo "alt-home : $alt"
+          [ -n "$rec" ] || { echo "::error::no core line in reproduce/engine-ids.expected"; exit 1; }
+          fail=0
+          if [ "$ref" != "$rec" ]; then
+            echo "::error::reference core id != reproduce/engine-ids.expected (reproducibility broken, or a guest change without its record)"; fail=1
+          fi
+          if [ "$alt" != "$rec" ]; then
+            echo "::error::alt-home core id != record: the core image id depends on CARGO_HOME or HZ_BASE (the F9 leak this job guards against)"; fail=1
+          fi
+          [ $fail -eq 0 ] && echo "PASS: the core image id is independent of CARGO_HOME and HZ_BASE"
+          exit $fail

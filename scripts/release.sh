@@ -72,8 +72,16 @@ esac
 REPO_SLUG="${REPO_SLUG:-hazync/hazync}"
 DIST="${DIST:-dist}"
 # Every asset this script uploads, and the ones release-sign.yml adds, from ONE list both read.
-BINS=$(awk '$1=="release" {print $2}' scripts/release-assets.txt | xargs)
-SIGNED_EXTRA=$(awk '$1=="sign" {print $2}' scripts/release-assets.txt | xargs)
+# Fable rc.1 review (F7): release.sh (awk, takes $2) and release_records.py (counts a line only when it is EXACTLY
+# `release <name>`) must agree on the asset set. A `release <name>  # note` line is three fields: release.sh would
+# still take $2 and ship it, but release_records.py drops it, so the asset would be uploaded and counted yet NEVER
+# checked against a record. Refuse any release/sign line that is not exactly two fields, so the parsers cannot diverge.
+_bad_lines=$(awk '($1=="release"||$1=="sign") && NF!=2 {print "       line "NR": "$0}' scripts/release-assets.txt)
+[ -z "$_bad_lines" ] || die "scripts/release-assets.txt has a release/sign line that is not exactly '<release|sign> <name>'
+       (a trailing comment would make release.sh and release_records.py disagree on the asset set):
+$_bad_lines"
+BINS=$(awk '$1=="release" && NF==2 {print $2}' scripts/release-assets.txt | xargs)
+SIGNED_EXTRA=$(awk '$1=="sign" && NF==2 {print $2}' scripts/release-assets.txt | xargs)
 MAINTAINER_FPR=777FE81F8CC077FD3D08055E852C2B3190F5B928    # SECURITY.md
 ARM_WRAP="qemu-aarch64 -L /usr/aarch64-linux-gnu"
 
@@ -133,14 +141,29 @@ if [ -z "$(git status --porcelain)" ]; then ok "working tree clean"
 else refuse "working tree is dirty — commit or stash first.
        The container builds read this tree, so uncommitted changes end up in a binary with nothing recording it."; fi
 
-git fetch -q origin main 2>/dev/null
+git fetch -q origin main 2>/dev/null || refuse "cannot fetch origin/main — the remote is needed to confirm HEAD is main and the tag is free"
 if [ "$(git rev-parse origin/main 2>/dev/null)" = "$HEAD_SHA" ]; then ok "HEAD == origin/main (${HEAD_SHA:0:12})"
 else refuse "HEAD (${HEAD_SHA:0:12}) is not origin/main ($(git rev-parse --short origin/main 2>/dev/null)).
        Release from main: release-sign.yml refuses a commit main never had, and the CI results are main's."; fi
 
-if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1; then
-    refuse "tag $TAG already exists (locally or on origin): a tag is never moved; pick the next version"
-else ok "tag $TAG is free"; fi
+# The release tag is NEVER moved. Outcomes: free (cut it); a resumable re-run (the tag is already THIS
+# commit, locally and on origin, and no release is published yet — a prior run died after the push, see
+# step 5); or refuse. A remote probe that ERRORS (ls-remote exit != 0) must not read as "absent": the old
+# `ls-remote --exit-code` returned 128 on a network/auth drop, which the else-branch took as "tag is free".
+LOCAL_TAG=$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" 2>/dev/null || true)
+REMOTE_LS=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" 2>/dev/null) \
+    || refuse "cannot reach origin to check tag $TAG — refusing rather than assume it is free"
+REMOTE_TAG=$(printf '%s\n' "$REMOTE_LS" | awk '/\^\{\}$/{print $1; f=1} END{if(!f) exit 1}') \
+    || REMOTE_TAG=$(printf '%s\n' "$REMOTE_LS" | awk 'NR==1{print $1}')
+if [ -z "$LOCAL_TAG" ] && [ -z "$REMOTE_TAG" ]; then
+    ok "tag $TAG is free"
+elif { [ -z "$LOCAL_TAG" ] || [ "$LOCAL_TAG" = "$HEAD_SHA" ]; } \
+    && { [ -z "$REMOTE_TAG" ] || [ "$REMOTE_TAG" = "$HEAD_SHA" ]; } \
+    && ! gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .id >/dev/null 2>&1; then
+    ok "tag $TAG is already ${HEAD_SHA:0:12} and no release is published: a resumable re-run"
+else
+    refuse "tag $TAG already exists (local ${LOCAL_TAG:0:12} / remote ${REMOTE_TAG:0:12}): a tag is never moved; pick the next version"
+fi
 
 if ./scripts/check-versions.sh >/dev/null 2>&1; then ok "check-versions"
 else ./scripts/check-versions.sh | tail -5; refuse "check-versions failed"; fi
@@ -323,14 +346,26 @@ NOTES="${NOTES:-}"
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null \
     || git tag -a "$TAG" "$HEAD_SHA" -m "$TAG" || die "could not create tag"
 [ "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$HEAD_SHA" ] || die "the local tag $TAG is not ${HEAD_SHA:0:12}: delete the LOCAL tag (never a pushed one) and re-run"
-git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1 \
-    || git push origin "refs/tags/$TAG" || die "could not push tag"
-ok "tag $TAG pushed"
+# Push only if origin has no such tag; if it already has one, it MUST be this commit (a resumed run) —
+# never skip the push on a remote tag at a different commit (that published HEAD's assets on the wrong tag).
+RLS=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}" 2>/dev/null) || die "cannot reach origin to check the remote tag before pushing"
+RSHA=$(printf '%s\n' "$RLS" | awk '/\^\{\}$/{print $1; f=1} END{if(!f) exit 1}') || RSHA=$(printf '%s\n' "$RLS" | awk 'NR==1{print $1}')
+if [ -z "$RSHA" ]; then
+    git push origin "refs/tags/$TAG" || die "could not push tag"
+elif [ "$RSHA" != "$HEAD_SHA" ]; then
+    die "origin already has tag $TAG at ${RSHA:0:12}, not ${HEAD_SHA:0:12}: a tag is never moved; pick the next version"
+fi
+ok "tag $TAG pushed (origin $TAG = ${HEAD_SHA:0:12})"
 
 if ! gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .id >/dev/null 2>&1; then
     echo "  uploading $(echo $BINS | wc -w) assets (slow links take a while)…"
     # shellcheck disable=SC2086  # BINS: plain asset names
-    PREFLAG=(); [ "$PRE" = 1 ] && PREFLAG=(--prerelease)
+    # Fable rc.1 review (F5): EVERY release is created as a pre-release, so GitHub never auto-points `latest` at it while
+    # its assets are still UNSIGNED. A non-prerelease release becomes 'latest' the instant it is published —
+    # minutes before release-sign.yml runs — which would leave /releases/latest on unsigned binaries. A full release is
+    # promoted to a non-prerelease AND latest at step 8, only after step 7 confirmed a GOOD signature; a -beta.N / -rc.N
+    # stays a pre-release.
+    PREFLAG=(--prerelease)   # F5: unconditional — every release is created as a pre-release, promoted (if full) at step 8
     ( cd "$DIST" && gh release create "$TAG" --title "$TAG" "${PREFLAG[@]}" --notes-file "$(cd - >/dev/null; realpath "$NOTES")" $BINS ) \
         || die "release create failed. The tag exists, so fix and re-run: this step is resumable."
 fi
@@ -346,11 +381,12 @@ n_assets=$(printf '%s\n' "$ASSETS" | grep -c . || true)
 [ "$n_assets" = "$(echo $BINS | wc -w)" ] || die "the release carries $n_assets assets, want exactly $(echo $BINS | wc -w):
 $ASSETS"
 ok "release published with exactly the $(echo $BINS | wc -w) staged assets, sizes matching"
-# A pre-release must be one (and a full release must not): read the flag back, as for everything else here.
+# Every release is created as a pre-release (F5); read the flag back, as for everything else here. A full release is
+# promoted to a non-prerelease and latest at step 8, only after its signature is confirmed good.
 GOTPRE=$(gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .prerelease 2>/dev/null)
-[ "$GOTPRE" = "$( [ "$PRE" = 1 ] && echo true || echo false)" ] || die "$TAG is published with prerelease=${GOTPRE:-unknown}, want $( [ "$PRE" = 1 ] && echo true || echo false):
-          gh api -X PATCH repos/$REPO_SLUG/releases/\$(gh api repos/$REPO_SLUG/releases/tags/$TAG --jq .id) -F prerelease=$( [ "$PRE" = 1 ] && echo true || echo false)"
-ok "prerelease=$GOTPRE"
+[ "$GOTPRE" = true ] || die "$TAG is published with prerelease=${GOTPRE:-unknown}, want true (every release is created as a pre-release):
+          gh api -X PATCH repos/$REPO_SLUG/releases/\$(gh api repos/$REPO_SLUG/releases/tags/$TAG --jq .id) -F prerelease=true"
+ok "prerelease=$GOTPRE$( [ "$PRE" = 0 ] && echo " (a full release — promoted to latest at step 8, after signing)")"
 
 fi   # end of the build-and-publish half, skipped by --verify-only
 
@@ -533,14 +569,42 @@ if [ "$PRE" = 1 ]; then
     exit 0
 fi
 
-step "8. the latest pointer — checked TWICE, by id and by the bytes served"
-# Failure 1 (v0.15.0): a single PATCH setting draft+make_latest published but left `latest` on the
-# PREVIOUS tag. Set it explicitly and then read it back rather than assuming it took.
-gh api -X PATCH "repos/$REPO_SLUG/releases/$(gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .id)" \
-    -F make_latest=true >/dev/null 2>&1
+step "8. promote to a full release and latest — only now the signature is good, checked TWICE"
+# Fable rc.1 review (F4): never move the `latest` pointer when step 7 could NOT confirm the signature here. Without the
+# maintainer key, GPG_UNCHECKED=1 (reachable only by --verify-only; a fresh run requires the key at step 1). Leave the
+# pointer where it is and stop — a downloader of `latest` must never get assets whose signature we did not verify.
+if [ "${GPG_UNCHECKED:-0}" = 1 ]; then
+    echo; echo "NOT DONE — $TAG is published (as a pre-release) and the sign job ran, but its signature was NOT checked"
+    echo "here (step 7: the maintainer key is not in this keyring), so 'latest' was left untouched. Import the key"
+    echo "(SECURITY.md) and re-run:  ./scripts/release.sh $TAG --verify-only"
+    exit 1
+fi
+# Fable rc.1 review (F3): --verify-only must never move `latest` BACKWARDS. A fresh run just published $TAG, so it is
+# the newest; but --verify-only can be pointed at ANY tagged release, and promoting an older one would drag `latest`
+# back onto it. Refuse when the current latest is a different release published LATER than this one (published_at is
+# ISO-8601 UTC, so it compares lexically).
+if [ "$VERIFY_ONLY" = 1 ]; then
+    CURLATEST=$(gh api "repos/$REPO_SLUG/releases/latest" --jq .tag_name 2>/dev/null || true)
+    if [ -n "$CURLATEST" ] && [ "$CURLATEST" != "$TAG" ]; then
+        TS_CUR=$(gh api "repos/$REPO_SLUG/releases/tags/$CURLATEST" --jq '.published_at // ""' 2>/dev/null)
+        TS_TAG=$(gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq '.published_at // ""' 2>/dev/null)
+        if [ -n "$TS_CUR" ] && [ -n "$TS_TAG" ] && [[ "$TS_CUR" > "$TS_TAG" ]]; then
+            die "--verify-only would move 'latest' BACKWARDS from $CURLATEST (published $TS_CUR) to the older $TAG (published $TS_TAG): refusing.
+       $TAG stays a pre-release. If it truly must become latest, demote $CURLATEST by hand first, having checked why."
+        fi
+    fi
+fi
+# Fable rc.1 review (F5): the release was created as a pre-release, so `latest` never pointed at its unsigned assets.
+# Now that step 7 confirmed a GOOD signature, promote it to a full release AND latest in one call, then read BOTH back.
+# Failure 1 (v0.15.0): a single PATCH published but left `latest` on the PREVIOUS tag — set it explicitly and re-read.
+RID=$(gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .id)
+gh api -X PATCH "repos/$REPO_SLUG/releases/$RID" -F prerelease=false -F make_latest=true >/dev/null 2>&1
+GOTPRE=$(gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .prerelease 2>/dev/null)
+[ "$GOTPRE" = false ] || die "$TAG is still prerelease=${GOTPRE:-unknown} after promotion:
+          gh api -X PATCH repos/$REPO_SLUG/releases/$RID -F prerelease=false -F make_latest=true"
 GOT=$(gh api "repos/$REPO_SLUG/releases/latest" --jq .tag_name 2>/dev/null)
 [ "$GOT" = "$TAG" ] || die "the latest pointer is '$GOT', not $TAG"
-ok "API: /releases/latest resolves to $TAG"
+ok "API: $TAG is a full release and /releases/latest resolves to it"
 
 # Failure 2 (v0.15.0): the CDN served the OLD binary for minutes AFTER the pointer was fixed. Its hash is the signal
 # (a stale verifier is the same size), and then the served file is RUN on the real proof against the published image.
@@ -556,10 +620,7 @@ chmod +x "$V"
 ./scripts/check-release-verifiers.sh --cli "$V" || die "the verifier /latest/download/ serves fails on the real proof"
 ./scripts/check-release-verifiers.sh --published "$V" || die "the verifier /latest/download/ serves does not verify the published image"
 
-if [ "${GPG_UNCHECKED:-0}" = 1 ]; then
-    echo; echo "NOT DONE — $TAG is published and latest, but its signature was NOT checked here (step 7). Import the key and re-run --verify-only."
-    exit 1
-fi
+# (A missing signature was already fatal at the top of step 8 — F4 — so reaching here means it was GOOD.)
 echo; echo "DONE — $TAG is published, signed by $MAINTAINER_FPR, verified, and latest."
 echo "https://github.com/$REPO_SLUG/releases/tag/$TAG"
 echo

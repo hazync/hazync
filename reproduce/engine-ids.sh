@@ -56,11 +56,32 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
     # that no id depends on where the kit and the guests are (ROADMAP 4.1, 30.11.2026); the ids must be the same
     K=/root/engine-kit; ASM=/hz/asm; ZG=/root/engine/zg; HDR=/root/engine/hdr/guest29; HV=/root/engine/hv/w
     [ "${LAYOUT:-}" != alt ] || { K=/opt/alt/kit/x/y; ASM=/srv/a/asm; ZG=/hz/z; HDR=/opt/h; HV=/srv/hv/q/r/s; }
-    rm -rf /hz $K /root/engine $ASM $ZG $HDR $HV && mkdir -p /hz $K
+    # ALTHOME=1 (Fable rc.1 F9, the home-independence check): also vary the remap targets LAYOUT=alt leaves fixed —
+    # CARGO_HOME and HZ_BASE — so the check positively exercises them, not only the kit/guest roots. CARGO_HOME is where
+    # the historical guest-id leak lived (the guest id followed ~/.cargo before the 4.1 remap). The ids must still come
+    # out identical. RUSTUP_HOME is left at its install path: the pinned toolchains live there and relocating them is
+    # disproportionate; the nesting guard below still covers it, and nothing records the toolchain's path reaching an id.
+    HZB=/hz/base
+    [ -z "${ALTHOME:-}" ] || { export CARGO_HOME=/altcargo; HZB=/altbase; }
+    # Fable rc.1 review (F9): the ids are layout-independent only because every build path is remapped to a fixed virtual
+    # prefix (engine.rs remap_flags, -ffile-prefix-map). A remap set in which one source prefix is an ANCESTOR of another
+    # is order-dependent and could leave a real path — hence the layout — inside an id. Refuse any nesting among the
+    # build-tree roots and the remap targets (CARGO_HOME, RUSTUP_HOME, HZ_BASE; CARGO_HOME and HZ_BASE are varied by
+    # ALTHOME, the kit/guest roots by LAYOUT=alt). None nest in the reference, the alt or the alt-home layout, so this
+    # never changes an id; it catches a future layout that would.
+    _nest() { case "$2" in "$1"|"$1"/*) return 0;; *) return 1;; esac; }   # is $1 an ancestor of (or equal to) $2?
+    _roots=("$K" "$ASM" "$ZG" "$HDR" "$HV" "${CARGO_HOME:-/root/.cargo}" "${RUSTUP_HOME:-/root/.rustup}" "$HZB")
+    for _a in "${_roots[@]}"; do for _b in "${_roots[@]}"; do
+        [ "$_a" = "$_b" ] && continue
+        ! _nest "$_a" "$_b" || { echo "layout ${LAYOUT:-reference}: build root $_a nests $_b — a remap with nested roots can leak a path into an id (F9)" >&2; exit 1; }
+    done; done
+    rm -rf /hz "$HZB" $K /root/engine $ASM $ZG $HDR $HV && mkdir -p /hz $K
+    [ -z "${ALTHOME:-}" ] || mkdir -p "$HZB"
     tar -x -f /in/src.tar -C $K
     commit=$COMMIT
     say "commit $commit (git archive); rustc $(rustc --version | cut -d' ' -f2), guest $(rustc +nightly-2026-02-28 --version | cut -d' ' -f2-4)"
     say "layout ${LAYOUT:-reference}: kit $K, core $ASM, zAPPs $ZG, headers $HDR, handover verifier $HV"
+    [ -z "${ALTHOME:-}" ] || say "althome: CARGO_HOME $CARGO_HOME, HZ_BASE $HZB (RUSTUP_HOME ${RUSTUP_HOME:-/root/.rustup})"
     if [ -f /in/hzengine ]; then
         E=/root/hzengine-given; install -m 0755 /in/hzengine $E
         say "hzengine given (HZENGINE_BIN): $(sha256sum $E | cut -c1-16)"
@@ -69,7 +90,7 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
         E=$K/engine/host/target/release/hzengine; [ -x $E ] || { echo "hzengine did not build" >&2; exit 1; }
         say "hzengine built"
     fi
-    $K/engine/guest/base.sh /hz/base > /hz/base.log 2>&1 || { tail -5 /hz/base.log; exit 1; }
+    $K/engine/guest/base.sh "$HZB" > /hz/base.log 2>&1 || { tail -5 /hz/base.log; exit 1; }
     HZ_GUEST_MEM_BITS=29 $E keygen --dir /hz/keys > /hz/keygen.log 2>&1 || { tail -5 /hz/keygen.log; exit 1; }
     say "keygen: $(grep -a '^keygen:' /hz/keygen.log); sdk.pk $(sha256sum /hz/keys/sdk.pk | cut -c1-16) agg.vk $(sha256sum /hz/keys/agg.vk | cut -c1-16) openvm.toml $(sha256sum /hz/keys/openvm.toml | cut -c1-16)"
     mkdir -p /out
@@ -102,7 +123,7 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
         k=/hz/keys-$n; rm -rf $k && mkdir $k && cp /hz/keys/{sdk.pk,agg.vk,openvm.toml} $k/
         # the guest's build.rs requires HAZYNC_NETWORK to agree with a network feature
         net=; case ",$feats," in *,signet,*) net=signet;; *,regtest,*) net=regtest;; esac
-        HAZYNC_NETWORK=$net HZ_GUEST_FEATURES=$feats OPENVM_BUILD_LOCKED=1 HZ_BASE=/hz/base $E build --dir $k --guest "$g" > /hz/$n.build.log 2>&1 \
+        HAZYNC_NETWORK=$net HZ_GUEST_FEATURES=$feats OPENVM_BUILD_LOCKED=1 HZ_BASE="$HZB" $E build --dir $k --guest "$g" > /hz/$n.build.log 2>&1 \
             || { echo "$n: build failed; the log's last 60 lines:"; sed 's/\x1b\[[0-9;]*m//g' /hz/$n.build.log | tail -60; exit 1; }
         [ -z "$st" ] || echo "self-test image (guest feature selftest, modes 8, 9, 10, and 16 on signet; hazync#793): never a reader's image" > $k/SELFTEST
         id=$(python3 -c "import json,hashlib;i=json.load(open('$k/image.json'));print(hashlib.sha256(bytes.fromhex(i['exe']+i['vm'])).hexdigest())")
@@ -152,11 +173,14 @@ git -C "$REPO" show "$COMMIT:reproduce/engine-ids.sh" > "$IN/engine-ids.sh"
 git -C "$REPO" show "$COMMIT:reproduce/engine.Dockerfile" > "$IN/recipe/engine.Dockerfile"
 TAG=hazync-engine-repro:$(sha256sum "$IN/recipe/engine.Dockerfile" | cut -c1-16)
 docker image inspect "$TAG" > /dev/null 2>&1 || docker build -t "$TAG" -f "$IN/recipe/engine.Dockerfile" "$IN/recipe" >&2
-VOL=hazync-engine-cargo
+# ALTHOME=1 (the F9 home-independence check) varies CARGO_HOME and HZ_BASE inside the container; its cargo cache is a
+# separate volume mounted at the alt CARGO_HOME, so the check never shares state with the reference build's cache.
+VOL=hazync-engine-cargo; REG=/root/.cargo/registry
+[ -z "${ALTHOME:-}" ] || { VOL=hazync-engine-cargo-alt; REG=/altcargo/registry; }
 [ "${HAZYNC_ENGINE_FRESH:-0}" = 1 ] && { docker volume rm -f "$VOL" > /dev/null; }
 rm -rf "$OUT" && mkdir -p "$OUT"
-docker run --rm -e HAZYNC_ENGINE_IN_CONTAINER=1 -e KEEP_VMEXE="${KEEP_VMEXE:-}" -e EXPORT_KEYS="${EXPORT_KEYS:-}" -e KEEP_KEYS="${KEEP_KEYS:-}" -e LAYOUT="${LAYOUT:-}" -e COMMIT="$COMMIT" -e IMAGES="${IMAGES:-core zeroconf}" -e OUT_UID="$(id -u)" -e OUT_GID="$(id -g)" \
-    ${DOCKER_CPUS:+--cpus "$DOCKER_CPUS"} -v "$REPO":/src:ro -v "$IN":/in:ro -v "$OUT":/out -v "$VOL":/root/.cargo/registry \
+docker run --rm -e HAZYNC_ENGINE_IN_CONTAINER=1 -e KEEP_VMEXE="${KEEP_VMEXE:-}" -e EXPORT_KEYS="${EXPORT_KEYS:-}" -e KEEP_KEYS="${KEEP_KEYS:-}" -e LAYOUT="${LAYOUT:-}" -e ALTHOME="${ALTHOME:-}" -e COMMIT="$COMMIT" -e IMAGES="${IMAGES:-core zeroconf}" -e OUT_UID="$(id -u)" -e OUT_GID="$(id -g)" \
+    ${DOCKER_CPUS:+--cpus "$DOCKER_CPUS"} -v "$REPO":/src:ro -v "$IN":/in:ro -v "$OUT":/out -v "$VOL":"$REG" \
     "$TAG" bash /in/engine-ids.sh
 cat "$OUT/ENGINE_IDS"
 [ -z "${EXPORT_KEYS:-}" ] || cat "$OUT/ENGINE_KEYS"
