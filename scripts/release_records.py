@@ -88,7 +88,16 @@ def main():
     lst = t.get("scripts/release-assets.txt")
     if lst is None:
         sys.exit(f"no scripts/release-assets.txt at {a.commit[:12]}")
-    assets = [l.split()[1] for l in lst.decode().splitlines() if l.split()[:1] == ["release"] and len(l.split()) == 2]
+    # Fable rc.1 review (F7): a `release` line that is not exactly `release <name>` (e.g. a trailing comment) would be
+    # shipped by release.sh (which takes field 2) but silently dropped here, so the asset would ship UNCHECKED. Refuse
+    # it instead, so release.sh and release_records.py cannot disagree on the asset set.
+    rel_lines = [l for l in lst.decode().splitlines() if l.split()[:1] == ["release"]]
+    malformed = [l for l in rel_lines if len(l.split()) != 2]
+    if malformed:
+        sys.exit("release-assets.txt has release line(s) that are not exactly `release <name>` "
+                 "(a trailing comment would make release.sh and release_records.py disagree on the asset set): "
+                 + "; ".join(repr(l.strip()) for l in malformed))
+    assets = [l.split()[1] for l in rel_lines]
     D = a.dist
     rd = lambda n: open(os.path.join(D, n), "rb").read()
     results = []
