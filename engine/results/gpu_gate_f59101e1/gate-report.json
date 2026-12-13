@@ -1,0 +1,144 @@
+{
+ "schema": 1,
+ "kind": "linux-cuda",
+ "result": "PASS",
+ "asset": "hazync-engine-x86_64-linux-gnu-cuda",
+ "host_sha256": "b4380babbffbb3290bc181f5518308c7bd32ccf46bd5c739e98a8239b9c695fb",
+ "verifier_sha256": "1b21abf1e2421681584cb465d0b5089236f7c16dd5f50cb40851da84a91b95a6",
+ "staged_sha256": {
+  "hazync-verify-x86_64-linux-gnu": "1b21abf1e2421681584cb465d0b5089236f7c16dd5f50cb40851da84a91b95a6",
+  "hazync-zapp-headers-x86_64-linux-gnu": "d21164edff41c40b3711a5a6715a81fbb23e96595f0aadb7cb496391a84285c6",
+  "hazync-keys-core.tar.gz": "812b5c70c7cfd7145fd85351ce6c4fa500ef10fa3034f330a38dec7ba116c39b",
+  "hazync-keys-headers.tar.gz": "ea0419124dbda467f386f847436bad7ec41a76ea45db974161d064400cec461a"
+ },
+ "image": "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
+ "records": {
+  "core": {
+   "image": "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
+   "key_pin": "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea"
+  },
+  "headers": {
+   "image": "77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe",
+   "key_pin": "856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb"
+  }
+ },
+ "fixtures_sha256": "6d4e1853052d98ef48cd3156f689e178d28256647580168bceaf667f8226bc0b",
+ "repo_commit": "166a391d00cf394a5c4dc3d98b94b2d0f4786bd7",
+ "repo_dirty": false,
+ "started": "2026-12-12T23:38:24Z",
+ "finished": "2026-12-12T23:55:51Z",
+ "spent_usd_estimate": 0.82,
+ "balance_delta_usd": 0.63,
+ "other_pods_at_start": 0,
+ "stop_reason": "",
+ "signed_off_by": "defenwycke",
+ "runs": [
+  {
+   "role": "pre-blackwell",
+   "gpu_types": [
+    "NVIDIA RTX A6000",
+    "NVIDIA A40",
+    "NVIDIA RTX A5000",
+    "NVIDIA L40S"
+   ],
+   "pod_id": "cp6cl6kckz5wsq",
+   "result": "PROVED",
+   "harvested": true,
+   "terminated": true,
+   "error": "",
+   "gpu_type": "NVIDIA RTX A6000",
+   "cost_per_hr": 0.69,
+   "boot_s": 16.8,
+   "deadman_s": 5081,
+   "run_s": 803.2,
+   "blocks": [
+    {
+     "label": "b170",
+     "kind": "block",
+     "height": 170,
+     "block_hash": "00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee",
+     "prove_s": 18.0,
+     "verified": true,
+     "verdict": "exit 2: SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: FROM THE GIVEN ANCHOR ONLY, and below Core's minimum chainwork or the pinned checkpoint; its tip is your source's current tip",
+     "receipt_sha256": "52d50d733516ead1fa0e05ef3ce94d9019986d8f2980b8ff25a1d7e26a415c13",
+     "image": "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
+     "tamper_control": "refused: exit 1: SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed"
+    },
+    {
+     "label": "hdr",
+     "kind": "headers",
+     "height": 975278,
+     "block_hash": "00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3",
+     "prove_s": 702.1,
+     "reference_s": 722.0,
+     "vs_reference": 0.972,
+     "verified": true,
+     "verdict": "exit 0: SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to 975278 00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3 (chainwork 00000000000000000000000000000000000000015731592c05251d96d07f062f, MMR root bb22154abf3cf886ebcb512fc0901401fb9ae8362b9f40e6c7b09711a8ceb29a); its tip is your source's current tip",
+     "receipt_sha256": "44b3a459b466b950d1fe22b84889b3db9346699ee040542efbe4b3402da2785e",
+     "image": "77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe",
+     "tamper_control": "refused: exit 1: SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed"
+    }
+   ],
+   "gpu_name": "NVIDIA RTX A6000",
+   "compute_cap": "8.6",
+   "host_sha256_on_pod": "b4380babbffbb3290bc181f5518308c7bd32ccf46bd5c739e98a8239b9c695fb",
+   "keys_sha256_on_pod": {
+    "hazync-keys-core.tar.gz": "812b5c70c7cfd7145fd85351ce6c4fa500ef10fa3034f330a38dec7ba116c39b",
+    "hazync-keys-headers.tar.gz": "ea0419124dbda467f386f847436bad7ec41a76ea45db974161d064400cec461a"
+   },
+   "keys_ok": true
+  },
+  {
+   "role": "blackwell",
+   "gpu_types": [
+    "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+    "NVIDIA RTX PRO 4500 Blackwell Server Edition",
+    "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+   ],
+   "pod_id": "03w1ywj3w2k2wk",
+   "result": "PROVED",
+   "harvested": true,
+   "terminated": true,
+   "error": "",
+   "gpu_type": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+   "cost_per_hr": 2.79,
+   "boot_s": 16.8,
+   "deadman_s": 5080,
+   "run_s": 339.4,
+   "blocks": [
+    {
+     "label": "b170",
+     "kind": "block",
+     "height": 170,
+     "block_hash": "00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee",
+     "prove_s": 8.8,
+     "verified": true,
+     "verdict": "exit 2: SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: FROM THE GIVEN ANCHOR ONLY, and below Core's minimum chainwork or the pinned checkpoint; its tip is your source's current tip",
+     "receipt_sha256": "f4ffa162857ab88f45a14fcfeb2bd65d8e424bede6b9ea9f885d05f5d28b7a2a",
+     "image": "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb"
+    },
+    {
+     "label": "hdr",
+     "kind": "headers",
+     "height": 975278,
+     "block_hash": "00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3",
+     "prove_s": 286.2,
+     "reference_s": 268.0,
+     "vs_reference": 1.068,
+     "verified": true,
+     "verdict": "exit 0: SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to 975278 00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3 (chainwork 00000000000000000000000000000000000000015731592c05251d96d07f062f, MMR root bb22154abf3cf886ebcb512fc0901401fb9ae8362b9f40e6c7b09711a8ceb29a); its tip is your source's current tip",
+     "receipt_sha256": "ff02d97c979774c46c7b75834c7f0bb0a9093b9e3b0ab008e0e77e934af52bc5",
+     "image": "77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe"
+    }
+   ],
+   "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+   "compute_cap": "12.0",
+   "host_sha256_on_pod": "b4380babbffbb3290bc181f5518308c7bd32ccf46bd5c739e98a8239b9c695fb",
+   "keys_sha256_on_pod": {
+    "hazync-keys-core.tar.gz": "812b5c70c7cfd7145fd85351ce6c4fa500ef10fa3034f330a38dec7ba116c39b",
+    "hazync-keys-headers.tar.gz": "ea0419124dbda467f386f847436bad7ec41a76ea45db974161d064400cec461a"
+   },
+   "keys_ok": true
+  }
+ ]
+}

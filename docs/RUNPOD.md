@@ -62,8 +62,8 @@ The ones you can change:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `HAZYNC_WORKERS` | `2` | workers on the pod, 1 to 4. They take turns on the GPUs, and a second one keeps them busy while the first fetches or submits. One key holds at most 4 open claims across all your pods. |
-| `HAZYNC_ENGINE_GPUS` | every GPU on the pod | how many GPUs one block is proved across |
+| `HAZYNC_WORKERS` | one per GPU (max 4) | workers on the pod, 1 to 4. By default each card runs its own worker proving its own block, so every card stays busy. One key holds at most 4 open claims across all your pods, so this caps at 4. Set it to pick the number yourself. |
+| `HAZYNC_ENGINE_GPUS` | unset | set this to prove **one** block at a time across this many cards (intra-block), instead of the default of a different block on each card. It is only faster on blocks large enough to fill the cards (late blocks); on small ones the extra cards wait. |
 | `COORD_URL` | `https://api.hazync.org` | the board |
 | `HAZYNC_DRAIN_WAIT` | `0` | seconds a stop waits for blocks in flight before handing them back (see below) |
 

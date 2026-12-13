@@ -32,8 +32,11 @@ user arranges it. Use a throwaway key made for the test, never a real one.
    proving`, and `[worker N]` lines with `✓` submissions. On the board: blocks credited to `podtest` under that public
    key. Record: time from deploy to the first `✓`, the selftest's block-1 time, blocks per hour over 30 minutes.
 5. **The key is not in the log.** Download the pod's full log; `grep -c <the test key>` must be 0.
-6. **Two GPUs.** A 2-GPU pod: `engine: CUDA, 2 GPU(s)` and the engine log lines naming GPU 0 and GPU 1
-   (`engine: ... on GPU k`); blocks per hour against check 4.
+6. **Two GPUs (data-parallel).** A 2-GPU pod with the defaults: `engine: CUDA, 2 GPU(s), one block per card
+   (2 worker(s))`, `HAZYNC_ENGINE_GPUS` unset, each worker pinned to its own card (`CUDA_VISIBLE_DEVICES` 0 and 1,
+   each with its own GPU lock), so both cards prove different blocks at once — `nvidia-smi` shows both busy, not
+   one idle, and blocks/hour is near 2x check 4's. (For intra-block proving of one big block split across both
+   cards instead, set `HAZYNC_ENGINE_GPUS=2`.)
 7. **Stop.** Stop the pod from the console during a prove. Record the times of `stop requested: draining` and of the
    last line (or of the log ending): that is RunPod's stop grace, which sets a sensible `HAZYNC_DRAIN_WAIT` default.
    On the board: the claimed blocks are free again within a minute (not held for the claim's hour), and no block
