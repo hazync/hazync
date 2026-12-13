@@ -169,10 +169,21 @@ else
 fi
 
 # ---- the hosts that can run here --------------------------------------------------------------
+# Probe with libzync-genesis-tip, which needs NO engine env. The old probe was `method-id`, which REFUSES (exit 1)
+# with no engine set up — its documented contract (reproduce/host-release.sh's smoke relies on it) — so it skipped
+# EVERY host and the verify-any accept/refuse checks below never ran (Fable rc.1 review, F6). A host that genuinely
+# cannot execute here (a -cuda host on this GPU-less box) is skipped; the plain CPU host must run on any x86_64 box,
+# so present-but-unrunnable is a failure, not a silent skip.
 for h in "$DIST/hazync-host-x86_64-linux-gnu" "$DIST/hazync-host-x86_64-linux-gnu-cuda"; do
     [ -x "$h" ] || continue
     b=$(basename "$h")
-    timeout 120 "$h" method-id >/dev/null 2>&1 || { echo "  --   $b cannot execute here (release.sh step 4 requires its attestation)"; continue; }
+    if ! timeout 120 "$h" libzync-genesis-tip >/dev/null 2>&1; then
+        case "$b" in
+            hazync-host-x86_64-linux-gnu) bad "$b is present but cannot execute here (libzync-genesis-tip failed): the CPU host must run on any x86_64 box" ;;
+            *) echo "  --   $b cannot execute here (e.g. a -cuda host on a GPU-less box): its verify-any checks are skipped" ;;
+        esac
+        continue
+    fi
     out=$(HAZYNC_ENGINE_VK=$VK HAZYNC_ENGINE_VK_PIN=$PIN timeout 300 "$h" verify-any "$RCPT" 1 2>&1)
     if printf '%s\n' "$out" | grep -q "^RANGE-OK lo=1 hi=$RCPT_HEIGHT .* image=$IMAGE "; then
         ok "$b verify-any accepts the real proof (RANGE-OK 1..$RCPT_HEIGHT, image ${IMAGE:0:8})"
