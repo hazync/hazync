@@ -315,9 +315,11 @@ jobs:
           [ "$got" = "$SHA" ] || { echo "protoc sha256 MISMATCH: got $got want $SHA" >&2; exit 1; }
           echo "protoc archive verified: $got"
           mkdir -p "$RUNNER_TEMP/protoc"
-          unzip -q -o protoc.zip -d "$RUNNER_TEMP/protoc"
+          # ⛔ `unzip` was dropped from the windows-2022 Git-bash image (exit 127 "command not
+          # found", 13.12.2026); python's zipfile is always present, as windows-installer.yml uses.
+          python -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" protoc.zip "$RUNNER_TEMP/protoc"
           PROTOC_EXE="$RUNNER_TEMP/protoc/bin/protoc.exe"
-          [ -x "$PROTOC_EXE" ] || { echo "protoc.exe absent after unzip" >&2; exit 1; }
+          [ -x "$PROTOC_EXE" ] || { echo "protoc.exe absent after extract" >&2; exit 1; }
           # ⚠ prost-build reads PROTOC as a native path; cygpath it or it gets an MSYS path it
           # cannot exec. This project has the scar: a lone /DNOMINMAX became C:/Program Files/Git/...
           echo "PROTOC=$(cygpath -w "$PROTOC_EXE")" >> "$GITHUB_ENV"
