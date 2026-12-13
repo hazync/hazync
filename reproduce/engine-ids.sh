@@ -56,6 +56,17 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
     # that no id depends on where the kit and the guests are (ROADMAP 4.1, 30.11.2026); the ids must be the same
     K=/root/engine-kit; ASM=/hz/asm; ZG=/root/engine/zg; HDR=/root/engine/hdr/guest29; HV=/root/engine/hv/w
     [ "${LAYOUT:-}" != alt ] || { K=/opt/alt/kit/x/y; ASM=/srv/a/asm; ZG=/hz/z; HDR=/opt/h; HV=/srv/hv/q/r/s; }
+    # Fable rc.1 review (F9): the ids are layout-independent only because every build path is remapped to a fixed virtual
+    # prefix (engine.rs remap_flags, -ffile-prefix-map). A remap set in which one source prefix is an ANCESTOR of another
+    # is order-dependent and could leave a real path — hence the layout — inside an id. Refuse any nesting among the
+    # build-tree roots and the remap targets LAYOUT=alt does not vary (CARGO_HOME, RUSTUP_HOME, HZ_BASE=/hz/base). None
+    # nest in the reference or the alt layout, so this never changes an id; it catches a future layout that would.
+    _nest() { case "$2" in "$1"|"$1"/*) return 0;; *) return 1;; esac; }   # is $1 an ancestor of (or equal to) $2?
+    _roots=("$K" "$ASM" "$ZG" "$HDR" "$HV" "${CARGO_HOME:-/root/.cargo}" "${RUSTUP_HOME:-/root/.rustup}" /hz/base)
+    for _a in "${_roots[@]}"; do for _b in "${_roots[@]}"; do
+        [ "$_a" = "$_b" ] && continue
+        ! _nest "$_a" "$_b" || { echo "layout ${LAYOUT:-reference}: build root $_a nests $_b — a remap with nested roots can leak a path into an id (F9)" >&2; exit 1; }
+    done; done
     rm -rf /hz $K /root/engine $ASM $ZG $HDR $HV && mkdir -p /hz $K
     tar -x -f /in/src.tar -C $K
     commit=$COMMIT
