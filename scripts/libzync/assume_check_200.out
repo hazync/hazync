@@ -22,16 +22,16 @@ tracked coins unspent at 200: 0
   [ ok ] assumeutxo: snapshot of 204 coins, 1000000000000 sat, base block 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 = the proven tip; its live-coin ECMH equals the proof's (0 coin(s) BIP30-tracked, of 0 listed) ["/root/b3rec/assume-check/utxo_200.dat"; 0.01 s]
   assumeutxo: "/root/b3rec/assume-check/utxo_200.dat" is the proven UTXO set at height 200; Core's hash_serialized_3 of it: a51f51aea7cf42fc9f1ab491532de766675e983fde7166fa6273a6d6a6439d67
   live_hash x 55ea17b13729c536c0ae31f7f95b9bbf2d9f755f157065d1f6448eecc9863d01 y fd4c22f9288d986e7cf327f3792f8dd3261225db0b7b665422a508605ed26e06
-SWIFTSYNC_VERIFY_FROM_GENESIS: the chain and its coin log; the snapshot is the proven UTXO set: a valid chain from genesis to block 200; the proof has not yet reached Core's minimum chainwork and the checkpoint (block 970000) for mainnet, so it is not yet compared with your chain
+HAZYNC_VERIFY_FROM_GENESIS: the chain and its coin log; the snapshot is the proven UTXO set: a valid chain from genesis to block 200; the proof has not yet reached Core's minimum chainwork and the checkpoint (block 970000) for mainnet, so it is not yet compared with your chain
 exit=2
 == assumevalid, the tip and block 100
   [ ok ] assumevalid: block 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 at height 200 is in the proven chain (0..200), whose every script and signature the proof checked
   assumevalid: -assumevalid=000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 (height 200; scripts proven valid for blocks 0..200)
-SWIFTSYNC_VERIFY_FROM_GENESIS: the chain and its coin log; -assumevalid block proven: a valid chain from genesis to block 200; the proof has not yet reached Core's minimum chainwork and the checkpoint (block 970000) for mainnet, so it is not yet compared with your chain
+HAZYNC_VERIFY_FROM_GENESIS: the chain and its coin log; -assumevalid block proven: a valid chain from genesis to block 200; the proof has not yet reached Core's minimum chainwork and the checkpoint (block 970000) for mainnet, so it is not yet compared with your chain
 exit=2
   [ ok ] assumevalid: block 000000007bc154e0fa7ea32218a72fe2c1bb9f86cf8c9ebf9a715ed27fdb229a at height 100 is in the proven chain (0..200), whose every script and signature the proof checked
   assumevalid: -assumevalid=000000007bc154e0fa7ea32218a72fe2c1bb9f86cf8c9ebf9a715ed27fdb229a (height 100; scripts proven valid for blocks 0..200)
-SWIFTSYNC_VERIFY_FROM_GENESIS: the chain and its coin log; -assumevalid block proven: a valid chain from genesis to block 200; the proof has not yet reached Core's minimum chainwork and the checkpoint (block 970000) for mainnet, so it is not yet compared with your chain
+HAZYNC_VERIFY_FROM_GENESIS: the chain and its coin log; -assumevalid block proven: a valid chain from genesis to block 200; the proof has not yet reached Core's minimum chainwork and the checkpoint (block 970000) for mainnet, so it is not yet compared with your chain
 exit=2
 == independent reference (scripts/libzync/assume_ref.py)
 base 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320  height 200  coins 204  value 1000000000000
@@ -39,5 +39,5 @@ hash_serialized_3 a51f51aea7cf42fc9f1ab491532de766675e983fde7166fa6273a6d6a6439d
 live_hash x 55ea17b13729c536c0ae31f7f95b9bbf2d9f755f157065d1f6448eecc9863d01 y fd4c22f9288d986e7cf327f3792f8dd3261225db0b7b665422a508605ed26e06
 == refused: the snapshot at 199 against the proof at 200
   [FAIL] assumeutxo: snapshot: base block 00000000b7691ccc084542565697eca256e56bb7f67e560b48789db27f0468eb is not the proven tip 000000008f1a7008320c16b8402b7f11e82951f44ca2663caf6860ab2eeef320 (height 200): the proof commits the live-coin hash at its tip only
-SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed
+HAZYNC_VERIFY_FAIL: 1 check(s) failed
 exit=1 (want 1)
