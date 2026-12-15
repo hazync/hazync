@@ -11,8 +11,8 @@ the release that switches it; its unit `hazync-headers-follow.service` here is t
   stream-after <base.hze> <headers>` (engine/zapps/headers) writes the guest's input from the base's end state; `hzengine
   prove --dir $HDR_KEYS` proves it (CPU, or the CUDA build on a GPU box: the same commands); `hzengine pack` writes the
   HZE1 file. Published only after `zapp-headers --image $HDR_IMAGE --vk $HDR_VK --vk-sha256 $HDR_VK_PIN --expect
-  <tip>:<the node's hash>@<the node's tip height> base.hze run.hze` says `SWIFTSYNC_VERIFY_CURRENT`, or
-  `SWIFTSYNC_VERIFY_BEHIND n` when the node's tip moved on while the run was proved. The claim is read when the run is
+  <tip>:<the node's hash>@<the node's tip height> base.hze run.hze` says `HAZYNC_VERIFY_CURRENT`, or
+  `HAZYNC_VERIFY_BEHIND n` when the node's tip moved on while the run was proved. The claim is read when the run is
   verified, not when it started: the node's tip height and its hash at the run's tip, which must still be the proved
   block (a reorg of that block during the run is refused, nothing published: Fable f2 #4). A bare `<tip>:<hash>` names a
   block, not the node's tip height, and is TIP UNCHECKED since 29.11.2026. A BEHIND run is published (decided
@@ -70,7 +70,7 @@ Do not let the run grow unbounded: prove a fresh base on a GPU (`run_headers_pod
 `--set-base` as the run grows. How far a run can grow before 24G is not enough has not been measured.
 
 A run is published only after `zapp-headers --expect <tip>:<the node's hash>@<the node's tip height>` (the header-chain zAPP's CLI, zapps/headers) prints
-`SWIFTSYNC_VERIFY_CURRENT` or `SWIFTSYNC_VERIFY_BEHIND` (before 28.11.2026: `SWIFTSYNC_VERIFY_OK`) over base + run. It proves only with the published ELF (`0401a2d7`, image `de54b94f`, the MMR image of v0.27.0).
+`HAZYNC_VERIFY_CURRENT` or `HAZYNC_VERIFY_BEHIND` (before 28.11.2026: `HAZYNC_VERIFY_OK`) over base + run. It proves only with the published ELF (`0401a2d7`, image `de54b94f`, the MMR image of v0.27.0).
 
 ## Block inclusion (the MMR)
 

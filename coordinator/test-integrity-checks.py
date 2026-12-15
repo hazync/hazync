@@ -234,7 +234,7 @@ LZ_MID = "8888d59c4b8c699fd4cc3afaf8168ff2baa1f6511b1dcea1c23f041b2b2315f4"
 
 
 def lz_verify_out(anchor_ok=True, image=LZ_MID, height=3, tip=TIP, work=WORK,
-                  verdict="SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below "
+                  verdict="HAZYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below "
                           "Core's minimum chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain"):
     """The libzync verifier's output, in its real format (captured from swiftsync-verify --product on 2026-11-09)."""
     text = "\n".join([
@@ -242,7 +242,7 @@ def lz_verify_out(anchor_ok=True, image=LZ_MID, height=3, tip=TIP, work=WORK,
         "  [ok] journal is a ChainState v2 committed by this image (kind, version, self_id)",
         f"  [{'ok' if anchor_ok else 'FAIL'}] anchor_id is genesis",
         f"  chain: tip {tip} at height {height}, cum_work 0x{work:064x}",
-        verdict if anchor_ok else "SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed"])
+        verdict if anchor_ok else "HAZYNC_VERIFY_FAIL: 1 check(s) failed"])
     fd, p = tempfile.mkstemp(prefix="lzverify-", suffix=".txt", dir=T)
     os.close(fd)
     with open(p, "w") as f:
@@ -264,12 +264,12 @@ print("== check-spine.py on the libzync board ==")
 rc, out = spine_lz()
 check(rc == 0 and "holds" in out and "state digest" in out,
       "libzync: a good genesis proof (DEMO below min chainwork) passes, tip and work held to the node", out)
-rc, out = spine_lz(env={"FAKE_VERIFY_OUT": lz_verify_out(verdict="SWIFTSYNC_VERIFY_OK: the chain above and its coin log are proven"),
+rc, out = spine_lz(env={"FAKE_VERIFY_OUT": lz_verify_out(verdict="HAZYNC_VERIFY_OK: the chain above and its coin log are proven"),
                         "FAKE_VERIFY_EXIT": "0"})
 check(rc == 0 and "holds" in out, "libzync: an OK verdict (exit 0) passes too", out)
 rc, out = spine_lz(env={"FAKE_VERIFY_OUT": lz_verify_out(anchor_ok=False), "FAKE_VERIFY_EXIT": "1"})
 check(rc == 1, "libzync: a proof whose anchor is not genesis FAILS", out)
-rc, out = spine_lz(env={"FAKE_VERIFY_OUT": lz_verify_out(verdict="SWIFTSYNC_VERIFY_DEMO: consistent with the chain "
+rc, out = spine_lz(env={"FAKE_VERIFY_OUT": lz_verify_out(verdict="HAZYNC_VERIFY_DEMO: consistent with the chain "
                                                                   "FROM THE GIVEN ANCHOR ONLY -- not a proof")})
 check(rc == 1, "libzync: a DEMO from a given anchor (not from genesis) FAILS", out)
 rc, out = spine_lz(env={"FAKE_VERIFY_OUT": lz_verify_out(image="37987b85" + "0" * 56)})
@@ -291,7 +291,7 @@ with open(ENG_VK, "wb") as f:
     f.write(b"engine key")
 
 
-def eng_verify_out(image=LZ_MID, verdict="SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at "
+def eng_verify_out(image=LZ_MID, verdict="HAZYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at "
                    "height 3; whether block 3 is your chain's current tip is NOT checked: no tip source was given"):
     """The engine verifier's output, in its lines' format (swiftsync-verify/src/lib.rs engine_front, main.rs)."""
     text = "\n".join([
@@ -337,20 +337,20 @@ argv = json.load(open(ARGV))
 check(argv[:8] == ["--image", LZ_MID, "--vk", ENG_VK, "--vk-sha256", ENG_PIN, "--own-image", "--product"]
       and len(argv) == 9, f"engine: the verifier is given the image, the key file, its pin and --own-image ({argv})")
 rc, out = spine_eng(env={"FAKE_VERIFY_EXIT": "2", "FAKE_VERIFY_OUT": eng_verify_out(
-    verdict="SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum "
+    verdict="HAZYNC_VERIFY_DEMO: the chain and its coin log: a valid chain from genesis, but below Core's minimum "
             "chainwork or the pinned checkpoint for mainnet: not shown to be the network's chain")})
 check(rc == 0 and "holds" in out, "engine: an early spine (DEMO below the minimum work, exit 2) passes", out)
 rc, out = spine_eng(env={"FAKE_VERIFY_EXIT": "2", "FAKE_VERIFY_OUT": eng_verify_out(
-    verdict="SWIFTSYNC_VERIFY_FROM_GENESIS: the chain and its coin log: a valid chain from genesis to block 3; the proof has "
+    verdict="HAZYNC_VERIFY_FROM_GENESIS: the chain and its coin log: a valid chain from genesis to block 3; the proof has "
             "not yet reached Core's minimum chainwork and the checkpoint (block 970000) for mainnet, so it is not yet "
             "compared with your chain")})
 check(rc == 0 and "holds" in out, "engine: an early spine, PROVEN FROM GENESIS (01.12.2026, exit 2), passes", out)
 rc, out = spine_eng(env={"FAKE_VERIFY_EXIT": "2", "FAKE_VERIFY_OUT": eng_verify_out(
-    verdict="SWIFTSYNC_VERIFY_DEMO: the chain and its coin log: a valid chain at height 3, but the core image is one "
+    verdict="HAZYNC_VERIFY_DEMO: the chain and its coin log: a valid chain at height 3, but the core image is one "
             "you named, not a published one")})
 check(rc == 1, "engine: a DEMO capped for a caller-named image (not from genesis) FAILS", out)
 rc, out = spine_eng(env={"FAKE_VERIFY_EXIT": "5", "FAKE_VERIFY_OUT": eng_verify_out(
-    verdict="SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: valid blocks to height 3, but its tip is NOT in your source's chain")})
+    verdict="HAZYNC_VERIFY_NOT_ON_YOUR_CHAIN: valid blocks to height 3, but its tip is NOT in your source's chain")})
 check(rc == 1 and "rejected" in out, "engine: NOT ON YOUR CHAIN (exit 5) FAILS", out)
 rc, out = spine_eng(env={"FAKE_VERIFY_OUT": eng_verify_out(image="37987b85" + "0" * 56)})
 check(rc == 1 and "not the canonical" in out, "engine: a proof of another image FAILS", out)
@@ -359,7 +359,7 @@ check(rc == 2 and "HAZYNC_ENGINE_VK_PIN" in out, "engine: a key without its pin 
 rc, out = spine_eng(mid=None, env={"HAZYNC_METHOD_ID": ""})
 check(rc == 2 and "HAZYNC_METHOD_ID" in out, "engine: no image id is COULD NOT CHECK, never a pass", out)
 rc, out = spine_lz(env={"FAKE_VERIFY_EXIT": "4", "FAKE_VERIFY_OUT": lz_verify_out(
-    verdict="SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height 3")})
+    verdict="HAZYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height 3")})
 check(rc == 0 and "holds" in out, "libzync: TIP UNCHECKED (exit 4, no tip source given) passes too", out)
 
 # Stall: old head AND a proof waiting at hi+1 fails; old head with nothing waiting does not.

@@ -57,8 +57,8 @@ utxo_leaves and trie_root.
 Checked: `hzengine prove-block` on CPU (544.7 s wall: chunk_00 126.5 s, trie 113.5 s, aggregate 264.8 s) then
 `hzengine pack` (image f59101e1, pin 69ed5f10; 275,323 bytes), and beta.3's staged core verifier
 hazync-verify-x86_64-linux-gnu (sha256 a8faf3ee...) as the gate runs it (`--image --vk --vk-sha256 --own-image --anchor
-state_169.json --expect 170:<hash>@170`): exit 2, SWIFTSYNC_VERIFY_DEMO, no failed check, the tip compared (CURRENT
-line). The same proof with one byte flipped: exit 1, SWIFTSYNC_VERIFY_FAIL.
+state_169.json --expect 170:<hash>@170`): exit 2, HAZYNC_VERIFY_DEMO, no failed check, the tip compared (CURRENT
+line). The same proof with one byte flipped: exit 1, HAZYNC_VERIFY_FAIL.
 
 ## hdr: the whole header chain 0..975,278
 
@@ -67,7 +67,7 @@ line). The same proof with one byte flipped: exit 1, SWIFTSYNC_VERIFY_FAIL.
 from a headers file you already have (`./make-header-stream.sh h0_975278.txt`). It is `hdrtool.py stream` of the
 headers, deterministic, and the script writes it only if it is the file SHA256SUMS pins (.gitignore keeps it out of
 git). The same stream proved today on an A40 (731 s) and an RTX PRO 6000 Workstation Edition (266.8 s) under the freeze
-headers image 77d89201 (journal sha256 20bb754b...), and zapp-headers gives that proof SWIFTSYNC_VERIFY_CURRENT (exit 0)
+headers image 77d89201 (journal sha256 20bb754b...), and zapp-headers gives that proof HAZYNC_VERIFY_CURRENT (exit 0)
 with `--expect 975278:<hash>@975278`. Without the file the gate stops before renting anything and names this script.
 
 No large-block entry: a real one needs the block's export with its own anchor, as b170 has; the era benchmark's

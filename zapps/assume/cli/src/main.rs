@@ -23,7 +23,7 @@ use zapp_common::{expect_for_core, Identity, IDENTITY_USAGE};
 use zapp_corecheck::{image_for_own, verify_core};
 
 fn usage() -> ! {
-    println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
+    println!("HAZYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
     eprintln!("usage: zapp-assume assumevalid [--block <hash>] [--headers <file>] [--network <name>] [--image <hex> --vk <key file> --vk-sha256 <hex> [--own-image]] [--now <s>] {IDENTITY_USAGE} <proof.hze>");
     eprintln!("       zapp-assume assumeutxo --headers <file> [--tracked <file>] [--network <name>] [--image <hex> --vk <key file> --vk-sha256 <hex> [--own-image]] [--now <s>] {IDENTITY_USAGE} <proof.hze> <snapshot>");
     eprintln!("       (no --image: the network's published core image, its key built in)");
@@ -31,7 +31,7 @@ fn usage() -> ! {
 }
 
 fn fail(msg: &str) -> ! {
-    println!("SWIFTSYNC_VERIFY_FAIL: {msg}");
+    println!("HAZYNC_VERIFY_FAIL: {msg}");
     exit(1);
 }
 
@@ -44,7 +44,7 @@ fn main() {
     // Any panic is a FAIL with exit 1: the documented outcomes are 0 to 5 (Verdict::exit_code) only.
     std::panic::set_hook(Box::new(|i| {
         use std::io::Write as _;
-        let _ = writeln!(std::io::stdout(), "SWIFTSYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
+        let _ = writeln!(std::io::stdout(), "HAZYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
         exit(1);
     }));
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -143,15 +143,15 @@ fn main() {
     // PROVEN FROM GENESIS TO h (01.12.2026): the core report's own, kept when the tip leaves a DEMO
     let v = vc.or_genesis(rep.genesis_height());
     match v {
-        Verdict::Fail => println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", rep.checks.iter().filter(|(ok, _)| !ok).count().max(1)),
-        Verdict::Current => println!("SWIFTSYNC_VERIFY_CURRENT: the chain above and its coin log are proven at height {h}{what}; block {h} is your source's current tip"),
-        Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_BEHIND: {n} block(s): the chain above and its coin log are proven at height {h}{what}; your source's chain is {n} block(s) further on: the checks are about the chain to block {h}, nothing after it"),
-        Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height {h}{what}; whether block {h} is on your chain is NOT checked: compare the tip with a source you trust (--bitcoin-cli, --mempool, or --expect <height>:<hash>@<your tip height>)"),
-        Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: valid blocks to height {h}{what}, but block {h} is NOT in your source's chain: do not take its -assumevalid block or snapshot"),
-        Verdict::FromGenesis(g) => println!("SWIFTSYNC_VERIFY_FROM_GENESIS: the chain and its coin log{what}: a valid chain from genesis to block {g}; the proof has not yet reached Core's minimum chainwork and the checkpoint (block {}) for {}, so it is not yet compared with your chain", image.checkpoint_height, image.network),
-        Verdict::Demo if vc != v0 => println!("SWIFTSYNC_VERIFY_DEMO: the chain and its coin log are proven at height {h}{what}, {}", swiftsync_verify::capped_reason()),
-        Verdict::Demo if rep.low_work => println!("SWIFTSYNC_VERIFY_DEMO: the chain and its coin log{what}: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for {}: not shown to be the network's chain", image.network),
-        Verdict::Demo => println!("SWIFTSYNC_VERIFY_DEMO: the chain and its coin log{what}: not shown to be the network's chain"),
+        Verdict::Fail => println!("HAZYNC_VERIFY_FAIL: {} check(s) failed", rep.checks.iter().filter(|(ok, _)| !ok).count().max(1)),
+        Verdict::Current => println!("HAZYNC_VERIFY_CURRENT: the chain above and its coin log are proven at height {h}{what}; block {h} is your source's current tip"),
+        Verdict::Behind(n) => println!("HAZYNC_VERIFY_BEHIND: {n} block(s): the chain above and its coin log are proven at height {h}{what}; your source's chain is {n} block(s) further on: the checks are about the chain to block {h}, nothing after it"),
+        Verdict::TipUnchecked => println!("HAZYNC_VERIFY_TIP_UNCHECKED: the chain above and its coin log are proven at height {h}{what}; whether block {h} is on your chain is NOT checked: compare the tip with a source you trust (--bitcoin-cli, --mempool, or --expect <height>:<hash>@<your tip height>)"),
+        Verdict::NotOnYourChain => println!("HAZYNC_VERIFY_NOT_ON_YOUR_CHAIN: valid blocks to height {h}{what}, but block {h} is NOT in your source's chain: do not take its -assumevalid block or snapshot"),
+        Verdict::FromGenesis(g) => println!("HAZYNC_VERIFY_FROM_GENESIS: the chain and its coin log{what}: a valid chain from genesis to block {g}; the proof has not yet reached Core's minimum chainwork and the checkpoint (block {}) for {}, so it is not yet compared with your chain", image.checkpoint_height, image.network),
+        Verdict::Demo if vc != v0 => println!("HAZYNC_VERIFY_DEMO: the chain and its coin log are proven at height {h}{what}, {}", swiftsync_verify::capped_reason()),
+        Verdict::Demo if rep.low_work => println!("HAZYNC_VERIFY_DEMO: the chain and its coin log{what}: a valid chain from genesis, but below Core's minimum chainwork or the pinned checkpoint for {}: not shown to be the network's chain", image.network),
+        Verdict::Demo => println!("HAZYNC_VERIFY_DEMO: the chain and its coin log{what}: not shown to be the network's chain"),
     }
     exit(v.exit_code())
 }

@@ -129,7 +129,7 @@ one it prints the tip hash to compare).
     compiled into M. Trusting M then means trusting every image in that list: a handover takes the old image's claims
     on trust (HANDOVER.md §4).
 
-**Verdicts** (`swiftsync-verify` prints `SWIFTSYNC_VERIFY_*`):
+**Verdicts** (`swiftsync-verify` prints `HAZYNC_VERIFY_*`):
 - `CURRENT` (exit 0): every check passed on a genesis-anchored proof with enough work, at or past the checkpoint, and
   step 7's source names its tip as the current one;
 - `BEHIND` (exit 3): as CURRENT, but the source's chain is n blocks further on (the line says n): a stale proof;

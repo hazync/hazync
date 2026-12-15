@@ -7,13 +7,13 @@ use swiftsync_verify::Verdict;
 use zapp_common::{Identity, IDENTITY_USAGE};
 
 fn usage() -> ! {
-    println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
+    println!("HAZYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
     eprintln!("usage: zapp-hints [--image <hex> --vk <key file> --vk-sha256 <hex>] [--core-image <hex>] [--own-image] [--network mainnet|signet] [--format bip|crate] {IDENTITY_USAGE} [--expect-tip <T>:<hash>[@<tip height>]] [--undo <file>] [--now <unix seconds>] <proof.hze> <hints file>");
     exit(1);
 }
 
 fn fail(msg: &str) -> ! {
-    println!("SWIFTSYNC_VERIFY_FAIL: {msg}");
+    println!("HAZYNC_VERIFY_FAIL: {msg}");
     exit(1);
 }
 
@@ -26,7 +26,7 @@ fn main() {
     // Any panic is a FAIL with exit 1: the documented outcomes are 0 to 5 (Verdict::exit_code) only.
     std::panic::set_hook(Box::new(|i| {
         use std::io::Write as _;
-        let _ = writeln!(std::io::stdout(), "SWIFTSYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
+        let _ = writeln!(std::io::stdout(), "HAZYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
         exit(1);
     }));
     run(std::env::args().skip(1).collect());
@@ -136,7 +136,7 @@ fn run(a: Vec<String>) -> ! {
     rep.checks.splice(0..0, extra);
     for (ok, what) in &rep.checks { println!("  [{}] {what}", if *ok { " ok " } else { "FAIL" }); }
     match (&rep.verdict, &rep.statement) {
-        (Verdict::Fail, _) | (_, None) => { println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", rep.checks.iter().filter(|c| !c.0).count()); exit(1) }
+        (Verdict::Fail, _) | (_, None) => { println!("HAZYNC_VERIFY_FAIL: {} check(s) failed", rep.checks.iter().filter(|c| !c.0).count()); exit(1) }
         (v, Some(z)) => {
             let h: String = z.block_hash.iter().rev().map(|b| format!("{b:02x}")).collect();
             let what = format!("{} is the {network} hints file (format {}, {}) for block {} {h}: {} outputs indexed, {} unspent ({} sat){}",
@@ -147,16 +147,16 @@ fn run(a: Vec<String>) -> ! {
             let tok = v.token();
             let images = if rep.checks.iter().any(|(ok, l)| *ok && l.contains("is an image you built yourself (--own-image)")) { " (under images you built yourself: --own-image)" } else { "" };
             match v {
-                Verdict::Current => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images}; the core tip is your current tip"),
-                Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images}; the core proof is {n} block(s) behind your tip: the file for block {} stands while block {} stays in your chain", z.height, z.height),
-                Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images} -- but block H or the core tip was not placed at your tip (--expect H:hash@<your tip height>, --expect-tip T:hash@<your tip height>, --mempool or --bitcoin-cli; a bare h:hash names a block, not your tip height)"),
-                Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_{tok}: {what} -- but block H or the core tip is NOT in your chain (a fork, privately mined blocks, or a source still syncing): do not use this file"),
-                Verdict::FromGenesis(g) => println!("SWIFTSYNC_VERIFY_{tok}: {what}{images} -- the core chain is PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain"),
+                Verdict::Current => println!("HAZYNC_VERIFY_{tok}: {what}{images}; the core tip is your current tip"),
+                Verdict::Behind(n) => println!("HAZYNC_VERIFY_{tok}: {what}{images}; the core proof is {n} block(s) behind your tip: the file for block {} stands while block {} stays in your chain", z.height, z.height),
+                Verdict::TipUnchecked => println!("HAZYNC_VERIFY_{tok}: {what}{images} -- but block H or the core tip was not placed at your tip (--expect H:hash@<your tip height>, --expect-tip T:hash@<your tip height>, --mempool or --bitcoin-cli; a bare h:hash names a block, not your tip height)"),
+                Verdict::NotOnYourChain => println!("HAZYNC_VERIFY_{tok}: {what} -- but block H or the core tip is NOT in your chain (a fork, privately mined blocks, or a source still syncing): do not use this file"),
+                Verdict::FromGenesis(g) => println!("HAZYNC_VERIFY_{tok}: {what}{images} -- the core chain is PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain"),
                 _ => {
                     let why = if rep.image_capped { swiftsync_verify::CAPPED_REASON }
                               else if format.is_none() { "the format was not compared with your node's (--format bip|crate)" }
                               else { "the core chain is below Core's minimum work or the checkpoint" };
-                    println!("SWIFTSYNC_VERIFY_{tok}: {what} -- but {why}")
+                    println!("HAZYNC_VERIFY_{tok}: {what} -- but {why}")
                 }
             }
             exit(v.exit_code())

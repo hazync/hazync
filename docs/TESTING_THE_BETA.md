@@ -69,7 +69,7 @@ time ./$ENGINE prove-block --dir keys --export block --out proof 2>&1 | tee prov
     --expect 170:00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee@170 block_170.hze
 ```
 
-The last line must print **`SWIFTSYNC_VERIFY_DEMO`** and exit 2. That is the right answer here: the proof starts
+The last line must print **`HAZYNC_VERIFY_DEMO`** and exit 2. That is the right answer here: the proof starts
 from a given state at block 169, not from genesis, so it is checked as a demonstration. Any other verdict, or a FAIL,
 is worth a report.
 
@@ -86,7 +86,7 @@ time ./$ENGINE prove --dir hkeys --input src/engine/gpu-gate/headers_0_975278.st
     --expect 975278:00000000000000000001d951592f7a06f0d24697e4f9c362ae173fced55583e3@975278 headers.hze
 ```
 
-It must print **`SWIFTSYNC_VERIFY_CURRENT`**: the whole header chain from genesis, proved and compared with block
+It must print **`HAZYNC_VERIFY_CURRENT`**: the whole header chain from genesis, proved and compared with block
 975,278. `make-header-stream.sh` refuses a stream whose hash is not the pinned one, so a node on another chain cannot
 give a wrong input.
 

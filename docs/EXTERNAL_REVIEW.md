@@ -44,7 +44,7 @@ swiftsync-verify/target/release/swiftsync-verify --network mainnet --mempool $V.
 ```
 
 The proof is by the published core image, whose id and key pin are built into the verifier, so the command names
-neither. It should answer **PROVEN FROM GENESIS TO 200** (`SWIFTSYNC_VERIFY_FROM_GENESIS`, exit 2): valid from genesis,
+neither. It should answer **PROVEN FROM GENESIS TO 200** (`HAZYNC_VERIFY_FROM_GENESIS`, exit 2): valid from genesis,
 below Core's minimum chainwork and the checkpoint. `--mempool` makes one request to mempool.space to compare the tip hash with block 200; or pass
 `--expect 200:<hash>@<your tip height>` from your own node (`getblockhash 200`, `getblockcount`; a bare `200:<hash>`
 names the block but not your tip height, so the tip stays TIP UNCHECKED).

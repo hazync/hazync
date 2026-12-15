@@ -139,7 +139,7 @@ def swiftsync_fields(text):
     """The libzync verifier's output as the fields check-spine reads, or None if it printed no verdict."""
     import re
     lines = (text or "").splitlines()
-    verdict = next((l for l in lines if l.startswith("SWIFTSYNC_VERIFY_")), None)
+    verdict = next((l for l in lines if l.startswith("HAZYNC_VERIFY_")), None)
     if verdict is None:
         return None
     # a RISC Zero receipt, or an engine proof under the pinned key (ENGINE_VK above)
@@ -148,13 +148,13 @@ def swiftsync_fields(text):
     m_tip = next((re.search(r"chain: tip ([0-9a-f]{64}) at height (\d+), cum_work 0x([0-9a-f]+)", l) for l in lines
                   if l.strip().startswith("chain: tip")), None)
     failed = any(l.strip().startswith("[FAIL]") for l in lines)
-    # SWIFTSYNC_VERIFY_OK: a verifier before 28.11.2026; since then a valid chain is CURRENT / BEHIND / TIP_UNCHECKED
+    # HAZYNC_VERIFY_OK: a verifier before 28.11.2026; since then a valid chain is CURRENT / BEHIND / TIP_UNCHECKED
     # (engine/VERIFIER.md "Verdicts"; this check compares the tip itself, below)
-    ok_verdict = verdict.startswith(("SWIFTSYNC_VERIFY_OK", "SWIFTSYNC_VERIFY_CURRENT", "SWIFTSYNC_VERIFY_BEHIND",
-                                     "SWIFTSYNC_VERIFY_TIP_UNCHECKED")) or (
+    ok_verdict = verdict.startswith(("HAZYNC_VERIFY_OK", "HAZYNC_VERIFY_CURRENT", "HAZYNC_VERIFY_BEHIND",
+                                     "HAZYNC_VERIFY_TIP_UNCHECKED")) or (
         # an early spine: PROVEN FROM GENESIS TO h since 01.12.2026 (exit 2), DEMO "a valid chain from genesis" before
-        verdict.startswith("SWIFTSYNC_VERIFY_FROM_GENESIS")) or (
-        verdict.startswith("SWIFTSYNC_VERIFY_DEMO") and "a valid chain from genesis" in verdict)
+        verdict.startswith("HAZYNC_VERIFY_FROM_GENESIS")) or (
+        verdict.startswith("HAZYNC_VERIFY_DEMO") and "a valid chain from genesis" in verdict)
     return {
         "verified": bool(ok_verdict and not failed and m_img),
         "genesis_anchored": any(l.strip() == "[ok] anchor_id is genesis" for l in lines),

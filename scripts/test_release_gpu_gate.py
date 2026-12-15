@@ -241,11 +241,11 @@ r="${@: -1}"; h=""; an=0; im=""; pin=""; vk=""; own=0
 while [ $# -gt 1 ]; do case "$1" in --expect) h="${2%%:*}"; [ "${2##*@}" = "$h" ] || h=bare;; --anchor) an=1;; --image) im="$2";; --vk-sha256) pin="$2";; --vk) vk="$2";; --own-image) own=1;; esac; shift; done
 good=0; [ "$(tr -d 'x' < "$r")" = "GOOD-PROOF-$h-" ] && grep -q " $im $pin\$" "$RECORDS" && [ "$(sha256sum "$vk" | cut -c1-64)" = "$pin" ] && good=1
 if [ "$LAX" = 1 ] || [ $good = 1 ]; then
-  if [ $an = 1 ]; then echo "  [ok] --expect: block $h is ..."; echo "SWIFTSYNC_VERIFY_DEMO: consistent with the chain FROM THE GIVEN ANCHOR ONLY"; exit 2; fi
-  [ $own = 1 ] || { echo "  [ok] the headers image $im is one you named, not a published one: at most DEMO"; echo "SWIFTSYNC_VERIFY_DEMO: header chain from genesis to $h; under an image you named, not a published one"; exit 2; }
-  echo "  [ ok ] the tip is $h"; echo "SWIFTSYNC_VERIFY_CURRENT: header chain from genesis to $h"; exit 0
+  if [ $an = 1 ]; then echo "  [ok] --expect: block $h is ..."; echo "HAZYNC_VERIFY_DEMO: consistent with the chain FROM THE GIVEN ANCHOR ONLY"; exit 2; fi
+  [ $own = 1 ] || { echo "  [ok] the headers image $im is one you named, not a published one: at most DEMO"; echo "HAZYNC_VERIFY_DEMO: header chain from genesis to $h; under an image you named, not a published one"; exit 2; }
+  echo "  [ ok ] the tip is $h"; echo "HAZYNC_VERIFY_CURRENT: header chain from genesis to $h"; exit 0
 fi
-echo "  [FAIL] proof does not verify"; echo "SWIFTSYNC_VERIFY_FAIL: 1 check(s) failed"; exit 1
+echo "  [FAIL] proof does not verify"; echo "HAZYNC_VERIFY_FAIL: 1 check(s) failed"; exit 1
 '''
 
 

@@ -243,7 +243,7 @@ checks it on its own:
 ```
 ./hazync prove 1                                   # receipt: ~/.hazync/receipts/1.bin; nothing submitted
 ./hazync-verify-x86_64-linux-gnu --network mainnet --product --mempool ~/.hazync/receipts/1.bin
-                                                   # → SWIFTSYNC_VERIFY_FROM_GENESIS (exit 2), tip = mempool.space's block 1
+                                                   # → HAZYNC_VERIFY_FROM_GENESIS (exit 2), tip = mempool.space's block 1
 ./$HOSTBIN verify-any ~/.hazync/receipts/1.bin 1   # → RANGE-OK … anchored=1
 ```
 
@@ -394,10 +394,10 @@ curl -fLOJ https://api.hazync.org/api/spine/proof     # -J: lands as hazync-spin
 The board's proofs are RISC Zero receipts, so take v0.27.1's verifier, the last RISC Zero release: from v1.0.0-beta.1
 the verifier reads engine proofs only.)
 
-The verifier has three answers. `SWIFTSYNC_VERIFY_OK` (exit 0): a proof from genesis with Bitcoin's minimum chain
-work. **`SWIFTSYNC_VERIFY_FROM_GENESIS` (exit 2, "PROVEN FROM GENESIS TO h"; DEMO before 01.12.2026): every check
+The verifier has three answers. `HAZYNC_VERIFY_OK` (exit 0): a proof from genesis with Bitcoin's minimum chain
+work. **`HAZYNC_VERIFY_FROM_GENESIS` (exit 2, "PROVEN FROM GENESIS TO h"; DEMO before 01.12.2026): every check
 passed, but the chain proved so far is below the minimum work — every early board proof answers this, and it is not a
-failure.** `SWIFTSYNC_VERIFY_FAIL` (exit 1): refused. Add
+failure.** `HAZYNC_VERIFY_FAIL` (exit 1): refused. Add
 `--mempool` or `--expect <height>:<hash>@<your tip height>` to compare the proven tip with the real chain; (the engine verifier, from
 v1.0.0-beta.1, replaces OK with CURRENT 0, BEHIND 3, TIP UNCHECKED 4 and NOT ON YOUR CHAIN 5 by what that source says:
 engine/VERIFIER.md "Verdicts");
@@ -427,7 +427,7 @@ are joined into what does, so they are the check by hand.
 
 - The verifier (`hazync-verify-x86_64-linux-gnu`, and `hazync-verify-aarch64`) of releases up to v0.27.0 needs glibc
   2.39: on Ubuntu 22.04 the v0.24.0-v0.26.0 one prints ``weak version `GLIBC_2.39' not found`` and then runs normally
-  (the result is the `SWIFTSYNC_VERIFY_*` line), while the v0.26.1 and v0.27.0 one, and every aarch64 one, stops with
+  (the result is the `HAZYNC_VERIFY_*` line), while the v0.26.1 and v0.27.0 one, and every aarch64 one, stops with
   ``version `GLIBC_2.39' not found``. Run it on Ubuntu 24.04+ or in a container (`docker run --rm -v "$PWD:/w" -w /w
   ubuntu:24.04 ./hazync-verify-x86_64-linux-gnu …`), or use the host's own `libzync-verify`. Later releases build it
   for glibc 2.34 like the hosts ([`docs/BUILD_AND_RELEASE.md`](docs/BUILD_AND_RELEASE.md), "The glibc floor").

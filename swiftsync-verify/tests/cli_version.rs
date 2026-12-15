@@ -1,6 +1,6 @@
 //! `swiftsync-verify --version` / `-V`: a stranger's first command (engine/stranger-test.sh step 1) must self-identify
 //! as the ENGINE verifier and name the published image, with exit 0 — never fall through to usage() and print
-//! `SWIFTSYNC_VERIFY_FAIL`, which reads as a broken download of the headline asset.
+//! `HAZYNC_VERIFY_FAIL`, which reads as a broken download of the headline asset.
 use std::process::Command;
 
 fn run(flag: &str) -> (i32, String) {
@@ -20,8 +20,10 @@ fn version_self_identifies_as_the_engine_verifier() {
     for flag in ["--version", "-V"] {
         let (rc, out) = run(flag);
         assert_eq!(rc, 0, "{flag} should exit 0, got {rc}: {out}");
-        assert!(!out.contains("SWIFTSYNC_VERIFY_FAIL"), "{flag} must not look like a failure: {out}");
+        assert!(!out.contains("HAZYNC_VERIFY_FAIL"), "{flag} must not look like a failure: {out}");
         assert!(out.contains("engine chain verifier"), "{flag} must self-identify as the engine verifier: {out}");
+        assert!(out.contains("1.0.1"), "{flag} must print the crate version 1.0.1: {out}");
+        assert!(out.contains("(libzync engine)"), "{flag} must name the engine, not the retired crate: {out}");
         assert!(out.contains(mainnet), "{flag} must print the published mainnet image id {mainnet}: {out}");
     }
 }
@@ -32,5 +34,5 @@ fn version_self_identifies_as_the_engine_verifier() {
 fn an_unknown_flag_still_fails() {
     let (rc, out) = run("--not-a-real-flag");
     assert_ne!(rc, 0, "an unknown flag must fail, got exit 0: {out}");
-    assert!(out.contains("SWIFTSYNC_VERIFY_FAIL"), "an unknown flag is still a usage failure: {out}");
+    assert!(out.contains("HAZYNC_VERIFY_FAIL"), "an unknown flag is still a usage failure: {out}");
 }

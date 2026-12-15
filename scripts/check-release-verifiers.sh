@@ -56,7 +56,7 @@ if [ "${1:-}" = "--published" ]; then
     if [ "${n:-0}" -ge 1 ]; then echo "  ok   $(basename "$V") carries the core image ${ID:0:8} and its key pin ${PIN:0:8}"
     else echo "FAIL $(basename "$V") does not carry the core image ${ID:0:8} and its key pin ${PIN:0:8}"; pf=1; fi
     out=$("${WRAP[@]}" "$V" --network mainnet "$D/proof.hze" 2>&1); rc=$?
-    if [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q '^SWIFTSYNC_VERIFY_FROM_GENESIS' \
+    if [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q '^HAZYNC_VERIFY_FROM_GENESIS' \
        && printf '%s\n' "$out" | grep -qF "engine proof verifies against image $ID (mainnet) under the pinned key $PIN" \
        && ! printf '%s\n' "$out" | grep -q 'you named\|you built'; then
         echo "  ok   $(basename "$V") verifies the fixture against the published image ${ID:0:8} under its key ${PIN:0:8}, unprompted"
@@ -68,7 +68,7 @@ if [ "${1:-}" = "--published" ]; then
     python3 -c "import sys
 d=bytearray(open(sys.argv[1],'rb').read()); d[len(d)//2]^=1; open(sys.argv[2],'wb').write(d)" "$D/proof.hze" "$T/seal.hze"
     out=$("${WRAP[@]}" "$V" --network mainnet "$T/seal.hze" 2>&1); rc=$?
-    if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q '^SWIFTSYNC_VERIFY_FAIL'; then echo "  ok   ...and refuses a flipped proof byte"
+    if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q '^HAZYNC_VERIFY_FAIL'; then echo "  ok   ...and refuses a flipped proof byte"
     else echo "FAIL $(basename "$V") did not refuse a flipped proof byte under the published image (exit $rc)"; pf=1; fi
     exit "$pf"
 fi
@@ -108,7 +108,7 @@ echo "verifiers in $DIST against $RCPT (mainnet from genesis to $RCPT_HEIGHT, im
 # ---- the CLI ----------------------------------------------------------------------------------
 if [ -x "$V" ]; then
     out=$("${WRAP[@]}" "$V" "${K[@]}" "$RCPT" 2>&1); rc=$?
-    if [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q '^SWIFTSYNC_VERIFY_FROM_GENESIS' \
+    if [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q '^HAZYNC_VERIFY_FROM_GENESIS' \
        && printf '%s\n' "$out" | grep -q "engine proof verifies against image $IMAGE (mainnet) under the pinned key $PIN" \
        && printf '%s\n' "$out" | grep -q "tip $RCPT_TIP at height $RCPT_HEIGHT,"; then
         ok "CLI accepts the real proof: PROVEN FROM GENESIS, image ${IMAGE:0:8} under key ${PIN:0:8}, tip of block $RCPT_HEIGHT"
@@ -119,10 +119,10 @@ if [ -x "$V" ]; then
     cli_refuses() {  # <what> <args...>
         local what=$1; shift
         out=$("$@" 2>&1); rc=$?
-        if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q '^SWIFTSYNC_VERIFY_FAIL'; then
+        if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q '^HAZYNC_VERIFY_FAIL'; then
             ok "CLI refuses $what"
         else
-            bad "CLI did not refuse $what (exit $rc, want 1 with SWIFTSYNC_VERIFY_FAIL)"
+            bad "CLI did not refuse $what (exit $rc, want 1 with HAZYNC_VERIFY_FAIL)"
         fi
     }
     cli_refuses "a flipped proof byte" "${WRAP[@]}" "$V" "${K[@]}" "$T/seal.hze"
