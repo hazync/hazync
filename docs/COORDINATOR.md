@@ -30,9 +30,9 @@ folds, the genesis-anchored spine, the leaderboard, sponsorships and the sponsor
 is in §1a. Hazync v1's board (frontier 144,769) is kept read-only as the record. Much of §3 (the archive node,
 the bridge, its bundles) describes v1's board and is marked so.
 
-**The engine (updated 02.12.2026).** The board above is the RISC Zero chain's: its proving stopped on 26.11.2026
-(engine/ROADMAP.md 5.4) and it stays up read-only until the cutover at 1.0.0 (ROADMAP 6.3). The engine's provers,
-verifiers and published images' keys are released since v1.0.0-beta.1 (02.12.2026, a pre-release). On this branch the host is engine
+**The engine (updated 15.12.2026).** The board above is the RISC Zero chain's: its proving stopped on 26.11.2026
+(engine/ROADMAP.md 5.4) and it was retired at the cutover on 15.12.2026 (v1.0.1). The engine's provers,
+verifiers and published images' keys are released since v1.0.0-beta.1 (02.12.2026). On this branch the host is engine
 only (CUTOVER C8, [`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)). The coordinator needs no code change for it:
 every proof operation is a host command, which the host answers on the engine (proving with `HAZYNC_ENGINE` +
 `HAZYNC_ENGINE_KEYS`, verifying HZE1 under the pinned key with `HAZYNC_ENGINE_VK` + `HAZYNC_ENGINE_VK_PIN`;
@@ -40,8 +40,9 @@ every proof operation is a host command, which the host answers on the engine (p
 "receipt", an engine board's proof is an HZE1 file. Measured: the real coordinator and worker on hazync-coord's CPU,
 mainnet 1..8, 8 leaves (414-432 s each) and 7 folds (271 s each), the spine to [1..8], check-proofs 15/15
 (engine/results/board_dryrun). The engine board's unit (`coordinator/deploy/engine/hazync-engine-coordinator.service`,
-port 8920) is written and not installed: 1.0.0 deploys it, under the published core image (`reproduce/engine-release.tsv`),
-from genesis.
+port 8920) is installed and running on hazync-proof since the cutover (15.12.2026, v1.0.1), under the published core
+image (`reproduce/engine-release.tsv`), from genesis; its install runbook is
+[`ENGINE_BOARD_INSTALL.md`](ENGINE_BOARD_INSTALL.md).
 
 ## 1a. A libzync coordinator (`HAZYNC_LIBZYNC=1`)
 

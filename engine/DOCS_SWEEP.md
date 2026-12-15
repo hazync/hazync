@@ -101,6 +101,21 @@ lines in the zAPP pages that read "the best verdict is DEMO" are records of runs
 and stay. Checks run 02.12.2026: scripts/check-versions.sh, gen-coordinator-reference.py --check, every relative link
 of the changed files.
 
+## Done at the cutover (15.12.2026, v1.0.1)
+
+The board moved to the engine (v1.0.1). The deferred set above was brought up to date for it, present tense where the
+engine board is live and installed and the RISC Zero board marked retired: CONTRIBUTING's body (the engine prover flow
+— host + `hazync-engine` + `hazync-keys-core`, image `f59101e1`, HZE1 proofs, the v1.0.1 verifier, `HZ_SEG_MEM_GB`,
+Blackwell native on Linux and Windows; the open Proof Party model kept, per the user, with sponsor/donate alongside),
+OPERATIONS §0/§3, coordinator/deploy/RUNBOOK.md, docs/RUN_YOUR_OWN_COORDINATOR.md, docs/HANDOVER.md, docs/libzync/REORG.md,
+docs/libzync/ZAPP_FOLLOWER.md, and the coordinator/README.md + docs/COORDINATOR.md notes; docs/libzync/LIBZYNC.md's
+status line too. The engine board runs the full stack on hazync-proof (coordinator, prep, fetch, the reorg backstop
+and checks — check-reorg ran green, rehearsed on signet with a reorg rewind — offsite backups, the leaf pruner). The
+pieces that come online only as the board proves up toward the tip (the tip and utreexo followers; the board-at-scale
+GPU dry run) are flagged rather than described (engine/BOARD_ENGINE.md), and those bodies stay the RISC Zero board's
+design and measurements as a record until the engine equivalents land. The board's public API front is switched over
+at launch. Checks: scripts/check-versions.sh, every relative link of the changed files.
+
 ## C. hazync.org (hazync-web): 21 pages + 404
 
 **State 27.11.2026: ◐ DRAFTED, not approved, not deployed.** hazync-web branch `web/engine-draft` (623a7b6, from the

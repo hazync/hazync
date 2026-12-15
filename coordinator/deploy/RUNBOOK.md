@@ -8,21 +8,20 @@
 > (retargeted at the v2 board) and because it is the record of how the v1 board was built. The switch itself, and
 > what it found, is [`libzync/SWITCH.md`](libzync/SWITCH.md).
 
-> **Engine note (updated 02.12.2026).** Everything on this page is the RISC Zero board, including the "live" v2 board below.
-> Its proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4: the board pass, the paper prep and the sponsor bot are off);
-> the coordinator, zync-serve, the header follower and API, the checks and the backups stay up, read-only, until the
-> cutover at 1.0.0 (ROADMAP 6.3). Its proofs stay checkable with v0.27.1, the last RISC Zero release. The engine's first
-> release, v1.0.0-beta.1 (02.12.2026, a pre-release), ships the engine provers and verifiers; the board does not move on a
-> beta. The tree is engine only
+> **Engine note (updated 15.12.2026).** The v2 board below is the RISC Zero board, retired at the cutover on
+> 15.12.2026 (v1.0.1). Its proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4: the board pass, the paper prep and the
+> sponsor bot are off); at the cutover its coordinator, zync-serve, header follower and API, checks and backups were
+> stopped and disabled. Its proofs stay checkable with v0.27.1, the last RISC Zero release. The engine's provers and
+> verifiers are released since v1.0.0-beta.1 (02.12.2026). The tree is engine only
 > (CUTOVER C8, [`../../engine/C8_PLAN.md`](../../engine/C8_PLAN.md)): the coordinator and the worker keep their shape,
 > because every proof operation is a host command and the host now answers them on the engine
-> ([`../../engine/BOARD_ENGINE.md`](../../engine/BOARD_ENGINE.md)). The engine board is what 1.0.0 deploys,
-> not what runs now. Of the engine, hazync-proof runs the prep ([`engine/`](engine/): `hazync-engine-fetch`,
-> `hazync-engine-prep`, node format 2 from genesis since 27.11.2026, engine/ROADMAP.md 3.3) and, since 01.12.2026, the
-> header follower (`hazync-engine-headers-follow.timer`, published image `77d89201`; its proofs stay on the box, not
-> served publicly yet: [`headers_follow_live`](../../engine/results/headers_follow_live/RESULTS.md)); the engine
-> coordinator unit (`engine/hazync-engine-coordinator.service`, port 8920) is written and NOT installed. Its
-> runbook replaces the v2 section below with Stage 3 ([`../../engine/STAGE3.md`](../../engine/STAGE3.md)).
+> ([`../../engine/BOARD_ENGINE.md`](../../engine/BOARD_ENGINE.md)). The engine board is live since the cutover
+> (15.12.2026, v1.0.1). On hazync-proof it runs the prep ([`engine/`](engine/): `hazync-engine-fetch`,
+> `hazync-engine-prep`, node format 2 from genesis since 27.11.2026, engine/ROADMAP.md 3.3), the header follower (since
+> 01.12.2026, `hazync-engine-headers-follow.timer`, published image `77d89201`), and the engine coordinator
+> (`engine/hazync-engine-coordinator.service`, port 8920) with its prep, fetch, checks and offsite units. Its install
+> runbook is [`../../docs/ENGINE_BOARD_INSTALL.md`](../../docs/ENGINE_BOARD_INSTALL.md), which replaces the v2 section
+> below ([`../../engine/STAGE3.md`](../../engine/STAGE3.md)). The board's public API front is switched over at launch.
 
 ## The live board: Hazync v2 (since 2026-11-12)
 

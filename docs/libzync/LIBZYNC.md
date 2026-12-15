@@ -289,10 +289,11 @@ signedness bug was in Hazync's own transcription.
   edge and attack blocks (engine/results/edge_blocks, q7_attack_blocks), the whole header chain in one proof. On RISC
   Zero (records; v0.27.1's verifiers check them): mainnet 1..200 under `8888d59c`, the whole header chain under
   `de54b94f`, and the public board's proofs from genesis (stopped 26.11.2026).
-- **The board is paused.** The RISC Zero board stays read-only; the board moves to the engine and opens at 1.0.0
-  (engine/ROADMAP.md 3.1-3.4: tip pipeline, board and coordinator, prep in node format 2, path services); reorg
-  handling (P1 to P6, [`REORG.md`](REORG.md)) carries over. Of the path services, only the engine header follower runs
-  (on hazync-proof since 01.12.2026, engine/results/headers_follow_live; its proofs are not served publicly yet).
+- **The board moved to the engine.** Since 15.12.2026 (v1.0.1) the board proves on the engine from genesis; the RISC
+  Zero board (stopped 26.11.2026) is retired (engine/ROADMAP.md 3.1-3.4: tip pipeline, board and coordinator, prep in
+  node format 2, path services). Reorg handling (P1 to P6, [`REORG.md`](REORG.md)) runs on the engine board
+  (hazync-engine-check-reorg). Of the path services, the engine header follower runs (on hazync-proof since 01.12.2026,
+  engine/results/headers_follow_live); the board's public API front is switched over at launch.
 - **No external audit or bug bounty** (ROADMAP I2): needed before anyone relies on a proof for money. Fuzzing and a
   wider rig are open (I1).
 - **The batch-signature soundness margin is untested at the edge:** x = r + n is infeasible for real r and effectively

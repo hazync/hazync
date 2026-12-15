@@ -1,11 +1,11 @@
 # Following the tip with zAPP facts (design)
 
-> **02.12.2026:** this follower ran on the RISC Zero board (stopped 26.11.2026; it published `proof.rcpt`), and this
-> page describes it as a record. The path services (`zync-serve`, `zync-path`) are engine-only now and build paths in
-> node format 2. v1.0.0-beta.1 (02.12.2026, a pre-release) did not move the board or this follower: they move to the
-> engine with the board at 1.0.0 (engine/ROADMAP.md 3.3, 3.4), and this page is brought up to date then. The only
-> engine follower running is the header chain's (on hazync-proof since 01.12.2026, its proofs not served publicly
-> yet; engine/results/headers_follow_live).
+> **Updated 15.12.2026:** the board moved to the engine on 15.12.2026 (v1.0.1); the RISC Zero board (stopped
+> 26.11.2026) is retired. This follower ran on that board (it published `proof.rcpt`), and this page describes it as a
+> record. The path services (`zync-serve`, `zync-path`) are engine-only now and build paths in node format 2. On the
+> engine the header-chain follower runs (on hazync-proof since 01.12.2026; engine/results/headers_follow_live); the
+> tip and utreexo followers are still being wired (engine/BOARD_ENGINE.md), and this page is rewritten for the engine
+> as they land.
 
 > **Design, 16.11.2026; Z1 built the same day** (branch `feat/reorg-p1-p2`, with REORG P1; §13); **Z2-Z5 built on
 > 20.11.2026** (branch `feat/tip-follow`, with REORG D1; §14). I wrote it from the repo at `797b777e` (main), the reorg design on
