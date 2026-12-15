@@ -51,10 +51,12 @@
 # every dependent Cargo.lock refreshed): all ten moved. TWO independent builds on hazync-coord, equal byte for byte --
 # fresh clones of 75d25e3d at /root/hz-v101-build and /root/hz-v101-build2, each via reproduce/verifiers-release.sh
 # (image reproduce/verifiers.Dockerfile 93c15415b9e38754...); CI's verifiers-reproducible on a GitHub runner is the check.
-# The commits after 75d25e3d on this branch (the .out goldens, the wasm README pins and the doc/record fixes) do not
-# change these native binaries; CI rebuilds at the branch head and matches the hashes above.
-hazync-verify-x86_64-linux-gnu c500a55cb938114b5d7678868cfe3a89b8ad8a810b200c1cbcd47d1bca6d58fa
-hazync-verify-aarch64 3f10497ef6faf1ff5b5271bb4736e4d50bc92c89489f1032b01ce743391a43dd
+# Re-recorded at bff03c0e: the two hazync-verify hashes moved because a doc-comment fix in swiftsync-verify/src/main.rs
+# (c105f57a) added a source line, shifting the panic locations those binaries embed; the zApp CLIs, whose sources did
+# not shift, did not move. Confirmed byte-identical on two independent machines (a coordinator build and CI's
+# verifiers-reproducible); CI rebuilds at the branch head and matches the hashes above.
+hazync-verify-x86_64-linux-gnu 1cfbaaefe530c4e66fa7e5cfa58ecc01d24861b5b88fbdc6274171bb8580e08b
+hazync-verify-aarch64 36ef0904cddce15a25b447ed0476a995226a9c6389a8c3fc432beaed38f421e8
 hazync-zapp-assume-x86_64-linux-gnu 334a168f978ba8ea995b1af41bc6fa6b0364b62b97d662c6dbefd0b7707454bf
 hazync-zapp-deposit-x86_64-linux-gnu 61900d1bbe98e0ed7c3df12517b75714ae9a68ce55afef8b2820d33a96016201
 hazync-zapp-headers-x86_64-linux-gnu 308d7cacd1fb2fecc7210ab0bb9d5d0f9d4106cb20cedb403bc2a2397e0fb8fa
