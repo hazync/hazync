@@ -264,7 +264,7 @@ print("== check-spine.py on the libzync board ==")
 rc, out = spine_lz()
 check(rc == 0 and "holds" in out and "state digest" in out,
       "libzync: a good genesis proof (DEMO below min chainwork) passes, tip and work held to the node", out)
-rc, out = spine_lz(env={"FAKE_VERIFY_OUT": lz_verify_out(verdict="HAZYNC_VERIFY_OK: the chain above and its coin log are proven"),
+rc, out = spine_lz(env={"FAKE_VERIFY_OUT": lz_verify_out(verdict="SWIFTSYNC_VERIFY_OK: the chain above and its coin log are proven"),
                         "FAKE_VERIFY_EXIT": "0"})
 check(rc == 0 and "holds" in out, "libzync: an OK verdict (exit 0) passes too", out)
 rc, out = spine_lz(env={"FAKE_VERIFY_OUT": lz_verify_out(anchor_ok=False), "FAKE_VERIFY_EXIT": "1"})

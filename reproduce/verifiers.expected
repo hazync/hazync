@@ -51,6 +51,8 @@
 # every dependent Cargo.lock refreshed): all ten moved. TWO independent builds on hazync-coord, equal byte for byte --
 # fresh clones of 75d25e3d at /root/hz-v101-build and /root/hz-v101-build2, each via reproduce/verifiers-release.sh
 # (image reproduce/verifiers.Dockerfile 93c15415b9e38754...); CI's verifiers-reproducible on a GitHub runner is the check.
+# The commits after 75d25e3d on this branch (the .out goldens, the wasm README pins and the doc/record fixes) do not
+# change these native binaries; CI rebuilds at the branch head and matches the hashes above.
 hazync-verify-x86_64-linux-gnu c500a55cb938114b5d7678868cfe3a89b8ad8a810b200c1cbcd47d1bca6d58fa
 hazync-verify-aarch64 3f10497ef6faf1ff5b5271bb4736e4d50bc92c89489f1032b01ce743391a43dd
 hazync-zapp-assume-x86_64-linux-gnu 334a168f978ba8ea995b1af41bc6fa6b0364b62b97d662c6dbefd0b7707454bf

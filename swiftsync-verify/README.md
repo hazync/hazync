@@ -34,7 +34,7 @@ GENESIS TO 200: a valid chain from genesis, not yet at Core's minimum chainwork 
 | `HAZYNC_VERIFY_TIP_UNCHECKED` | 4 | as CURRENT, but no source placed the tip (none given, or `--expect` above it): the line says how to check it |
 | `HAZYNC_VERIFY_NOT_ON_YOUR_CHAIN` | 5 | valid blocks, but the tip is not in your source's chain (a fork, privately mined blocks, a source still syncing) |
 
-These replace `HAZYNC_VERIFY_OK` (28.11.2026; engine/VERIFIER.md "Verdicts" has the table every reader shares and
+These replace `SWIFTSYNC_VERIFY_OK` (28.11.2026; engine/VERIFIER.md "Verdicts" has the table every reader shares and
 the tip-source grammar). `--expect <h>:<hash>@<tip height>` is your block at the proof's height and your tip's height
 (CURRENT when they are equal, BEHIND n when your tip is n blocks on); a bare `--expect <h>:<hash>` names a block of your
 chain but NOT your tip height, so it gives TIP UNCHECKED at best, never CURRENT (29.11.2026); `--bitcoin-cli` and

@@ -1,6 +1,6 @@
 //! `swiftsync-verify --version` / `-V`: a stranger's first command (engine/stranger-test.sh step 1) must self-identify
-//! as the ENGINE verifier and name the published image, with exit 0 — never fall through to usage() and print
-//! `HAZYNC_VERIFY_FAIL`, which reads as a broken download of the headline asset.
+//! as the ENGINE verifier and name the published image, with exit 0 — not a bare crate version, and never a
+//! fall-through to usage() and `SWIFTSYNC_VERIFY_FAIL`, which reads as a broken download of the headline asset.
 use std::process::Command;
 
 fn run(flag: &str) -> (i32, String) {

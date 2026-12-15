@@ -15,7 +15,7 @@
 # image's record) and with the node's own hash at the tip AND its tip height (`--expect T:hash@<getblockcount>`: a bare
 # `T:hash` names a block but not the node's tip height, so it is TIP UNCHECKED since 29.11.2026), says
 # HAZYNC_VERIFY_CURRENT, or BEHIND n when the node's tip moved while the run was proved (a reader before 28.11.2026:
-# HAZYNC_VERIFY_OK). A BEHIND run is still an exact proof of the node's chain to T and is published (readers state its
+# SWIFTSYNC_VERIFY_OK). A BEHIND run is still an exact proof of the node's chain to T and is published (readers state its
 # freshness themselves; skipping it would publish nothing while each run takes longer than a block); the next run
 # proves to the new tip. The key file is published beside the proofs; a reader pins it from the image's record, never
 # from this folder.
@@ -89,7 +89,7 @@ verify_as () {
   out=$("$VERIFY" --image "$HDR_IMAGE" --vk "$HDR_VK" --vk-sha256 "$HDR_VK_PIN" --own-image --expect "$h:$x@$t" "$@" 2>&1) || rc=$?
   case "$rc" in 0) tok=CURRENT ;; 3) tok=BEHIND ;; *) echo "$out" | tail -3; return 1 ;; esac
   [[ "|$want|" == *"|$tok|"* ]] || { echo "$out" | tail -3; return 1; }
-  echo "$out" | grep -qE "^HAZYNC_VERIFY_$tok: header chain from genesis to $h $x " || { echo "$out" | tail -3; return 1; }
+  echo "$out" | grep -qE "^(HAZYNC|SWIFTSYNC)_VERIFY_$tok: header chain from genesis to $h $x " || { echo "$out" | tail -3; return 1; }
 }
 
 if [ "${1:-}" = "--set-base" ]; then

@@ -11,7 +11,7 @@
 extern "C" {
 #endif
 
-/* The verdicts (engine/VERIFIER.md "Verdicts", 28.11.2026; the CLI's exit codes). HAZYNC_VERIFY_OK is gone: a proof
+/* The verdicts (engine/VERIFIER.md "Verdicts", 28.11.2026; the CLI's exit codes). SWIFTSYNC_VERIFY_OK is gone: a proof
  * alone cannot know it is stale, so a valid chain says what `expect` (your tip source) said about its tip. */
 #define HAZYNC_VERIFY_CURRENT           0  /* genesis-anchored, enough work, and the tip is the tip `expect` names: only
                                                  "h:hash@h" (a stated tip height) gives it, never a bare "h:hash" */
@@ -27,6 +27,16 @@ extern "C" {
                                                  height); pass "h:hash@<your tip height>" */
 #define HAZYNC_VERIFY_NOT_ON_YOUR_CHAIN 5  /* valid blocks, but the tip is not in `expect`'s chain (a fork, privately
                                                  mined blocks): a failure for anything that depends on the tip */
+
+/* Back-compatible aliases: these verdict macros were SWIFTSYNC_VERIFY_* before v1.0.1 (15.12.2026), when the
+ * verifier's verdict tokens were renamed HAZYNC_VERIFY_*. The values are unchanged; a C host that used the old
+ * names still compiles. */
+#define SWIFTSYNC_VERIFY_CURRENT           HAZYNC_VERIFY_CURRENT
+#define SWIFTSYNC_VERIFY_FAIL              HAZYNC_VERIFY_FAIL
+#define SWIFTSYNC_VERIFY_DEMO              HAZYNC_VERIFY_DEMO
+#define SWIFTSYNC_VERIFY_BEHIND            HAZYNC_VERIFY_BEHIND
+#define SWIFTSYNC_VERIFY_TIP_UNCHECKED     HAZYNC_VERIFY_TIP_UNCHECKED
+#define SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN HAZYNC_VERIFY_NOT_ON_YOUR_CHAIN
 
 #define SWIFTSYNC_NET_MAINNET 0
 #define SWIFTSYNC_NET_SIGNET  1

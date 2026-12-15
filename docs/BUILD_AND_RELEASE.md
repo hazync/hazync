@@ -615,7 +615,7 @@ then fails at the verifier, never passes on a stale fixture.
    the `--expect` check passed and no failed check, and the pod's `state_<h>.json` must equal prep's in every field
    but `anchor_id` (a leaf is a base step on S(h-1)). One receipt with a byte flipped must be **refused**, or the
    gate fails: a verifier that accepts it is checking nothing. Checked 20.11.2026 against a real CPU proof of
-   leaf 170 (image `46666b6f`, 918 s): exit 2 and `HAZYNC_VERIFY_DEMO … FROM THE GIVEN ANCHOR ONLY` with
+   leaf 170 (image `46666b6f`, 918 s): exit 2 and `SWIFTSYNC_VERIFY_DEMO … FROM THE GIVEN ANCHOR ONLY` with
    `[ok] --expect`; tampered, a wrong `--expect` hash or a wrong anchor: exit 1; the states differ only in `anchor_id`.
 9. All passed: `dist/.gpu-gate-linux-cuda.json` on the release box (host, verifier and fixture sha256s, image, the
    laptop checkout's **commit**, each card's name and compute capability, every block's receipt sha256, prove time

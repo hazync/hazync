@@ -304,7 +304,7 @@ def verify_receipt(verifier, proof, entry, keys, fixtures=None):
               and any(x.lstrip().startswith(("[ok] --expect", "[ok] CURRENT:", "[ok] BEHIND", "[ ok ] CURRENT:", "[ ok ] BEHIND")) for x in lines))
     else:
         # --expect <height>:<hash>@<height> names the fixture's tip as the current one: CURRENT, exit 0 (engine/VERIFIER.md
-        # "Verdicts"; HAZYNC_VERIFY_OK before 28.11.2026)
+        # "Verdicts"; SWIFTSYNC_VERIFY_OK before 28.11.2026)
         ok = rc == 0 and verdict.startswith("HAZYNC_VERIFY_CURRENT:") and no_fail
     return ok, f"exit {rc}: {verdict}"
 

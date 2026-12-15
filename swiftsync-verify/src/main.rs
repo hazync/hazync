@@ -88,8 +88,9 @@ fn main() {
         exit(1);
     }));
     // `--version` / `-V`: self-identify as the ENGINE verifier and name each network's published image, exit 0. A
-    // stranger's first instinct is to run it (engine/stranger-test.sh step 1); without this it fell through to usage()
-    // and printed `HAZYNC_VERIFY_FAIL: bad arguments`, which reads as a broken download of the headline asset.
+    // stranger's first instinct is to run it (engine/stranger-test.sh step 1); earlier it printed only a bare crate
+    // version, and a binary without the handler fell through to usage() and `SWIFTSYNC_VERIFY_FAIL: bad arguments`,
+    // which reads as a broken download of the headline asset.
     if std::env::args().skip(1).any(|a| a == "--version" || a == "-V") {
         println!("hazync-verify {} — Hazync engine chain verifier (libzync engine)", env!("CARGO_PKG_VERSION"));
         println!("verifies engine (OpenVM) chain proofs; the published image's verifying key is built in");

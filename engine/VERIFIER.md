@@ -35,7 +35,7 @@ unchanged; one that matched the `_DEMO` token must accept `_FROM_GENESIS` (coord
 
 Only CURRENT exits 0. A script that took exit 0 as "valid" now gets 4 for a valid chain checked against no source:
 give it a source, or accept 3 and 4 as it needs. Under DEMO the tip is still reported (on the DEMO line), and a tip not on
-the source's chain is FAIL, as any failed identity check was before. The C ABI's `HAZYNC_VERIFY_OK` is gone
+the source's chain is FAIL, as any failed identity check was before. The C ABI's `SWIFTSYNC_VERIFY_OK` is gone
 (`swiftsync_verify.h`: `_CURRENT` 0 .. `_NOT_ON_YOUR_CHAIN` 5); the WASM modules' `"ok"` is gone.
 
 **What a zAPP's BEHIND means** (each reader says it in its reason): zeroconf, T's inputs are unspent as of the proof's
