@@ -1,7 +1,7 @@
-# Installing the engine board (1.0.0)
+# Installing the engine board (1.0.1)
 
 How the engine board (OpenVM, engine/BOARD_ENGINE.md) goes onto a box: one installer, one config file per network,
-run again for every change. Written for the 1.0.0 opening on hazync-proof, and rehearsed on signet on hazync-coord on
+run again for every change. Written for the 1.0.1 opening on hazync-proof, and rehearsed on signet on hazync-coord on
 05/06.12.2026 (engine/results/board_signet_rehearsal). The design of reorg handling is docs/libzync/REORG.md; this page
 says only what an install must get right for it.
 
@@ -15,7 +15,7 @@ says only what an install must get right for it.
 | checks | `hazync-engine-check-reorg` (5 min), `-check-proofs` (nightly), `-check-spine` (10 min, mainnet only) | REORG.md §17-§18 backstop; stored proofs still verify; the spine ends on Bitcoin's chain |
 | pruner | `hazync-engine-prune-leaves` (10 min) | deletes proven bundles below the frontier: without it the board pass stops at `LEAF_WINDOW` bundles for good |
 | node tip | `hazync-node-tip` (mainnet: the existing one) | the node's height in a file the coordinator (user `hazync`) can read |
-| offsite | `hazync-engine-offsite-{proofs,spine}{,-b2}` (mainnet only) | R2 + B2 copies under `proofs-b65280b6/`, `spine-b65280b6/`, 6 blocks deep (REORG.md §9) |
+| offsite | `hazync-engine-offsite-{proofs,spine}{,-b2}` (mainnet only) | R2 + B2 copies under `proofs-f59101e1/`, `spine-f59101e1/`, 6 blocks deep (REORG.md §9) |
 
 Not installed by it: nginx / `api.hazync.org` (a separate, public step), the sponsor bot, workers.
 
@@ -53,9 +53,9 @@ coordinator/deploy/engine/install-board.sh <board.conf> --remove     # units and
 The coordinator caches the highest bundle of each run for `TIP_CACHE_TTL` (300 s). Started before the board pass has
 written anything, its first claims within that window jump to the tip run (seen on signet: the first backfill worker
 was handed tip block 333,900). Harmless (a tip block is a real block), but start the board pass first, or let the
-first five minutes pass, when the order of the first blocks matters (the 1.0.0 "first blocks 1..N" step).
+first five minutes pass, when the order of the first blocks matters (the 1.0.1 "first blocks 1..N" step).
 
-## Mainnet on hazync-proof (the 1.0.0 opening)
+## Mainnet on hazync-proof (the 1.0.1 opening)
 
 Before:
 
@@ -72,11 +72,11 @@ Before:
 Then:
 
 ```bash
-cd /root && git clone https://github.com/hazync/hazync.git hazync-board-install && cd hazync-board-install && git checkout v1.0.0
-coordinator/deploy/engine/install-board.sh coordinator/deploy/engine/board-mainnet.conf --ref v1.0.0 \
+cd /root && git clone https://github.com/hazync/hazync.git hazync-board-install && cd hazync-board-install && git checkout v1.0.1
+coordinator/deploy/engine/install-board.sh coordinator/deploy/engine/board-mainnet.conf --ref v1.0.1 \
   --host <dist>/hazync-host-x86_64-linux-gnu --verify <dist>/hazync-verify-x86_64-linux-gnu \
   --keys <dist>/hazync-keys-core.tar.gz --dry-run        # read every drop-in it would write
-coordinator/deploy/engine/install-board.sh coordinator/deploy/engine/board-mainnet.conf --ref v1.0.0 \
+coordinator/deploy/engine/install-board.sh coordinator/deploy/engine/board-mainnet.conf --ref v1.0.1 \
   --host <dist>/hazync-host-x86_64-linux-gnu --verify <dist>/hazync-verify-x86_64-linux-gnu \
   --keys <dist>/hazync-keys-core.tar.gz
 # the RISC Zero coordinator stops taking work first (ROADMAP 6.4); then:
@@ -84,7 +84,7 @@ coordinator/deploy/engine/install-board.sh coordinator/deploy/engine/board-mainn
 coordinator/deploy/engine/install-board.sh coordinator/deploy/engine/board-mainnet.conf   # must print "nothing changed"
 ```
 
-After: `curl -s 127.0.0.1:8920/api/meta` (`method_id` b65280b6..., `tip_run.from` 978500, `board_servable_high` a
+After: `curl -s 127.0.0.1:8920/api/meta` (`method_id` f59101e1..., `tip_run.from` 978500, `board_servable_high` a
 number), each check once by hand (`systemctl start hazync-engine-check-reorg hazync-engine-check-proofs
 hazync-engine-check-spine`; check-spine fails until a spine exists), `hazync-check-unit-drift`, one block 1..N through
 the public path, then api.hazync.org (nginx) to :8920 (a public change: its own step).

@@ -67,7 +67,7 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
 
 **Works today**
 
-- **v1.0.0, the engine's first full release** (core image `f59101e1`; [releases/latest](https://github.com/hazync/hazync/releases/latest)
+- **v1.0.1, the engine's first full release** (core image `f59101e1`; [releases/latest](https://github.com/hazync/hazync/releases/latest)
   and the Windows app's updater move onto it from v0.27.1, the last RISC Zero release). Provers for Linux and Windows, CPU and CUDA, every
   verifier and zyncAPP as a command-line tool and a browser module, the image keys; all signed.
 - **10-15x faster than v0.27.1 on real blocks**, same card and block, both provers on the same pod: block 976,379 in
@@ -133,7 +133,7 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
 | **The proof statement, and what a verifier checks** | [`docs/libzync/SWIFTSYNC_PROOFS.md`](docs/libzync/SWIFTSYNC_PROOFS.md), the verdicts: [`engine/VERIFIER.md`](engine/VERIFIER.md) |
 | **What is built and what is open** | [`engine/ROADMAP.md`](engine/ROADMAP.md) |
 | **Prove blocks on your GPU** | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
-| **The current release** | [v1.0.0](https://github.com/hazync/hazync/releases/tag/v1.0.0) (the first full release; core image `f59101e1`); [releases/latest](https://github.com/hazync/hazync/releases/latest) moves onto it from v0.27.1, the last RISC Zero release. Every release: [`CHANGELOG.md`](CHANGELOG.md) |
+| **The current release** | [v1.0.1](https://github.com/hazync/hazync/releases/tag/v1.0.1) (the first full release; core image `f59101e1`); [releases/latest](https://github.com/hazync/hazync/releases/latest) moves onto it from v0.27.1, the last RISC Zero release. Every release: [`CHANGELOG.md`](CHANGELOG.md) |
 | **Every document** | [`docs/README.md`](docs/README.md) |
 | **Discussion** | [Delving Bitcoin](https://delvingbitcoin.org/t/running-cores-real-consensus-code-inside-a-zkvm/2811) |
 
