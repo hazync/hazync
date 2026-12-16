@@ -371,7 +371,7 @@ it runs once per artifact. `SKIP_GROTH16=1` boxes cannot `snark-wrap` at all.
 
 ### 2.7 METHOD_ID and reproducibility
 
-**Releases.** The current release is **v1.0.0** (the first full release: the engine, OpenVM v2.1.0, core
+**Releases.** The current release is **v1.0.1** (the first full release: the engine, OpenVM v2.1.0, core
 image `f59101e1`, reproduce/engine-release.tsv; the image is unchanged since v1.0.0-beta.3, so v1.0.0-beta.3 and
 v1.0.0-rc.1 proofs still verify under it). `scripts/check-versions.sh` requires this line to name the newest tag
 (or one ahead of it). The last full release, v0.27.1 (libzync on RISC Zero 3.1.0), ships the published libzync image `46666b6f` (unchanged since v0.26.0,

@@ -34,8 +34,8 @@ and [`docs/libzync/CONSENSUS_RULES.md`](docs/libzync/CONSENSUS_RULES.md) goes th
 
 | release | engine | status |
 |---|---|---|
-| v1.0.0-beta.1 (pre-release) | the engine, OpenVM v2.1.0, core image `b65280b6` | supported for testing; proofs made with it do not count toward the public chain, which the board proves from genesis at 1.0.0 |
-| v0.27.1 (latest full release) | Hazync v2, image `46666b6f` ([`reproduce/LIBZYNC_IDS`](reproduce/LIBZYNC_IDS)), RISC Zero 3.1.0 | supported for verifying RISC Zero proofs only; RISC Zero proving stopped on 26.11.2026 |
+| v1.0.1 (latest full release) | the engine, OpenVM v2.1.0, core image `f59101e1` ([`reproduce/engine-release.tsv`](reproduce/engine-release.tsv)) | supported; the public chain is proved from genesis under this image |
+| v0.27.1 (last RISC Zero release) | Hazync v2, image `46666b6f` ([`reproduce/LIBZYNC_IDS`](reproduce/LIBZYNC_IDS)), RISC Zero 3.1.0 | supported for verifying RISC Zero proofs only; RISC Zero proving stopped on 26.11.2026 |
 | v0.24.0 to v0.27.0 | Hazync v2, images `8888d59c` / `46666b6f`, RISC Zero 3.1.0 | not maintained; use v0.27.1 to verify their proofs |
 | v0.23.0 | Hazync v2, image `863c9ce3`, RISC Zero 3.0.5 | **withdrawn**: do not deploy; 3.1.0 verifiers refuse its proofs |
 | v0.22.1 and earlier | Hazync v1, image `37987b85` (since v0.21.0) | not maintained; v0.22.1 still verifies v1 proofs |

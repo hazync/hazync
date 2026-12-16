@@ -59,7 +59,7 @@ by hand.
 its CUDA runtime, zipped together) and `-cpu.zip` for a machine with no NVIDIA card, driven by the product host
 (`hazync-host-x86_64-windows-cpu.zip`, `host.exe`, which runs `hzengine.exe` beside it). Block 170 of mainnet was
 proved on an RTX PRO 6000 under Windows' WDDM driver model on this release's build and the proof re-checked on Linux
-(the v1.0.0 release notes). The way to drive it without a terminal is the Windows GUI in [`tools/win-gui/`](tools/win-gui/README.md):
+(the v1.0.1 release notes). The way to drive it without a terminal is the Windows GUI in [`tools/win-gui/`](tools/win-gui/README.md):
 it needs Python 3.8+ with `tkinter` (bundled with the python.org installer) and `cryptography`, fetches the worker
 from the latest release by itself, and starts from `Hazync.bat`. Its README says what has been measured on Windows
 and what has not; read its table before relying on it.
