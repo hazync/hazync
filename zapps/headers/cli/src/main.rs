@@ -1,11 +1,11 @@
 //! `zapp-headers`: the header-chain zyncAPP's CLI (ROADMAP K1, N3), a zAPP module of its own (docs/libzync/ZYNCAPPS.md
 //! §9) on the core verifier's library. Until 15.11.2026 it was `swiftsync-verify headers`.
 //!
-//! Verdicts and exit codes (engine/VERIFIER.md "Verdicts", 28.11.2026): 0 `SWIFTSYNC_VERIFY_CURRENT` (enough work, and the
-//! tip is your source's current tip), 3 `SWIFTSYNC_VERIFY_BEHIND` (the tip is in your source's chain, n blocks below its
-//! tip: an inclusion shown holds, n blocks deeper), 4 `SWIFTSYNC_VERIFY_TIP_UNCHECKED` (no source given), 5
-//! `SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN` (the tip is not in your source's chain: an inclusion shown is on THIS chain, not
-//! yours), 2 `SWIFTSYNC_VERIFY_DEMO` (below Core's minimum chain work), 1 `SWIFTSYNC_VERIFY_FAIL`. The text after the
+//! Verdicts and exit codes (engine/VERIFIER.md "Verdicts", 28.11.2026): 0 `HAZYNC_VERIFY_CURRENT` (enough work, and the
+//! tip is your source's current tip), 3 `HAZYNC_VERIFY_BEHIND` (the tip is in your source's chain, n blocks below its
+//! tip: an inclusion shown holds, n blocks deeper), 4 `HAZYNC_VERIFY_TIP_UNCHECKED` (no source given), 5
+//! `HAZYNC_VERIFY_NOT_ON_YOUR_CHAIN` (the tip is not in your source's chain: an inclusion shown is on THIS chain, not
+//! yours), 2 `HAZYNC_VERIFY_DEMO` (below Core's minimum chain work), 1 `HAZYNC_VERIFY_FAIL`. The text after the
 //! token of every line but DEMO and FAIL starts `header chain from genesis to <height> <hash> ` (a follower reads it).
 
 use std::process::exit;
@@ -13,13 +13,13 @@ use swiftsync_verify::Verdict;
 use zapp_common::{Identity, IDENTITY_USAGE};
 
 fn usage() -> ! {
-    println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
+    println!("HAZYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
     eprintln!("usage: zapp-headers [--image <hex> --vk <key file> --vk-sha256 <hex> [--own-image]] {IDENTITY_USAGE} [--now <s>] [--include <height>:<hash> --path <file> [--tx <txid>:<tx.json>]] <receipt>...");
     exit(1);
 }
 
 fn fail(msg: &str) -> ! {
-    println!("SWIFTSYNC_VERIFY_FAIL: {msg}");
+    println!("HAZYNC_VERIFY_FAIL: {msg}");
     exit(1);
 }
 
@@ -32,7 +32,7 @@ fn main() {
     // Any panic is a FAIL with exit 1: the documented outcomes are 0 to 5 (Verdict::exit_code) only.
     std::panic::set_hook(Box::new(|i| {
         use std::io::Write as _;
-        let _ = writeln!(std::io::stdout(), "SWIFTSYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
+        let _ = writeln!(std::io::stdout(), "HAZYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
         exit(1);
     }));
     run(std::env::args().skip(1).collect());
@@ -138,27 +138,27 @@ fn run(a: Vec<String>) -> ! {
     rep.checks.splice(0..0, extra);
     for (ok, what) in &rep.checks { println!("  [{}] {what}", if *ok { " ok " } else { "FAIL" }); }
     match (rep.verdict, &rep.state) {
-        (Verdict::Fail, _) | (_, None) => { println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", rep.checks.iter().filter(|c| !c.0).count()); exit(1) }
+        (Verdict::Fail, _) | (_, None) => { println!("HAZYNC_VERIFY_FAIL: {} check(s) failed", rep.checks.iter().filter(|c| !c.0).count()); exit(1) }
         (v, Some(s)) => {
             let shown = rep.included.as_ref().map(|i| format!("; INCLUDED: block {} {} is at that height on this chain{}", i.height, i.hash_hex(),
                 i.txid_hex().map(|t| format!(", with transaction {t} in it")).unwrap_or_default())).unwrap_or_default();
             let what = format!("header chain from genesis to {} {} (chainwork {}, MMR root {}){shown}", s.height, s.hash_hex(), s.work_hex(), s.mmr_root_hex());
             match v {
-                Verdict::Current => println!("SWIFTSYNC_VERIFY_CURRENT: {what}; its tip is your source's current tip"),
-                Verdict::Behind(n) => println!("SWIFTSYNC_VERIFY_BEHIND: {what}; your source's chain is {n} block(s) further on: a stale proof, it shows nothing after block {}{}",
+                Verdict::Current => println!("HAZYNC_VERIFY_CURRENT: {what}; its tip is your source's current tip"),
+                Verdict::Behind(n) => println!("HAZYNC_VERIFY_BEHIND: {what}; your source's chain is {n} block(s) further on: a stale proof, it shows nothing after block {}{}",
                     s.height, if rep.included.is_some() { format!(" (the inclusion holds, {n} block(s) deeper in your chain)") } else { String::new() }),
-                Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: {what}; chain identity NOT checked: whether its tip is on your chain is not known (give --expect <height>:<hash>@<your tip height>, --mempool or --bitcoin-cli: a source you trust; a bare <height>:<hash> names a block, not your tip height)"),
-                Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: {what}; but its tip is NOT in your source's chain (a fork, privately mined headers, or a source still syncing){}",
+                Verdict::TipUnchecked => println!("HAZYNC_VERIFY_TIP_UNCHECKED: {what}; chain identity NOT checked: whether its tip is on your chain is not known (give --expect <height>:<hash>@<your tip height>, --mempool or --bitcoin-cli: a source you trust; a bare <height>:<hash> names a block, not your tip height)"),
+                Verdict::NotOnYourChain => println!("HAZYNC_VERIFY_NOT_ON_YOUR_CHAIN: {what}; but its tip is NOT in your source's chain (a fork, privately mined headers, or a source still syncing){}",
                     if rep.included.is_some() { ": the inclusion is on THIS chain, not yours" } else { "" }),
-                Verdict::FromGenesis(g) => println!("SWIFTSYNC_VERIFY_FROM_GENESIS: {what}; PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain"),
-                Verdict::Demo if rep.image_capped => println!("SWIFTSYNC_VERIFY_DEMO: {what}; {}", swiftsync_verify::capped_reason()),
+                Verdict::FromGenesis(g) => println!("HAZYNC_VERIFY_FROM_GENESIS: {what}; PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain"),
+                Verdict::Demo if rep.image_capped => println!("HAZYNC_VERIFY_DEMO: {what}; {}", swiftsync_verify::capped_reason()),
                 _ => {
                     let note = match rep.tip {
                         swiftsync_verify::TipStatus::Current => "; its tip is your source's current tip",
                         swiftsync_verify::TipStatus::Behind(_) => "; its tip is in your source's chain",
                         _ => "; chain identity NOT checked (give --expect <height>:<hash>@<your tip height>, --mempool or --bitcoin-cli: a source you trust; a bare <height>:<hash> names a block, not your tip height)",
                     };
-                    println!("SWIFTSYNC_VERIFY_DEMO: a valid header chain below Core's minimum chain work: {what}{note}")
+                    println!("HAZYNC_VERIFY_DEMO: a valid header chain below Core's minimum chain work: {what}{note}")
                 }
             }
             exit(v.exit_code())

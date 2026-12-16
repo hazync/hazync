@@ -611,7 +611,7 @@ then fails at the verifier, never passes on a stale fixture.
    piece of evidence outside the checkout**, or the next run finds the tree dirty.
 8. The **staged verifier**, fetched to the laptop and checked by sha256 (it needs glibc 2.34 at most since it is
    built in ubuntu:22.04, below), checks every harvested receipt: `hazync-verify --anchor state_<h-1>.json --expect
-   <h>:<hash> block_<h>.rcpt` must say `SWIFTSYNC_VERIFY_DEMO` (a valid proof from the given anchor; exit 2) with
+   <h>:<hash> block_<h>.rcpt` must say `HAZYNC_VERIFY_DEMO` (a valid proof from the given anchor; exit 2) with
    the `--expect` check passed and no failed check, and the pod's `state_<h>.json` must equal prep's in every field
    but `anchor_id` (a leaf is a base step on S(h-1)). One receipt with a byte flipped must be **refused**, or the
    gate fails: a verifier that accepts it is checking nothing. Checked 20.11.2026 against a real CPU proof of

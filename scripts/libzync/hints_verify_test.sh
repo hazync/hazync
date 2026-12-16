@@ -16,12 +16,12 @@ P=0; N=0
 run() { "$SV" "${K[@]}" "$@" > "$O/last.log" 2>&1; echo $?; }
 ok() {   # ok <name> <args...>: exit 0 (OK) or 2 (DEMO: a valid statement about a chain below minimum work)
   local n=$1; shift; e=$(run "$@")
-  if [ "$e" = 0 ] || { [ "$e" = 2 ] && grep -qE '^SWIFTSYNC_VERIFY_(FROM_GENESIS|DEMO)' "$O/last.log"; }; then echo "PASS $n (exit $e)"; P=$((P+1));
+  if [ "$e" = 0 ] || { [ "$e" = 2 ] && grep -qE '^HAZYNC_VERIFY_(FROM_GENESIS|DEMO)' "$O/last.log"; }; then echo "PASS $n (exit $e)"; P=$((P+1));
   else echo "FAIL $n (exit $e) $(tail -1 "$O/last.log")"; N=$((N+1)); fi
 }
-no() {   # no <name> <args...>: must be refused (exit 1, SWIFTSYNC_VERIFY_FAIL), never an abort
+no() {   # no <name> <args...>: must be refused (exit 1, HAZYNC_VERIFY_FAIL), never an abort
   local n=$1; shift; e=$(run "$@")
-  if [ "$e" = 1 ] && grep -q '^SWIFTSYNC_VERIFY_FAIL' "$O/last.log"; then echo "PASS refused: $n ($(grep -a -m1 -i 'fail\|refus\|not ' "$O/last.log" | cut -c1-120))"; P=$((P+1));
+  if [ "$e" = 1 ] && grep -q '^HAZYNC_VERIFY_FAIL' "$O/last.log"; then echo "PASS refused: $n ($(grep -a -m1 -i 'fail\|refus\|not ' "$O/last.log" | cut -c1-120))"; P=$((P+1));
   else echo "FAIL NOT refused: $n (exit $e) $(tail -1 "$O/last.log")"; N=$((N+1)); fi
 }
 # another H's file (150), format 1, from the repo's mainnet blocks: an honest file for the wrong height
@@ -48,10 +48,10 @@ no "--expect: another height" --expect "$((H-1)):$X" "$R" "$F"
 no "a proof of another image (the core chain's own proof)" --expect "$H:$X" "$OTHERP" "$F"
 e=$("$SV" --image "$(cat "$V/image_id")" --vk "$V/vk.bin" --vk-sha256 "$(sha256sum "$V/vk.bin" | cut -c1-64)" \
       --core-image "$(printf 'ab%.0s' {1..32})" --expect "$H:$X" "$R" "$F" > "$O/last.log" 2>&1; echo $?)
-[ "$e" = 1 ] && grep -q '^SWIFTSYNC_VERIFY_FAIL' "$O/last.log" && { echo "PASS refused: an untrusted core image"; P=$((P+1)); } || { echo "FAIL an untrusted core image (exit $e)"; N=$((N+1)); }
+[ "$e" = 1 ] && grep -q '^HAZYNC_VERIFY_FAIL' "$O/last.log" && { echo "PASS refused: an untrusted core image"; P=$((P+1)); } || { echo "FAIL an untrusted core image (exit $e)"; N=$((N+1)); }
 # the published images (01.12.2026): no image, key or core image named = the built-in records (the fixture's images)
 e=$("$SV" --expect "$H:$X" --undo "$U" "$R" "$F" > "$O/last.log" 2>&1; echo $?)
-[ "$e" = 2 ] && grep -q '^SWIFTSYNC_VERIFY_FROM_GENESIS' "$O/last.log" && grep -q 'is the published one, built into this checker' "$O/last.log" \
+[ "$e" = 2 ] && grep -q '^HAZYNC_VERIFY_FROM_GENESIS' "$O/last.log" && grep -q 'is the published one, built into this checker' "$O/last.log" \
   && { echo "PASS the published images, nothing named (exit $e)"; P=$((P+1)); } || { echo "FAIL the published images, nothing named (exit $e)"; N=$((N+1)); }
 echo "HINTS_VERIFY_TEST $P passed, $N failed"
 [ $N = 0 ]

@@ -1,10 +1,11 @@
 # Reorg handling for the libzync board (design)
 
-> **02.12.2026:** this page describes the RISC Zero board (stopped 26.11.2026, read-only since). Its prep, coordinator
-> and follower design carries over to the engine; the commands, image ids and measurements here are that board's,
-> kept as a record. v1.0.0-beta.1 (02.12.2026, a pre-release) published the engine provers, verifiers and images
-> but not the board: the board moves to the engine and opens at 1.0.0 (engine/ROADMAP.md 3.2-3.4), and this page is
-> brought up to date then.
+> **Updated 15.12.2026:** the board moved to the engine on 15.12.2026 (v1.0.1) and opens from genesis; the RISC Zero
+> board (stopped 26.11.2026) is retired. This page describes that board's prep, coordinator and follower reorg design;
+> the commands, image ids and measurements here are its, kept as a record. On the engine board the reorg backstop runs
+> (the coordinator's state dir and hazync-engine-check-reorg, rehearsed on signet with a reorg rewind:
+> engine/results/board_signet_rehearsal); the tip and utreexo followers come online as the board proves up toward the
+> tip (engine/BOARD_ENGINE.md). This page is rewritten for the engine as those followers land.
 
 > **Design, 16.11.2026; P1 and P2 built the same day** (branch `feat/reorg-p1-p2`, §15), P3 too (§16), P4 and P6 on
 > 18.11.2026 (§17), P5 (followers) the same day (§18). All six are released in v0.27.0 (20.11.2026), with automatic

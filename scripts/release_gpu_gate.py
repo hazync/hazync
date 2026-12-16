@@ -294,18 +294,18 @@ def verify_receipt(verifier, proof, entry, keys, fixtures=None):
     except (OSError, subprocess.SubprocessError, RuntimeError) as e:
         return False, f"verifier did not run: {e}"
     lines = out.splitlines()
-    verdict = next((x for x in reversed(lines) if x.startswith("SWIFTSYNC_VERIFY_")), "(no verdict)")
+    verdict = next((x for x in reversed(lines) if x.startswith("HAZYNC_VERIFY_")), "(no verdict)")
     if "GLIBC_" in (err or ""):
         verdict += " -- the staged verifier cannot run on this machine's glibc (it must need <= 2.34: check-dist.sh)"
     no_fail = not any(x.lstrip().startswith("[FAIL]") for x in lines)
     if entry["want"] == "DEMO":
-        ok = (rc == 2 and verdict.startswith("SWIFTSYNC_VERIFY_DEMO:") and no_fail
+        ok = (rc == 2 and verdict.startswith("HAZYNC_VERIFY_DEMO:") and no_fail
               # the tip compared: "--expect: ..." before 28.11.2026, the tip verdict's line since (swiftsync_verify::judge_tip)
               and any(x.lstrip().startswith(("[ok] --expect", "[ok] CURRENT:", "[ok] BEHIND", "[ ok ] CURRENT:", "[ ok ] BEHIND")) for x in lines))
     else:
         # --expect <height>:<hash>@<height> names the fixture's tip as the current one: CURRENT, exit 0 (engine/VERIFIER.md
         # "Verdicts"; SWIFTSYNC_VERIFY_OK before 28.11.2026)
-        ok = rc == 0 and verdict.startswith("SWIFTSYNC_VERIFY_CURRENT:") and no_fail
+        ok = rc == 0 and verdict.startswith("HAZYNC_VERIFY_CURRENT:") and no_fail
     return ok, f"exit {rc}: {verdict}"
 
 

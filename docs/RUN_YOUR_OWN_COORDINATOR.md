@@ -8,15 +8,16 @@
 > image `46666b6f`). That chain's proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4). The tree's host is engine
 > only (CUTOVER C8, [`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)). The engine's first release, v1.0.0-beta.1
 > (02.12.2026, a pre-release), ships the pieces (`hazync-host-x86_64-linux-gnu` as the driver, `hzengine`, the key
-> tarballs, the worker, `hazync-coordinator.py`, `hazync-run-workers.sh`); the public board moves to the engine at 1.0.0,
-> from genesis, and this page is rewritten for it then. What changes, from
+> tarballs, the worker, `hazync-coordinator.py`, `hazync-run-workers.sh`); the public board moved to the engine on
+> 15.12.2026 (v1.0.1), from genesis (the engine board install runbook is [`ENGINE_BOARD_INSTALL.md`](ENGINE_BOARD_INSTALL.md)).
+> What changes, from
 > [`../engine/BOARD_ENGINE.md`](../engine/BOARD_ENGINE.md): the same pieces and the same `server.py`; the host proves
 > through `hzengine` with `HAZYNC_ENGINE` + `HAZYNC_ENGINE_KEYS`, and verifies HZE1 proofs under the release's pinned
 > key with `HAZYNC_ENGINE_VK` + `HAZYNC_ENGINE_VK_PIN`; `method-id` then prints that key's image. For the core mainnet
 > image that is the `core` line of [`../reproduce/engine-release.tsv`](../reproduce/engine-release.tsv) (`f59101e1`,
 > key pin `69ed5f10`; the key files are `hazync-keys-core.tar.gz`). The units are
-> [`../coordinator/deploy/engine/`](../coordinator/deploy/engine/) (prep, fetch and the header follower installed on
-> hazync-proof; the coordinator unit, port 8920, written and not installed).
+> [`../coordinator/deploy/engine/`](../coordinator/deploy/engine/) (prep, fetch, the header follower and the
+> coordinator, port 8920, installed and running on hazync-proof since the cutover).
 
 > **Two different things were called "coordinator" in this project.** This page is about the **board
 > coordinator**: the long-lived service that hands out blocks, verifies submissions and keeps the board. It never
@@ -183,7 +184,7 @@ Workers find the coordinator through `COORD_URL` (default `https://api.hazync.or
 export COORD_URL=https://coord.example     # or http://127.0.0.1:8900 on the same box
 ./hazync selftest                          # host present, its image id matches your /api/meta, can verify a real proof
 HAZYNC_HOST=/path/to/hazync-host-x86_64-linux-gnu-cuda ./hazync-run-workers.sh 4
-# on an engine board (from 1.0.0; the pieces are in v1.0.0-beta.1): the CPU host drives the CUDA hzengine
+# on an engine board (v1.0.1): the CPU host drives the CUDA hzengine
 # HAZYNC_HOST=<host> HAZYNC_ENGINE=<hzengine> HAZYNC_ENGINE_KEYS=<keys dir> HAZYNC_ENGINE_VK_PIN=<pin> ./hazync-run-workers.sh 4
 ```
 

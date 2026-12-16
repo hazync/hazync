@@ -127,7 +127,7 @@ run 5 $V $GK0 --txid $T --min-depth 6 --expect 975278:${GTIP: -64:63}4 $W/whole.
 run 1 $V $GK0 --txid $T --min-depth 6 --expect $GTIP@975000 $W/whole.json
 run 0 $Z --txid $T --vout 0 --amount 1000000000 --min-depth 975109 --min-validated-depth 31 --expect $GTIP@975278 $W/whole.json
 N=$((N+1)); O=$($Z --txid $T --min-depth 6 --expect $GTIP@975278 $W/whole.json 2>&1)
-if echo "$O" | grep -aq "SWIFTSYNC_VERIFY_CURRENT: ACCEPTED" && ! echo "$O" | grep -aq "capped at DEMO\|one you named"; then
+if echo "$O" | grep -aq "HAZYNC_VERIFY_CURRENT: ACCEPTED" && ! echo "$O" | grep -aq "capped at DEMO\|one you named"; then
   echo "== the whole chain with no ids or keys (the published images): CURRENT, never capped: PASS"; else echo "== the published whole chain: WRONG"; echo "$O" | tail -3; BAD=$((BAD+1)); fi
 echo "test_deposit.sh: $((N-BAD))/$N as expected"
 [ "$N" -gt 0 ] && [ "$BAD" = 0 ]

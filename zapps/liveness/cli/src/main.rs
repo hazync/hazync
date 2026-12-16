@@ -33,7 +33,7 @@ use zapp_common::{Identity, IDENTITY_USAGE};
 use zapp_liveness::{coin_source, LivenessAsk, LivenessFact};
 
 fn usage() -> ! {
-    println!("SWIFTSYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
+    println!("HAZYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
     eprintln!("usage: zapp-liveness [--network mainnet|signet] [--image <hex> --vk <key file> --vk-sha256 <hex> [--own-image]] [--coinlog | --product] [--anchor state.json] [--now <unix seconds>] {IDENTITY_USAGE} (--liveness <proof> <txid>:<vout>@<h|tip>[=unspent|=spent[:<h>[:<tx>:<vin>]]][,value=<sat>][,script=<hex>][,created=<h>][,coinbase=0|1])... <proof.hze|bundle.sspf>");
     eprintln!("       zapp-liveness prove <history.bin> <tip> <at|tip> <txid>:<vout> (--blocks <dir> | --bitcoin-cli \"<cmd>\") [--height <h>]");
     eprintln!("       zapp-liveness serve <history.bin> <addr:port> (--blocks <dir> | --bitcoin-cli \"<cmd>\")");
@@ -41,7 +41,7 @@ fn usage() -> ! {
 }
 
 fn fail(msg: &str) -> ! {
-    println!("SWIFTSYNC_VERIFY_FAIL: {msg}");
+    println!("HAZYNC_VERIFY_FAIL: {msg}");
     exit(1);
 }
 
@@ -72,7 +72,7 @@ fn main() {
     // Any panic is a FAIL with exit 1: the documented outcomes are 0 to 5 (Verdict::exit_code) only.
     std::panic::set_hook(Box::new(|i| {
         use std::io::Write as _;
-        let _ = writeln!(std::io::stdout(), "SWIFTSYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
+        let _ = writeln!(std::io::stdout(), "HAZYNC_VERIFY_FAIL: {}", format!("{i}").escape_debug());
         exit(1);
     }));
     let a: Vec<String> = std::env::args().skip(1).collect();
@@ -186,14 +186,14 @@ fn check_main(a: Vec<String>) -> ! {
     let n = facts.len();
     let v = o.report.verdict;
     match v {
-        Verdict::Current => println!("SWIFTSYNC_VERIFY_CURRENT: {n} liveness proof(s) hold on the proven chain, its tip your source's current tip"),
-        Verdict::Behind(b) => println!("SWIFTSYNC_VERIFY_BEHIND: {b} block(s): {n} liveness proof(s) hold on the proven chain, its tip in your source's chain {b} block(s) below your source's tip: an \"unspent\" answer is as of the proof's tip, and a spend in the {b} block(s) since is NOT covered (a \"spent\" answer stays true)"),
-        Verdict::TipUnchecked => println!("SWIFTSYNC_VERIFY_TIP_UNCHECKED: {n} liveness proof(s) hold on the proven chain, but {}: whether it is your chain's current tip is not known ({})", swiftsync_verify::TIP_UNPLACED, swiftsync_verify::TIP_HOW),
-        Verdict::NotOnYourChain => println!("SWIFTSYNC_VERIFY_NOT_ON_YOUR_CHAIN: the liveness proof(s) hold on valid blocks whose tip is NOT in your source's chain: do not rely on them"),
-        Verdict::FromGenesis(g) => println!("SWIFTSYNC_VERIFY_FROM_GENESIS: {n} liveness proof(s) hold on a chain PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain"),
-        Verdict::Demo if o.report.image_capped => println!("SWIFTSYNC_VERIFY_DEMO: the liveness proof(s) hold on a valid chain, {}", swiftsync_verify::capped_reason()),
-        Verdict::Demo => println!("SWIFTSYNC_VERIFY_DEMO: the liveness proof(s) hold, but the chain is not shown to be the network's (below minimum work or the checkpoint, or from an anchor)"),
-        Verdict::Fail => println!("SWIFTSYNC_VERIFY_FAIL: {} check(s) failed", o.report.checks.iter().filter(|c| !c.0).count() + o.facts.iter().filter(|r| r.is_err()).count()),
+        Verdict::Current => println!("HAZYNC_VERIFY_CURRENT: {n} liveness proof(s) hold on the proven chain, its tip your source's current tip"),
+        Verdict::Behind(b) => println!("HAZYNC_VERIFY_BEHIND: {b} block(s): {n} liveness proof(s) hold on the proven chain, its tip in your source's chain {b} block(s) below your source's tip: an \"unspent\" answer is as of the proof's tip, and a spend in the {b} block(s) since is NOT covered (a \"spent\" answer stays true)"),
+        Verdict::TipUnchecked => println!("HAZYNC_VERIFY_TIP_UNCHECKED: {n} liveness proof(s) hold on the proven chain, but {}: whether it is your chain's current tip is not known ({})", swiftsync_verify::TIP_UNPLACED, swiftsync_verify::TIP_HOW),
+        Verdict::NotOnYourChain => println!("HAZYNC_VERIFY_NOT_ON_YOUR_CHAIN: the liveness proof(s) hold on valid blocks whose tip is NOT in your source's chain: do not rely on them"),
+        Verdict::FromGenesis(g) => println!("HAZYNC_VERIFY_FROM_GENESIS: {n} liveness proof(s) hold on a chain PROVEN FROM GENESIS TO {g}, not yet at Core's minimum chainwork and the checkpoint, so not yet compared with your chain"),
+        Verdict::Demo if o.report.image_capped => println!("HAZYNC_VERIFY_DEMO: the liveness proof(s) hold on a valid chain, {}", swiftsync_verify::capped_reason()),
+        Verdict::Demo => println!("HAZYNC_VERIFY_DEMO: the liveness proof(s) hold, but the chain is not shown to be the network's (below minimum work or the checkpoint, or from an anchor)"),
+        Verdict::Fail => println!("HAZYNC_VERIFY_FAIL: {} check(s) failed", o.report.checks.iter().filter(|c| !c.0).count() + o.facts.iter().filter(|r| r.is_err()).count()),
     }
     exit(v.exit_code())
 }

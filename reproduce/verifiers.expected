@@ -46,13 +46,22 @@
 # image; its wasm re-pinned 5dcb7252): hazync-zapp-hints only. TWO machines, equal: CI's verifiers-reproducible on a
 # GitHub runner (fix/843-hints-default-image at 94068cab, run 48655281186) and hazync-coord (a fresh
 # reproduce/verifiers-release.sh build of 94068cab, the hints asset, DOCKER_CPUS=6). Before it e97c6633.
-hazync-verify-x86_64-linux-gnu 1b21abf1e2421681584cb465d0b5089236f7c16dd5f50cb40851da84a91b95a6
-hazync-verify-aarch64 b1c6ea168101896a57a60a26ef2d75deaca95ce34d12ff99560831920bdb3316
-hazync-zapp-assume-x86_64-linux-gnu 42c87b0835dc8da04b349150cf92c0a1b578ce9bea67b59def955b7a94f02fa8
-hazync-zapp-deposit-x86_64-linux-gnu 5d1dfa962ac7036a12f205835fe34e68119ae3a92ecf2c3b399c266668e7ba53
-hazync-zapp-headers-x86_64-linux-gnu d21164edff41c40b3711a5a6715a81fbb23e96595f0aadb7cb496391a84285c6
-hazync-zapp-hints-x86_64-linux-gnu 759a80f860ffbe6b01e7e78060545402e6b517587a82360d9a57c833074a82b3
-hazync-zapp-liveness-x86_64-linux-gnu 142869a157982e5c3ee4d6a5e0be02ccb4c67def00ab922c8965222c9476dab5
-hazync-zapp-statement-x86_64-linux-gnu e172453fa5cefdc1e901728c16a1444e9b9f62c7c900a0e69c9018fb1b531e73
-hazync-zapp-utreexo-x86_64-linux-gnu 251a7e630b904224bf3298b70d2dbeff847962f65725c68271f09b03ee7b8bef
-hazync-zapp-zeroconf-x86_64-linux-gnu 7f512ff6b6e7ef642bc57ee649ea48216c9c82f620a4c5d7b570752e0de93844
+# Re-recorded 15.12.2026 for v1.0.1 (fix/v1.0.1-hazync-verify-tokens 75d25e3d, hazync-admin#9: the verifier verdict
+# tokens SWIFTSYNC_VERIFY_* -> HAZYNC_VERIFY_* and the --version line; the swiftsync-verify crate 0.1.0 -> 1.0.1 with
+# every dependent Cargo.lock refreshed): all ten moved. TWO independent builds on hazync-coord, equal byte for byte --
+# fresh clones of 75d25e3d at /root/hz-v101-build and /root/hz-v101-build2, each via reproduce/verifiers-release.sh
+# (image reproduce/verifiers.Dockerfile 93c15415b9e38754...); CI's verifiers-reproducible on a GitHub runner is the check.
+# Re-recorded at bff03c0e: the two hazync-verify hashes moved because a doc-comment fix in swiftsync-verify/src/main.rs
+# (c105f57a) added a source line, shifting the panic locations those binaries embed; the zApp CLIs, whose sources did
+# not shift, did not move. Confirmed byte-identical on two independent machines (a coordinator build and CI's
+# verifiers-reproducible); CI rebuilds at the branch head and matches the hashes above.
+hazync-verify-x86_64-linux-gnu 1cfbaaefe530c4e66fa7e5cfa58ecc01d24861b5b88fbdc6274171bb8580e08b
+hazync-verify-aarch64 36ef0904cddce15a25b447ed0476a995226a9c6389a8c3fc432beaed38f421e8
+hazync-zapp-assume-x86_64-linux-gnu 334a168f978ba8ea995b1af41bc6fa6b0364b62b97d662c6dbefd0b7707454bf
+hazync-zapp-deposit-x86_64-linux-gnu 61900d1bbe98e0ed7c3df12517b75714ae9a68ce55afef8b2820d33a96016201
+hazync-zapp-headers-x86_64-linux-gnu 308d7cacd1fb2fecc7210ab0bb9d5d0f9d4106cb20cedb403bc2a2397e0fb8fa
+hazync-zapp-hints-x86_64-linux-gnu 770ea01967a6be839badc9b1529946f6c27d5a4424651ed09108296b9859a282
+hazync-zapp-liveness-x86_64-linux-gnu be212d1d2f4b3893fe673dd4ba7c846a85ca4949cf35511d2b183bf3aa1bcc28
+hazync-zapp-statement-x86_64-linux-gnu 4f4a47ed13897d961a81974fad89974206c1bb44372320c8cc4d3f7da9ccdfa3
+hazync-zapp-utreexo-x86_64-linux-gnu 17f9a17a8cb85dcebb566ba79020f541690e892bbbcb740f3a70595e8317e16b
+hazync-zapp-zeroconf-x86_64-linux-gnu f0e6d9813782806ec49b3177caea0bf65ae5e942fabe4d1afcea295368da95ce

@@ -19,11 +19,11 @@ labels: beta-test
 
 **Test 1: block 170**
 - Time:
-- The verifier's last line (expected `SWIFTSYNC_VERIFY_DEMO`, exit 2):
+- The verifier's last line (expected `HAZYNC_VERIFY_DEMO`, exit 2):
 
 **Test 2: the header chain** (only with a mainnet node)
 - Time:
-- The verifier's last line (expected `SWIFTSYNC_VERIFY_CURRENT`):
+- The verifier's last line (expected `HAZYNC_VERIFY_CURRENT`):
 
 **The Windows app** (if you tried it): did it install, start and find your card?
 
