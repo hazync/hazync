@@ -85,6 +85,9 @@ if [ -n "${HAZYNC_ENGINE_IN_CONTAINER:-}" ]; then
          core-meter-noscripts:$C:core:bench-noverify,noscripts
          core-meter-ruben-notrie:$C:core:bench-noverify,exp-ruben
          core-meter-ruben-notrie-noscripts:$C:core:bench-noverify,exp-ruben,noscripts
+         core-meter-salted:$C:core:bench-noverify,exp-salted
+         core-meter-ruben-notrie-salted:$C:core:bench-noverify,exp-ruben,exp-salted
+         core-meter-ruben-notrie-noscripts-salted:$C:core:bench-noverify,exp-ruben,noscripts,exp-salted
          core-regtest-meter:$C:core:regtest,bench-noverify
          core-signet-meter:$C:core:signet,bench-noverify
          core-selftest:$C:core:selftest

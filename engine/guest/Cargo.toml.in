@@ -44,6 +44,9 @@ exp-ruben = ["utxohash"]
 # EXPERIMENT ONLY (branch exp/minimal-chain-cost): skip scripts and signatures (engine/guest/build.rs defines
 # HAZYNC_NO_SCRIPTS from CARGO_FEATURE_NOSCRIPTS; the profile then reads assumevalid). Metering images only.
 noscripts = []
+# EXPERIMENT ONLY (branch exp/salted-aggregate): Ruben Somsen's deterministic-salt grand product in place of the ECMH
+# (swiftsync.rs); metering images only, the salt is a fixed constant.
+exp-salted = ["utxohash"]
 xver-v3_0_5 = []
 xver-v3_1_0 = []
 # ENGINE: a handover from an engine predecessor of another OpenVM version (xver_ovm.rs; assemble.sh with HZ_OVM_XVER_KEYS)

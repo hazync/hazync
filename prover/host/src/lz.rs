@@ -500,6 +500,9 @@ pub(crate) fn libzync_agg_tail(b: &mut impl crate::sink::Sink, w: &BlockWitness)
     if bundle.is_some() && std::env::var("HZ_EXP_RUBEN").as_deref() == Ok("1") {
         for p in EXP_POS.lock().unwrap().iter() { ecmh.extend_from_slice(&libzync::host::ecmh_hint(&exp_pos_rec(*p))); }
     }
+    // EXPERIMENT (exp/salted-aggregate): HZ_EXP_SALTED=1, for an image with the guest feature exp-salted. The salted
+    // grand product needs no hints at all: send none (ecmh_collect stays false, so the guest still accounts every coin).
+    if bundle.is_some() && std::env::var("HZ_EXP_SALTED").as_deref() == Ok("1") { ecmh.clear(); }
     let words = libzync::wire::AggHints {
         ecmh_collect: bundle.is_none(),
         ecmh: &ecmh,

@@ -33,6 +33,38 @@ static mut ACC: Acc = Acc::ID;
 static mut ADDS: u32 = 0;
 static mut SUBS: u32 = 0;
 
+// EXPERIMENT (exp/salted-aggregate, never a product image): Ruben Somsen's deterministic-salt replacement for the ECMH,
+// in its ZKP form (a grand product over a 256-bit prime field, the secp256k1 base field the guest already has).
+// A coin entering the set multiplies NUM by (s - x), a coin leaving multiplies DEN by (s - x), x = the 32-byte leaf as
+// a field element. Two sets are equal iff their products agree at a salt s fixed AFTER the data (Schwartz-Zippel:
+// a false match has probability <= n / p ~ n / 2^256 per salt). The salt must be derived from everything that decides
+// the result: the blocks (bound by their headers) and the coins spent (bound here by a running SHA-256 over every spent
+// leaf, the transcript). Metering only: s is a fixed constant and the transcript digest is logged, not checked; a real
+// design checks s == H(transcripts of every block) once, in the final join. No hints, no curve, no square roots.
+#[cfg(feature = "exp-salted")]
+const SALT_BE: [u8; 32] = *b"HAZYNC-EXP-SALTED-FIXED-SALT-v1!";
+#[cfg(feature = "exp-salted")]
+struct Salted { s: Fq, num: Fq, den: Fq, num2: Fq, den2: Fq, tr: Sha256 }
+#[cfg(feature = "exp-salted")]
+static mut SALTED: Option<Salted> = None;
+#[cfg(feature = "exp-salted")]
+fn salted() -> &'static mut Salted {
+    unsafe {
+        let p = &mut *core::ptr::addr_of_mut!(SALTED);
+        if p.is_none() {
+            let one = || Fq::from_u32(1);
+            *p = Some(Salted { s: fe(&SALT_BE), num: one(), den: one(), num2: one(), den2: one(), tr: Sha256::new() });
+        }
+        p.as_mut().unwrap()
+    }
+}
+/// A 32-byte record as a field element (a SHA-256 output is >= p with probability ~2^-224).
+#[cfg(feature = "exp-salted")]
+fn fe(b: &[u8; 32]) -> Fq { Fq::from_bigint(BigInt(be_to_limbs(b))).expect("salted: record >= p") }
+/// (s - x)
+#[cfg(feature = "exp-salted")]
+fn term(st: &Salted, rec: &[u8; 32]) -> Fq { &st.s + &(-&fe(rec)) }
+
 pub fn install(collect: bool, hints: Vec<u8>) {
     unsafe {
         COLLECT = collect;
@@ -41,6 +73,8 @@ pub fn install(collect: bool, hints: Vec<u8>) {
         ACC = Acc::ID;
         ADDS = 0;
         SUBS = 0;
+        #[cfg(feature = "exp-salted")]
+        { *core::ptr::addr_of_mut!(SALTED) = None; }
     }
 }
 
@@ -98,6 +132,9 @@ fn point(leaf: &[u8; 32]) -> Option<Pt> {
 
 /// A coin enters the set.
 pub fn add(leaf: &[u8; 32]) {
+    #[cfg(feature = "exp-salted")]
+    { let st = salted(); st.num = &st.num * &term(st, leaf); unsafe { ADDS += 1 }; return; }
+    #[allow(unreachable_code)]
     if let Some(p) = point(leaf) {
         unsafe { (*core::ptr::addr_of_mut!(ACC)).add(&p) };
     }
@@ -106,6 +143,9 @@ pub fn add(leaf: &[u8; 32]) {
 
 /// A coin leaves the set.
 pub fn sub(leaf: &[u8; 32]) {
+    #[cfg(feature = "exp-salted")]
+    { let st = salted(); st.den = &st.den * &term(st, leaf); st.tr.update(leaf); unsafe { SUBS += 1 }; return; }
+    #[allow(unreachable_code)]
     if let Some(p) = point(leaf) {
         unsafe { (*core::ptr::addr_of_mut!(ACC)).add(&neg_pt(&p)) };
     }
@@ -115,6 +155,20 @@ pub fn sub(leaf: &[u8; 32]) {
 /// Design B (HANDOVER_DESIGN.md): this block's total starts from the previous chain state's, which the
 /// aggregate verified recursively. Call once, after `install`. `set == 0` means the identity.
 pub fn start(set: u32, p: &Pt) {
+    // salted: the carried total is (NUM, DEN) in the 16 words; identity = (0, zeros) = (1, 1).
+    #[cfg(feature = "exp-salted")]
+    {
+        assert!(set <= 1, "salted: live_set {set} is neither 0 nor 1");
+        let st = salted();
+        if set == 0 { assert!(*p == [0u32; 16], "salted: the identity carries nonzero words"); return; }
+        let n = Fq::from_bigint(BigInt(p[..8].try_into().unwrap())).expect("salted: carried NUM >= p");
+        let d = Fq::from_bigint(BigInt(p[8..].try_into().unwrap())).expect("salted: carried DEN >= p");
+        assert!(d != Fq::from_u32(0) && n != Fq::from_u32(0), "salted: carried zero");
+        st.num = n; st.den = d;
+        return;
+    }
+    #[allow(unreachable_code)]
+    {
     // The carried total is checked before it is used (review 11-14): from a recursive step it is a proven state's,
     // but a base step's anchor is the prover's. `set` is a flag, the identity carries zeros, and a point must be a
     // canonical curve point (coordinates below p, y^2 == x^3 + 7), as every point `add` and `sub` produce.
@@ -127,10 +181,20 @@ pub fn start(set: u32, p: &Pt) {
     let y = Fq::from_bigint(BigInt(p[8..].try_into().unwrap())).expect("ECMH: carried y >= p");
     assert!(&y * &y == &(&(&x * &x) * &x) + &Fq::from_u32(7), "ECMH: the carried total is not on the curve");
     unsafe { (*core::ptr::addr_of_mut!(ACC)).add(p) };
+    }
 }
 
 /// The running total to commit: (0, zeros) for the identity, else (1, point).
 pub fn total() -> (u32, Pt) {
+    #[cfg(feature = "exp-salted")]
+    {
+        let st = salted();
+        let mut p: Pt = [0; 16];
+        p[..8].copy_from_slice(&st.num.as_bigint().0);
+        p[8..].copy_from_slice(&st.den.as_bigint().0);
+        return (1, p);
+    }
+    #[allow(unreachable_code)]
     match unsafe { (*core::ptr::addr_of!(ACC)).get() } {
         Some(p) => (1, *p),
         None => (0, [0; 16]),
@@ -149,10 +213,16 @@ pub fn collecting() -> bool {
 static mut ACC2: Acc = Acc::ID;
 #[cfg(feature = "exp-ruben")]
 pub fn add2(rec: &[u8; 32]) {
+    #[cfg(feature = "exp-salted")]
+    { let st = salted(); st.num2 = &st.num2 * &term(st, rec); return; }
+    #[allow(unreachable_code)]
     if let Some(p) = point(rec) { unsafe { (*core::ptr::addr_of_mut!(ACC2)).add(&p) }; }
 }
 #[cfg(feature = "exp-ruben")]
 pub fn sub2(rec: &[u8; 32]) {
+    #[cfg(feature = "exp-salted")]
+    { let st = salted(); st.den2 = &st.den2 * &term(st, rec); st.tr.update(rec); return; }
+    #[allow(unreachable_code)]
     if let Some(p) = point(rec) { unsafe { (*core::ptr::addr_of_mut!(ACC2)).add(&neg_pt(&p)) }; }
 }
 #[cfg(feature = "exp-ruben")]
@@ -162,6 +232,15 @@ pub fn report2() {
 }
 
 pub fn report() {
+    #[cfg(feature = "exp-salted")]
+    {
+        let st = salted();
+        let t: [u8; 32] = st.tr.clone().finalize().into();
+        env::log(&alloc::format!("salted: adds={} subs={} transcript={:02x}{:02x}{:02x}{:02x} num_top={:08x} den_top={:08x}",
+            unsafe { ADDS }, unsafe { SUBS }, t[0], t[1], t[2], t[3], st.num.as_bigint().0[7], st.den.as_bigint().0[7]));
+        return;
+    }
+    #[allow(unreachable_code)]
     let (adds, subs, collect) = unsafe { (ADDS, SUBS, COLLECT) };
     let acc = unsafe { &*core::ptr::addr_of!(ACC) };
     let x = acc.get().map(|p| p[7]).unwrap_or(0);
