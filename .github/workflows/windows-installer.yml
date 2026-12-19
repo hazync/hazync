@@ -199,7 +199,7 @@ jobs:
           if [ "$IN_WORKER_SRC" = true ]; then
             [ "$IN_RELEASE" != true ] || { echo "::error::worker_from_source is for test builds only"; exit 1; }
             wv="${IN_VERSION:-dev}"
-            python -c 'import re,sys; q=b"\x22"; s=open(sys.argv[1],"rb").read(); t,n=re.subn(rb"(?m)^VERSION = \x22dev\x22$", b"VERSION = "+q+sys.argv[2].encode()+q, s); assert n==1, "no dev VERSION line"; open("hazync-worker","wb").write(t)' ../coordinator/hazync "$wv"
+            python -c 'import re,sys; q=b"\x22"; s=open(sys.argv[1],"rb").read().replace(b"\r\n",b"\n"); t,n=re.subn(rb"(?m)^VERSION = \x22dev\x22$", b"VERSION = "+q+sys.argv[2].encode()+q, s); assert n==1, "no dev VERSION line"; open("hazync-worker","wb").write(t)' ../coordinator/hazync "$wv"
             echo "::warning::TEST BUILD: hazync-worker is this commit's coordinator/hazync (VERSION $wv), not $tag's"
           fi
           mkdir -p ../out
