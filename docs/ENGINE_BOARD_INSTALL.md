@@ -17,7 +17,15 @@ says only what an install must get right for it.
 | node tip | `hazync-node-tip` (mainnet: the existing one) | the node's height in a file the coordinator (user `hazync`) can read |
 | offsite | `hazync-engine-offsite-{proofs,spine}{,-b2}` (mainnet only) | R2 + B2 copies under `proofs-f59101e1/`, `spine-f59101e1/`, 6 blocks deep (REORG.md §9) |
 
-Not installed by it: nginx / `api.hazync.org` (a separate, public step), the sponsor bot, workers.
+Not installed by it: nginx / `api.hazync.org` (a separate, public step), the sponsor bot, Coin check, workers. On
+hazync-proof the last two board parts were added by hand on 19.12.2026, from units in
+[`coordinator/deploy/engine/`](../coordinator/deploy/engine/) and drop-ins in
+[`coordinator/deploy/dropins/`](../coordinator/deploy/dropins/):
+
+| part | unit | what it does |
+|---|---|---|
+| sponsorship | `hazync-engine-sponsor-bot` (+ `.timer`, every 5 min after a run ends); the coordinator's `btcpay`, `sponsor-bot`, `sponsor-open` drop-ins | proves paid sponsorships on rented GPUs (engine pods, `HAZYNC_SPONSOR_ENGINE=1`), caps $50/run, $10/hr, 4 pods; its own unit, because the old one `Requires=` the retired coordinator |
+| Coin check | `hazync-engine-zync-serve` (127.0.0.1:8601), `hazync-engine-zapp-follow` (+ `.timer`, 10 min); the coordinator's `zync-serve` drop-in | the fact service behind `/api/zync/*`, kept at the spine: the follower (`deploy/libzync/hazync-lz-zapp-follow.sh`, installed as `/usr/local/sbin/hazync-engine-zapp-follow`) preps history and trie to the spine's height in `/srv/bulk/hazync-engine-zapp` and publishes them with the spine to `/var/lib/hazync-engine-board/zapp`; zync-serve checks that proof under the published image and key pin at start |
 
 ## The installer
 
