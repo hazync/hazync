@@ -137,8 +137,14 @@ fn run(data: &[u8]) -> Option<bool> {
         let got = lower(&placeholders(&b));
         let core_ok = b.core_receipt == hex(CORE);
         let hdr_ok = b.header_receipts.iter().all(|x| *x == hex(HDR_TIP));
-        assert!(core_ok && hdr_ok && r.bundles.iter().any(|(asks, w)| asks.contains(&(n as usize)) && lower(w) == got),
-                "WRONG-OK: ask {n}: a bundle that is not a reference bundle gives a statement ({:?})", rep.verdict);
+        // ⛔ hazync-admin#11 (fuzz_long_3f300611 row 5): an ask with allow_demo shows a NOT-accepted statement for
+        // any genuine bundle, so "only the asks a bundle is listed for" over-claimed (reference b0 under ask 5).
+        // ACCEPTED stays strict: only a reference bundle listed for THIS ask. A statement shown but not accepted must
+        // still be a genuine reference bundle (any ask): a forged bundle never gives a statement at all.
+        let is_ref = |for_ask: bool| r.bundles.iter().any(|(asks, w)| (!for_ask || asks.contains(&(n as usize))) && lower(w) == got);
+        assert!(core_ok && hdr_ok && is_ref(rep.accepted),
+                "WRONG-OK: ask {n}: a bundle that is not a reference bundle{} gives a statement ({:?}, accepted {})",
+                if rep.accepted { " for this ask" } else { "" }, rep.verdict, rep.accepted);
     }
     Some(rep.statement.is_some())
 }
