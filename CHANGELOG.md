@@ -13,15 +13,16 @@ Hazync v2's release notes are in [`docs/`](docs/README.md).
 Releases up to v0.22.1 are **Hazync v1** (the original per-signature CORE design, image `37987b85` since v0.21.0);
 v0.23.0 onwards are **Hazync v2** (the libzync engine).
 
-## v1.0.1 — 2026-12-16 — the first full release: Bitcoin validity proofs from Core's own consensus code, in the OpenVM zkVM — image unchanged (`f59101e1`)
+## v1.0.1 — 2026-12-19 — the first full release: Bitcoin validity proofs from Core's own consensus code, in the OpenVM zkVM — image unchanged (`f59101e1`)
 The first full release. [releases/latest](https://github.com/hazync/hazync/releases/latest) and the Windows app
 updater move onto it from v0.27.1. The core image is unchanged from v1.0.0-beta.3 and v1.0.0-rc.1, so their proofs
 still verify. The verifier prints `HAZYNC_VERIFY_*` verdicts (renamed from `SWIFTSYNC_VERIFY_*`, a host-side change
 only) and answers `--version`. Ships provers for Linux and Windows (CPU and CUDA), the verifier for Linux, Linux ARM and
 the browser, a sample proof you can verify with only the download, the eight zyncAPPs, the image keys, the coordinator
 and worker, a GPG-signed SHA256SUMS, and a RunPod template for proving on a rented GPU under your own name. The header
-chain and deposit proofs verify from genesis; the core chain reads DEMO until the public genesis re-prove reaches
-Bitcoin's cumulative work and the checkpoint, which begins now. Notes: the
+chain and deposit proofs verify from genesis; the core chain reads PROVEN FROM GENESIS (a valid chain from genesis, not
+yet compared with your chain) until the public genesis re-prove reaches Bitcoin's cumulative work and the checkpoint,
+which begins now. Notes: the
 [release page](https://github.com/hazync/hazync/releases/tag/v1.0.1).
 
 ## v1.0.0-rc.1 — 2026-12-14 — release candidate for 1.0: image unchanged (`f59101e1`)

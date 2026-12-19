@@ -4,8 +4,8 @@ If you have a RunPod account, you can prove blocks for the Hazync board under yo
 or opening a shell. You make a key once, store it as a RunPod secret, pick a GPU and deploy my template. The pod runs
 the signed release files, proves blocks, and signs each proof with your key.
 
-**The board opens at 1.0.0.** Proofs made against a beta do not count: the board restarts from genesis at 1.0.0, and
-nothing proved before that carries over. The template is published with 1.0.0.
+**The board is open.** It moved to the engine on 15.12.2026 and restarted from genesis then: proofs made against the
+old RISC Zero board do not carry over. Any pod running the current image proves for it.
 
 ## What it costs, and what you get
 
