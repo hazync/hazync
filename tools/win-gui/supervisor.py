@@ -133,6 +133,14 @@ def engine_env(host_path, base_env=None):
     side = engine_sidecar(host_path, env)
     if side:
         env["HAZYNC_ENGINE"], env["HAZYNC_ENGINE_KEYS"] = side["engine"], side["keys"]
+        # the host verifies with the key only when told where it is AND what it must hash to (verify-any: "set
+        # HAZYNC_ENGINE_VK and HAZYNC_ENGINE_VK_PIN"); without them the worker's selftest failed on every install
+        # (v1.0.1 on Xesktop, 19.12.2026). ⛔ The pin is the release's PUBLISHED key, never a hash of the file on
+        # disk: a self-hash would make any swapped vk.bin "pinned" (an OpenVM key is not self-certifying).
+        vk = Path(side["keys"]) / "vk.bin"
+        if vk.is_file() and CANONICAL_ENGINE_VK_PIN:
+            env.setdefault("HAZYNC_ENGINE_VK", str(vk))
+            env.setdefault("HAZYNC_ENGINE_VK_PIN", CANONICAL_ENGINE_VK_PIN)
     return env
 
 
@@ -1104,10 +1112,13 @@ def worker_env(host_path, worker_path, identity_dir, bundle_dir, coord_url=None,
         env["HAZYNC_SPPARK_MIN_MAJOR"] = str(spark_min_major)
     if host_path:
         env["HAZYNC_HOST"] = str(host_path)
-        # ⭐ the engine's two parts beside the host (engine_sidecar): the worker's host then proves with hzengine
-        side = engine_sidecar(host_path, env)
-        if side:
-            env["HAZYNC_ENGINE"], env["HAZYNC_ENGINE_KEYS"] = side["engine"], side["keys"]
+        # ⭐ the engine's parts beside the host (engine_env: hzengine, its keys, and the pinned verifying key): the
+        # worker's host then proves AND verifies with the engine
+        env = engine_env(host_path, env)
+    # the worker reads the prover's output as text: UTF-8 everywhere, not Windows' cp1252 (a byte it could not decode
+    # killed the reader thread and stalled the prover mid-block, v1.0.1 on Xesktop, 19.12.2026)
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+    env.setdefault("PYTHONUTF8", "1")
     if identity_dir:
         env["HAZYNC_HOME"] = str(identity_dir)
     if bundle_dir:

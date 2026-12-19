@@ -1820,7 +1820,19 @@ class App(tk.Tk):
                 try:
                     fn(arg)
                 except Exception as e:                 # a bad result must not stop the window
-                    self._say(f"could not apply a background result: {e}")
+                    import traceback
+                    self._say(f"could not apply a background result: {type(e).__name__}: {e}\n"
+                              + traceback.format_exc(limit=4))
+                    # ⛔ a start whose result could not be applied must END, visibly: swallowed here, v1.0.1 sat on
+                    # "Checking before starting..." forever with nothing on the card (Xesktop, 19.12.2026)
+                    if fn == self._start_checked:
+                        self._starting = False
+                        self._problem = f"Could not start: {type(e).__name__}: {e}"
+                        try:
+                            self._sync_buttons()
+                            self._home_refresh()
+                        except Exception:              # noqa: BLE001 - the log line above already says why
+                            pass
         except queue.Empty:
             pass
         self._reap()
