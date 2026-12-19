@@ -13,6 +13,14 @@ Hazync v2's release notes are in [`docs/`](docs/README.md).
 Releases up to v0.22.1 are **Hazync v1** (the original per-signature CORE design, image `37987b85` since v0.21.0);
 v0.23.0 onwards are **Hazync v2** (the libzync engine).
 
+## v1.0.2 — 2026-12-20 — fixes to the Windows app and around the prover — image unchanged (`f59101e1`)
+A fixes release; the image, the keys and every proof are unchanged from v1.0.1, and the provers are byte-identical.
+The Windows app now gets as far as proving on the live board: its engine check, the worker's verifying key, a crash
+before the board's first genesis proof and the worker's text encoding are fixed. The verifier's usage text and bundle
+token say hazync, the RunPod image's `latest` tag moves only to a signed, promoted release, and the board's service
+settings are kept in the repo. Sponsorship and coin check are back on the new board. Notes: the
+[release page](https://github.com/hazync/hazync/releases/tag/v1.0.2).
+
 ## v1.0.1 — 2026-12-19 — the first full release: Bitcoin validity proofs from Core's own consensus code, in the OpenVM zkVM — image unchanged (`f59101e1`)
 The first full release. [releases/latest](https://github.com/hazync/hazync/releases/latest) and the Windows app
 updater move onto it from v0.27.1. The core image is unchanged from v1.0.0-beta.3 and v1.0.0-rc.1, so their proofs
