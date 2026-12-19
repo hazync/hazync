@@ -2,7 +2,7 @@
 name = "swiftsync-verify"
 version = "1.0.2"
 edition = "2021"
-description = "hazync-verify: the standalone verifier for Hazync proofs (the core chain, and a SwiftSync hints file through the hints zApp)"
+description = "hazync-verify: the standalone verifier for Hazync proofs"
 license = "MIT"
 publish = false
 
