@@ -1,0 +1,44 @@
+# The sponsor bot on the ENGINE board (opened 19.12.2026): deploy/hazync-sponsor-bot.service's settings, pointed at the
+# engine coordinator (port 8920) and its paths, with engine pods (HAZYNC_SPONSOR_ENGINE=1: the release's CPU host +
+# hzengine CUDA + hazync-keys-core.tar.gz from the signed manifest, engine/BOARD_ENGINE.md). Its own unit, not a drop-in
+# on the old one: systemd cannot remove a dependency through a drop-in, and the old unit Requires= the retired
+# hazync-lz-coordinator, so starting it would start the old board again.
+# Same home, key, RunPod key and cost log as before (/var/lib/hazync/sponsor-bot), so its spend caps count every run.
+[Unit]
+Description=Hazync engine board: prove held sponsorships on rented GPUs, within a spend cap
+Documentation=https://github.com/hazync/hazync/pull/372
+After=network-online.target hazync-engine-coordinator.service
+Wants=network-online.target
+Requires=hazync-engine-coordinator.service
+OnFailure=hazync-alert@%n.service
+ConditionPathExists=!/var/lib/hazync/sponsor-bot/.failed
+
+[Service]
+Type=simple
+User=hazync-sponsor
+Group=hazync-sponsor
+Environment=SPONSOR_BOT_HOME=/var/lib/hazync/sponsor-bot
+Environment=HAZYNC_LIBZYNC=1
+Environment=HAZYNC_SPONSOR_ENGINE=1
+Environment=SPONSOR_BOT_COORD_URL=http://127.0.0.1:8920
+Environment=SPONSOR_BOT_META_URL=http://127.0.0.1:8920/api/meta
+# the published core key's pin (reproduce/engine-release.tsv): the bot refuses a release whose key is any other
+Environment=SPONSOR_BOT_ENGINE_VK_PIN=69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea
+Environment=HAZYNC_BRIDGE_OUT=/srv/bulk/hazync-engine-board/leaves
+Environment=WITNESS_DIR=/var/lib/hazync-engine-board/witnesses
+ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/sponsor_bot.py run --live \
+    --max-usd 50 --max-usd-per-hour 10 --max-pods 4
+Restart=no
+SuccessExitStatus=75
+ExecStopPost=-/bin/sh -c 'test "$SERVICE_RESULT" = success || : > /var/lib/hazync/sponsor-bot/.failed'
+KillSignal=SIGINT
+TimeoutStopSec=1500
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/hazync/sponsor-bot
+ReadOnlyPaths=/opt/hazync-engine
+
+[Install]
+WantedBy=multi-user.target
