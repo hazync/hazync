@@ -1,0 +1,25 @@
+# Keep Coin check's facts and proof at the engine board's spine (19.12.2026). The same follower as the old board
+# (deploy/libzync/hazync-lz-zapp-follow.sh, installed as /usr/local/sbin/hazync-engine-zapp-follow), pointed at the engine
+# board: its spine, its host (board.env gives the host the published key and pin for `verify-any`), its own stores in
+# /srv/bulk/hazync-engine-zapp and its zync-serve.
+[Unit]
+Description=Hazync engine board: keep the zyncAPP fact service on the newest genesis-anchored proof (Coin check)
+After=network.target bitcoind.service hazync-engine-coordinator.service
+OnFailure=hazync-alert@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/hazync-engine/board.env
+Environment=ZAPP_ROOT=/srv/bulk/hazync-engine-zapp
+Environment=ZAPP_SERVE_DIR=/var/lib/hazync-engine-board/zapp
+Environment=COORD_SPINE=/var/lib/hazync-engine-board/spine
+Environment=ZAPP_HOST=/opt/hazync-engine/bin/host
+Environment=ZAPP_FETCH=/srv/bulk/libzync-board/bin/fetch_block_rpc.py
+Environment=HAZYNC_RPC_COOKIE=/var/lib/bitcoind/.cookie
+Environment=HAZYNC_PREP_WAIT_S=120
+Environment="ZAPP_RESTART=systemctl restart hazync-engine-zync-serve"
+Environment="ZAPP_ACTIVE=systemctl is-active --quiet hazync-engine-zync-serve"
+ExecStart=/usr/local/sbin/hazync-engine-zapp-follow
+TimeoutStartSec=4h
+Nice=10
+IOSchedulingClass=idle
