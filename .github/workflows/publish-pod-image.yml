@@ -5,8 +5,9 @@ name: publish-pod-image
 # the release key and every file's SHA-256, and fails the build on any mismatch; nothing is compiled.
 #
 # On `release: published` it waits for release-sign.yml (which runs on the same event) to upload SHA256SUMS.txt.asc,
-# then builds. workflow_dispatch builds any tag again (the betas, or a re-run). `:latest` moves only for a release that
-# is not a pre-release, so a beta never becomes what the template's users get by default.
+# then builds. workflow_dispatch builds any tag again (the betas, or a re-run). `:latest` moves only for a suffix-less
+# tag, and only once release.sh has promoted it to a full release (it publishes as a pre-release first): the same
+# image as the tag, retagged, with both digests read back. A beta never becomes what the template's users get.
 #
 # ⚠ A FIRST PUBLISH CREATES A PRIVATE PACKAGE (publish-deps-image.yml, 2026-09-27). The last step pulls with NO
 # credential and fails until the package is flipped public once at
@@ -34,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     # release-sign.yml's own run is the long part of the wait (its gate and builds); 120 leaves room and still ends a
     # release whose signing failed with a verdict instead of a hang.
-    timeout-minutes: 120
+    timeout-minutes: 240   # signing (up to 100 min) + the driver's promotion (up to 90) + the build
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,8 +57,11 @@ jobs:
           pre=$(gh release view "$tag" --repo "$REPO" --json isPrerelease --jq .isPrerelease)
           case "$pre" in true|false) ;; *) echo "::error::could not read whether $tag is a pre-release: '$pre'"; exit 1 ;; esac
           # A tag with a suffix (-beta.2, -rc.1) is a pre-release whatever the release says.
+          # ⛔ hazync#873: scripts/release.sh PUBLISHES a full release as a pre-release and promotes it only after
+          # release-sign.yml, so on `release: published` a v1.0.1 still reads pre-release here and :latest never moved.
+          # A suffix-less tag is therefore "latest once promoted": the push step waits for the promotion.
           latest=false
-          if [ "$pre" = false ] && [[ "$tag" != *-* ]]; then latest=true; fi
+          if [[ "$tag" != *-* ]]; then latest=true; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
           echo "release $tag, pre-release $pre, moves :latest $latest"
@@ -114,6 +118,8 @@ jobs:
 
       - name: Push the release tag, and latest for a full release
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           TAG: ${{ steps.rel.outputs.tag }}
           LATEST: ${{ steps.rel.outputs.latest }}
           OWNER: ${{ github.repository_owner }}
@@ -122,12 +128,31 @@ jobs:
           img="ghcr.io/$OWNER/hazync-prover"
           docker push "$img:$TAG"
           if [ "$LATEST" = true ]; then
+            # wait for the release driver's promotion (step 8, after signing): never move :latest onto a release that
+            # stays a pre-release
+            promoted=false
+            for i in $(seq 1 90); do
+              pre=$(gh release view "$TAG" --repo "$REPO" --json isPrerelease --jq .isPrerelease 2>/dev/null || echo "?")
+              if [ "$pre" = false ]; then promoted=true; break; fi
+              echo "$TAG is still a pre-release (look $i, read '$pre'); waiting for the driver to promote it"
+              sleep 60
+            done
+            if [ "$promoted" != true ]; then
+              echo "::error::$TAG was not promoted to a full release within 90 minutes: :latest not moved"; exit 1
+            fi
+            # the SAME image as :$TAG, retagged, never rebuilt (a rebuild is a new digest: hazync#873, v1.0.1)
             docker tag "$img:$TAG" "$img:latest"
             docker push "$img:latest"
           else
             echo "pre-release: latest not moved"
           fi
-          docker inspect --format '{{index .RepoDigests 0}}' "$img:$TAG"
+          d_tag=$(docker buildx imagetools inspect "$img:$TAG" --format '{{json .Manifest.Digest}}')
+          echo "$img:$TAG is $d_tag"
+          if [ "$LATEST" = true ]; then
+            d_latest=$(docker buildx imagetools inspect "$img:latest" --format '{{json .Manifest.Digest}}')
+            echo "$img:latest is $d_latest"
+            [ "$d_tag" = "$d_latest" ] || { echo "::error:::latest ($d_latest) is not :$TAG ($d_tag)"; exit 1; }
+          fi
 
       # ⛔⛔ A PRIVATE PACKAGE PASSES EVERY STEP ABOVE AND NO RUNPOD POD CAN PULL IT. This step uses no credential on
       # purpose (publish-deps-image.yml has the history).
