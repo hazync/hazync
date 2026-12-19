@@ -1,6 +1,6 @@
 # Join the Hazync Proof Party
 
-> **The board proves on the engine.** Since v1.0.1 (15.12.2026) the board proves Bitcoin's history from genesis on
+> **The board proves on the engine.** Since 15.12.2026 the board proves Bitcoin's history from genesis on
 > the Hazync engine (OpenVM, [`engine/ENGINE.md`](engine/ENGINE.md)), core image
 > `f59101e1` ([`reproduce/engine-release.tsv`](reproduce/engine-release.tsv)). It opens at genesis and grows as blocks
 > are proved. What it proves and how: [`docs/libzync/LIBZYNC.md`](docs/libzync/LIBZYNC.md).

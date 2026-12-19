@@ -112,7 +112,7 @@ can take a Hazync proof and answer one question with it.
 The program that makes the proofs is a "zero-knowledge virtual machine": it runs Core's code and produces the proof
 that it ran correctly. Until November 2026 Hazync used one called RISC Zero; it now uses one called OpenVM. The code
 inside, and what a proof says, are the same. What changed is speed: on the same graphics card and the same block,
-the new engine is 10 to 15 times faster on real blocks (block 976,379: 53 seconds instead of 669 on an RTX PRO 6000),
+the new engine is up to 15 times faster on real blocks (block 976,379: 53 seconds instead of 669 on an RTX PRO 6000),
 and 21 times faster on the whole header chain. Faster proving means cheaper proving, and that is what decides how
 soon the whole history can be proved.
 

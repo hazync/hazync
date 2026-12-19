@@ -5,6 +5,13 @@ tarballs, and verifies every proof with the release's verifiers (engine/RELEASE_
 (scripts/release-gpu-gate-windows.ps1) proves the b170 entry. Every file here goes to each pod; SHA256SUMS pins every
 input and anchor, and the gate checks them before renting anything (the pod checks them again).
 
+**From v1.0.1 (16.12.2026 Linux, 19.12.2026 Windows).** The fixtures and the core image `f59101e1` are unchanged. The
+staged core verifier is `1cfbaaef…`, which gives the same verdicts for the same proofs under their renamed tokens
+(`HAZYNC_VERIFY_DEMO`, `_FAIL`, `_CURRENT`; a host-side rename only). The v1.0.1 gate passed with it: the Linux CUDA run
+on 16.12.2026 (prover `b4380bab…`), and the Windows CUDA run on 19.12.2026, which proved b170 in 19 s on an RTX PRO 6000
+Blackwell Server Edition with `hzengine.exe` `90131a06…` (zip `aea783f7…`) and verified it on Linux. The "Checked:" lines
+below are the 08.12.2026 beta.3 record and keep that verifier's `SWIFTSYNC_VERIFY_*` tokens: that is what it printed.
+
 `GATE`, one entry per line:
 
 ```

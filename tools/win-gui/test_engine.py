@@ -152,6 +152,15 @@ def main():
         check(not r.ok and r.fatal and "disagree" in r.detail,
               f"⛔ image.json naming the board's image over another image's key is fatal: {r.detail[:90]}")
         saved_pin = supervisor.CANONICAL_ENGINE_VK_PIN
+        # hazync#875 review: with the published pin set (as in every real install), engine_env() hands the host the key,
+        # and the first method-id run must still be key-free, or the mixed folder above is never caught
+        supervisor.CANONICAL_ENGINE_VK_PIN = hashlib.sha256((h5.parent / "keys" / "vk.bin").read_bytes()).hexdigest()
+        r = supervisor.check_host_binary(str(h5), board_id=ENGINE_ID)
+        check(not r.ok and r.fatal and "disagree" in r.detail,
+              f"⛔ the mixed folder is still caught when the release pin is set: {r.detail[:90]}")
+        mine = supervisor.engine_env(str(h1), base_env={"HAZYNC_ENGINE_VK_PIN": "cd" * 32})
+        check("HAZYNC_ENGINE_VK" not in mine and mine["HAZYNC_ENGINE_VK_PIN"] == "cd" * 32,
+              "a person's own pin is left alone, never paired with this key: both or neither")
         supervisor.CANONICAL_ENGINE_VK_PIN = "00" * 32
         r = supervisor.check_host_binary(str(h1), board_id=ENGINE_ID)
         check(not r.ok and r.fatal and "published key" in r.detail,
@@ -188,6 +197,21 @@ def main():
         r = supervisor.check_host_binary(str(h0), board_id=ENGINE_ID)
         check(not r.ok and r.fatal and "not there" in r.detail, f"an environment hzengine that is missing: {r.detail[:90]}")
         os.environ.clear(); os.environ.update(clean)
+
+        print("v1.0.1 on Xesktop (19.12.2026): the worker is told the verifying key, pinned to the PUBLISHED key")
+        saved_pin = supervisor.CANONICAL_ENGINE_VK_PIN
+        supervisor.CANONICAL_ENGINE_VK_PIN = "ab" * 32
+        env = supervisor.worker_env(str(h1), "w", None, None, base_env={})
+        check(env.get("HAZYNC_ENGINE_VK") == str(h1.parent / "keys" / "vk.bin"), "HAZYNC_ENGINE_VK is the vk.bin beside the host")
+        check(env.get("HAZYNC_ENGINE_VK_PIN") == "ab" * 32,
+              "HAZYNC_ENGINE_VK_PIN is the release's published pin, never a hash of the file on disk")
+        check(env.get("PYTHONIOENCODING") == "utf-8", "the worker reads the prover's output as UTF-8, not cp1252")
+        env = supervisor.engine_env(str(h1), base_env={})
+        check(env.get("HAZYNC_ENGINE_VK_PIN") == "ab" * 32, "the app's own checks (engine_env) carry the pin too")
+        supervisor.CANONICAL_ENGINE_VK_PIN = ""
+        env = supervisor.engine_env(str(h1), base_env={})
+        check("HAZYNC_ENGINE_VK_PIN" not in env, "no published pin: no pin is invented")
+        supervisor.CANONICAL_ENGINE_VK_PIN = saved_pin
 
     print()
     if fails:

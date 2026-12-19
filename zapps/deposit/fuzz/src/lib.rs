@@ -80,7 +80,10 @@ pub fn refs() -> &'static Refs {
                          require_identity: true, ..base(t170) },   // allow_demo: a 4,032-header chain is DEMO
         ];
         let bundles = vec![
-            (vec![0, 4], placeholders(&core(&t170))),
+            // ask 5 too (hazync-admin#11, fuzz_long_3f300611 row 5): it names a 4,032-header tip this bundle has no
+            // header proof for, but with allow_demo it SHOWS b0's statement, not accepted. Per ask, so a statement under
+            // asks 1-3 (another txid) is still WRONG-OK
+            (vec![0, 4, 5], placeholders(&core(&t170))),
             (vec![0, 4, 5], placeholders(&tip(&t170))),
             // block 170's coinbase at tip 200 (31 confirmations): no ask is answered, a coinbase needs 100 (R3-5 L5);
             // kept as a refusal seed (mkseeds), so any statement for ask 1 is WRONG-OK
@@ -137,8 +140,14 @@ fn run(data: &[u8]) -> Option<bool> {
         let got = lower(&placeholders(&b));
         let core_ok = b.core_receipt == hex(CORE);
         let hdr_ok = b.header_receipts.iter().all(|x| *x == hex(HDR_TIP));
-        assert!(core_ok && hdr_ok && r.bundles.iter().any(|(asks, w)| asks.contains(&(n as usize)) && lower(w) == got),
-                "WRONG-OK: ask {n}: a bundle that is not a reference bundle gives a statement ({:?})", rep.verdict);
+        // only a reference bundle LISTED FOR THIS ASK may give a statement (shown or accepted): a genuine bundle under
+        // another ask's txid, amount or script, or a coinbase short of maturity, is WRONG-OK. ⛔ hazync#875 review: an
+        // "any reference bundle, any ask" rule caught none of those, since nothing is ever accepted here (both tip
+        // proofs are below minimum work, so every verdict is DEMO under allow_demo)
+        let listed = r.bundles.iter().any(|(asks, w)| asks.contains(&(n as usize)) && lower(w) == got);
+        assert!(core_ok && hdr_ok && listed,
+                "WRONG-OK: ask {n}: a bundle that is not a reference bundle for this ask gives a statement ({:?}, accepted {})",
+                rep.verdict, rep.accepted);
     }
     Some(rep.statement.is_some())
 }

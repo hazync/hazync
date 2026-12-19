@@ -229,6 +229,21 @@ rc, out = run([sys.executable, SPINE, "--spine-dir", sd, "--db", db, "--verify",
                "--repo", os.path.join(T, "no-repo")], {"FAKE_VERIFY_OUT": verify_out(), "FAKE_CHAIN": chain_fixture()})
 check(rc == 2 and "guest id" in out, "no canonical METHOD_ID to compare with is COULD NOT CHECK", out)
 
+# hazync-admin#14: blocks proved but no genesis proof started yet (the engine board after its restart) is not an alert;
+# a genesis proof this check has seen before and that is now gone IS one.
+seen = os.path.join(T, "check-spine.seen.test")
+nospine = os.path.join(T, "no-spine-yet")
+os.makedirs(nospine, exist_ok=True)
+db, _ = db_fixture()
+args = [sys.executable, SPINE, "--spine-dir", nospine, "--db", db, "--verify", FAKE_VERIFY, "--bitcoin-cli", FAKE_CLI,
+        "--method-id", MID]
+rc, out = run(args, {"SPINE_SEEN_FILE": seen})
+check(rc == 0 and "no genesis proof started yet" in out, "blocks proved, no genesis proof ever made: nothing to check (exit 0)", out)
+rc, out = spine_local(env={"SPINE_SEEN_FILE": seen})
+check(rc == 0 and os.path.exists(seen), "a good genesis proof is remembered as seen", out)
+rc, out = run(args, {"SPINE_SEEN_FILE": seen})
+check(rc != 0 and "no genesis proof started yet" not in out, "a genesis proof seen before and now missing is NOT excused", out)
+
 # ── check-spine.py on the libzync board (HAZYNC_LIBZYNC=1): the libzync verifier prints text, not JSON ──────────────
 LZ_MID = "8888d59c4b8c699fd4cc3afaf8168ff2baa1f6511b1dcea1c23f041b2b2315f4"
 

@@ -8,7 +8,7 @@
 # Build it with tools/runpod/build.sh, which reads the pins from the tag's reproduce/engine-release.tsv and passes
 # scripts/ as the `scripts` build context (for scripts/release-gpg-check.sh):
 #
-#   tools/runpod/build.sh v1.0.1 [image name]
+#   tools/runpod/build.sh v1.0.2 [image name]
 #
 # ubuntu:22.04 (glibc 2.35, above the release binaries' 2.34 floor). The CUDA engine links its CUDA runtime statically
 # and needs only the driver's libcuda.so.1, which the NVIDIA container runtime mounts in, so no CUDA base image.

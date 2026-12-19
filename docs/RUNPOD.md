@@ -4,8 +4,8 @@ If you have a RunPod account, you can prove blocks for the Hazync board under yo
 or opening a shell. You make a key once, store it as a RunPod secret, pick a GPU and deploy my template. The pod runs
 the signed release files, proves blocks, and signs each proof with your key.
 
-**The board opens at 1.0.0.** Proofs made against a beta do not count: the board restarts from genesis at 1.0.0, and
-nothing proved before that carries over. The template is published with 1.0.0.
+**The board is open.** It moved to the engine on 15.12.2026 and restarted from genesis then: proofs made against the
+old RISC Zero board do not carry over. Any pod running the current image proves for it.
 
 ## What it costs, and what you get
 
@@ -22,7 +22,7 @@ terminated, and a key made there goes with it.
 With Docker:
 
 ```bash
-docker run --rm ghcr.io/hazync/hazync-prover:v1.0.1 new-key
+docker run --rm ghcr.io/hazync/hazync-prover:v1.0.2 new-key
 ```
 
 It prints a new key once and keeps no copy. Or, with the release's worker (`hazync-worker`, see
@@ -112,7 +112,7 @@ the core key against its published pin, and fails if anything does not match. No
 To check the files yourself:
 
 ```bash
-docker run --rm --entrypoint sha256sum ghcr.io/hazync/hazync-prover:v1.0.1 /opt/hazync/hazync-worker
+docker run --rm --entrypoint sha256sum ghcr.io/hazync/hazync-prover:v1.0.2 /opt/hazync/hazync-worker
 ```
 
 and compare the result with that release's `SHA256SUMS.txt`.
