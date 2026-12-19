@@ -22,7 +22,7 @@ terminated, and a key made there goes with it.
 With Docker:
 
 ```bash
-docker run --rm ghcr.io/hazync/hazync-prover:v1.0.1 new-key
+docker run --rm ghcr.io/hazync/hazync-prover:v1.0.2 new-key
 ```
 
 It prints a new key once and keeps no copy. Or, with the release's worker (`hazync-worker`, see
@@ -112,7 +112,7 @@ the core key against its published pin, and fails if anything does not match. No
 To check the files yourself:
 
 ```bash
-docker run --rm --entrypoint sha256sum ghcr.io/hazync/hazync-prover:v1.0.1 /opt/hazync/hazync-worker
+docker run --rm --entrypoint sha256sum ghcr.io/hazync/hazync-prover:v1.0.2 /opt/hazync/hazync-worker
 ```
 
 and compare the result with that release's `SHA256SUMS.txt`.
