@@ -1415,7 +1415,9 @@ class App(tk.Tk):
         worker, ident, coord_set = self.worker_var.get().strip(), self.ident_var.get() or None, self.coord_var.get().strip()
 
         def go():
-            env = dict(os.environ)
+            # every check runs the host the way a worker does: with hzengine.exe and its keys (engine_env). A bare
+            # os.environ made `method-id` fail on every engine install ("set HAZYNC_ENGINE=..."), v1.0.1 on Xesktop.
+            env = supervisor.engine_env(host)
             if name == "selftest":
                 # the client's own selftest: the same environment a worker runs with (host, identity, board)
                 env = supervisor.worker_env(host, worker, ident, None, coord_url=coord_set or None)
@@ -1739,9 +1741,9 @@ class App(tk.Tk):
         self.prog, self.meta, self.runs = out["prog"], out["meta"], out["runs"]
         self.claims = out.get("claims") or []
         p = self.prog
-        self.v_proven.set(f"{p.get('proven', 0):,}")
-        self.v_folded.set(f"{p.get('folded', 0):,}")
-        self.v_anchored.set(f"{p.get('spine_hi', 0):,}")
+        self.v_proven.set(f"{(p.get('proven') or 0):,}")
+        self.v_folded.set(f"{(p.get('folded') or 0):,}")
+        self.v_anchored.set(f"{(p.get('spine_hi') or 0):,}")
         self.v_pct.set(f"{p.get('pct', 0)}%")
         self.v_contrib.set(str(p.get("contributors", "—")))
         self.status.configure(text=api.summarise_progress(p))

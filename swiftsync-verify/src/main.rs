@@ -57,7 +57,7 @@
 //! from genesis, but a low-work fork costs little to mine, so it is no evidence of the network's chain.
 //!
 //! `<proof.hze>` may also be a proof bundle (`.sspf`, docs/libzync/PROOF_BUNDLE.md); its header is then checked
-//! against the verified result. `swiftsync-verify [flags] bundle <proof.hze> <out.sspf>` writes one, and refuses a
+//! against the verified result. `hazync-verify [flags] bundle <proof.hze> <out.sspf>` writes one, and refuses a
 //! proof that does not verify.
 
 use std::process::{exit, Command};
@@ -65,8 +65,8 @@ use swiftsync_verify::{check_bundle, hex, verify, Bundle, ChainState, Image, Inp
 
 fn usage() -> ! {
     println!("HAZYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
-    eprintln!("usage: swiftsync-verify [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--coinlog] [--anchor state.json] [--bitcoin-cli \"<command>\"] [--now <unix seconds, earlier than the clock>] [--product] [--expect <height>:<block hash>[@<tip height>]] [--mempool | --mempool-url <url>] [--coin <fact.json>]... [--journey <journey.json>]... [--trie <fact.json>]... <proof.hze|bundle.sspf>");
-    eprintln!("       swiftsync-verify [--network ...] --image <hex> --vk <key file> bundle <proof.hze> <out.sspf>   (a valid chain, or DEMO for low work only; never from an anchor)");
+    eprintln!("usage: hazync-verify [--network mainnet|signet] --image <hex> --vk <key file> --vk-sha256 <hex> [--own-image] [--coinlog] [--anchor state.json] [--bitcoin-cli \"<command>\"] [--now <unix seconds, earlier than the clock>] [--product] [--expect <height>:<block hash>[@<tip height>]] [--mempool | --mempool-url <url>] [--coin <fact.json>]... [--journey <journey.json>]... [--trie <fact.json>]... <proof.hze|bundle.sspf>");
+    eprintln!("       hazync-verify [--network ...] --image <hex> --vk <key file> bundle <proof.hze> <out.sspf>   (a valid chain, or DEMO for low work only; never from an anchor)");
     exit(1);
 }
 
@@ -230,7 +230,7 @@ fn main() {
         let [receipt, out] = files.as_slice() else { usage() };
         let b = Bundle::make(&read(receipt), image, anchor, now).unwrap_or_else(|e| fail(&e));
         std::fs::write(out, b.encode()).unwrap_or_else(|e| fail(&format!("{}: {e}", esc(out))));
-        println!("SWIFTSYNC_BUNDLE_WRITTEN: {} (height {}, image {})", esc(out), b.stop_height, image.method_id_hex);
+        println!("HAZYNC_BUNDLE_WRITTEN: {} (height {}, image {})", esc(out), b.stop_height, image.method_id_hex);
         exit(0);
     }
     let [receipt] = files.as_slice() else { usage() };
