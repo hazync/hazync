@@ -14,7 +14,7 @@ Environment=ZAPP_ROOT=/srv/bulk/hazync-engine-zapp
 Environment=ZAPP_SERVE_DIR=/var/lib/hazync-engine-board/zapp
 Environment=COORD_SPINE=/var/lib/hazync-engine-board/spine
 Environment=ZAPP_HOST=/opt/hazync-engine/bin/host
-Environment=ZAPP_FETCH=/srv/bulk/libzync-board/bin/fetch_block_rpc.py
+Environment=ZAPP_FETCH=/srv/bulk/hazync-engine-board/bin/fetch_block_rpc.py
 Environment=HAZYNC_RPC_COOKIE=/var/lib/bitcoind/.cookie
 Environment=HAZYNC_PREP_WAIT_S=120
 Environment="ZAPP_RESTART=systemctl restart hazync-engine-zync-serve"

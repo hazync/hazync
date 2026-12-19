@@ -138,9 +138,10 @@ def engine_env(host_path, base_env=None):
         # (v1.0.1 on Xesktop, 19.12.2026). ⛔ The pin is the release's PUBLISHED key, never a hash of the file on
         # disk: a self-hash would make any swapped vk.bin "pinned" (an OpenVM key is not self-certifying).
         vk = Path(side["keys"]) / "vk.bin"
-        if vk.is_file() and CANONICAL_ENGINE_VK_PIN:
-            env.setdefault("HAZYNC_ENGINE_VK", str(vk))
-            env.setdefault("HAZYNC_ENGINE_VK_PIN", CANONICAL_ENGINE_VK_PIN)
+        # Both or neither: a person's own HAZYNC_ENGINE_VK or _PIN is left as theirs, never paired with the other half
+        # from here (a stale pin beside this key would make the host refuse, and say nothing about why).
+        if vk.is_file() and CANONICAL_ENGINE_VK_PIN and not (env.get("HAZYNC_ENGINE_VK") or env.get("HAZYNC_ENGINE_VK_PIN")):
+            env["HAZYNC_ENGINE_VK"], env["HAZYNC_ENGINE_VK_PIN"] = str(vk), CANONICAL_ENGINE_VK_PIN
     return env
 
 
@@ -634,8 +635,15 @@ def _check_engine_host(host, info, side, board_id, board_why):
                            f"({CANONICAL_ENGINE_VK_PIN[:16]}…): reinstall Hazync to get the matching keys "
                            "(https://github.com/hazync/hazync/releases/latest)", fatal=True)
     ids = []
-    for extra in ({}, {"HAZYNC_ENGINE_VK": str(vk_path), "HAZYNC_ENGINE_VK_PIN": pin}):
-        rc, out = _run([str(host), "method-id"], env=dict(engine_env(host), **extra), timeout=120)
+    for extra in (None, {"HAZYNC_ENGINE_VK": str(vk_path), "HAZYNC_ENGINE_VK_PIN": pin}):
+        # the first run must have NO key, so the host reads image.json; engine_env() now sets the key for the worker,
+        # so it is taken out here (else both runs read the key and a mixed key folder could never be caught)
+        e = engine_env(host)
+        if extra is None:
+            e.pop("HAZYNC_ENGINE_VK", None); e.pop("HAZYNC_ENGINE_VK_PIN", None)
+        else:
+            e.update(extra)
+        rc, out = _run([str(host), "method-id"], env=e, timeout=120)
         m = HEX64.search(out or "") if rc == 0 else None
         if not m:
             return CheckResult("host binary", False,

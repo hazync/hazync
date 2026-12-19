@@ -33,8 +33,8 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    # release-sign.yml's own run is the long part of the wait (its gate and builds); 120 leaves room and still ends a
-    # release whose signing failed with a verdict instead of a hang.
+    # release-sign.yml's run and the driver's promotion are the long part; a release whose signing or promotion never
+    # comes ends with a verdict, not a hang.
     timeout-minutes: 240   # signing (up to 100 min) + the driver's promotion (up to 90) + the build
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -126,7 +126,13 @@ jobs:
         run: |
           set -euo pipefail
           img="ghcr.io/$OWNER/hazync-prover"
-          docker push "$img:$TAG"
+          # ⛔ a re-run (a dispatch after a timeout) must not overwrite a published :$TAG with a rebuild: that is a new
+          # digest under the same tag (hazync#873). If the registry has it, keep it and retag from it.
+          if docker buildx imagetools inspect "$img:$TAG" >/dev/null 2>&1; then
+            echo "$img:$TAG is already published: kept as it is, not pushed again"
+          else
+            docker push "$img:$TAG"
+          fi
           if [ "$LATEST" = true ]; then
             # wait for the release driver's promotion (step 8, after signing): never move :latest onto a release that
             # stays a pre-release
@@ -140,9 +146,15 @@ jobs:
             if [ "$promoted" != true ]; then
               echo "::error::$TAG was not promoted to a full release within 90 minutes: :latest not moved"; exit 1
             fi
-            # the SAME image as :$TAG, retagged, never rebuilt (a rebuild is a new digest: hazync#873, v1.0.1)
-            docker tag "$img:$TAG" "$img:latest"
-            docker push "$img:latest"
+            # only the NEWEST full release moves :latest: a dispatch for an older tag (v1.0.1 after v1.0.2) must not move
+            # it backwards
+            newest=$(gh api "repos/$REPO/releases/latest" --jq .tag_name 2>/dev/null || echo "?")
+            if [ "$newest" != "$TAG" ]; then
+              echo "::error::the latest release is '$newest', not $TAG: :latest not moved"; exit 1
+            fi
+            # the SAME image as the registry's :$TAG, retagged in the registry, never rebuilt (a rebuild is a new
+            # digest: hazync#873, v1.0.1)
+            docker buildx imagetools create --tag "$img:latest" "$img:$TAG"
           else
             echo "pre-release: latest not moved"
           fi
