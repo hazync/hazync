@@ -22,7 +22,8 @@ fn version_self_identifies_as_the_engine_verifier() {
         assert_eq!(rc, 0, "{flag} should exit 0, got {rc}: {out}");
         assert!(!out.contains("HAZYNC_VERIFY_FAIL"), "{flag} must not look like a failure: {out}");
         assert!(out.contains("engine chain verifier"), "{flag} must self-identify as the engine verifier: {out}");
-        assert!(out.contains("1.0.1"), "{flag} must print the crate version 1.0.1: {out}");
+        let v = env!("CARGO_PKG_VERSION");
+        assert!(out.contains(&format!("hazync-verify {v}")), "{flag} must print the crate version {v}: {out}");
         assert!(out.contains("(libzync engine)"), "{flag} must name the engine, not the retired crate: {out}");
         assert!(out.contains(mainnet), "{flag} must print the published mainnet image id {mainnet}: {out}");
     }

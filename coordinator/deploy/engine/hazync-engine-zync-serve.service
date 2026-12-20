@@ -1,0 +1,27 @@
+# Coin check on the ENGINE board (19.12.2026): zync-serve, the zyncAPP fact service behind the coordinator's /api/zync/*
+# (local only), at the board's spine: the history, trie snapshot and proof hazync-engine-zapp-follow publishes in
+# /var/lib/hazync-engine-board/zapp, the proof checked at start under the published core image and key pin.
+# The old board's unit is deploy/libzync/hazync-lz-zync-serve.service (RISC Zero, retired 15.12.2026).
+[Unit]
+Description=Hazync engine board: zync-serve, the zyncAPP fact service behind the coordinator's /api/zync/* (local only)
+After=network.target
+
+[Service]
+User=hazync
+ExecStart=/opt/hazync-engine/bin/zync-serve /var/lib/hazync-engine-board/zapp/history.bin 127.0.0.1:8601 \
+    /var/lib/hazync-engine-board/zapp/state.trie \
+    --proof /var/lib/hazync-engine-board/zapp/proof.rcpt \
+    --image f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb \
+    --vk /opt/hazync-engine/keys/vk.bin \
+    --vk-sha256 69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/hazync-engine-board/zapp /opt/hazync-engine/bin /opt/hazync-engine/keys
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

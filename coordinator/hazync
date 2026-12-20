@@ -624,7 +624,7 @@ def _seg_ladder(env):
         if _SEG_TOP_CACHE["v"] is False:             # ask the binary once per run, not once per block
             _SEG_TOP_CACHE["v"] = None
             try:
-                r = subprocess.run([HOSTBIN, "seg-po2"], capture_output=True, text=True, timeout=30, env=env)
+                r = subprocess.run([HOSTBIN, "seg-po2"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, env=env)
                 if r.returncode == 0 and r.stdout.strip().isdigit():
                     _SEG_TOP_CACHE["v"] = int(r.stdout.strip())
                 elif r.returncode == 0 and r.stdout.strip() == "engine":
@@ -953,7 +953,7 @@ def _prove_watched_inner(argv, env, work, label, _beat_range, _beat_pk, _beat_sk
     # Own process group, so a kill takes the WHOLE prover down -- any child it spawned (an external r0vm,
     # say) would otherwise survive holding GPU memory and the output pipes.
     proc = subprocess.Popen([HOSTBIN, *argv], env=env, cwd=work, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True, bufsize=1, start_new_session=True)
+                            stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", bufsize=1, start_new_session=True)
     started.append(proc)
     t0 = time.time()
     st = {"last": None, "n": 0, "gaps": [], "line": "",      # last progress time, count, inter-segment gaps
@@ -1488,7 +1488,7 @@ def _guest_mismatch_exit(err):
     # the whole fleet on EX_CONFIG. Both failures would be false and both would be confusing.
     mine = theirs = None
     try:
-        out = subprocess.run([HOSTBIN, "method-id"], capture_output=True, text=True, timeout=60).stdout
+        out = subprocess.run([HOSTBIN, "method-id"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout
         m = re.search(r"[0-9a-fA-F]{64}", out or "")
         mine = m.group(0).lower() if m else None
     except Exception:
@@ -1537,7 +1537,7 @@ def cmd_selftest(args):
                  "  put it next to this script and `chmod +x` it — or set HAZYNC_HOST=/path/to/host.")
     print(f"✓ prover binary present: {HOSTBIN}")
     try:
-        r = subprocess.run([HOSTBIN, "method-id"], capture_output=True, text=True, timeout=30)
+        r = subprocess.run([HOSTBIN, "method-id"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
         mine = next((t for t in r.stdout.split() if len(t) == 64 and all(c in "0123456789abcdef" for c in t)), None)
     except Exception as e:
         sys.exit(f"✗ could not run `{HOSTBIN} method-id`: {e}")
@@ -1559,7 +1559,7 @@ def cmd_selftest(args):
         proof = get("/api/proof/1")
         RCPTDIR.mkdir(parents=True, exist_ok=True)
         pf = RCPTDIR / "selftest_proof.bin"; pf.write_bytes(proof)
-        vr = subprocess.run([HOSTBIN, "verify-any", str(pf)], capture_output=True, text=True, timeout=120)
+        vr = subprocess.run([HOSTBIN, "verify-any", str(pf)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         try: pf.unlink()
         except OSError: pass
         if vr.returncode == 0 and any(l.startswith("RANGE-OK") for l in vr.stdout.splitlines()):
@@ -1585,7 +1585,7 @@ def cmd_selftest(args):
         print("… proving block 1 as a real pre-flight (this is the step that actually exercises the prover;\n"
               "  minutes on a GPU, longer on a CPU: 16m42s measured on 12 cores, ~5.4 GB peak RAM)")
         r = subprocess.run([HOSTBIN, "prove-range-bridge", "1"], cwd=str(work), env=env,
-                           capture_output=True, text=True, timeout=1800)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800)
         proved = _prover_out(work, "range_1")
         if r.returncode == 0 and proved.exists():
             print("✓ proved a real block end to end — your prover works")
@@ -2016,7 +2016,7 @@ def cmd_fold(args):
             print(f"folding {lp} + {rp} -> {res} …")
             with gpu_lock("fold"):
                 r = subprocess.run([HOSTBIN, "fold-range", str(lf), str(rf), str(out)],
-                                   capture_output=True, text=True)
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode != 0 or not out.exists():
                 both = (r.stdout or "") + (r.stderr or "")
                 sys.exit(f"fold-range failed for {lp} + {rp}:\n{both[-400:]}")
@@ -2139,7 +2139,7 @@ def cmd_spine(args):
     mine = None
     if H:
         try:
-            out = subprocess.run([HOSTBIN, "libzync-lineage"], capture_output=True, text=True, timeout=60).stdout
+            out = subprocess.run([HOSTBIN, "libzync-lineage"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout
             mine = next((int(t.split("=", 1)[1]) for l in out.splitlines() if l.startswith("HANDOVER ")
                          for t in l.split() if t.startswith("first_height=")), None)
         except Exception:
@@ -2218,7 +2218,7 @@ def cmd_spine(args):
                 print(f"absorbing {span} into [1..{was}] — one fold, no re-proving…")
                 with gpu_lock("absorb"):
                     r = subprocess.run([HOSTBIN, absorb, str(cur), str(chunk), str(out)],
-                                       capture_output=True, text=True)
+                                       capture_output=True, text=True, encoding="utf-8", errors="replace")
                 if r.returncode != 0 or not out.exists():
                     both = (r.stdout or "") + (r.stderr or "")
                     # hazync#220: a LOST RACE looks exactly like a guest mismatch, and the host's advice

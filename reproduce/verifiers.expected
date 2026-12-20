@@ -55,13 +55,18 @@
 # (c105f57a) added a source line, shifting the panic locations those binaries embed; the zApp CLIs, whose sources did
 # not shift, did not move. Confirmed byte-identical on two independent machines (a coordinator build and CI's
 # verifiers-reproducible); CI rebuilds at the branch head and matches the hashes above.
-hazync-verify-x86_64-linux-gnu 1cfbaaefe530c4e66fa7e5cfa58ecc01d24861b5b88fbdc6274171bb8580e08b
-hazync-verify-aarch64 36ef0904cddce15a25b447ed0476a995226a9c6389a8c3fc432beaed38f421e8
-hazync-zapp-assume-x86_64-linux-gnu 334a168f978ba8ea995b1af41bc6fa6b0364b62b97d662c6dbefd0b7707454bf
-hazync-zapp-deposit-x86_64-linux-gnu 61900d1bbe98e0ed7c3df12517b75714ae9a68ce55afef8b2820d33a96016201
-hazync-zapp-headers-x86_64-linux-gnu 308d7cacd1fb2fecc7210ab0bb9d5d0f9d4106cb20cedb403bc2a2397e0fb8fa
+# Re-recorded 19.12.2026 for v1.0.2 (fix/v1.0.2 d676d663: the swiftsync-verify crate 1.0.1 -> 1.0.2 with every
+# dependent Cargo.lock, hazync-verify's usage text and bundle token renamed): nine moved; hazync-zapp-hints did not (its
+# bytes do not carry the crate version, as at v1.0.1). TWO independent builds on hazync-coord, equal byte for byte --
+# fresh clones of d676d663 at /root/hz-v102-rec/clone1 and clone2, each via reproduce/verifiers-release.sh; CI's
+# verifiers-reproducible on a GitHub runner is the check.
+hazync-verify-x86_64-linux-gnu 32f7bcfdfce43ada711b6dc8709fee03ccd51b3b2c1ca6bcf09fbc95d1f2898f
+hazync-verify-aarch64 cc77851765555f69380004d9b91316bfbe229e3eb8d8af4e8b4e7722789d3cf1
+hazync-zapp-assume-x86_64-linux-gnu 95b60f8ee61291b719dc1f33932d3d1894378bcdc276acfa4b7ccfc191b5893a
+hazync-zapp-deposit-x86_64-linux-gnu 81fb1b6e24b8dd58a1823a1e36260d2e54ce84dc482ab5aec455d753844e545c
+hazync-zapp-headers-x86_64-linux-gnu 644f750845c385462191514de4bf1c68debc9d6560d09d91b11529d609f46cb6
 hazync-zapp-hints-x86_64-linux-gnu 770ea01967a6be839badc9b1529946f6c27d5a4424651ed09108296b9859a282
-hazync-zapp-liveness-x86_64-linux-gnu be212d1d2f4b3893fe673dd4ba7c846a85ca4949cf35511d2b183bf3aa1bcc28
-hazync-zapp-statement-x86_64-linux-gnu 4f4a47ed13897d961a81974fad89974206c1bb44372320c8cc4d3f7da9ccdfa3
-hazync-zapp-utreexo-x86_64-linux-gnu 17f9a17a8cb85dcebb566ba79020f541690e892bbbcb740f3a70595e8317e16b
-hazync-zapp-zeroconf-x86_64-linux-gnu f0e6d9813782806ec49b3177caea0bf65ae5e942fabe4d1afcea295368da95ce
+hazync-zapp-liveness-x86_64-linux-gnu 86245005e7302e338afb77cd23749889ea9675c6a93c300754f98f239f558063
+hazync-zapp-statement-x86_64-linux-gnu eded5a0f21ffb8cefc8028b2c6e8de3cb143067dccb412916870f12e040ba8c5
+hazync-zapp-utreexo-x86_64-linux-gnu 41cb2f98dda34740805d195f8f689125318b9eaabf76a7634ead85f5745ebcc3
+hazync-zapp-zeroconf-x86_64-linux-gnu 97afe835b5e69331a384a71a362a0cf41830ba17cdfea5638a6af4191aac32c4

@@ -22,6 +22,10 @@ on:
       version:
         description: "installer version (blank = <release>-dev.<run number>)"
         default: ''
+      worker_from_source:
+        description: "TEST BUILD ONLY: pack this commit's coordinator/hazync as the worker instead of the release's (a pre-release Windows gate of a worker fix)"
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       tag:
@@ -123,6 +127,7 @@ jobs:
           IN_TAG: ${{ inputs.tag }}
           IN_VERSION: ${{ inputs.version }}
           IN_RELEASE: ${{ inputs.release }}
+          IN_WORKER_SRC: ${{ inputs.worker_from_source }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           tag="$IN_TAG"
@@ -188,6 +193,15 @@ jobs:
           # downloaded it and restored before sign ran would be packed, then signed. The list goes into the installer's
           # artifact, and release-sign.yml's sign job refuses unless every file named here is, byte for byte, the asset
           # it signs. (Written here, before anything is unpacked: these are the exact bytes the steps below pack.)
+          # A TEST build of a worker fix before its release (19.12.2026: v1.0.2's UTF-8 fix): the release's worker, checked
+          # above, is swapped for this commit's coordinator/hazync, VERSION stamped with the installer version. Never on a
+          # release: the signed installer packs the tag's own worker (release-sign.yml checks it byte for byte).
+          if [ "$IN_WORKER_SRC" = true ]; then
+            [ "$IN_RELEASE" != true ] || { echo "::error::worker_from_source is for test builds only"; exit 1; }
+            wv="${IN_VERSION:-dev}"
+            python -c 'import re,sys; q=b"\x22"; s=open(sys.argv[1],"rb").read().replace(b"\r\n",b"\n"); t,n=re.subn(rb"(?m)^VERSION = \x22dev\x22$", b"VERSION = "+q+sys.argv[2].encode()+q, s); assert n==1, "no dev VERSION line"; open("hazync-worker","wb").write(t)' ../coordinator/hazync "$wv"
+            echo "::warning::TEST BUILD: hazync-worker is this commit's coordinator/hazync (VERSION $wv), not $tag's"
+          fi
           mkdir -p ../out
           # shellcheck disable=SC2086  # $files: plain asset names
           python -c "import hashlib,sys; sys.stdout.reconfigure(newline='\\n'); [print(hashlib.sha256(open(f,'rb').read()).hexdigest()+'  '+f) for f in sys.argv[1:]]" $files > ../out/installer-inputs.sha256

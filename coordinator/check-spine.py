@@ -220,17 +220,32 @@ def explorer_hash(bases, height):
     return None, None, errors
 
 
-def spine_exists_or_board_empty(spine_dir, db):
-    """True when there is no spine AND nothing starts at block 1, so there is genuinely nothing to check yet."""
+def seen_marker(db):
+    """The file this check writes once it has seen a genesis proof, beside the board's database. It is what tells
+    "not started yet" from "made, and now gone": the spine directory alone cannot (hazync-admin#14)."""
+    return os.environ.get("SPINE_SEEN_FILE") or os.path.join(os.path.dirname(os.path.abspath(db)), "check-spine.seen")
+
+
+def spine_not_started(spine_dir, db):
+    """True when there is no genesis proof AND this check has never seen one on this board: nothing to check yet.
+
+    ⛔ Not "nothing starts at block 1" (the old rule): a board with blocks proved but none anchored yet (the engine
+    board after its 15.12.2026 restart: blocks 1 and 2 proved, no spine) failed every 10 minutes and alerted each
+    time, which buries a real alert. ⛔ And a spine that WAS seen and is now missing is never excused: that is the
+    loss this check exists to catch, so it goes on to the read below and fails there."""
     if os.path.exists(os.path.join(spine_dir, "spine.json")):
         return False
+    return not os.path.exists(seen_marker(db))
+
+
+def mark_seen(db, hi):
+    """Remember that a genesis proof existed (best effort: a marker that cannot be written only keeps the old,
+    stricter-than-needed behaviour off, never a check)."""
     try:
-        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
-        anchored = c.execute("SELECT 1 FROM vranges WHERE lo = 1 LIMIT 1").fetchone()
-        c.close()
-    except sqlite3.Error:
-        return False
-    return anchored is None
+        with open(seen_marker(db), "a") as f:
+            f.write(f"{int(time.time())} blocks 1..{hi}\n")
+    except OSError as e:
+        print(f"  (could not record that a genesis proof was seen: {e})")
 
 
 def main(argv=None):
@@ -263,8 +278,8 @@ def main(argv=None):
     remote = bool(a.url)
     print(f"genesis proof: {a.url if remote else a.spine_dir}")
 
-    if not remote and spine_exists_or_board_empty(a.spine_dir, a.db):
-        print("  no genesis proof yet, and nothing on the board starts at block 1: nothing to check.")
+    if not remote and spine_not_started(a.spine_dir, a.db):
+        print("  no genesis proof started yet (blocks may be proved, none anchored): nothing to check.")
         return 0
     try:
         data, head, consistent = read_remote(a.url) if remote else read_local(a.spine_dir)
@@ -276,6 +291,8 @@ def main(argv=None):
     got_sha = hashlib.sha256(data).hexdigest()
     if consistent:
         rep.ok(f"the proof's bytes hash to its head record (blocks 1 to {hi:,}, sha256 {got_sha[:12]}…)")
+        if not remote:
+            mark_seen(a.db, hi)   # from now on a missing genesis proof on this board is a LOSS, not "not started"
     else:
         rep.fail(f"the proof's bytes do not hash to its head record after 3 reads: {got_sha[:12]}… against "
                  f"{str(head.get('sha256'))[:12]}…")

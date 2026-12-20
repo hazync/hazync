@@ -2,7 +2,7 @@
 """Create or update the "Prove Bitcoin for Hazync" RunPod template from tools/runpod/template.json (docs/RUNPOD.md).
 
   tools/runpod/runpod-template.py                     # DRY RUN: prints what it would send, calls nothing
-  tools/runpod/runpod-template.py --image ghcr.io/hazync/hazync-prover:v1.0.1
+  tools/runpod/runpod-template.py --image ghcr.io/hazync/hazync-prover:v1.0.2
   tools/runpod/runpod-template.py --apply             # creates it, or updates the one with the same name
 
 ⛔ --apply IS AN OUTWARD ACTION: with "public": true the template is listed for every RunPod user. It is run once, at

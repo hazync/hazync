@@ -86,7 +86,7 @@ flipped proof, a history whose tip block is not the proof's and a changed trie e
 **The header-chain zyncAPP** is its own module (`../zapps/headers`: the CLI `zapp-headers`, the WASM module and
 `zapp-headers.js`; docs/libzync/ZYNCAPPS.md §9), on this crate as a library. This verifier checks core chain proofs only.
 
-**Proof bundles.** `swiftsync-verify [flags] bundle <proof.hze> <out.sspf>` writes one file holding the proof and a
+**Proof bundles.** `hazync-verify [flags] bundle <proof.hze> <out.sspf>` writes one file holding the proof and a
 header naming network, image, height, tip, work and trie root (`docs/libzync/PROOF_BUNDLE.md`, version 2). A bundle is
 accepted wherever a proof is; its header is checked against the verified result and never trusted.
 

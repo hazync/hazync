@@ -265,6 +265,9 @@ def worst_state(runs, lo, hi):
 
 def summarise_progress(p):
     """One line a person can read, from the `progress` object."""
-    return (f"{p.get('proven', 0):,} proven · {p.get('folded', 0):,} folded · "
-            f"{p.get('spine_hi', 0):,} anchored · {p.get('pct', 0)}% of "
-            f"{p.get('tip', 0):,} · {p.get('contributors', 0)} contributors")
+    # ⛔ `or 0`, not a .get default: the board sends spine_hi: null before its first genesis proof (v1.0.1, the
+    # engine board's first days), and None has no `:,` format -- "unsupported format string passed to NoneType".
+    n = lambda k: p.get(k) or 0
+    return (f"{n('proven'):,} proven · {n('folded'):,} folded · "
+            f"{n('spine_hi'):,} anchored · {n('pct')}% of "
+            f"{n('tip'):,} · {n('contributors')} contributors")

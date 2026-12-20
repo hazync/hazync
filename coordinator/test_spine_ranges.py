@@ -118,7 +118,7 @@ def fake_post(path, body):
     return {"ok": True}
 
 
-def fake_run(argv, capture_output=True, text=True):
+def fake_run(argv, capture_output=True, text=True, **kw):   # the worker also passes encoding/errors (UTF-8)
     assert argv[1] == "extend-spine", argv
     _, one, n = open(argv[2]).read().split()
     _, lo, hi = open(argv[3]).read().split()
