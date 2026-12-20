@@ -135,7 +135,7 @@ def find_hosts():
             if key in seen:
                 continue
             seen.add(key)
-            info = supervisor.classify_host(p)
+            info = supervisor.classify_prover(p)
             info["path"] = str(p)
             found.append(info)
     # ⛔ "STARTABLE" IS NOT "USABLE", AND SORTING CUDA FIRST WAS WRONG BECAUSE OF IT. A CUDA build
@@ -483,7 +483,7 @@ def setup_steps(cfg, python_exe=None):
 
     # 3 — the prover
     h = cfg.get("host") or ""
-    hinfo = supervisor.classify_host(h) if h and Path(h).is_file() else None
+    hinfo = supervisor.classify_prover(h) if h and Path(h).is_file() else None
     hgood = bool(hinfo and hinfo.get("startable"))
     if hinfo:
         detail = supervisor.host_kind_sentence(hinfo)

@@ -145,6 +145,15 @@ def engine_env(host_path, base_env=None):
     return env
 
 
+def classify_prover(host_path, base_env=None):
+    """classify_host() of the binary that does the PROVING: hzengine.exe when `host_path` drives the engine, else the
+    host itself. ⛔ On the engine host.exe is the CPU build of the driver whatever the engine is, so reading host.exe
+    called every install "the processor": no card was given to a worker, the app said it was proving on the CPU, and
+    the GPU sat idle in the app's own panel (Xesktop, 20.12.2026)."""
+    side = engine_sidecar(host_path, base_env)
+    return classify_host(side["engine"] if side else host_path)
+
+
 def missing_engine_keys(keys_dir):
     """The key files the engine needs that are not in `keys_dir` (all of them when the folder is absent)."""
     d = Path(keys_dir)
@@ -1221,6 +1230,16 @@ def interesting_line(line):
 # tells them what to do next.
 #
 # ⚠ Each entry is a string that was actually OBSERVED, not one that seemed likely.
+# The engine has no HAZYNC_SEG_PO2 (that was RISC Zero's, gone with CUTOVER C8), so the old advice to lower it sent a
+# person to a setting that does nothing. 📏 era benchmark 12.12.2026, RTX PRO 6000: the heaviest recent blocks peaked at
+# 65-75 GB of GPU memory, early blocks at about 7 GB. ⚠ Xesktop 20.12.2026: a 4 KB allocation failed with 1.3 GB of a
+# 96 GB card in use, so "out of memory" can also mean the card is held by something else.
+ENGINE_OOM = ("The graphics card could not give the prover the memory it asked for. The heaviest recent blocks need up to "
+              "about 75 GB of GPU memory (measured on an RTX PRO 6000); early blocks need far less. If this card shows "
+              "plenty free, something else may be holding it: close other programs that use the card, then press "
+              "Stop and Start again.")
+
+
 _EXPLANATIONS = [
     ("rust cannot catch foreign exceptions",
      "The GPU reported an error and this build discarded it. sppark throws a C++ exception, which "
@@ -1231,11 +1250,9 @@ _EXPLANATIONS = [
     # format still says something useful rather than falling through to the abort message.
     ("cuda error:",
      "This is the real GPU error, printed just before the abort. Read the text after the colon: "
-     "'out of memory' means lower HAZYNC_SEG_PO2; anything else is the cause itself."),
+     "'out of memory' is the card's memory (see that message); anything else is the cause itself."),
     ("out of memory",
-     "The GPU ran out of memory. Lower HAZYNC_SEG_PO2 on the Prove tab — each step down roughly "
-     "halves it. One prove at 21 peaked near 22 GB on a 46 GB card, so a small card needs 18 or "
-     "less, and may not manage at all."),
+     ENGINE_OOM),
     ("no cuda-capable device is detected",
      "sppark keeps only GPUs with compute capability 7.0 or newer (Volta and forward), so an older "
      "card is filtered out and the device list comes back empty — this error is raised by sppark "
@@ -1314,9 +1331,7 @@ def explain(text):
     if err:
         low_err = err.lower()
         if "out of memory" in low_err:
-            advice = ("The GPU ran out of memory. Lower HAZYNC_SEG_PO2 on the Prove tab — each step "
-                      "down roughly halves it. A prove at 21 peaked near 22 GB, so a 4 GB card "
-                      "needs far less and may not manage at all.")
+            advice = ENGINE_OOM
         elif "no cuda-capable device" in low_err:
             # ⛔ The card is present and the driver is fine; sppark filtered it out. Saying "no
             # device" without that is how this looked like a broken driver for weeks.

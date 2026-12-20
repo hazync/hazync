@@ -194,6 +194,20 @@ def main():
     junk = d / "junk.exe"
     junk.write_bytes(b"not a PE at all")
     check(supervisor.classify_host(junk)["kind"] == "unknown", "a non-PE reads as unknown")
+    # ⛔ The engine install: host.exe is the CPU driver, hzengine.exe beside it is the CUDA prover. Reading host.exe
+    # called every install "the processor" (Xesktop, 20.12.2026); the prover is what must be read.
+    saved = {k: os.environ.pop(k, None) for k in ("HAZYNC_ENGINE", "HAZYNC_ENGINE_KEYS")}
+    ed = d / "engine-install"
+    ed.mkdir()
+    ehost = fake_pe(ed / "host.exe", ["kernel32.dll", "msvcp140.dll"])
+    fake_pe(ed / "hzengine.exe", ["kernel32.dll", "nvcuda.dll"])
+    check(supervisor.classify_host(ehost)["kind"] == "cpu", "the engine's host.exe alone reads as cpu")
+    check(supervisor.classify_prover(ehost)["kind"] == "cuda",
+          "⛔ but the PROVER of that install is the CUDA hzengine.exe beside it")
+    check(supervisor.classify_prover(cpu)["kind"] == "cpu", "a host with no engine beside it is read as itself")
+    for k, v in saved.items():
+        if v is not None:
+            os.environ[k] = v
 
     print("── 3. host discovery prefers what can actually START here ──")
     hd = d / "hosts"
