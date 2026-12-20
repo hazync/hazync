@@ -300,16 +300,16 @@ rejected, burning GPU hours for nothing.
 
 ### Several workers on one key
 
-- **At most 4 open claims per key.** The coordinator gives one key at most `CLAIM_OPEN_MAX` live claims (4 by
-  default on the public board); past that, a claim is refused until one is proven or lapses. So **more than four
-  claiming workers on one key starve themselves**: on the board's first v2 run, nine workers on one key proved about
+- **At most 16 open claims per key.** The coordinator gives one key at most `CLAIM_OPEN_MAX` live claims (4 by
+  default; 16 on the public board since 20.12.2026); past that, a claim is refused until one is proven or lapses. So
+  **more claiming workers on one key than the cap starve themselves**: on the board's first v2 run, nine workers on one key proved about
   100 blocks an hour until the cap was raised for the run
   ([`RESULT_board_run_2026-11-12.txt`](experimental/libzync-bench/RESULT_board_run_2026-11-12.txt)): count every worker
   on every box that shares your `~/.hazync`, not only one box's. If you want more, use a separate identity per
-  group of four (`HAZYNC_HOME` points the CLI at another one).
+  group of sixteen (`HAZYNC_HOME` points the CLI at another one).
 - **Don't restart workers mid-run without stopping them cleanly.** A worker killed mid-prove leaves its claim open
   on your key. A claim on a key that is still active looks alive for up to `CLAIM_TTL` (60 min), so it both uses one
-  of your four slots and, if it was the frontier block, **stalls the board's frontier until it lapses**. On that run the frontier stopped at each orphaned
+  of your slots and, if it was the frontier block, **stalls the board's frontier until it lapses**. On that run the frontier stopped at each orphaned
   block. Stop with `./run-workers.sh N --drain`, which lets the current proves finish. If you did orphan a
   block, prove it directly (`./hazync run <block>`): that is what cleared them on that run.
 - **One GPU job at a time per box.** Workers on one box share a GPU lock (`HAZYNC_GPU_LOCK`, default
