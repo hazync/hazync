@@ -1536,8 +1536,22 @@ def stop_tree(popen, wait_s=10):
         pass
     if not before and popen.poll() is not None:
         return [], err
-    live = {p for p, _, _ in process_table()}
-    survivors = [(p, n) for p, n in before if p in live]
+    # ⛔ A second pass, one PID at a time, for what the tree stop missed. Xesktop 20.12.2026: twice, Stop left
+    # hzengine.exe running after `taskkill /T` (by then it was no longer under the worker's tree, so /T could not
+    # reach it), holding the card until it was ended in Task Manager. Only a process that is STILL the one listed
+    # before the stop (same PID, same name) is ended, so a PID Windows has since handed to something else is left alone.
+    named = {p: n for p, _, n in process_table()}
+    for p, n in before:
+        if named.get(p) == n:
+            try:
+                subprocess.run(["taskkill", "/PID", str(p), "/F"] if IS_WINDOWS else ["kill", "-KILL", str(p)],
+                               capture_output=True, text=True, timeout=30)
+            except Exception:  # noqa: BLE001
+                pass
+    if any(named.get(p) == n for p, n in before):
+        time.sleep(1)
+    live = {p: n for p, _, n in process_table()}
+    survivors = [(p, n) for p, n in before if live.get(p) == n]
     if popen.poll() is None:
         survivors.insert(0, (pid, "worker"))
     return survivors, err

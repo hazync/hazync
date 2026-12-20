@@ -184,8 +184,22 @@ def main():
         _t2.sleep(0.5)
         kids = supervisor.descendants(p2.pid, supervisor.process_table())
         surv, err = supervisor.stop_tree(p2, wait_s=5)
-        check(kids and surv and surv[0][0] == kids[0][0] and "sleep" in surv[0][1],
-              f"⛔ the child that survived is named by PID and name ({surv}), not silently left holding the card")
+        live = {p for p, _, _ in supervisor.process_table()}
+        # ⛔ the child a stop of the parent alone would leave (hzengine.exe on Xesktop, 20.12.2026) is ended too
+        check(kids and surv == [] and kids[0][0] not in live,
+              f"⛔ the child the tree stop missed is ended by PID, not left holding the card ({surv})")
+        # and one that cannot be ended is still named by PID and name
+        real_run = supervisor.subprocess.run
+        supervisor.subprocess.run = lambda cmd, **k: real_run(["true"], **k) if "-KILL" in cmd else real_run(cmd, **k)
+        try:
+            p3 = _sp.Popen(["bash", "-c", "sleep 30 & wait"])
+            _t2.sleep(0.5)
+            kids3 = supervisor.descendants(p3.pid, supervisor.process_table())
+            surv, err = supervisor.stop_tree(p3, wait_s=5)
+        finally:
+            supervisor.subprocess.run = real_run
+        check(kids3 and surv and surv[0][0] == kids3[0][0] and "sleep" in surv[0][1],
+              f"a child that will not end is named by PID and name ({surv}), not silently left holding the card")
         for pid, _ in surv:
             try:
                 os.kill(pid, 9)
