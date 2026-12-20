@@ -725,10 +725,18 @@ class App(tk.Tk):
             rows.append(("Processor", None if cpu is None else cpu / 100.0,
                          "measuring…" if cpu is None else f"{cpu:.0f}%"))
         cv.configure(height=len(rows) * self.ROW_H + 4)
-        bar_x, bar_w = 120, 140
+        bar_w = 140
+        # the bars start after the WIDEST label, so a long card name ("RTX PRO 6000 Blackwell Server Edition") is
+        # never drawn under its own bar (Xesktop, 20.12.2026); 120 stays the floor so short names keep the old layout
+        widest = 0
+        for i, (label, _f, _t) in enumerate(rows):
+            item = cv.create_text(0, 4 + i * self.ROW_H + 5, text=label, anchor="w", fill=p["slate"],
+                                  font=("Segoe UI", 9))
+            b = cv.bbox(item)
+            widest = max(widest, (b[2] - b[0]) if b else 0)
+        bar_x = max(120, widest + 12)
         for i, (label, fraction, text) in enumerate(rows):
             y = 4 + i * self.ROW_H
-            cv.create_text(0, y + 5, text=label, anchor="w", fill=p["slate"], font=("Segoe UI", 9))
             if fraction is not False:
                 self._stats_bar(cv, bar_x, y + 1, bar_w, fraction)
             cv.create_text(bar_x + bar_w + 10, y + 5, text=text, anchor="w", fill=p["ink"], font=("Segoe UI", 9))
@@ -1006,7 +1014,7 @@ class App(tk.Tk):
 
     def _use_host(self, path):
         self.host_var.set(path)
-        info = supervisor.classify_host(path)
+        info = supervisor.classify_prover(path)
         self._say(f"[setup] host: {supervisor.host_kind_sentence(info)}",
                   "proved" if info.get("startable") else "oom")
         self._persist()
@@ -1356,7 +1364,7 @@ class App(tk.Tk):
                                           filetypes=[("host.exe", "host*.exe"), ("All", "*.*")])
         if not path:
             return
-        info = supervisor.classify_host(path)
+        info = supervisor.classify_prover(path)
         got = info.get("kind", "unknown")
         (self.host_cpu_var if kind == "cpu" else self.host_cuda_var).set(path)
         if got != kind and got != "unknown":
@@ -1377,7 +1385,7 @@ class App(tk.Tk):
         # ⚠ REFRESH THE LINE, DO NOT LEAVE THE LAST ONE. Selecting a slot before filling it set
         # "no CUDA build chosen yet" and nothing ever cleared it, so a correctly configured row sat
         # under a message saying it was not configured — seen on a real machine.
-        info = supervisor.classify_host(path)
+        info = supervisor.classify_prover(path)
         self.v_build.set(supervisor.host_kind_sentence(info))
         self.host_var.set(path)
         # ⚠ Changing the prover invalidates every check that was about the PREVIOUS binary, so they
@@ -1440,7 +1448,7 @@ class App(tk.Tk):
             if name == "method-id":
                 m = supervisor.HEX64.search(out or "")
                 if m:
-                    kind = "cpu" if supervisor.classify_host(host).get("kind") == "cpu" else "cuda"
+                    kind = "cpu" if supervisor.classify_prover(host).get("kind") == "cpu" else "cuda"
                     advice = supervisor.stale_prover_advice(host, m.group(0), board[0], kind=kind)
             self.results.put((self._after_diag, (name, title, rc, out, then, board, advice)))
         threading.Thread(target=go, daemon=True).start()
@@ -1895,7 +1903,7 @@ class App(tk.Tk):
         def go():
             out = {"host": host, "token": token, "scheduled": scheduled}
             try:
-                out["info"] = supervisor.classify_host(host)
+                out["info"] = supervisor.classify_prover(host)
                 # ⚠ "not known to be the CPU build", so a prover this cannot classify is still given cards.
                 out["cuda"] = out["info"].get("kind") != "cpu"
                 # cards are asked about whenever the prover may need one, and when it is MISSING (L7: which prover to
@@ -2300,7 +2308,7 @@ class App(tk.Tk):
         Start passes what its checks found; the schedule, opening a window later, asks again here for the prover
         THIS session runs (`_run_host`: the processor when Start fell back to it), so the cards are current."""
         if info is None:
-            info = supervisor.classify_host(getattr(self, "_run_host", "") or self.host_var.get())
+            info = supervisor.classify_prover(getattr(self, "_run_host", "") or self.host_var.get())
             # ⚠ "not known to be the CPU build", so a prover this cannot classify is still given cards.
             cuda = info.get("kind") != "cpu"
             found = supervisor.gpu_cards() if cuda else []

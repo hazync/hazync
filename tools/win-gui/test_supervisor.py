@@ -255,7 +255,7 @@ def main():
         # instead of describing it, which is more useful and is what this should assert: the
         # verbatim error, including where in the kernel it came from.
         ('CUDA ERROR: cudaMalloc@ntt.cuh:12 failed: "out of memory"', "cudaMalloc@ntt.cuh:12"),
-        ("thread panicked: out of memory", "HAZYNC_SEG_PO2"),
+        ("thread panicked: out of memory", "75 GB"),
         ("No module named 'fcntl'", "bug in this program"),
     ]:
         got = supervisor.explain(text)
@@ -357,7 +357,7 @@ def main():
     check("out of memory" in why, "explain() quotes the real error")
     check("older binary" not in why,
           "⛔ and does NOT claim they are on an older binary when the line is present")
-    check("HAZYNC_SEG_PO2" in why, "and names the knob for this particular error")
+    check("75 GB" in why and "SEG_PO2" not in why, "and gives the engine's memory advice, not RISC Zero's knob")
 
     # an unknown CUDA error must still be reported verbatim rather than guessed at
     odd = "CUDA ERROR: unspecified launch failure\nfatal runtime error: Rust cannot catch foreign exceptions"
@@ -628,8 +628,8 @@ def main():
     TRUE_OOM = ('CUDA ERROR: cudaMalloc@x.cuh:1 failed: "out of memory"\n'
                 "   if it mentions out of memory, retry with a lower HAZYNC_SEG_PO2)\n")
     said2 = supervisor.explain(TRUE_OOM) or ""
-    check("hazync_seg_po2" in said2.lower(),
-          "⚠ a REAL out-of-memory error still gets the SEG_PO2 advice")
+    check("75 GB" in said2,
+          "⚠ a REAL out-of-memory error still gets the memory advice")
 
     # ⭐ AND IT MUST BE ACTIONABLE, NOT MERELY TRUE. "that is the cause" is correct and leaves a
     # newcomer with nothing to do. The point of this app is that people can contribute from the
