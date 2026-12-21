@@ -33,7 +33,8 @@ Environment=ZAPP_ZS_URL=http://127.0.0.1:8602
 Environment="ZAPP_RESTART=systemctl restart hazync-engine-zync-serve-tip"
 Environment="ZAPP_ACTIVE=systemctl is-active --quiet hazync-engine-zync-serve-tip"
 ExecStartPre=/usr/local/sbin/hazync-engine-zapp-follow
-ExecStart=/usr/local/sbin/hazync-engine-zapp-follow-tip
+# the spine copy step 1 prepped to (its tmp/spine.bin), not the live one: the board adds blocks between the two steps
+ExecStart=/usr/bin/env COORD_SPINE=/srv/bulk/hazync-engine-zapp-tip/tmp /usr/local/sbin/hazync-engine-zapp-follow-tip
 TimeoutStartSec=4h
 Nice=10
 IOSchedulingClass=idle

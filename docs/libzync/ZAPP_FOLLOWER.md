@@ -415,3 +415,25 @@ restarts zync-serve on a 503, refuses a `TIP_FROM` that is not the coordinator's
 zync-serve it starts (found by `reorg_e2e_tip.py`: in the harness's restart the lock was inherited and every later run
 said "another run holds the lock"; systemd's restart does not inherit it, the fix is general). The history cap stays at
 the decided 100,000 records (§12.4): `ZYNC_WALK_CAP` lowers it.
+
+## 15. Deployed on the engine board (21.12.2026, admin#17)
+
+Tip mode serves Coin check on the engine board since 21.12.2026. The source is not the board pass but the follower's
+**own** prep on a disk trie (`ZAPP_TRIE_DIR`, `/srv/bulk/hazync-engine-zapp-tip`). It stops exactly at the spine's H, so
+the newest root is always H, and the board pass's retention never has to cover its lead over the spine (24,000 blocks
+on 21.12.2026, while anchoring lagged proving). `hazync-engine-zapp-follow-tip.service` runs the prep
+(`hazync-lz-zapp-follow.sh` with `ZAPP_TRIE_DIR`, prep only; history.bin still published for the liveness and deposit
+producers), then `hazync-lz-zapp-follow-tip.sh` with that run as its only source (`TIP_FROM` unset) and the prep's own
+spine copy, since the board adds blocks between the two steps. zync-serve tip mode is `hazync-engine-zync-serve-tip`
+on port 8602, `MemoryMax=1G`; the coordinator relays to it with `ZYNC_RELAY_AT=1`
+(`dropins/hazync-engine-coordinator-zync-serve.conf`).
+
+**Checked before the switch** (MEASURED, 21.12.2026, spine at 8,668): `hazync-lz-zapp-compare.py`, both services at
+the same height, 9 of 9 facts equal for the three default scripts and 15 of 15 for five scripts from blocks 2,000 to
+8,660; after the switch the site's `zapp-e2e-test.mjs` against https://api.hazync.org/api passed (a fact with one word
+flipped is refused). The prep from genesis to 8,660 took 36 s, 592 MB resident.
+
+**Still open:** the switch to the tip run past X (§6, Z5) is not configured: the own prep carries on to the tip, so at
+the tip its disk trie is a third copy of the chain's (the engine prep's is 629 GB at 805,000). Revisit before the spine
+passes ~500,000. The history-mode service (`hazync-engine-zync-serve`, 8601) and its follower still run, unused, as the
+fallback; retire them once tip mode has run for a week.
