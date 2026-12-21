@@ -70,6 +70,9 @@ LTX_RETRY_SECS = float(os.environ.get("OFFSITE_LTX_RETRY_SECS", "5"))
 # (2026-09-15: 68 "missing", every one uploaded by the next run).
 GRACE = int(os.environ.get("OFFSITE_PROOF_GRACE_SECS", "7200"))
 SPINE = os.environ.get("COORD_SPINE", "/var/lib/hazync/spine")
+# The guest id namespacing proofs and the spine in the buckets, as the mirror's --method-id: a board whose host pins
+# another image than HZ_REPO's reproduce/METHOD_ID (the engine board, 21.12.2026) sets it; empty = the repo's
+METHOD_ID = os.environ.get("OFFSITE_METHOD_ID", "").strip().lower()
 VERIFY = os.environ.get("HAZYNC_VERIFY", "/usr/local/bin/hazync-verify")
 # The spine is copied every 10 min, so a newest copy an hour older than the live spine means the copy stopped.
 SPINE_LAG_ALERT = int(os.environ.get("OFFSITE_SPINE_LAG_SECS", "3600"))
@@ -246,10 +249,20 @@ def store_client(m, keys, client):
     return m.make_client(parts[0], parts[1], parts[2], 8)
 
 
+def id_prefix(m):
+    """The bucket namespace: OFFSITE_METHOD_ID's first 8 hex when set (checked as the mirror checks --method-id), else
+    the repo's reproduce/METHOD_ID, so the summary reads the same folder the board's mirror writes."""
+    if METHOD_ID:
+        if len(METHOD_ID) != 64 or any(ch not in "0123456789abcdef" for ch in METHOD_ID):
+            raise SystemExit("OFFSITE_METHOD_ID must be a 64-hex image id")
+        return METHOD_ID[:8]
+    return m.method_prefix(REPO)
+
+
 def proofs_section(now, client=None, mirror=None, keys=None, bucket=None, where="R2"):
     m = mirror or load_mirror()
     s3 = store_client(m, keys or KEYS, client)
-    remote = m.list_remote(s3, bucket or BUCKET, f"proofs-{m.method_prefix(REPO)}/")
+    remote = m.list_remote(s3, bucket or BUCKET, f"proofs-{id_prefix(m)}/")
     everything, _ = m.list_local(PROOFS, 0, now)
     settled, young = m.list_local(PROOFS, GRACE, now)
     missing, differ = m.plan(settled, remote)
@@ -336,7 +349,7 @@ def spine_section(now, client=None, mirror=None, keys=None, bucket=None, where="
     m = mirror or load_mirror()
     s3 = store_client(m, keys or KEYS, client)
     bucket = bucket or BUCKET
-    prefix = f"spine-{m.method_prefix(REPO)}/"
+    prefix = f"spine-{id_prefix(m)}/"
     remote = m.list_remote(s3, bucket, prefix)
     with open(os.path.join(SPINE, "spine.json")) as f:
         live = json.load(f)

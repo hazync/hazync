@@ -24,25 +24,16 @@ snapshot:
   interval: 6h        # a full snapshot every 6 h ...
   retention: 168h     # ... kept for a week, so a restore can land anywhere in the last 7 days
 dbs:
-  - path: /var/lib/hazync/coordinator.db
+  # 21.12.2026: ONE database, the engine board's (live since the 15.12 cutover). The two older ledgers
+  # (/var/lib/hazync, /var/lib/hazync-lz) are frozen and no longer copied; their last state stays in R2 under
+  # coordinator-server1 and coordinator-lz-46666b6f-server1, and on the box as /srv/bulk/hazync/retired/ledgers-20261221.
+  # The unit needs write access beside it for the -litestream tracking files: dropins/litestream-zzz-engine.conf.
+  # hazync-offsite-watch's restore drill finds the copy by this path (COORD_DB), so the two must agree.
+  - path: /var/lib/hazync-engine-board/coordinator.db
     replica:
       type: s3
       bucket: hazync-ledger
-      path: coordinator
-      endpoint: https://<ACCOUNT_ID>.r2.cloudflarestorage.com
-      region: auto
-      force-path-style: true
-      access-key-id: <R2 access key id>
-      secret-access-key: <R2 secret access key>
-  # Hazync v2 (2026-11-12): the libzync coordinator's ledger, replicated beside v1's. The unit needs write access to
-  # its directory for the -litestream tracking files: dropins/litestream-zz-hazync-lz.conf.
-  # From the board reset to 46666b6f (libzync/RESET_v026.md, step 7) the fresh ledger replicates under a NEW path: a
-  # new database at the old path would meet the 8888d59c board's replica (coordinator-lz), which stays as the record.
-  - path: /var/lib/hazync-lz/coordinator.db
-    replica:
-      type: s3
-      bucket: hazync-ledger
-      path: coordinator-lz-46666b6f
+      path: coordinator-engine-server1
       endpoint: https://<ACCOUNT_ID>.r2.cloudflarestorage.com
       region: auto
       force-path-style: true

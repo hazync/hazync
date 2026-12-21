@@ -135,6 +135,9 @@ fi
 mkd root:root "$OPT/bin" "$ETC"
 if [ -n "$HOSTBIN" ]; then put "$OPT/bin/host" 0755 < "$HOSTBIN"; fi
 if [ -n "$VERIFY" ]; then put "$OPT/bin/hazync-verify" 0755 < "$VERIFY"; fi
+# the offsite spine units' --verify (hazync-engine-offsite-spine*.service). ⛔ 21.12.2026: it was never installed, so
+# both spine copies failed every run from the cutover on and the board's genesis-anchored spine had no offsite copy
+[ "$OFFSITE" = 1 ] && put /usr/local/sbin/hazync-engine-verify-spine 0755 < "$HERE/hazync-engine-verify-spine.sh"
 if [ -n "$KEYS" ]; then
     if [ -d "$KEYS" ]; then src=$KEYS; else src=$(mktemp -d); tar -xzf "$KEYS" -C "$src"; src=$(dirname "$(find "$src" -name vk.bin | head -1)"); fi
     [ "$(sha256sum "$src/vk.bin" | cut -c1-64)" = "$VK_PIN" ] || die "$KEYS: vk.bin's SHA-256 is not VK_PIN $VK_PIN"
