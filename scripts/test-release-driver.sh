@@ -12,7 +12,8 @@
 #      tarball;
 #   E. scripts/release.sh's shape: the gate runs before publishing, step 7's signature check is fatal, no tag is moved,
 #      no gh call the release box's gh 2.4 lacks;
-#   F. pre-releases: which tags are one, created with --prerelease, never made latest.
+#   F. pre-releases: which tags are one, created with --prerelease, never made latest;
+#   G. the documented current release must be the release being cut, before the tag is made.
 #
 #   scripts/test-release-driver.sh            # must PASS
 #   scripts/test-release-driver.sh --control  # the same cases against copies with the checks cut out: MUST FAIL
@@ -359,6 +360,8 @@ s = s.replace('if python3 scripts/release_records.py', 'if true || python3 scrip
 # F: the old behaviour, every tag a full release made latest
 s = s.replace("PRE=1\nelif", "PRE=0\nelif").replace("PREFLAG=(--prerelease)", "PREFLAG=()")
 s = s.replace('if [ "$PRE" = 1 ]; then\n    step "8. a pre-release', 'if false; then\n    step "8. a pre-release')
+# G: the old behaviour, any current-release line passes
+s = s.replace('if [ "$CLAIMED" = "$TAG" ]; then ok "docs/OPERATIONS.md names', 'if true; then ok "docs/OPERATIONS.md names')
 open(p, "w").write(s)
 PY
 fi
@@ -393,6 +396,24 @@ l_p8=$(lno 'step "8. a pre-release'); l_ml=$(lno 'make_latest=true')
 check "$([ -n "$l_p8" ] && [ "$l_p8" -lt "$l_ml" ] && [ "$(sed -n "$((l_p8-1))p" "$RS")" = 'if [ "$PRE" = 1 ]; then' ] && sed -n "${l_p8},${l_ml}p" "$RS" | grep -q '^    exit 0' \
         && sed -n "${l_p8},${l_ml}p" "$RS" | grep -q 'a pre-release must never be latest' && echo 1)" \
       "release.sh: step 8 for a pre-release checks it is not latest and exits before make_latest"
+
+# G. the documented current release is THIS release before anything is tagged (21.12.2026: v1.0.2 was tagged while
+#    docs/OPERATIONS.md still said v1.0.1, which check-versions only catches once the tag exists, so main went red)
+sed -n '/^CLAIMED=/,/^fi$/p' "$RS" > "$T/claimed.sh"
+cur() {   # cur <tag> <the doc's line> -> ok | REFUSED
+    mkdir -p "$T/g/docs"; printf '%s\n' "$2" > "$T/g/docs/OPERATIONS.md"
+    # shellcheck disable=SC2034  # TAG: read by the sourced snippet
+    ( cd "$T/g" && ok() { echo ok; }; refuse() { echo REFUSED; exit 0; }; TAG=$1; . "$T/claimed.sh" ) 2>/dev/null; }
+check "$([ "$(cur v1.0.2 'The current release is **v1.0.2** (fixes).')" = ok ] \
+        && [ "$(cur v1.0.0-rc.2 'The current release is **v1.0.0-rc.2**.')" = ok ] && echo 1)" \
+      "release.sh: the doc naming the release being cut passes"
+check "$([ "$(cur v1.0.2 'The current release is **v1.0.1** (the first full release).')" = REFUSED ] \
+        && [ "$(cur v1.0.2 'The current release is **v1.0.3**.')" = REFUSED ] \
+        && [ "$(cur v1.0.2 'No such line here.')" = REFUSED ] \
+        && [ "$(cur v1.0.0 'The current release is **v1.0.0-rc.1**.')" = REFUSED ] && echo 1)" \
+      "release.sh: the doc naming the previous release, another one, or none is refused before tagging"
+l_cl=$(lno 'CLAIMED=$(grep'); l_tag=$(lno 'git tag -a'); [ -z "$l_tag" ] && l_tag=$(lno 'git tag ')
+check "$([ -n "$l_cl" ] && [ -n "$l_tag" ] && [ "$l_cl" -lt "$l_tag" ] && echo 1)" "release.sh: the current-release check runs before the tag is made"
 
 if [ "$CONTROL" = 1 ]; then echo "CONTROL: $fails failure(s)"; else echo "$fails failure(s)"; fi
 if [ "$CONTROL" = 1 ]; then [ "$fails" != 0 ]; else [ "$fails" = 0 ]; fi
