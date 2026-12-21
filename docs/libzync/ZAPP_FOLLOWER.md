@@ -447,3 +447,12 @@ getblockhash,getblock,getblockheader,getrawtransaction,getblockcount`, `rpcwhite
 full rights; password only in `/etc/hazync-engine/zapp-rpc.conf`, 0640 root:hazync). Adding it took two bitcoind
 restarts, 17 s and 12 s (MEASURED); boardfetch failed while the node loaded and came back by itself. The history is
 replayed in memory, as the history-mode zync-serve: revisit before the spine nears ~125,000.
+
+**Deposit on the same height (21.12.2026).** `hazync-zapp-deposit build` has no service mode, so
+`deploy/engine/hazync-engine-zapp-deposit.py` (`hazync-engine-zapp-deposit.service`, port 8604) wraps it: `GET
+/deposit/<txid>` finds the transaction's block through the read-only node login, refuses one above the served H (404,
+"not proven yet"), and builds the bundle on this follower's proof.rcpt and history.bin (copied together, checked still
+at H), one build at a time, cached per height. The coordinator relays `/api/zapp/deposit/{tip,deposit/<txid>}`
+(`ZAPP_DEPOSIT_URL`, `test_zync_relay.py` step 7). Blocks at or below the core tip need no header proof. MEASURED on
+21.12.2026: block 170's payment, 554,367-byte bundle, checked by the release's CLI and by the page's module (a wrong
+amount refused).

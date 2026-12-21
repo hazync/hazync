@@ -8,7 +8,9 @@
   4. the fact service's 404 stays a 404; it being down is a 502, not a hang or a 500;
   5. /api/zync/proof serves ZYNC_PROOF's bytes from the coordinator (404 unset or missing), never relayed;
   6. /api/zapp/live/* (the liveness producer, ZAPP_LIVE_URL): 404 unset; /tip and /live/<h|tip>/<txid>/<vout> relayed
-     unchanged, anything else 400 before the service, a query string dropped.
+     unchanged, anything else 400 before the service, a query string dropped;
+  7. /api/zapp/deposit/* (the deposit builder, ZAPP_DEPOSIT_URL): the same, for /tip and /deposit/<txid>; its 404 stays
+     a 404 with the builder's reason.
 
   python3 test_zync_relay.py            # must PASS
   python3 test_zync_relay.py --control  # the path filter accepts anything; MUST FAIL
@@ -26,13 +28,14 @@ server.init_db()
 if CONTROL:
     server._ZYNC_PATH = re.compile(r".*")
     server._LIVE_PATH = re.compile(r".*")
+    server._DEPOSIT_PATH = re.compile(r".*")
     print("CONTROL: the relay's path filter accepts anything -- the checks below MUST fail")
 
 seen = []
 class Fake(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         seen.append(self.path)
-        if self.path.startswith("/trie/balance/dead"):
+        if self.path.startswith("/trie/balance/dead") or self.path.startswith("/deposit/dede"):
             self.send_response(404); self.end_headers(); self.wfile.write(b'{"error":"unknown"}'); return
         body = json.dumps({"path": self.path, "tip": 200}).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(body)
@@ -117,6 +120,24 @@ for p in ("/live/tip/" + TX, f"/live/x/{TX}/0", f"/live/tip/{TX[:-2]}/0", f"/liv
     seen.clear()
     code, _ = get("/api/zapp/live" + p)
     check(code in (400, 404) and not seen, f"liveness refused before the service: {p[:34]} ({code})")
+# 7. the deposit relay
+seen.clear()
+server.ZAPP_DEPOSIT = ""
+code, _ = get(f"/api/zapp/deposit/deposit/{TX}")
+check(code == 404 and not seen, "no ZAPP_DEPOSIT_URL: 404, nothing contacted")
+server.ZAPP_DEPOSIT = f"http://127.0.0.1:{fake.server_address[1]}"
+for p in ("/tip", f"/deposit/{TX}"):
+    seen.clear()
+    code, body = get("/api/zapp/deposit" + p + "?x=1")
+    check(code == 200 and json.loads(body).get("path") == p and seen == [p], f"deposit relayed unchanged: {p[:30]}")
+for p in (f"/deposit/{TX}/0", f"/deposit/{TX[:-2]}", f"/deposit/{TX.upper()}", "/deposit/", "/admin", "/deposit/../tip",
+          f"/live/tip/{TX}/0"):
+    seen.clear()
+    code, _ = get("/api/zapp/deposit" + p)
+    check(code in (400, 404) and not seen, f"deposit refused before the service: {p[:34]} ({code})")
+seen.clear()
+code, body = get("/api/zapp/deposit/deposit/" + "de" * 32)
+check(code == 404 and "unknown" in body.decode(), f"the builder's 404 stays a 404, with its reason ({code} {body[:60]!r})")
 fake.shutdown(); fake.server_close()
 code, _ = get("/api/zync/tip")
 check(code == 502, f"the fact service down: 502 ({code})")

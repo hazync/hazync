@@ -4692,6 +4692,34 @@ ZAPP_LIVE = os.environ.get("ZAPP_LIVE_URL", "")             # e.g. http://127.0.
 _LIVE_PATH = re.compile(r"^/(tip|live/(tip|[0-9]{1,9})/[0-9a-f]{64}/[0-9]{1,10})$")
 
 
+# The deposit zAPP's bundle builder (hazync-engine-zapp-deposit.py), local only: /api/zapp/deposit/tip and
+# /api/zapp/deposit/deposit/<txid>. Untrusted, as the facts: the page checks the bundle against the reader's own question.
+ZAPP_DEPOSIT = os.environ.get("ZAPP_DEPOSIT_URL", "")       # e.g. http://127.0.0.1:8604; unset: 404
+_DEPOSIT_PATH = re.compile(r"^/(tip|deposit/[0-9a-f]{64})$")
+
+
+def zapp_relay(base, path_re, path, what, limit):
+    """(status, body) for one zAPP producer: only paths matching path_re, only when its URL (base) is set."""
+    if not base:
+        return 404, f"no {what} service on this coordinator"
+    if not path_re.match(path):
+        return 400, f"not a {what} path"
+    try:
+        with urllib.request.urlopen(base.rstrip("/") + path, timeout=150) as r:
+            body = r.read(limit + 1)
+        if len(body) > limit:
+            return 502, f"the {what} service's answer is too large"
+        return 200, body
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read(4096)).get("error") or f"refused: {e.code}"
+        except Exception:
+            msg = f"refused: {e.code}"
+        return (e.code if 400 <= e.code < 500 or e.code == 503 else 502), f"the {what} service: {str(msg)[:300]}"
+    except Exception as e:
+        return 502, f"the {what} service is unreachable: {type(e).__name__}"
+
+
 def live_relay(path):
     """(status, body) for a liveness request: only /tip and /live/<at|tip>/<txid>/<vout>, only with ZAPP_LIVE_URL set."""
     if not ZAPP_LIVE:
@@ -5726,6 +5754,9 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, raw=open(ZYNC_PROOF, "rb").read(), ctype="application/octet-stream",
                                   headers={"Content-Disposition": 'attachment; filename="hazync-zapp.hzk"'})
             return self._send(404, {"error": "no zyncAPP proof on this coordinator"})
+        if p.startswith("/api/zapp/deposit/"):            # deposit bundles, relayed (untrusted: the page checks them)
+            code, body = zapp_relay(ZAPP_DEPOSIT, _DEPOSIT_PATH, p[len("/api/zapp/deposit"):], "deposit", 4 * 1024 * 1024)
+            return self._send(code, raw=body) if code == 200 else self._send(code, {"error": body})
         if p.startswith("/api/zapp/live/") or p == "/api/zapp/live":   # coin liveness, relayed (untrusted: the page checks it)
             code, body = live_relay(p[len("/api/zapp/live"):] or "/")
             return self._send(code, raw=body) if code == 200 else self._send(code, {"error": body})
