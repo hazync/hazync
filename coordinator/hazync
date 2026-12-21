@@ -1960,6 +1960,35 @@ def claim_fold_pair(pairs, sk, pub, handle, post_fn=None):
     return None
 
 
+def _pid_alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True                                # someone else's live process
+    return True
+
+
+def fold_work_dir(rcptdir, pid=None):
+    """This worker's own fold scratch folder, `.fold-work-<pid>`, empty. -> the Path.
+
+    It used to be one `.fold-work` for every worker on the box, cleared when each worker started and again when it
+    stopped. Several fold workers on one pod (MODE=fold, HAZYNC_WORKERS > 1) then deleted each other's inputs mid-fold
+    (#890: "l_9361.bin.journal: No such file or directory"). Each worker now has its own, and only folders whose
+    process has gone are cleared. The old shared `.fold-work` is left alone: a worker from before this change may
+    still be using it."""
+    pid = os.getpid() if pid is None else pid
+    for d in rcptdir.glob(".fold-work-*"):
+        tail = d.name[len(".fold-work-"):]
+        if tail.isdigit() and int(tail) != pid and not _pid_alive(int(tail)):
+            shutil.rmtree(d, ignore_errors=True)
+    work = rcptdir / f".fold-work-{pid}"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True, exist_ok=True)
+    return work
+
+
 def cmd_fold(args):
     """Fold adjacent proven ranges into wider ones — a task in its own right, not a side effect (#37).
 
@@ -1978,8 +2007,7 @@ def cmd_fold(args):
                  "  or set HAZYNC_HOST=/path/to/host.")
     want = int(args[0]) if args and args[0].isdigit() else 1
     sk, pub, handle = identity()
-    work = RCPTDIR / ".fold-work"
-    shutil.rmtree(work, ignore_errors=True); work.mkdir(parents=True, exist_ok=True)
+    work = fold_work_dir(RCPTDIR)
     done = 0
     try:
         while done < want:
