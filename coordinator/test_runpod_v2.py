@@ -1301,13 +1301,13 @@ for p in ROOT.rglob("*"):
     if p.relative_to(ROOT).parts[:2] == ("experimental", "libzync-bench"):
         continue            # historical run scripts: GraphQL on purpose, each marked "port before reuse"
     for n, line in enumerate(p.read_text(errors="ignore").split("\n"), 1):
-        # The ONE allowed GraphQL call: the account balance, which v2 does not offer (`gqlbal`).
         # Comments that NAME the old operations (the client's GraphQL->v2 mapping table) call nothing.
+        # No exception since 21.12.2026: the balance was the last GraphQL call, and v2 has it (GET /billing/balance).
         if line.lstrip().startswith("#"):
             continue
-        if OPS.search(line) and "gqlbal" not in line:
+        if OPS.search(line) or "clientBalance" in line:
             left.append(f"{p.relative_to(ROOT)}:{n}")
-check(not left, f"no code calls RunPod GraphQL outside the balance gap ({left[:6]}{' ...' if len(left) > 6 else ''})")
+check(not left, f"no code calls RunPod GraphQL, the balance included ({left[:6]}{' ...' if len(left) > 6 else ''})")
 
 print()
 # ⚠ NAME EVERY ONE AND COUNT THEM: each is the consequence of one mutation above (some share a cause).
