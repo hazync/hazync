@@ -123,11 +123,11 @@ live answers only reach as far as the board's proof from genesis.
 | 7.6 | "Verify with Hazync" where people already look: a link that checks a mempool.space transaction or address, perhaps a browser extension. When the proof nears the tip | ☐ |
 | 7.7 | zApps past block ~125,000: liveness and deposit read the coin history into memory, so they move to the disk trie before the proof reaches ~125,000; coin check's own disk trie becomes a third full copy of the chain, so revisit it before ~500,000; retire the history-mode fact service (port 8601) after a week of tip mode | ◐ |
 | 7.8 | Statement: the page drafts the unsigned statement from the board's balance facts | ☐ |
-| 7.9 | The paid API (pay per answer) and "Ask for a zApp" (the request page and issue form planned for 1.0.0, not published yet) | ☐ |
+| 7.9 | The paid API (pay per answer) and "Ask for a zApp". **21.12.2026:** the request page, issue form and label in #887, the site's section in hazync-web#81. The paid API itself is open: its prices and how keys are paid for are decisions still to make | ◐ |
 | 7.10 | The header chain's speed: a clean recorded run of the whole header chain on a named card with the released headers image, then an animation or video with the paper | ☐ |
 | 7.11 | ProvedValid (#819-#825): start a node from a Hazync chain proof without re-validating history | ☐ |
 | 7.12 | Cards: the release CUDA builds carry no Blackwell B-series code (sm_100/103), so a B200 or B300 cannot run the shipped prover; measured 20.12.2026 at about twice to three times an RTX PRO 6000's cost per block, so later. 4 GB cards (2.8) | ☐ |
 | 7.13 | The Windows app shows this session's blocks proven and folds done (#879, in #880) | ◐ |
-| 7.14 | Credit the early provers on the site | ☐ |
+| 7.14 | Credit the early provers on the site. **21.12.2026:** "Before the engine" on /provers/ (hazync-web#80), counted from the first board's kept ledger | ◐ |
 | 7.15 | **Publish the paper.** Its image ids are already on the release image f59101e1; left: the performance table from a multi-card benchmark of that image (cards quoted first), a newcomer read and a referee read, our joint review, then ePrint and the Delving post with it. With the header-speed piece (7.10) | ☐ |
 
