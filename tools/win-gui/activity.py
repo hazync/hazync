@@ -100,6 +100,15 @@ def tally(job, n):
     return f"{n:,} {one if n == 1 else many} {verb}"
 
 
+def session_counts(landed):
+    """THIS MACHINE's session row (hazync#879): blocks proven and folds done, both always shown (0 too, so the row
+    reads the same from the first second), and anchoring steps once there are any."""
+    parts = [tally("run", landed.get("run", 0)), tally("fold", landed.get("fold", 0))]
+    if landed.get("spine"):
+        parts.append(tally("spine", landed["spine"]))
+    return " · ".join(parts)
+
+
 class Activity:
     """What one worker is doing, kept current by feeding it the worker's output line by line."""
 
