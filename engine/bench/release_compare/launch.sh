@@ -12,7 +12,7 @@ RP=$(cat ~/.hazync/runpod.key); PUB=$(cat ~/.ssh/ghost_signet_ed25519.pub)
 K="-n -i $HOME/.ssh/ghost_signet_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=20"
 KS="-i $HOME/.ssh/ghost_signet_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=20"
 export RP; rp(){ python3 "$RPY" "$@"; }
-gqlbal(){ curl -s -X POST -H 'Content-Type: application/json' -H 'User-Agent: hazync-libzync/1' -H "Authorization: Bearer $RP" -d '{"query":"query { myself { clientBalance } }"}' https://api.runpod.io/graphql; }
+gqlbal(){ curl -s -H 'User-Agent: hazync-libzync/1' -H "Authorization: Bearer $RP" https://api.runpod.io/v2/billing/balance; }
 say(){ echo "[$(date +%T)] $*"; }
 # GPUS: tried in order until one deploys (A40 = the A6000's GA102 chip, same 48 GB; L40S the next class up)
 GPUS="${GPUS:-NVIDIA RTX A6000|NVIDIA A40|NVIDIA L40S}"; PORT_TRIES=${PORT_TRIES:-60}
@@ -45,7 +45,7 @@ harvest(){ mkdir harvest.lock 2>/dev/null || { say "harvest already running"; re
   return 1; }
 rm -f conn.txt; rmdir harvest.lock 2>/dev/null
 ( END=$((SECONDS+DEADLINE_MIN*60)); while [ -f pod_id.txt ]; do
-    BAL=$(gqlbal | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["myself"]["clientBalance"])' 2>/dev/null || echo 99)
+    BAL=$(gqlbal | python3 -c 'import json,sys; print(json.load(sys.stdin)["balanceAmount"])' 2>/dev/null || echo 99)
     if [ $SECONDS -ge $END ] || python3 -c "import sys; sys.exit(0 if float('$BAL') < 1 else 1)"; then say "DEADLINE (balance $BAL)"; rm -f pod_id.txt; harvest; term; exit; fi
     sleep 60; done ) &
 for i in $(seq 1 $PORT_TRIES); do L=$(rp ssh "$ID"); [ -n "$L" ] && break; sleep 10; done

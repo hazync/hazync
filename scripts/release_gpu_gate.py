@@ -36,7 +36,7 @@ Commands (scripts/release-gpu-gate.sh is the wrapper; docs/BUILD_AND_RELEASE.md 
 The markers catch mistakes; they are not tamper-proof (anyone who can write dist/ can write one).
 
 Env: RUNPOD_API_KEY_FILE (default ~/.hazync/runpod.key), read in-process by coordinator/sponsor_bot.py, never
-printed. The balance read is the one GraphQL call (v2 has none); every pod call is REST v2 through sponsor_bot.
+printed. Every call is REST v2: the pods through sponsor_bot, the balance GET /billing/balance.
 """
 import argparse
 import datetime
@@ -114,7 +114,6 @@ DEADMAN_MARGIN_S = 1500      # the pod-side dead-man fires this long after the t
 STOP_SIGNALS = (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)   # all handled like Ctrl-C: release the pods first
 HISTORY = ".gpu-gate-history.txt"   # on the release box's dist/: every proof file's sha256 a marker ever recorded
 LOCAL_HISTORY = os.path.expanduser("~/.hazync/gpu-gate-receipts.txt")
-GRAPHQL = "https://api.runpod.io/graphql"   # gqlbal: the account balance, the one allowed GraphQL call (v2 has none)
 UA = "hazync-release-gpu-gate/1 (+https://github.com/hazync/hazync)"
 SSH_OPTS = ["-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
             "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=30", "-o", "BatchMode=yes"]
@@ -512,13 +511,12 @@ class SshTransport:
 
 
 def runpod_balance(api):
-    """clientBalance: the one GraphQL call (REST v2 has no balance). Needs a User-Agent (Cloudflare 1010)."""
-    req = urllib.request.Request(GRAPHQL, method="POST",
-                                 data=json.dumps({"query": "query { myself { clientBalance } }"}).encode(),
-                                 headers={"Content-Type": "application/json", "User-Agent": UA,
-                                          "Authorization": f"Bearer {api.key}"})
+    """The account balance, REST v2 GET /billing/balance (balanceAmount; since 12.2026 v2 has it, equal to the old
+    GraphQL balance to the last digit, checked 21.12.2026). Needs a User-Agent (Cloudflare 1010)."""
+    req = urllib.request.Request(f"{sponsor_bot.REST_URL}/billing/balance",
+                                 headers={"User-Agent": UA, "Authorization": f"Bearer {api.key}"})
     with urllib.request.urlopen(req, timeout=60) as r:
-        return float(json.load(r)["data"]["myself"]["clientBalance"])
+        return float(json.load(r)["balanceAmount"])
 
 
 def price(cph, gpu_type):
