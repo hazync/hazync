@@ -94,7 +94,8 @@ coordinator/deploy/engine/install-board.sh coordinator/deploy/engine/board-mainn
 
 After: `curl -s 127.0.0.1:8920/api/meta` (`method_id` f59101e1..., `tip_run.from` 978500, `board_servable_high` a
 number), each check once by hand (`systemctl start hazync-engine-check-reorg hazync-engine-check-proofs
-hazync-engine-check-spine`; check-spine fails until a spine exists), `hazync-check-unit-drift`, one block 1..N through
+hazync-engine-check-spine`; before the first genesis proof check-spine reports "no genesis proof started yet" and passes; once it has seen one it
+records that in `check-spine.seen` beside the database, and from then on a missing genesis proof is an alert), `hazync-check-unit-drift`, one block 1..N through
 the public path, then api.hazync.org (nginx) to :8920 (a public change: its own step).
 
 ### Memory on hazync-proof

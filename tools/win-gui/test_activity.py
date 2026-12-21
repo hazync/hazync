@@ -123,6 +123,10 @@ def checks(cls=None):
           ("45s", "3m 05s", "1h 12m"), "durations read at a glance")
     check(activity.tally("run", 1) == "1 block proven" and activity.tally("fold", 3) == "3 folds done",
           "the session count is in the job's own words")
+    check(activity.session_counts({"run": 0, "fold": 0, "spine": 0}) == "0 blocks proven · 0 folds done"
+          and activity.session_counts({"run": 6, "fold": 1}) == "6 blocks proven · 1 fold done"
+          and activity.session_counts({"run": 1, "fold": 0, "spine": 2}) == "1 block proven · 0 folds done · 2 steps anchored",
+          "THIS MACHINE's session row shows both counts from the start, and anchoring once there is any (hazync#879)")
     check(set(activity.JOB_NAMES) == set(activity.JOBS) == set(activity.JOB_BLURBS),
           "every job has a name and a sentence, so no choice on screen is unexplained")
 

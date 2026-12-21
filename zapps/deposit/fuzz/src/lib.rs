@@ -127,9 +127,15 @@ fn run(data: &[u8]) -> Option<bool> {
     substitute(&mut full);
     let b = serde_json::from_value::<DepositBundle>(full).ok()?;
     use sha2::Digest as _;
-    // once: with_engine_key leaks an Image per call
+    // once: with_method_id and with_engine_key each leak an Image per call. Both are held in statics, so neither is
+    // unreachable: with only the final one kept, the intermediate with_method_id Image (176 B) was a one-time LSan
+    // "leak" that ended the 20.12.2026 11 h run with rc=1 and no oracle finding (hazync-admin#11).
+    static BASE: OnceLock<&'static Image> = OnceLock::new();
     static IMG: OnceLock<&'static Image> = OnceLock::new();
-    let img = *IMG.get_or_init(|| Image::by_network("mainnet").unwrap().with_method_id(CORE_ID.trim()).unwrap().with_engine_key_unchecked(CORE_VK.to_vec()));
+    let img = *IMG.get_or_init(|| {
+        let base = *BASE.get_or_init(|| Image::by_network("mainnet").unwrap().with_method_id(CORE_ID.trim()).unwrap());
+        base.with_engine_key_unchecked(CORE_VK.to_vec())
+    });
     let hk = swiftsync_verify::EngineKey { bytes: HDR_VK, pin: sha2::Sha256::digest(HDR_VK).into() };
     let rep = zapp_deposit::verify_deposit(&b, &r.asks[n as usize], "mainnet", img, HDR_ID.trim(), Some(&hk), NOW);
     assert!(rep.statement.is_none() || rep.verdict != Verdict::Fail, "a statement with a FAIL verdict");
