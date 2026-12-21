@@ -1,11 +1,26 @@
 # Reorg handling for the libzync board (design)
 
-> **Updated 15.12.2026:** the board moved to the engine on 15.12.2026 (v1.0.1) and opens from genesis; the RISC Zero
-> board (stopped 26.11.2026) is retired. This page describes that board's prep, coordinator and follower reorg design;
-> the commands, image ids and measurements here are its, kept as a record. On the engine board the reorg backstop runs
-> (the coordinator's state dir and hazync-engine-check-reorg, rehearsed on signet with a reorg rewind:
-> engine/results/board_signet_rehearsal); the tip and utreexo followers come online as the board proves up toward the
-> tip (engine/BOARD_ENGINE.md). This page is rewritten for the engine as those followers land.
+> **On the engine board (21.12.2026).** The design below runs on the public board, which has proved on the engine
+> (OpenVM) from genesis since 15.12.2026; the host, scripts and coordinator code are the ones built here (§15-§19), and
+> no guest or image id was moved by them (§1). What is deployed on hazync-proof, under the engine's names
+> (coordinator/deploy/engine/, docs/ENGINE_BOARD_INSTALL.md "Reorgs: what the install must get right"):
+>
+> | here (RISC Zero board) | on the engine board |
+> |---|---|
+> | the board pass `libzync-board-prep`, 1..974,936 | `hazync-engine-boardprep` / `-boardfetch`, 1..978,499 (`LZ_HI`), paced by proving |
+> | the tip run, the paper prep `libzync-prep`, from X = 974,937 | the engine prep `hazync-engine-prep` / `-fetch` (`LZ_HI=follow`), from **X = 978,500** (`HAZYNC_PREP_LEAF_FROM`, the coordinator's `HAZYNC_LZ_TIP_FROM`) |
+> | `hazync-lz-coordinator`, ack dirs under `/var/lib/hazync-lz` | `hazync-engine-coordinator`, `reorg-acks` (board pass) and `reorg-acks-tip` (tip run) under `/var/lib/hazync-engine-board` |
+> | automatic rewinds off | **on for the tip run since 05.12.2026**: `HAZYNC_REORG_AUTO=1` (`zz-reorg-auto.conf` on `hazync-engine-prep` and `-fetch`), and the tip run waits for the coordinator's ack of each rewind (`zzz-board-ack.conf`, `HAZYNC_REORG_ACK=1`, sorted last); a fork deeper than W stops the unit (exit 4) and pages, as §11 says |
+> | `hazync-lz-check-reorg`, `-check-proofs` | `hazync-engine-check-reorg` (every 5 min), `-check-proofs` (nightly), `-check-spine` (every 10 min) |
+> | offsite `proofs-46666b6f/`, `spine-46666b6f/` | `proofs-f59101e1/`, `spine-f59101e1/` in R2 and B2, 6 blocks deep (§9) |
+> | `TIP_CLAIM_FIRST` off | `TIP_CLAIM_FIRST=1` on the engine coordinator |
+>
+> The board-side rewind was rehearsed on signet with real blocks, real engine proofs and the real coordinator and prep
+> (engine/results/board_signet_rehearsal). Not checked here: whether the tip run has reached X yet (the coordinator's
+> `/api/meta` field `tip_run` says), so whether any tip block has been served. Of the followers (§10, §18), Coin check
+> follows the spine in tip mode with its own prep (ZAPP_FOLLOWER.md §15) and the header chain follower runs; there is
+> no utreexo follower on the engine board. The commands, image ids, heights and measurements in §2-§19 are the RISC
+> Zero board's, kept as the record; that board's proving stopped on 26.11.2026 and it was retired on 21.12.2026.
 
 > **Design, 16.11.2026; P1 and P2 built the same day** (branch `feat/reorg-p1-p2`, §15), P3 too (§16), P4 and P6 on
 > 18.11.2026 (§17), P5 (followers) the same day (§18). All six are released in v0.27.0 (20.11.2026), with automatic
@@ -16,7 +31,7 @@
 > **MEASURED** numbers come from that survey or the files named next to them. **ESTIMATE** numbers are labelled. The
 > user's decisions on the open questions are in §14; what building P1 and P2 corrected in this page is in §15.
 
-The board is about to follow the chain tip. When it does, some blocks it has fetched, prepped and proved will be
+I wrote this page as the RISC Zero board was about to follow the chain tip. Once a board follows it, some blocks it has fetched, prepped and proved will be
 orphaned by a reorg. This page covers how each stage notices that, how the board undoes the orphaned blocks on its
 own within a window, and what happens past that window.
 

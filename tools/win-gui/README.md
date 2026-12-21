@@ -6,17 +6,23 @@ A window that runs the prover, for people who do not use a terminal. With the en
 [`reproduce/engine-release.tsv`](../../reproduce/engine-release.tsv)); a `host.exe` with nothing beside it is a RISC
 Zero host, checked against v0.26.0's mainnet `46666b6f…` (`CANONICAL_METHOD_ID`).
 
-> **The engine (02.12.2026).** v1.0.0-beta.1 (a pre-release, 02.12.2026) ships the installer with the engine:
-> `hazync-setup-x86_64-windows.exe`, `hazync-engine-x86_64-windows-cuda.zip` and `-cpu.zip` (hzengine.exe), and the
-> Windows driver host `hazync-host-x86_64-windows-cpu.zip`. Install the beta from its release page: the installed app
-> does not update itself to a beta, and "latest" (what the updater reads) stays v0.27.1, the RISC Zero app, until
-> 1.0.0. Everything below but § "On the engine" describes the RISC Zero app as released up to v0.27.1, kept as written.
-> Measured, the release's own Windows CUDA build on an RTX PRO 6000 Blackwell Server Edition under Windows: block 170 in
-> 18.5 s, block 976,379 in 103.0 s, the whole header chain in 407.1 s, every proof verified on Linux under the published
-> keys (the v1.0.0-beta.1 release notes); earlier builds proved on GTX 1080 Ti cards (engine/results/pascal_1080ti).
-> Still RISC Zero's in the app: the segment-size controls (the engine takes `HZ_SEG_MEM_GB`), and the CPU sentence and
-> `CPU_BLOCK1_S` (RISC Zero's block-1 figure; engine/WINDOWS_TEST.md step 5). There is no board to prove for until
-> 1.0.0: beta proofs are tests.
+> **The engine and the board (21.12.2026).** The public board has proved on the engine from genesis since 15.12.2026,
+> and the app proves and folds for it as of **v1.0.2** (20.12.2026), whose fixes are the app's: its checks run with the
+> engine, the worker is given the pinned verifying key and reads the prover's output as UTF-8, a board with no genesis
+> proof yet no longer crashes it, it reads the card from the engine prover rather than from the CPU driver `host.exe`,
+> its out-of-memory advice is the engine's, and Stop ends `hzengine.exe` too (CHANGELOG.md, #875-#877). The installer
+> (`hazync-setup-x86_64-windows.exe`) carries the engine (`hzengine.exe`, CUDA and CPU) beside the driver host, and the
+> installed app updates itself to full releases (§ Updating; `releases/latest` moved from v0.27.1 to v1.0.1 on
+> 19.12.2026). Measured, the beta's own Windows CUDA build on an RTX PRO 6000 Blackwell Server Edition under Windows:
+> block 170 in 18.5 s, block 976,379 in 103.0 s, the whole header chain in 407.1 s, every proof verified on Linux under
+> the published keys (the v1.0.0-beta.1 release notes); earlier builds proved on GTX 1080 Ti cards
+> (engine/results/pascal_1080ti).
+>
+> Still RISC Zero's in the app's code: the segment-size controls (`HAZYNC_SEG_PO2`, `_SEG_PO2_FOR_VRAM`; the engine has
+> no such setting and sizes its own segment, `HZ_SEG_MEM_GB`), the CPU sentence and `CPU_BLOCK1_S` (RISC Zero's block-1
+> figure; engine/WINDOWS_TEST.md step 5), and the card floor of compute 7.0 (`cards.FLOOR`, sppark's), although
+> `hzengine.exe` carries sm_61 code. Everything below but § "On the engine" describes the RISC Zero app as released up
+> to v0.27.1, kept as written.
 
 ```
 python hazync_gui.py
@@ -66,6 +72,16 @@ detected card's (`supervisor.py`, `_SEG_PO2_FOR_VRAM`): a 4 GB GTX 1050 Ti given
 memory, and proved block 4401 at 18 (19.11.2026).
 
 ## ⛔ Read this first: what is proven and what is not
+
+On the engine (from v1.0.0-beta.1; the board from 15.12.2026):
+
+| | state |
+|---|---|
+| `hzengine.exe` (CUDA) proves on Windows | yes: RTX PRO 6000 Blackwell Server Edition under WDDM: blocks 170 and 976,379 and the whole header chain, every proof verified on Linux (the v1.0.0-beta.1 release notes); GTX 1080 Ti (engine/results/pascal_1080ti) |
+| The app proves and folds on the live board | yes, as of v1.0.2 (20.12.2026) |
+| The app's segment-size controls, CPU estimate and compute-7.0 floor | not yet the engine's: still RISC Zero's (the note at the top) |
+
+The RISC Zero record, as written (up to v0.27.1):
 
 | | state |
 |---|---|
@@ -183,7 +199,7 @@ prover already holds. `/api/pick` is the coordinator's own answer and the Dashbo
 The installed app asks GitHub for the latest release at startup and every 6 hours, and shows "Hazync vX is
 available" with an **Update** button on Home. Nothing is downloaded until that is pressed. Update fetches
 `hazync-setup-x86_64-windows.exe`, `SHA256SUMS.txt` and `SHA256SUMS.txt.asc`; it runs the installer only if
-(1) the signature is good under the maintainer key pinned in `appupdate.py` (the one in SECURITY.md), (2) the
+(1) the signature is good under my release key pinned in `appupdate.py` (the one in SECURITY.md), (2) the
 manifest's signed first line names that release, (3) the installer's sha256 matches it, and (4) the release is newer
 than this app. The installer is not Authenticode-signed, so the PGP-signed manifest is the trust anchor. The app then
 closes so its files can be replaced. A copy run from source has no version and never updates itself.
@@ -406,13 +422,14 @@ proof to the engine. The app keeps one prover path, host.exe, and finds the engi
 
 A host.exe with nothing beside it is a RISC Zero host and is handled exactly as before. Tests: `python3
 test_engine.py` (and `--control`, the app without the engine path, which must fail). What a real Windows card still
-has to show: engine/WINDOWS_TEST.md (hzengine.exe itself has proved on Windows: the note at the top).
+has to show: engine/WINDOWS_TEST.md (hzengine.exe itself has proved on Windows, and the app proves and folds on the
+board as of v1.0.2: the note at the top).
 
 ## Getting the prover
 
 `hazync-worker` is a public release asset and downloads with no login (measured: HTTP 200
 unauthenticated), so the Setup tab just gets it, verified: it saves and runs the worker only when the release's
-`SHA256SUMS.txt.asc` is a good signature by the pinned maintainer key, the manifest's signed first line names that tag,
+`SHA256SUMS.txt.asc` is a good signature by my pinned release key, the manifest's signed first line names that tag,
 and the worker's sha256 is the one the manifest gives (the installer's chain, `appupdate.py`; Fable f3 #3). Since v0.23.0 the Windows **prover** is one too, and the installer
 carries both provers (`prover\` and `prover-cpu\`), which the app finds first. Run from source, download
 `hazync-host-x86_64-windows-cuda.zip` (or `-cpu.zip`) from the latest release and "Extract All" in Downloads or your
@@ -439,7 +456,8 @@ pyinstaller --clean --noconfirm hazync-gui.spec
 ## Not done yet
 
 - Fetching the Windows prover from the release when run from source (the installer carries it; above).
-- A full prove under this window with the libzync host and a GPU.
+- The engine-side settings in the app: its segment-size controls, CPU estimate and compute-7.0 floor are still RISC
+  Zero's (the note at the top).
 - No identity/key onboarding. Claims are signed, so a newcomer needs a key — `hazync-worker id`
   and `rotate` exist, and the GUI only displays what they report.
 - The worker's Windows kill path (`taskkill /T`) is untested on Windows, above.

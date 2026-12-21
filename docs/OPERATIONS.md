@@ -1,52 +1,36 @@
 # Operations
 
-The operator's reference for proving on the board, and for the **Hazync v1 system**: the CORE guest (`37987b85`,
-now superseded), its last release v0.22.1, multi-card fleets on RunPod, and tip runs.
+The operator's reference for the board and its provers. **Since 15.12.2026 the public board runs on the engine**
+(OpenVM v2.1.0, core image `f59101e1`, [`reproduce/engine-release.tsv`](../reproduce/engine-release.tsv)) and proves
+Bitcoin's chain from genesis: §0 says what runs, where, and how to watch it, and §3 is how to run workers for it. The
+rest of the page is the record of the two RISC Zero systems before it, kept as written: **Hazync v1**, the CORE guest
+(`37987b85`, last release v0.22.1, its board retired on 2026-11-12), and **Hazync v2 on RISC Zero** (the libzync
+images `8888d59c`, releases v0.24.0-v0.25.0, then `46666b6f`, v0.26.0 to v0.27.1), whose proving stopped on
+26.11.2026 and whose board was retired on 21.12.2026 (§0.2). §1, §2, §4, §5 and §6.4 describe those systems; none of
+their numbers carries over to the engine. The page merges the September 2026 pages PROVING, PROVER_OPERATIONS,
+FLEET_OPERATIONS, TIP_RUN_OPERATIONS and TOPOLOGY_AND_SETTINGS (now in `docs/history/`).
 
-**Since 2026-11-12 the public board is Hazync v2** (the libzync engine: image `8888d59c`, releases v0.24.0-v0.25.0, then `46666b6f`, release v0.26.0, proving the
-chain again from genesis with the undo-data commitment, [`libzync/UNDO.md`](libzync/UNDO.md)); §0 covers
-it and its proving fleets. §3 (board workers) applies to both boards. §1, §2, §4 and §5 describe v1 and stay as its
-reference. It merges the September 2026 pages
-PROVING, PROVER_OPERATIONS, FLEET_OPERATIONS, TIP_RUN_OPERATIONS and TOPOLOGY_AND_SETTINGS (now in
-`docs/history/`).
-
-⚠ **The host in this tree is libzync-only.** `reproduce/METHOD_ID` still names the RISC Zero chain's published mainnet
-image `46666b6f` (§2.7); the engine's published images are `reproduce/engine-release.tsv`. And `prover/host` refuses to build without `HAZYNC_LIBZYNC=1`. The CORE commands below that drive a guest mode
-a libzync image refuses (`regress`, `adversarial`, `check-*`, `prove-full`, `prove-seg`, `prove-chain*`, `prove-ibd`,
-`prove-range`, `extend-spine`, `verify-range`, `verify-chain`, `prove-snark`, mode 6) exist only in the v0.22.1
-release binaries; [`history/README.md`](../history/README.md) lists what was removed. This tree's commands are in
+⚠ **The host in this tree is libzync-only, and the engine's driver.** Proving is `hzengine` (OpenVM;
+[`../engine/ENGINE.md`](../engine/ENGINE.md)); the RISC Zero prover, receipts, segments, `seg-serve` / `seg-connect`,
+the segment ladder and the Groth16 wrap went with CUTOVER C8 ([`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)).
+`reproduce/METHOD_ID` still names the RISC Zero chain's published mainnet image `46666b6f` (§2.7, a record); the
+engine's published images are `reproduce/engine-release.tsv`. `prover/host` refuses to build without
+`HAZYNC_LIBZYNC=1`. The CORE commands below that drive a guest mode a libzync image refuses (`regress`, `adversarial`,
+`check-*`, `prove-full`, `prove-seg`, `prove-chain*`, `prove-ibd`, `prove-range`, `extend-spine`, `verify-range`,
+`verify-chain`, `prove-snark`, mode 6) exist only in the v0.22.1 release binaries;
+[`history/README.md`](../history/README.md) lists what was removed. This tree's commands are in
 [`prover/README.md`](../prover/README.md); the RISC Zero GPU scripts (a record) are in `experimental/libzync-bench/gpu/`,
-the engine's in `engine/scripts/pod/`. The rest of
-this page is the reference for the v1 (CORE) board, which was retired on 2026-11-12.
-
-**The engine (updated 15.12.2026).** §0 and §3 below are RISC Zero's: v1 (CORE) and the v2 (libzync) board, whose
-proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4) and which was retired at the cutover on 15.12.2026 (v1.0.1).
-The engine's provers, verifiers and published images' keys are released since **v1.0.0-beta.1** (02.12.2026;
-§2.7 "Releases"). In this tree the host is the engine's driver only (CUTOVER C8, [`../engine/C8_PLAN.md`](../engine/C8_PLAN.md)): proving is
-`hzengine` (OpenVM; [`../engine/ENGINE.md`](../engine/ENGINE.md)), and the RISC Zero prover, receipts, segments,
-`seg-serve` / `seg-connect`, the segment ladder and the Groth16 wrap are gone. What that means here:
-
-- §0 and §3 (the board and its workers): the same worker and launcher, configured for the engine by environment
-  (`HAZYNC_ENGINE`, `HAZYNC_ENGINE_KEYS`, `HAZYNC_ENGINE_VK_PIN`; [`../engine/BOARD_ENGINE.md`](../engine/BOARD_ENGINE.md));
-  the engine board is live since the cutover (15.12.2026, v1.0.1), restarted from genesis (install runbook:
-  `ENGINE_BOARD_INSTALL.md`). Its dry run: mainnet 1..8 on hazync-coord's
-  CPU, 8 leaves at 414-432 s each, 7 folds at 271 s each (engine/results/board_dryrun).
-- §1, §2, §4, §5 and §6.4: RISC Zero records. The fleet and tip tools they name (`tip_smoke.py` and its siblings,
-  `tools/milestone/`) were removed with C8; the engine's tip path is `coordinator/tip_engine.py` (one multi-GPU pod;
-  tested on simulated pods, the live GPU run waits for the engine prep to reach the tip: engine/STAGE3.md 3.1).
-- Engine GPU numbers are in `engine/results/` (for example block 976,379 in 38.6 s on 4x RTX PRO 6000 Blackwell
-  Server Edition, `prove-block`: engine/results/gpu_blackwell_4x_969122; the release's own same-card comparison with
-  v0.27.1, block 976,379 in 53.4 s on one RTX PRO 6000: engine/results/release_compare); none from this page carries
-  over.
-- What runs of the engine on hazync-proof: the prep from genesis (hazync-engine-prep / -fetch, since 27.11.2026:
-  engine/results/prep_format2) and the header follower (live since 01.12.2026, its proofs kept on the box, not served publicly yet: engine/results/headers_follow_live).
+the engine's in `engine/scripts/pod/`. Engine GPU numbers are in `engine/results/` (for example block 976,379 in
+38.6 s on 4x RTX PRO 6000 Blackwell Server Edition, engine/results/gpu_blackwell_4x_969122; the release's same-card
+comparison with v0.27.1, block 976,379 in 53.4 s on one RTX PRO 6000, engine/results/release_compare).
 
 New to proving: [`CONTRIBUTING.md`](../CONTRIBUTING.md) first. Concepts: [`libzync/LIBZYNC.md`](libzync/LIBZYNC.md).
-Board coordinator: [`COORDINATOR.md`](COORDINATOR.md). Soundness: [`SECURITY.md`](history/SECURITY_MODEL_CORE.md). Builds and
-releases: [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md).
+Board coordinator: [`COORDINATOR.md`](COORDINATOR.md). Soundness: [`SOUNDNESS.md`](SOUNDNESS.md) (the CORE system's
+model: [`history/SECURITY_MODEL_CORE.md`](history/SECURITY_MODEL_CORE.md)). Builds and releases:
+[`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md).
 
-**Labels.** MEASURED = in this repo's evidence (CORE guest unless it says *stock*). INFERRED = arithmetic
-over measured inputs. UNKNOWN = nobody has measured it.
+**Labels.** MEASURED = in this repo's evidence (CORE guest unless it says *stock* or names the engine). INFERRED =
+arithmetic over measured inputs. UNKNOWN = nobody has measured it.
 
 ⚠ **Never quote a fleet size without its framing, its card and its po2. Measure before quoting** — every
 number in [§7](#7-superseded-numbers--do-not-quote) was once someone's confident summary.
@@ -54,51 +38,104 @@ number in [§7](#7-superseded-numbers--do-not-quote) was once someone's confiden
 ⚠ **Two things were called "coordinator".** The **board coordinator** (`coordinator/server.py`) hands out
 blocks and verifies submitted proofs; it never proves. The RISC Zero **segment coordinator** (gone with C8) was the `seg-serve`
 process that executes one guest run, pushes work to `seg-connect` workers and assembles the result; it
-lives for one prove. They share no code.
+lived for one prove. They share no code.
 
-## 0. The live board: Hazync v2
+## 0. The live board: the engine (since 15.12.2026)
 
-> RISC Zero record. This board's proving stopped on 26.11.2026 and it was retired at the cutover on 15.12.2026
-> (v1.0.1), when the board restarted from genesis on the engine; nothing below hands out work now. The engine board:
-> engine/BOARD_ENGINE.md, docs/ENGINE_BOARD_INSTALL.md.
+The board at `https://api.hazync.org/api` (the site: <https://hazync.org/>) moved to the engine on 15.12.2026 and
+restarted from genesis under the published core image `f59101e1` (key pin `69ed5f10…`, unchanged since
+v1.0.0-beta.3). Proofs made under the RISC Zero images, or under the betas, do not count toward it. The newest release
+is v1.0.2 (20.12.2026; §2.7).
+
+**Where it runs.** One box, **hazync-proof**. Its units are `hazync-engine-*`, installed by
+[`coordinator/deploy/engine/install-board.sh`](../coordinator/deploy/engine/install-board.sh) as
+[`ENGINE_BOARD_INSTALL.md`](ENGINE_BOARD_INSTALL.md) describes; the published key path and pin are in
+`/etc/hazync-engine/board.env`. What each unit does, where its state lives, how to check it and how to update it is
+[`coordinator/deploy/RUNBOOK.md`](../coordinator/deploy/RUNBOOK.md) § "The live board: the engine". In short:
+
+- the coordinator `hazync-engine-coordinator` on port 8920, behind nginx on the web box (`api.hazync.org`), with its
+  state in `/var/lib/hazync-engine-board`. It verifies every submission with `host verify-any` under the pinned key; it
+  never proves;
+- the leaf bundles come from two prep runs: the board pass (`hazync-engine-boardprep` / `-boardfetch`) writes one per
+  block for blocks 1..978,499, paced by proving (at most 5,000 waiting), and the tip run (`hazync-engine-prep` /
+  `-fetch`), which follows the node's tip, serves every block from X = 978,500 on (REORG.md §19, D1). The leaf pruner
+  deletes proven bundles below the frontier, so the paced pass can go on;
+- the checks `hazync-engine-check-{reorg,proofs,spine}`, and copies of every proof and of the spine to R2 and B2
+  under `proofs-f59101e1/` and `spine-f59101e1/` (6 blocks deep);
+- the ledger's backups: Litestream copies `coordinator.db` to R2 (a snapshot every 6 h, kept a week,
+  [`litestream.yml.example`](../coordinator/deploy/litestream.yml.example)), a nightly local backup runs at 03:17 UTC,
+  and a daily copy goes to B2 at 04:47 UTC; `hazync-offsite-watch` checks the offsite copy every 10 minutes. Since
+  21.12.2026 these shared jobs point at the engine ledger through `zzz-engine.conf` drop-ins
+  ([`coordinator/deploy/dropins/README.md`](../coordinator/deploy/dropins/README.md));
+- the zAPP services behind the coordinator: Coin check's facts in tip mode (`/api/zync/*`), coin liveness
+  (`/api/zapp/live/*`) and deposit bundles (`/api/zapp/deposit/*`), all at the spine's height
+  ([`libzync/ZAPP_FOLLOWER.md`](libzync/ZAPP_FOLLOWER.md) §15); and the header chain, re-proved to the tip every 10
+  minutes by `hazync-engine-headers-follow`, which the site's block check reads. Hints, utreexo and zero-conf have no
+  live service: each needs proving runs of its own;
+- the sponsor bot `hazync-engine-sponsor-bot` (since 19.12.2026): sponsoring blocks is open, and the bot proves paid
+  sponsorships on rented engine pods, capped at $50 a run, $10 an hour and 4 pods.
+
+**Who proves.** Contributors' workers: the release's `hazync` CLI and launcher (§3, [`CONTRIBUTING.md`](../CONTRIBUTING.md)),
+the RunPod template ([`RUNPOD.md`](RUNPOD.md)), or the Windows app (proves and folds on the board since v1.0.2,
+[`tools/win-gui/README.md`](../tools/win-gui/README.md)). Workers prove blocks and fold proven ranges; one worker
+across the whole fleet anchors, extending the spine (§3.2). hazync-proof proves no board blocks itself, and
+ENGINE_BOARD_INSTALL.md says not to run a CPU worker there (the box has no swap).
+
+**Claims.** One key may hold 16 live claims on the public board (`CLAIM_OPEN_MAX=16` since 20.12.2026; the
+coordinator's default is 4); claims must be signed. The rest of the claim rules are §3.3.
+
+**Where it stands** (21.12.2026): about 30,700 blocks proved and about 9,000 anchored into the proof from genesis. The
+live numbers are on the site and in `/api/state` (§3.7); I do not estimate here when the chain will be finished.
+
+### 0.1 The engine board's first runs
+
+The board's dry run before the cutover proved, folded and anchored mainnet 1..8 on hazync-coord's CPU: 8 leaves at
+414-432 s each, 7 folds at 271 s each (engine/results/board_dryrun). The installer, with a board-side reorg rewind,
+was rehearsed on signet (engine/results/board_signet_rehearsal). The era benchmark (30.11-01.12.2026, a pre-release
+core image) proved 54 mainnet blocks on ten cards: the light early blocks take 7.1 s to 16.2 s each, the prover takes
+what the card's memory allows (75 GiB on the 96 GB cards), and a GeForce RTX 4090 proved every block within 24 GB
+(engine/results/era_benchmark/RESULTS.md).
+
+### 0.2 Record: Hazync v2 on RISC Zero (12.11.2026 to 26.11.2026)
+
+> RISC Zero record. This board's proving stopped on 26.11.2026; it stopped taking work at the engine cutover on
+> 15.12.2026 and was retired on 21.12.2026 (#881): its `hazync-lz-*` / `libzync-*` units were removed, its ledger and
+> proofs kept as the record. Its proofs still check with v0.27.1's verifier. Nothing below hands out work now.
 
 The board at `api.hazync.org` switched to Hazync v2 on 2026-11-12 and restarted from genesis under `8888d59c`
 ([`coordinator/deploy/libzync/SWITCH.md`](../coordinator/deploy/libzync/SWITCH.md)). The v1 board reached frontier
-144,769 (145,223 blocks proven); its data and proofs are kept read-only as the record, and 13 contributors carried over
+144,769 (145,223 blocks proven); its data and proofs are kept as the record, and 13 contributors carried over
 (handles and keys, not block counts). v1 proofs still verify with the v0.22.1 release.
 
-What runs on the board box, where its state lives, how to check it and how to update it:
-[`coordinator/deploy/RUNBOOK.md`](../coordinator/deploy/RUNBOOK.md) § "The live board: Hazync v2". In short: the
-coordinator is `hazync-lz-coordinator` on port 8899 (state in `/var/lib/hazync-lz`), and there is **no bridge**: a
-prep pass on the board box (`libzync-board-prep`) writes one leaf bundle per block (LZLEAF02) under
-`/srv/bulk/libzync-board/leaves`, paced by proving. Following the tip with libzync is not running yet. v2 keeps
-claims, per-block proofs, folds, the genesis-anchored spine, the leaderboard, sponsorships and the sponsor bot.
+How that board ran: [`coordinator/deploy/RUNBOOK.md`](../coordinator/deploy/RUNBOOK.md) § "Record: Hazync v2 on RISC
+Zero". In short: the coordinator was `hazync-lz-coordinator` on port 8899 (state in `/var/lib/hazync-lz`), and there
+was **no bridge**: a prep pass on the board box (`libzync-board-prep`) wrote one leaf bundle per block (LZLEAF02)
+under `/srv/bulk/libzync-board/leaves`, paced by proving. v2 kept claims, per-block
+proofs, folds, the genesis-anchored spine, the leaderboard, sponsorships and the sponsor bot.
 
-Workers: the latest release (`hazync-worker`, `hazync-run-workers.sh`, the CUDA host; v0.27.1 on 21.11.2026), run as
-in §3. A worker whose host is not the board's image is refused at start (§3.4). The board ran `8888d59c` (v0.24.0,
-v0.25.0) until the v0.26.0 re-baseline; since then it runs `46666b6f` from genesis (v0.26.0 to v0.27.1) and refuses
-`8888d59c` workers in the same way.
+Workers ran the RISC Zero releases (`hazync-worker`, `hazync-run-workers.sh`, the CUDA host; v0.27.1 the last, on
+21.11.2026). The board ran `8888d59c` (v0.24.0, v0.25.0) until the v0.26.0 re-baseline; from then it ran `46666b6f`
+from genesis (v0.26.0 to v0.27.1) and refused `8888d59c` workers.
 
 **MEASURED, first v2 proving run** (2026-11-12, 4× RTX PRO 6000, 2 h 38 min): 1,287 blocks proven, ~490 blocks/hr,
-~$0.021/block on early blocks, $27.13 in all. An early block takes ~22–27 s on an RTX PRO 6000, mostly fixed per-block
+~$0.021/block on early blocks, $27.13 in all. An early block took ~22–27 s on an RTX PRO 6000, mostly fixed per-block
 proving (trie + aggregate ≈ 3.4 M cycles, plus recursion), not JIT. Early blocks only: later blocks are larger.
 
-### 0.1 Proving fleets: four things measured on 2026-11-12
+### 0.3 Record: proving fleets, four things measured on the RISC Zero board on 2026-11-12
 
-- ⛔ **`CLAIM_OPEN_MAX` is per key, default 4** (`coordinator/server.py`). One key running more than 4 proving
-  workers starves itself: the fifth and later get "nothing to claim right now" while the board has work. Give each
-  box its own key (`HAZYNC_HOME`, §3.9), or have the operator raise `CLAIM_OPEN_MAX` on the coordinator.
+- ⛔ **`CLAIM_OPEN_MAX` is per key, default 4** (`coordinator/server.py`; 16 on the engine board since 20.12.2026, §0).
+  One key running more proving workers than the limit starves itself: the later ones get "nothing to claim right now"
+  while the board has work. Give each box its own key (`HAZYNC_HOME`, §3.9), or have the operator raise
+  `CLAIM_OPEN_MAX` on the coordinator.
 - ⛔ **Restarting workers mid-run orphans their claims.** The claims stay on that key, and because the key is
-  still live they look alive for up to `CLAIM_TTL` (60 min). They count against the key's 4, and an orphaned claim
+  still live they look alive for up to `CLAIM_TTL` (60 min). They count against the key's limit, and an orphaned claim
   on the **frontier** block stalls the frontier until it lapses. Stop gracefully (§3.4) where you can; if the
   frontier waits on an orphaned claim, prove that block directly (`hazync run <n>`, §3.3).
 - **Keep the GPU lock.** `HAZYNC_GPU_LOCK` serialises GPU jobs per box (§3.2). Turning it off on a 96 GB card was
   measured **worse**: 7 blocks per 5 min against 15 with the lock.
-- **Blackwell workstation and server cards (RTX PRO 6000, `sm_120`) compile the kernels on first use.** The release
-  CUDA host carries native kernels for `sm_80/86/89/90/100` and `compute_100` PTX; an `sm_120` card JIT-compiles from
-  the PTX for **~10 min on the first prove on a fresh machine**, cached afterwards. A fresh pod that looks stuck on
-  its first block is usually doing this — allow for it in selftests and in pod timeouts, and do not judge a card's
-  speed by its first block.
+- **Blackwell cards and the RISC Zero CUDA host.** That host carried native kernels for `sm_80/86/89/90/100` and
+  `compute_100` PTX, so an `sm_120` card (RTX PRO 6000) JIT-compiled from the PTX for **~10 min on the first prove on
+  a fresh machine**. The engine's `hzengine` carries native sm_120 code (CONTRIBUTING.md), so this wait is gone.
 
 ## 1. Topology
 
@@ -371,9 +408,10 @@ it runs once per artifact. `SKIP_GROTH16=1` boxes cannot `snark-wrap` at all.
 
 ### 2.7 METHOD_ID and reproducibility
 
-**Releases.** The current release is **v1.0.2** (20.12.2026, a fixes release on v1.0.1, the first full release:
-the engine, OpenVM v2.1.0, core image `f59101e1`, reproduce/engine-release.tsv; the image is unchanged since
-v1.0.0-beta.3, so v1.0.0-beta.3 and v1.0.0-rc.1 proofs still verify under it). `scripts/check-versions.sh` requires this line to name the newest tag
+**Releases.** The current release is **v1.0.2** (20.12.2026: fixes to the Windows app and around the prover; the
+image, keys and provers unchanged from v1.0.1). v1.0.1 (19.12.2026) is the first full release: the engine, OpenVM
+v2.1.0, core image `f59101e1`, reproduce/engine-release.tsv; the image is unchanged since v1.0.0-beta.3, so
+v1.0.0-beta.3 and v1.0.0-rc.1 proofs still verify under it. `scripts/check-versions.sh` requires this line to name the newest tag
 (or one ahead of it). The last full release, v0.27.1 (libzync on RISC Zero 3.1.0), ships the published libzync image `46666b6f` (unchanged since v0.26.0,
 a new chain from genesis; v0.24.0/v0.25.0 shipped `8888d59c`). v0.23.0 (`863c9ce3`, risc0
 3.0.5) was the first libzync release and v0.22.1 (`37987b85`) the CORE design's last; 3.0.5 receipts do not verify under 3.1.0.
@@ -383,8 +421,8 @@ a new chain from genesis; v0.24.0/v0.25.0 shipped `8888d59c`). v0.23.0 (`863c9ce
 [`reproduce/LIBZYNC_IDS`](../reproduce/LIBZYNC_IDS). `reproduce/libzync.Dockerfile` reproduces both bit for bit and the
 `reproducible-image-id` job rebuilds them on every push to main, nightly, and on every pull request that changes an
 image input (`.github/scripts/ci_changes.py`). Release v0.26.0 ships it; the board proved under it from genesis until its proving stopped on 26.11.2026
-(before it `8888d59c`, v0.24.0, from 2026-11-12 until the v0.26.0 reset). The engine board (from 1.0.0) runs the
-engine's core image instead.
+(before it `8888d59c`, v0.24.0, from 2026-11-12 until the v0.26.0 reset). The engine board (since 15.12.2026, §0)
+runs the engine's core image `f59101e1` instead.
 
 A receipt verifies only against the guest that produced it. A mismatch prints `STARK verification FAILED.
 This is almost certainly a guest image-id (METHOD_ID) MISMATCH` — a build mismatch, not a bad proof.
@@ -430,20 +468,30 @@ verify. Process: [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md), `scripts/releas
 
 ### 3.1 Quick start: one box, one GPU
 
-> The commands in §3 are the RISC Zero board's release (v0.27.1: the CUDA product host). An engine worker (released in
-> v1.0.0-beta.2 for testing; the board takes engine proofs from 1.0.0) runs the CPU product host as the driver with the CUDA `hzengine` and the image's keys:
-> `HAZYNC_HOST=<host> HAZYNC_ENGINE=<hzengine> HAZYNC_ENGINE_KEYS=<keys dir> HAZYNC_ENGINE_VK_PIN=<pin> ./run-workers.sh 2`;
-> the launcher checks the engine settings and the key files before anything is claimed (engine/BOARD_ENGINE.md).
+The engine worker is the release's `hazync-worker` and `hazync-run-workers.sh`, the CPU product host as the driver,
+the engine prover `hazync-engine-x86_64-linux-gnu-cuda` (or the CPU build) and the image's keys
+(`hazync-keys-core.tar.gz`). [`CONTRIBUTING.md`](../CONTRIBUTING.md) Step 1 has the downloads and the checksum check.
+The launcher checks the engine settings and the key files before anything is claimed
+([`../engine/BOARD_ENGINE.md`](../engine/BOARD_ENGINE.md)).
 
 ```
-# 1. download prover, CLI and launcher keeping asset names; verify (../SECURITY.md#verifying-releases)
+# 1. download the host, the engine prover, the keys, the CLI and the launcher keeping asset names; verify
+#    (../SECURITY.md#verifying-releases); unpack the keys: mkdir -p keys && tar -xzf hazync-keys-core.tar.gz -C keys
+export HAZYNC_HOST=$PWD/hazync-host-x86_64-linux-gnu
+export HAZYNC_ENGINE=$PWD/hazync-engine-x86_64-linux-gnu-cuda
+export HAZYNC_ENGINE_KEYS=$PWD/keys
+export HAZYNC_ENGINE_VK_PIN=69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea
 ./hazync id yourname
 cp ~/.hazync/key.hex /somewhere/safe/    # lose this and your blocks stay under a name nobody can sign for
 ./hazync selftest                        # before spending GPU hours
-./hazync notify new                      # (v0.21.5) push alerts
-HAZYNC_HOST=$PWD/hazync-host-x86_64-linux-gnu-cuda ./run-workers.sh 2
+./hazync notify new                      # push alerts
+./run-workers.sh 2
 tail -f ~/hazync-workers/worker_1.log
 ```
+
+On RunPod the template does all of this ([`RUNPOD.md`](RUNPOD.md)); on Windows the app does
+([`tools/win-gui/README.md`](../tools/win-gui/README.md)). The rest of §3 was written on the RISC Zero boards; where a
+number or a file name is that era's, it says so.
 
 ### 3.2 Worker modes
 
@@ -460,15 +508,18 @@ tail -f ~/hazync-workers/worker_1.log
   stood still 40 min on 2026-09-14 when the only proving card was switched to folding).
 - **One GPU job at a time per box**: workers take `/tmp/hazync-gpu.lock` (`HAZYNC_GPU_LOCK`); two provers on
   one card fail when memory peaks coincide. On v2, disabling the lock on a 96 GB card was measured worse, not
-  better (7 vs 15 blocks / 5 min, §0.1). Extra workers help only during fetch/coordinator waits; the
+  better (7 vs 15 blocks / 5 min, §0.3). Extra workers help only during fetch/coordinator waits; the
   project's cards run two. A direct `host prove-*` does not take the lock (#97).
-- **One prove per card**: ~22 GB VRAM at po2 21 (L40S, 2026-08-28).
+- **One prove per card.** The engine takes what the card's memory allows (75 GiB on the 96 GB cards in the era
+  benchmark); a GeForce RTX 4090 proved every one of its 54 blocks within 24 GB (§0.1). (RISC Zero record: ~22 GB VRAM
+  at po2 21, L40S, 2026-08-28.)
+- **The spine needs one worker across the whole fleet**: it is serial, and a second only races the first.
 
 ### 3.3 Claims
 
 A bare `hazync run` claims; `hazync run <n>` or a span claims nothing. The coordinator accepts a valid proof
-at any height from anyone; claims only decide who is **offered** a block. Public board runs the defaults
-(2026-09-14):
+at any height from anyone; claims only decide who is **offered** a block. The public board runs the defaults
+(as on the RISC Zero board, 2026-09-14), except `CLAIM_OPEN_MAX`, which is 16 there since 20.12.2026:
 
 | rule | default | meaning |
 |---|---|---|
@@ -476,13 +527,13 @@ at any height from anyone; claims only decide who is **offered** a block. Public
 | `CLAIM_GRACE` | 600 s | a claim that never beat is released |
 | `CLAIM_TTL` | 3,600 s | released an hour after the last heartbeat |
 | `CLAIM_MAX` | 86,400 s | released after a day regardless |
-| `CLAIM_OPEN_MAX` | 4 | live claims per key across all boxes; a fifth is "nothing to claim right now" |
+| `CLAIM_OPEN_MAX` | 4 (16 on the public board) | live claims per key across all boxes; one more is "nothing to claim right now" |
 | `CLAIM_RETAKE_WAIT` | 3,600 s | a key does not get back a block its own claim let lapse |
-| signed claims | v0.21.5+ workers | nobody else can use up your 4 claims |
+| signed claims | v0.21.5+ workers | nobody else can use up your claims |
 
-⛔ **More than 4 proving workers on one key starve themselves**, and **restarting workers mid-run orphans their
-claims** for up to `CLAIM_TTL` — an orphaned frontier claim stalls the frontier until it lapses (measured on v2,
-2026-11-12; §0.1).
+⛔ **More proving workers on one key than its claim limit starve themselves**, and **restarting workers mid-run
+orphans their claims** for up to `CLAIM_TTL` — an orphaned frontier claim stalls the frontier until it lapses
+(measured on the RISC Zero v2 board, 2026-11-12; §0.3).
 
 ⚠ **Proving by hand** (`hazync run <n>`, for a block stuck behind a claim): not on a box whose loop may be
 proving the same block — both use `~/.hazync/receipts/.work-<n>` and the loop's prove crashes. Check
@@ -493,7 +544,7 @@ proving the same block — both use `~/.hazync/receipts/.work-<n>` and the loop'
 - **Start** refuses if the prover's guest id differs from `/api/meta`, or if the GPU cannot prove a test
   block; warns if no handle is set.
 - **Quick stop**: `./run-workers.sh N --stop`. An in-flight block stays claimed up to an hour (`CLAIM_TTL`), and
-  counts against the key's 4 claims meanwhile (§0.1).
+  counts against the key's claim limit meanwhile (§0.3).
 - **Graceful stop** (before an upgrade):
 
 ```
@@ -523,7 +574,10 @@ Type=oneshot
 RemainAfterExit=yes
 User=prover
 WorkingDirectory=/opt/hazync
-Environment=HAZYNC_HOST=/opt/hazync/hazync-host-x86_64-linux-gnu-cuda
+Environment=HAZYNC_HOST=/opt/hazync/hazync-host-x86_64-linux-gnu
+Environment=HAZYNC_ENGINE=/opt/hazync/hazync-engine-x86_64-linux-gnu-cuda
+Environment=HAZYNC_ENGINE_KEYS=/opt/hazync/keys
+Environment=HAZYNC_ENGINE_VK_PIN=69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea
 Environment=LOG_DIR=/home/prover/hazync-workers
 ExecStart=/opt/hazync/hazync-run-workers.sh 2
 ExecStop=/opt/hazync/hazync-run-workers.sh 2 --stop
@@ -535,16 +589,17 @@ WantedBy=multi-user.target
 
 `sudo systemctl daemon-reload && sudo systemctl enable --now hazync-workers`. `systemctl stop` is the quick
 stop. `HAZYNC_HOME` is the service user's `~/.hazync` — run `hazync id`/`notify` as that user. Tested
-2026-09-14 as a user unit with a stand-in worker; not yet on a GPU box. Pods without systemd (RunPod): use
+2026-09-14 as a user unit with a stand-in worker (on the RISC Zero host); not yet on a GPU box, and not with the
+engine settings above. Pods without systemd (RunPod): use
 the provider's start command.
 
 ### 3.6 Upgrading
 
 1. Download new files beside the old (with `SHA256SUMS.txt`, `SHA256SUMS.txt.asc`) and verify:
    `gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt`, `sha256sum -c --ignore-missing SHA256SUMS.txt`.
-2. Check the guest id — a mismatched prover has every proof rejected:
+2. Check the image id, with the engine settings of §3.1 exported — a mismatched prover has every proof rejected:
    ```
-   ./hazync-host-x86_64-linux-gnu-cuda method-id
+   ./hazync-host-x86_64-linux-gnu method-id      # the board's: f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb
    curl -s 'https://api.hazync.org/api/meta' | python3 -c 'import json,sys; print(json.load(sys.stdin)["method_id"])'
    ```
 3. Graceful stop, swap files (keep the old until the new has proved something), start, `./hazync selftest`.
@@ -568,7 +623,7 @@ coordinator's "actually stuck". `leaderboard` rows carry `handle`, `proved`, `fo
 
 Logs: `LOG_DIR/worker_<i>.log` (default `~/hazync-workers`): `claimed block N` (offered N); `✓ range N: the
 coordinator re-verified your proof` (landed); `range N was already proved by someone else` (race lost, not a
-failure); `nothing to claim right now: …` (nothing free or 4 claims held; waits 30 s); `FATAL: …` (stopped; says why).
+failure); `nothing to claim right now: …` (nothing free or the key's claims all held; waits 30 s); `FATAL: …` (stopped; says why).
 
 **Exit codes**: `0` done; `1` failed, retry after 5 s; `75` nothing to claim, wait 30 s; `78` stopped for
 good (no usable GPU, guest id mismatch), loop exits.
@@ -577,11 +632,11 @@ good (no usable GPU, guest id mismatch), loop exits.
 proof, claim refused for a box-side reason, launcher refusal, `NOTIFY_FAIL_STREAK` failures in a row
 (default 5), and recovery; one push per problem per hour. **The topic is the only secret — keep it private.**
 
-### 3.8 Disk (MEASURED 2026-09-14)
+### 3.8 Disk (MEASURED 2026-09-14, the RISC Zero CORE board: a record)
 
 | what | where | grows | measured |
 |---|---|---|---|
-| receipts | `~/.hazync/receipts/<range>.bin` | one per block, never deleted | 228 KB largest; 2,225 in 881 MB since 2026-09-11 |
+| receipts | `~/.hazync/receipts/<range>.bin` | one per block, never deleted | 228 KB largest; 2,225 in 881 MB since 2026-09-11 (an engine proof file is a few hundred KB too: 275,183 bytes for mainnet 1..200) |
 | bundles | `LOG_DIR/bundles_<i>/` or `~/.hazync/bundles/` | one per block fetched, never deleted | ~22 MB for 2,324 early bundles; at height 220,000 median 2.16 MB, largest 16.87 MB |
 | spine scratch | `~/.hazync/receipts/.spine-work/` | removed when the spine worker exits | 720 MB |
 | logs | `LOG_DIR/worker_<i>.log` | appended | 1.1 MB after days |
@@ -593,7 +648,7 @@ deleted while no worker runs. Busiest project card used 4.4 GB of 40 GB after da
 ### 3.9 Identity
 
 `~/.hazync/key.hex` is who you are; `~/.hazync/handle` is only the display name. The same key on several
-boxes is fine (the 4-claim limit is per key). `HAZYNC_HOME` selects a different identity. New box: copy
+boxes is fine (the claim limit is per key). `HAZYNC_HOME` selects a different identity. New box: copy
 `key.hex` (and `handle`). `hazync rotate` is off on the public coordinator (#311).
 
 ### 3.10 Rented GPUs as board provers
@@ -612,7 +667,7 @@ boxes is fine (the 4-claim limit is per key). `HAZYNC_HOME` selects a different 
 |---|---|---|
 | `FATAL: guest id mismatch` | pre-re-baseline binary | upgrade (§3.6) |
 | `FATAL: this box has a GPU but cannot prove on it` / `no usable CUDA device` | driver or device | `nvidia-smi`; replace host or fix driver |
-| `nothing to claim right now` constantly | busy board, or >4 proving workers per key | fewer proving workers per key, or fold |
+| `nothing to claim right now` constantly | busy board, or more proving workers per key than its claim limit (16 on the public board) | fewer proving workers per key, or fold |
 | `claim timestamp outside +/-120s` | wrong clock | `timedatectl set-ntp true` |
 | `the claim signature does not match that pubkey` | `key.hex` changed under a worker | restart; check `~/.hazync` |
 | `refusing to POST … from a source checkout` | CLI run from a git checkout | release CLI, or `COORD_URL` → your own coordinator |

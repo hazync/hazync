@@ -1,29 +1,110 @@
 # Hazync Proof Party — coordinator deploy runbook
 
-> **Since 2026-11-12 the public board is Hazync v2** (the libzync engine; image `8888d59c` from release v0.24.0, and
-> `46666b6f` from release v0.26.0, whose board restarts from genesis: [`libzync/RESET_v026.md`](libzync/RESET_v026.md)).
-> The repo's units name `46666b6f`, and the box has run it from genesis since that reset (16.11.2026); v0.27.0 keeps
-> the same image, and its board side runs on the box since 20.11.2026. The next section is how that board runs. **Everything after it describes the Hazync v1 (CORE) board** — the archive
-> bridge, `hazync-coordinator`, the `/var/lib/hazync` paths — and is kept because several of its units still run
-> (retargeted at the v2 board) and because it is the record of how the v1 board was built. The switch itself, and
-> what it found, is [`libzync/SWITCH.md`](libzync/SWITCH.md).
+> **Since 15.12.2026 the public board runs on the engine** (OpenVM v2.1.0, core image `f59101e1`, key pin
+> `69ed5f10…`, [`../../reproduce/engine-release.tsv`](../../reproduce/engine-release.tsv)), restarted from genesis. The
+> next section is how that board runs. **Everything after it is the record** of the boards before: Hazync v2 on RISC
+> Zero (12.11.2026 to 26.11.2026, images `8888d59c` then `46666b6f`; retired on 21.12.2026, #881) and the Hazync v1
+> (CORE) board (the archive bridge, `hazync-coordinator`, the `/var/lib/hazync` paths). Several v1 units still run,
+> retargeted at the engine board (below), so those sections stay the reference for them. How the board was switched to
+> v2 is [`libzync/SWITCH.md`](libzync/SWITCH.md); how the engine board is installed is
+> [`../../docs/ENGINE_BOARD_INSTALL.md`](../../docs/ENGINE_BOARD_INSTALL.md).
 
-> **Engine note (updated 15.12.2026).** The v2 board below is the RISC Zero board, retired at the cutover on
-> 15.12.2026 (v1.0.1). Its proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4: the board pass, the paper prep and the
-> sponsor bot are off); at the cutover its coordinator, zync-serve, header follower and API, checks and backups were
-> stopped and disabled. Its proofs stay checkable with v0.27.1, the last RISC Zero release. The engine's provers and
-> verifiers are released since v1.0.0-beta.1 (02.12.2026). The tree is engine only
-> (CUTOVER C8, [`../../engine/C8_PLAN.md`](../../engine/C8_PLAN.md)): the coordinator and the worker keep their shape,
-> because every proof operation is a host command and the host now answers them on the engine
-> ([`../../engine/BOARD_ENGINE.md`](../../engine/BOARD_ENGINE.md)). The engine board is live since the cutover
-> (15.12.2026, v1.0.1). On hazync-proof it runs the prep ([`engine/`](engine/): `hazync-engine-fetch`,
-> `hazync-engine-prep`, node format 2 from genesis since 27.11.2026, engine/ROADMAP.md 3.3), the header follower (since
-> 01.12.2026, `hazync-engine-headers-follow.timer`, published image `77d89201`), and the engine coordinator
-> (`engine/hazync-engine-coordinator.service`, port 8920) with its prep, fetch, checks and offsite units. Its install
-> runbook is [`../../docs/ENGINE_BOARD_INSTALL.md`](../../docs/ENGINE_BOARD_INSTALL.md), which replaces the v2 section
-> below ([`../../engine/STAGE3.md`](../../engine/STAGE3.md)). The board's public API front is switched over at launch.
+## The live board: the engine (since 15.12.2026)
 
-## The live board: Hazync v2 (since 2026-11-12)
+One box, **hazync-proof** (server 1), runs the board. The units are `hazync-engine-*`: the reviewed files in
+[`engine/`](engine/), installed under the board's names by [`engine/install-board.sh`](engine/install-board.sh) with
+[`engine/board-mainnet.conf`](engine/board-mainnet.conf), each with one `50-board.conf` drop-in the installer writes;
+the box's further drop-ins are in [`dropins/`](dropins/) as `hazync-engine-*.conf` (the public bind, proxies, rate
+limits, signed claims, alert, hardening, umask, open files, BTCPay, the sponsor bot, the zAPP relay). The published key
+path and pin are in `/etc/hazync-engine/board.env` (`HAZYNC_ENGINE_VK`, `HAZYNC_ENGINE_VK_PIN`); the coordinator does
+not start without that file.
+
+**What runs:**
+
+| unit | job |
+|---|---|
+| `hazync-engine-coordinator` | the board: claims, verification (`host verify-any` under the pinned key), folds, the spine, the reorg ledger rewind. The installer's `50-board.conf` binds `127.0.0.1:8920`; `zzz-public.conf`, sorted last, binds `0.0.0.0:8920` for nginx on the web box (`api.hazync.org`; the firewall lets only that box in), so a re-run of the installer cannot take the board off the air |
+| `hazync-engine-boardprep`, `hazync-engine-boardfetch` | the board pass: one leaf bundle per block for 1..978,499 (`LZ_HI`), at most `HAZYNC_PREP_LEAF_WINDOW` (5,000) waiting to be proved; capped `MemoryHigh=10G` / `MemoryMax=14G`, the first thing the OOM killer takes |
+| `hazync-engine-prep`, `hazync-engine-fetch` | the tip run (REORG.md §19, D1): the engine prep from genesis, following the node's tip (`LZ_HI=follow`), writing a bundle for every block from X = 978,500 |
+| `hazync-engine-prune-leaves.timer` | every 10 min: deletes proven bundles below the frontier (`MARGIN=1000`) and the tip run's once proven and 6 blocks deep |
+| `hazync-engine-check-reorg.timer` | every 5 min: pages while the coordinator's reorg backstop is latched or stale (REORG.md §17-§18) |
+| `hazync-engine-check-proofs.timer` | nightly (04:47 UTC): every stored proof still verifies |
+| `hazync-engine-check-spine.timer` | every 10 min: the spine verifies and ends on Bitcoin's chain |
+| `hazync-engine-offsite-{proofs,spine}{,-b2}.timer` | proofs and the spine to R2 (`hazync-proofs`) and B2 (`hazync-backup`) under `proofs-f59101e1/` and `spine-f59101e1/`, 6 blocks deep (REORG.md §9); the spine copies check it with `/usr/local/sbin/hazync-engine-verify-spine` |
+| `hazync-engine-headers-follow.timer` | every 10 min: re-proves the header chain to the tip on the engine and publishes it (`/headers-live/`); `hazync-headers-api` serves the site's block check from it (`hazync-headers-api-zzz-engine.conf`, `HEADERS_DIR=/var/lib/hazync-engine-headers`) |
+| `hazync-engine-zapp-follow-tip.timer` | 10 min after each run ends: Coin check's own prep on a disk trie up to the spine's height H, then pins H for zync-serve's tip mode and publishes the proof the facts are at, then restarts the liveness producer ([`../../docs/libzync/ZAPP_FOLLOWER.md`](../../docs/libzync/ZAPP_FOLLOWER.md) §15) |
+| `hazync-engine-zync-serve-tip` | Coin check's facts, tip mode, `127.0.0.1:8602`, relayed at `/api/zync/*` (`ZYNC_RELAY_AT=1`) |
+| `hazync-engine-zapp-liveness` | the coin-liveness producer, `127.0.0.1:8603`, relayed at `/api/zapp/live/*` |
+| `hazync-engine-zapp-deposit` | the deposit bundle builder, `127.0.0.1:8604`, relayed at `/api/zapp/deposit/*` |
+| `hazync-engine-zync-serve`, `hazync-engine-zapp-follow.timer` | the history-mode Coin check (`127.0.0.1:8601`), unused since the switch to tip mode on 21.12.2026 and kept running as the fallback (ZAPP_FOLLOWER.md §15) |
+| `hazync-engine-sponsor-bot.timer` | 5 min after each run ends: proves paid sponsorships on rented engine pods (`HAZYNC_SPONSOR_ENGINE=1`), capped at $50 a run, $10 an hour, 4 pods. Sponsoring is open (`SPONSOR_OPEN=1`) |
+
+The coordinator's settings that differ from `server.py`'s defaults, beyond paths: `CLAIM_OPEN_MAX=16` (one key may
+hold 16 live claims, since 20.12.2026), `CLAIM_REQUIRE_SIG=1`, `RATE_MAX=120`, `RATE_MAX_GET=600`, `TRUSTED_PROXIES`
+(the web box), `TIP_CLAIM_FIRST=1`, `VRANGES_CACHE_TTL=120` and `LimitNOFILE=65536`. Every variable is in
+[`../../docs/COORDINATOR_REFERENCE.md`](../../docs/COORDINATOR_REFERENCE.md).
+
+**Kept from the earlier boards, pointed at the engine board** by a `zzz-engine.conf` drop-in each (since 21.12.2026,
+in [`dropins/`](dropins/); deleting one is its rollback): `hazync-coordinator-backup` (nightly at 03:17 UTC, to
+`/srv/bulk/hazync/backups-engine`), `hazync-offsite-ledger-b2` (daily at 04:47 UTC), `hazync-offsite-watch` (every 10
+min), `hazync-offsite-summary` (daily) and `litestream`, which copies the engine ledger alone to R2 (`hazync-ledger`,
+path `coordinator-engine-server1`; [`litestream.yml.example`](litestream.yml.example)). **Kept as they are:**
+`hazync-offsite-keys{,-b2}`, `hazync-check-breakers`, `hazync-node-tip` (the node's height in
+`/var/lib/hazync/node_tip`), `hazync-check-disk` and `hazync-check-unit-drift`. **Retired on 21.12.2026:** the RISC Zero board's
+`hazync-lz-*` and `libzync-*` units (removed); `hazync-check-continuity` and `hazync-retention-check`, which read only
+the old ledger, are disabled.
+
+**Where state lives:**
+
+| what | where |
+|---|---|
+| ledger, proofs, spine, claim state | `/var/lib/hazync-engine-board/{coordinator.db,proofs,spine,coord_state}` (and `witnesses/`, `reorg-acks/`, `reorg-acks-tip/`), owned by `hazync` |
+| Coin check's published proof, pinned heights and history | `/var/lib/hazync-engine-board/zapp-tip`; its own prep and disk trie in `/srv/bulk/hazync-engine-zapp-tip` |
+| leaf bundles | `/srv/bulk/hazync-engine-board/leaves` (the board pass), `/srv/bulk/hazync-engine-prep/leaves` (the tip run, from X) |
+| prep state | the board pass `/var/lib/hazync-engine-boardprep/out`, the tip run `/var/lib/hazync-engine-prep/out` (`cl/ trie/ out/` on vda, symlinked from `/srv/bulk`) |
+| code and hosts | the checkout at `/opt/hazync-engine` (`--ref`), its `bin/host` (the coordinator's, from the release) and the image's key directory (the path `board.env` names) |
+| header chain | `/var/lib/hazync-engine-headers` |
+| local backups | `/srv/bulk/hazync/backups-engine` |
+| the RISC Zero boards' records | ledgers in `/srv/bulk/hazync/retired/ledgers-20261221`; their last backups in `/srv/bulk/hazync/backups` and `backups-lz`; their R2 copies under `coordinator-server1` and `coordinator-lz-46666b6f-server1`; their proofs and spines under `proofs-<id>/`, `spine-<id>/` in R2 and B2 |
+
+**Is it healthy?**
+
+```bash
+curl -s 127.0.0.1:8920/api/meta        # method_id f59101e1..., tip_run.from 978500, board_servable_high a number
+curl -s 'https://api.hazync.org/api/state?slim=1' | head -c 400
+systemctl list-timers 'hazync-engine-*' 'hazync-offsite-*' 'hazync-check-*'
+systemctl --failed
+hazync-check-unit-drift
+```
+
+The checks alert through `hazync-alert@` as in [Alerts](#alerts) below. A stalled frontier with healthy units is
+usually a claim, not a fault: see [`docs/OPERATIONS.md`](../../docs/OPERATIONS.md) §0.3 and §3.3.
+
+**Releasing and updating.** Cutting a release: [`docs/BUILD_AND_RELEASE.md`](../../docs/BUILD_AND_RELEASE.md). The
+board's code and units change by running the installer again with the new ref
+(`install-board.sh engine/board-mainnet.conf --ref <tag> ...`, ENGINE_BOARD_INSTALL.md): it writes only what differs,
+refuses a key whose SHA-256 is not the pin, a host whose `method-id` is not the image, and a checkout with local
+changes, and a second run must print `nothing changed`. `scripts/check-versions.sh` holds the engine units' and the
+configs' image and pin to `reproduce/engine-release.tsv`. The units added by hand (the sponsor bot, Coin check, the
+zAPP producers, the `zzz-*` drop-ins) are installed from the same directories; `hazync-check-unit-drift` reports any
+installed unit or drop-in the repo does not declare. A release that changes the core image is a new chain or a
+handover ([`../../docs/HANDOVER.md`](../../docs/HANDOVER.md)); none so far.
+
+**Reorgs and the tip.** The tip run waits for this coordinator's ack of a rewind (`zzz-board-ack.conf`,
+`HAZYNC_REORG_ACK=1`), and rewinds within 288 blocks automatically (`zz-reorg-auto.conf`, since 05.12.2026); a deeper
+reorg stops the unit (exit 4) and pages. Tip blocks are offered first (`TIP_CLAIM_FIRST=1`) to workers that say they
+can prove them. [`../../docs/libzync/REORG.md`](../../docs/libzync/REORG.md) § "On the engine board" has the detail; I
+have not checked here whether the tip run has reached X yet (`tip_run` in `/api/meta` says).
+
+---
+
+## Record: Hazync v2 on RISC Zero (12.11.2026 to 26.11.2026)
+
+> **Record.** This board's proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4: the board pass, the paper prep and
+> the sponsor bot were turned off); it stopped taking work at the engine cutover on 15.12.2026 and was retired on
+> 21.12.2026 (#881): its `hazync-lz-*` / `libzync-*` units removed, its ledger and proofs kept (above, "Where state
+> lives"). Its proofs stay checkable with v0.27.1, the last RISC Zero release. Everything in this section, down to the
+> v1 board, is how it ran, in the present tense it was written in.
 
 One box, **hazync-proof** (server 1), runs the board. There is no bridge in v2: a prep pass on the same box writes one
 leaf bundle per block, paced by proving. Following the tip with libzync is **not running yet** (SWITCH.md § 6); it is
@@ -86,7 +167,7 @@ scripts/check-deployment.sh --local    # read the libzync section; its CORE sect
 `pre` and `post` eras) is [`../../docs/HANDOVER.md`](../../docs/HANDOVER.md) §5; no release so far hands over.
 
 The checks alert through `hazync-alert@` exactly as in [Alerts](#alerts) below. A stalled frontier with healthy units is
-usually a claim, not a fault: see the proving-fleet notes in [`docs/OPERATIONS.md`](../../docs/OPERATIONS.md#0-the-live-board-hazync-v2).
+usually a claim, not a fault: see the proving-fleet notes in [`docs/OPERATIONS.md`](../../docs/OPERATIONS.md) §0.3.
 
 **Releasing and updating.** Cutting a release: [`docs/BUILD_AND_RELEASE.md`](../../docs/BUILD_AND_RELEASE.md).
 Updating the coordinator code is §1a with the v2 unit:
@@ -880,6 +961,12 @@ The DB (`coordinator.db`, the signed ledger) **and** the `proofs/` directory (th
 receipts — the artifacts the "you don't have to trust us" claim depends on) must **both** be backed up,
 offsite. A same-disk copy dies with the box.
 
+> **On the engine board (21.12.2026).** The jobs below now copy the engine board's ledger
+> (`/var/lib/hazync-engine-board/coordinator.db`) and its proofs and spine (`proofs-f59101e1/`, `spine-f59101e1/`),
+> through the `zzz-engine.conf` drop-ins and the `hazync-engine-offsite-*` units listed in "The live board: the
+> engine" above. The paths, buckets and measurements below are the v1 and RISC Zero boards' as written; the older
+> boards' last copies stay where they were.
+
 ### Offsite copies in Cloudflare R2 (since 2026-09-15)
 
 Until 2026-09-15 the receipts had **no** copy off the coordinator: the nightly `backup.sh` shipped the
@@ -1156,7 +1243,8 @@ add its pubkey (hex, one per line) to `MOD_BLOCK_FILE` (default `coordinator/mod
 re-read live, so the entry disappears from the leaderboard/board within the cache TTL (~1.5s), no restart.
 That list only hides a key: it does not stop it claiming.
 
-**Claim hogs.** One key holds at most `CLAIM_OPEN_MAX` live claims (default 4); a further claim gets `429`
+**Claim hogs.** One key holds at most `CLAIM_OPEN_MAX` live claims (default 4; 16 on the engine board since
+20.12.2026, `dropins/hazync-engine-coordinator-ratelimit.conf`); a further claim gets `429`
 until one of its blocks is proven or its claim lapses (`CLAIM_GRACE` without a beat, `CLAIM_TTL` after its
 last beat). Added 2026-09-14 after `ghost:dda215` held 26 to 61 never-beaten claims for blocks another
 contributor then proved. A fleet running more than 4 GPUs under ONE key needs it raised (or a key per box).

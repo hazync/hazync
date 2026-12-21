@@ -1,11 +1,24 @@
 # Following the tip with zAPP facts (design)
 
-> **Updated 15.12.2026:** the board moved to the engine on 15.12.2026 (v1.0.1); the RISC Zero board (stopped
-> 26.11.2026) is retired. This follower ran on that board (it published `proof.rcpt`), and this page describes it as a
-> record. The path services (`zync-serve`, `zync-path`) are engine-only now and build paths in node format 2. On the
-> engine the header-chain follower runs (on hazync-proof since 01.12.2026; engine/results/headers_follow_live); the
-> tip and utreexo followers are still being wired (engine/BOARD_ENGINE.md), and this page is rewritten for the engine
-> as they land.
+> **On the engine board (21.12.2026).** The public board has proved on the engine (OpenVM) from genesis since
+> 15.12.2026, and this design serves its zAPP facts: **§15 is what is deployed**. In short, behind the coordinator at
+> `https://api.hazync.org/api`, all at the spine's height H:
+>
+> - Coin check's facts in **tip mode** (`hazync-engine-zync-serve-tip`, port 8602, `/api/zync/*`, `ZYNC_RELAY_AT=1`),
+>   reading a disk trie of the follower's **own** prep (`/srv/bulk/hazync-engine-zapp-tip`), which
+>   `hazync-engine-zapp-follow-tip` brings to H (its timer starts a run 10 minutes after the last one ends); it also publishes the proof the facts are at
+>   (`/api/zync/proof`). This differs from §6 below: the source is neither the board pass nor the tip run, but that own
+>   prep, which stops exactly at H;
+> - coin liveness (`hazync-engine-zapp-liveness`, port 8603, `/api/zapp/live/*`) and deposit bundles
+>   (`hazync-engine-zapp-deposit`, port 8604, `/api/zapp/deposit/*`), on the same H, from the history.bin that follower
+>   publishes;
+> - the history-mode service (`hazync-engine-zync-serve`, 8601) and its follower still run, unused, as the fallback.
+>
+> The header chain follower (`hazync-engine-headers-follow`) re-proves the header chain to the tip every 10 minutes;
+> hints, utreexo and zero-conf have no live service. Sections 1-14 are the design and its build on the RISC Zero board
+> (that board's proving stopped on 26.11.2026; it was retired on 21.12.2026), with that board's commands, paths and
+> measurements as the record. The path services (`zync-serve`, `zync-path`) are engine-only and build paths in node
+> format 2.
 
 > **Design, 16.11.2026; Z1 built the same day** (branch `feat/reorg-p1-p2`, with REORG P1; §13); **Z2-Z5 built on
 > 20.11.2026** (branch `feat/tip-follow`, with REORG D1; §14). I wrote it from the repo at `797b777e` (main), the reorg design on

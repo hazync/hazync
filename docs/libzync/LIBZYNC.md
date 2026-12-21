@@ -14,8 +14,9 @@ and every verifier checks engine proofs only. Measured: mainnet 1..200 from gene
 Defaults); the whole header chain in one proof in 266.2 s on one RTX PRO 6000 (engine/results/zapp_headers; 99.5 min on
 RISC Zero). The engine images were frozen on 01.12.2026 and published with v1.0.0-beta.1; the core images moved in
 v1.0.0-beta.3: the core mainnet image is `f59101e1`, and every image with its key pin is in [`reproduce/engine-release.tsv`](../../reproduce/engine-release.tsv).
-The public chain is proved again from genesis on the board from 1.0.0; beta proofs do not count toward it. Every
-number names what it was measured on and says MEASURED or ESTIMATED. The RISC Zero results below say so.
+The public board has proved the chain again from genesis on the engine since 15.12.2026 (v1.0.1, 19.12.2026, is the
+first full release; v1.0.2, 20.12.2026, the latest); beta proofs do not count toward it. On 21.12.2026 it had about
+30,700 blocks proved and about 9,000 anchored into the proof from genesis. Every number names what it was measured on and says MEASURED or ESTIMATED. The RISC Zero results below say so.
 
 ⛔ **Not audited, no proof of the whole mainnet chain's blocks yet** (the header chain is proved). See §7.
 
@@ -154,15 +155,20 @@ image cannot pass the vectors by refusing every case.
 
 ### zyncAPPs — [`ZYNCAPPS.md`](ZYNCAPPS.md)
 
-Separate small guests that verify a core receipt inside the zkVM (the core image id is an input, so they survive
-handovers) and answer one question. Released in v0.27.0: `headers` (the header chain from genesis, with an MMR of
-every block hash: proved genesis..975,278 in one receipt under `de54b94f`, followed at the tip by
-`hazync-headers-follow`), `hints`, `utreexo` (with a tip mode), and `assume`, `liveness`, `statement` and `deposit`,
-which are checks on a core proof with no guest of their own (ZYNCAPPS.md §9). Built, not published: `coin` (unspent /
-spent at the core tip). Being built: `zeroconf`. Live on hazync.org: `/zapps/` (the list), `/headers/` (header chain, checked in the
-browser), `/zapp/` (Coin check: balance and history facts from the counting trie against the fixed mainnet 1..200
-core proof, checked in the browser by the WASM verifier). New core facts are appended to
-`ChainState` only at a handover. Proof bundle format: [`PROOF_BUNDLE.md`](PROOF_BUNDLE.md).
+Separate small guests that verify a core proof inside the zkVM (the core image id is an input, so they survive
+handovers) and answer one question. On the engine, with their images in `reproduce/engine-release.tsv` and shipped in v1.0.1 and v1.0.2:
+`headers` (the header chain from genesis, with an MMR of every block hash: genesis..975,278 in one proof under the
+headers image `77d89201`), `hints`, `utreexo` (with a tip mode) and `zeroconf`, and `assume`, `liveness`, `statement`
+and `deposit`, which are checks on a core proof with no guest of their own (ZYNCAPPS.md §9). Built on RISC Zero only,
+not on the engine: `coin` (unspent / spent at the core tip).
+
+Live, on the public board (21.12.2026): the header chain is re-proved to the tip every 10 minutes and the site's block
+check and `/headers/` page read it; Coin check's facts (balance and history from the counting trie), coin liveness and
+deposit bundles are served at the board's spine height, each checked in the browser against the board's core proof
+([`ZAPP_FOLLOWER.md`](ZAPP_FOLLOWER.md) §15). Every zAPP page on hazync.org has a "Check it here" panel. Hints, utreexo
+and zero-conf have no live service: each needs proving runs of its own. New core facts are appended to `ChainState`
+only at a handover. Proof bundle format: [`PROOF_BUNDLE.md`](PROOF_BUNDLE.md). (On RISC Zero, until 26.11.2026, the
+zAPPs were released in v0.27.0 and the header chain was proved under `de54b94f`.)
 
 ## 4. Measured
 
@@ -289,18 +295,18 @@ signedness bug was in Hazync's own transcription.
   edge and attack blocks (engine/results/edge_blocks, q7_attack_blocks), the whole header chain in one proof. On RISC
   Zero (records; v0.27.1's verifiers check them): mainnet 1..200 under `8888d59c`, the whole header chain under
   `de54b94f`, and the public board's proofs from genesis (stopped 26.11.2026).
-- **The board moved to the engine.** Since 15.12.2026 (v1.0.1) the board proves on the engine from genesis; the RISC
-  Zero board (stopped 26.11.2026) is retired (engine/ROADMAP.md 3.1-3.4: tip pipeline, board and coordinator, prep in
-  node format 2, path services). Reorg handling (P1 to P6, [`REORG.md`](REORG.md)) runs on the engine board
-  (hazync-engine-check-reorg). Of the path services, the engine header follower runs (on hazync-proof since 01.12.2026,
-  engine/results/headers_follow_live); the board's public API front is switched over at launch.
+- **The board is on the engine.** Since 15.12.2026 the public board (api.hazync.org) proves on the engine from
+  genesis; the RISC Zero board (proving stopped 26.11.2026) was retired on 21.12.2026, its ledger and proofs kept
+  (engine/ROADMAP.md 3.1-3.4: tip pipeline, board and coordinator, prep in node format 2, path services). Reorg
+  handling (P1 to P6, [`REORG.md`](REORG.md)) runs on the engine board, with automatic rewinds within 288 blocks on
+  the tip run. The header follower, Coin check, liveness and deposit services run (above, zyncAPPs); following the
+  chain's tip with the core proof comes once the board's proof from genesis reaches the tip.
 - **No external audit or bug bounty** (ROADMAP I2): needed before anyone relies on a proof for money. Fuzzing and a
   wider rig are open (I1).
 - **The batch-signature soundness margin is untested at the edge:** x = r + n is infeasible for real r and effectively
   untested (ROADMAP I1).
 - **Trust in OpenVM:** one pinned version, v2.1.0, with every verifying key pinned by its SHA-256 (engine/VERIFIER.md).
-  Its audit coverage for 2.x (OpenVM's changes since its audit) is still open, to be reviewed before 1.0.0
-  (engine/ROADMAP.md 1.7, the v1.0.0-beta.1 release notes).
+  OpenVM's changes since its own audit have had no outside review (engine/ROADMAP.md 1.7).
 - Not consensus: adoption is through the verifiers and, later, Ghost's coinbase (I6). Tip latency and the cost levers
   are in ROADMAP I7 and M.
 

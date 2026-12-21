@@ -9,6 +9,12 @@
 > `hazync-engine` (the OpenVM prover, CPU or CUDA 12.9), driven by the product host with the image's key files
 > ([`engine/BOARD_ENGINE.md`](engine/BOARD_ENGINE.md)); a block is proved on all the GPUs of one machine; proofs are
 > HZE1 files, checked with this release's verifier.
+>
+> Three ways to prove for it: this guide (the release's `hazync` CLI and launcher on Linux), the RunPod template
+> ([`docs/RUNPOD.md`](docs/RUNPOD.md), no shell needed), or the Windows app ([Windows](#windows), which proves and folds
+> on the board since v1.0.2). Or sponsor blocks from $1 a block on the [block map](https://hazync.org/block-map/): the
+> board proves them and your name goes on them. Progress on 21.12.2026: about 30,700 blocks proved and about 9,000 anchored
+> into the proof from genesis; the live numbers are on https://hazync.org/.
 
 > **The RISC Zero board, 12.11–26.11.2026, is history.** The earlier board ran Hazync v2 (libzync, on RISC Zero 3.1.0)
 > from 12 November 2026 under image `46666b6f` (release [v0.26.0](https://github.com/hazync/hazync/releases/tag/v0.26.0),
@@ -174,7 +180,7 @@ looks like a signature problem and is not. Symlink or rename afterwards if you w
 `--ignore-missing`: that form exits 1 on a tampered file, on an **absent** file, and when nothing was
 downloaded. `--ignore-missing` cannot catch the absent case by definition.
 
-`SHA256SUMS.txt.asc` signs that list with the maintainer's key, for anyone wanting the stronger
+`SHA256SUMS.txt.asc` signs that list with my release key, for anyone wanting the stronger
 check: see [`SECURITY.md`](SECURITY.md#verifying-releases). Take the CLI from the **release**, not from a raw source
 URL: it holds your ed25519 signing key and decides what gets submitted under your name.
 
@@ -208,8 +214,9 @@ Your name can be anything. It is tied to a signing key the tool makes for you an
 you can no longer sign for. This has already happened once on the Hazync v1 board: 29,669 blocks sit under
 an identity whose key died with a deleted machine, and nothing can recover them.
 
-**Proved on the v1 board?** Your handle and key were carried over to the v2 board at the switch (13 contributors);
-your v1 block counts were not, because they count v1 proofs. Keep using the same `~/.hazync`.
+**Proved on an earlier board?** At the switch to the RISC Zero v2 board (12.11.2026) the v1 board's handles and keys
+were carried over (13 contributors), but not their block counts, because those count v1 proofs. Your key is still
+yours: keep using the same `~/.hazync`.
 
 ### Moved to a new box, or rebuilt one?
 
@@ -233,19 +240,19 @@ a setup that works; `./hazync prove 1` (below) has no such limit and tells the t
 
 ## Step 3: prove
 
-**Try it first, without submitting.** `hazync prove <block>` proves on your machine and stops: it writes the receipt
-to `~/.hazync/receipts/<block>.bin` and sends nothing to the board. Block 1 is the one to try, because its proof starts
+**Try it first, without submitting.** `hazync prove <block>` proves on your machine and stops: it writes the proof
+to `~/.hazync/receipts/<block>.bin` (an HZE1 file; the folder keeps its old name) and sends nothing to the board. Block 1 is the one to try, because its proof starts
 at genesis, so the standalone verifier (download it as in [Just want to check a proof](#just-want-to-check-a-proof-not-make-one))
 checks it on its own:
 
 ```
-./hazync prove 1                                   # receipt: ~/.hazync/receipts/1.bin; nothing submitted
+./hazync prove 1                                   # proof: ~/.hazync/receipts/1.bin; nothing submitted
 ./hazync-verify-x86_64-linux-gnu --network mainnet --product --mempool ~/.hazync/receipts/1.bin
                                                    # → HAZYNC_VERIFY_FROM_GENESIS (exit 2), tip = mempool.space's block 1
 ./$HOSTBIN verify-any ~/.hazync/receipts/1.bin 1   # → RANGE-OK … anchored=1
 ```
 
-(`hazync submit <block>` would sign and send such a receipt; you do not need it for this check.) When you are ready
+(`hazync submit <block>` would sign and send such a proof; you do not need it for this check.) When you are ready
 to put your name on the board:
 
 ```
@@ -270,11 +277,12 @@ released on its own: after `CLAIM_GRACE` (600 s by default) if it never sent a h
 takes no claim at all. The coordinator accepts a valid proof at any height from anyone, and a lapsed claim cancels
 nothing.
 
-`run` fetches the block's leaf bundle (the state before the block, prepared by the board), proves it on your machine, signs the receipt, and submits it. The coordinator re-verifies your proof, and when the tool prints a `✓`, your name is on the board at https://hazync.org/. Prove as many as you like — just run it again.
+`run` fetches the block's leaf bundle (the state before the block, prepared by the board), proves it on your machine, signs the proof, and submits it. The coordinator re-verifies your proof, and when the tool prints a `✓`, your name is on the board at https://hazync.org/. Prove as many as you like — just run it again.
 
-**Which blocks can be proved?** Any block the board has prepared. Hazync v2 has no bridge: a prep pass on the board's
-server writes one leaf bundle per block, paced a little ahead of the provers, and the coordinator serves it. A block
-not yet prepared has nothing to serve, and `run` tells you so before it starts.
+**Which blocks can be proved?** Any block the board has prepared. There is no bridge: a prep pass on the board's
+server writes one leaf bundle per block, paced a little ahead of the provers, and the coordinator serves it; from
+block 978,500 on, a second prep run that follows the chain's tip writes them. A block not yet prepared has nothing to
+serve, and `run` tells you so before it starts.
 
 **Leaving it running, or running several at once?** One `run` proves one block and exits, so use the
 supplied loop — it keeps N workers going and refuses to start if your image id doesn't match the coordinator's, or
@@ -285,15 +293,14 @@ HAZYNC_HOST="$PWD/$HOSTBIN" ./run-workers.sh 4      # 4 workers, logs in ~/hazyn
 ./run-workers.sh 4 --drain     # stop: each worker finishes the block it is on, then exits
 ```
 
-Give `HAZYNC_HOST` a full path (`$PWD/...`). v0.24.0's `run-workers.sh` does not find a relative one from the
-directory its GPU self-test runs in, and then reports `FATAL: this box has a GPU but cannot prove on it` with
-`timeout: failed to run command './hazync-host-...': No such file or directory`: the GPU is fine, the path is not.
-Later releases make the path absolute themselves.
+Give `HAZYNC_HOST` and `HAZYNC_ENGINE` full paths (`$PWD/...`), as Step 2 does. (A record: v0.24.0's
+`run-workers.sh` did not find a relative host path and reported `FATAL: this box has a GPU but cannot prove on it`;
+later releases make the paths absolute themselves.)
 
 **Stopping.** `--drain` stops the loops, so no worker takes another block, waits for the blocks already being proved to
-be submitted, then stops everything. `--stop` stops at once and abandons those blocks (see below). v0.24.0's script
-has only `--stop`: after it, prove any block your workers were on with `./hazync run <block>` (`claims` in
-https://api.hazync.org/api/state lists open claims by name), or wait an hour for the claims to lapse.
+be submitted, then stops everything. `--stop` stops at once and abandons those blocks (see below): after it, prove any
+block your workers were on with `./hazync run <block>` (`claims` in https://api.hazync.org/api/state lists open claims
+by name), or wait an hour for the claims to lapse.
 
 That pre-flight matters: a worker on the wrong image id proves happily and has **every** submission
 rejected, burning GPU hours for nothing.
@@ -317,7 +324,7 @@ rejected, burning GPU hours for nothing.
   on a 96 GB RTX PRO 6000 with six workers it measured worse (7 blocks in 5 minutes against 15 on each locked
   card). Early blocks are mostly fixed per-block proving work, so more workers do not help; more cards do. A box with several cards can pin
   workers to cards with `CUDA_VISIBLE_DEVICES` and give each card its own lock path (the GPU lock's notes in
-  `coordinator/hazync`), within the four-claim limit above.
+  `coordinator/hazync`), within the claim limit above.
 
 ### Get a push when a worker needs you
 
@@ -338,7 +345,7 @@ name. Each problem is pushed at most once an hour (`HAZYNC_NTFY_REPEAT`). `run-w
 5 failures in a row (`NOTIFY_FAIL_STREAK`), again when the worker recovers, and when it refuses to start; a
 board with nothing free to claim is not a failure. A push that cannot be sent never stops the work.
 
-**Running workers for days?** [`docs/OPERATIONS.md`](docs/OPERATIONS.md) is the operator's manual (§0 is the v2 board,
+**Running workers for days?** [`docs/OPERATIONS.md`](docs/OPERATIONS.md) is the operator's manual (§0 is the board,
 §3 the board workers), and every worker setting is listed in
 [`docs/COORDINATOR_REFERENCE.md`](docs/COORDINATOR_REFERENCE.md).
 
@@ -352,7 +359,7 @@ can check in one download.
 ./hazync fold 20       # do twenty of them
 ```
 
-The board holds a receipt per block. Folding joins adjacent ones — `[100..199] + [200..299]` becomes
+The board holds a proof per block. Folding joins adjacent ones — `[100..199] + [200..299]` becomes
 `[100..299]` — and the result can be folded again with *its* neighbour. It is a tree, so any adjacent
 pair may be folded in any order and any number of people may do it at once. The coordinator suggests pairs whose
 fold does not exist yet, and if someone beats you to one your submission is simply discarded. A fold is a libzync
@@ -364,7 +371,8 @@ join: its guest checks that the two proofs meet, and it re-proves no block.
 
 The **spine** is the one artifact that says *"every block from genesis to N is valid"*. It advances by
 joining the next adjacent chunk onto it, so it is complete after every step. This is the only job that has to
-happen in order, so one machine at a time makes progress on it; duplicate effort is harmless but wasted.
+happen in order, so one worker across the whole fleet makes progress on it (the Windows app calls it Anchor);
+duplicate effort is harmless but wasted.
 
 Absorbing wide chunks is far better than absorbing single blocks: it is **one join either way**. So
 folding first and then absorbing is how the spine catches up quickly. `hazync spine` absorbs the widest verified
@@ -372,20 +380,20 @@ chunk that starts where the spine ends, and falls back to a narrower one if a wi
 on `fold` therefore make the spine faster; a second card on `spine` does not.
 
 Whoever advances the spine cannot corrupt it. Every absorption is re-verified against the published image and
-pinned to genesis, and because every per-block receipt is retained, anyone can rebuild the spine without
+pinned to genesis, and because every per-block proof is retained, anyone can rebuild the spine without
 re-proving anything.
 
 ## Just want to check a proof, not make one?
 
-You never have to trust the party. The spine — every block from genesis to N in one receipt — is public at
+You never have to trust the party. The spine — every block from genesis to N in one proof — is public at
 `https://api.hazync.org/api/spine/proof`, and so is every proven block at `https://api.hazync.org/api/proof/<block>`.
 Check the spine with the standalone verifier, no GPU and no build:
 
 ```
 curl -LO https://github.com/hazync/hazync/releases/latest/download/hazync-verify-x86_64-linux-gnu
 chmod +x hazync-verify-x86_64-linux-gnu
-curl -fLOJ https://api.hazync.org/api/spine/proof     # -J: lands as hazync-spine-1-<N>.hze
-./hazync-verify-x86_64-linux-gnu --network mainnet --product hazync-spine-1-*.hze
+curl -fLOJ https://api.hazync.org/api/spine/proof     # -J: lands as hazync-spine-1-<N>.hzk (an HZE1 file)
+./hazync-verify-x86_64-linux-gnu --network mainnet --product hazync-spine-1-*.hzk
 ```
 
 (Check the verifier binary itself first with the SHA256 + PGP steps in [`SECURITY.md`](SECURITY.md#verifying-releases).
@@ -402,7 +410,7 @@ genesis with the minimum chain work. `HAZYNC_VERIFY_FAIL` (exit 1): refused. Add
 [`swiftsync-verify/README.md`](swiftsync-verify/README.md) has every option. The same verifier runs in a browser
 (`hazync-verify.wasm`) and on hazync.org.
 
-The `.hze` is a **binary proof** (an HZE1 file, a few hundred KB — 275,183 bytes for mainnet 1..200,
+The `.hzk` is a **binary proof** (an HZE1 file, a few hundred KB — 275,183 bytes for mainnet 1..200,
 [`docs/libzync/PROOF_BUNDLE.md`](docs/libzync/PROOF_BUNDLE.md)), not text. A single block's proof from
 `/api/proof/<block>` is not anchored at genesis on its own (it starts from the state before its block), so the
 standalone verifier checks it only for block 1. For any other block, the prover host (Step 1) checks it with
@@ -411,9 +419,9 @@ standalone verifier checks it only for block 1. For any other block, the prover 
 
 ```
 N=4400                                             # the block to check: one near the frontier (see below)
-curl -fLOJ https://api.hazync.org/api/proof/$N     # lands as hazync-$N.hze
+curl -fLOJ https://api.hazync.org/api/proof/$N     # lands as hazync-$N.hzk
 mkdir -p leaves && curl -fo leaves/leaf_$N.bin https://api.hazync.org/api/witness/$N
-HAZYNC_BRIDGE_OUT="$PWD/leaves" ./$HOSTBIN verify-any hazync-$N.hze $N    # → RANGE-OK
+HAZYNC_BRIDGE_OUT="$PWD/leaves" ./$HOSTBIN verify-any hazync-$N.hzk $N    # → RANGE-OK
 ```
 
 ⚠ **The board keeps leaf bundles only near the frontier** (and block 1's): once a block is proved below the frontier
@@ -449,7 +457,8 @@ are joined into what does, so they are the check by hand.
   environment set) prints yours: the board accepts only the published core image `f59101e1`, so a RISC Zero host, an
   older engine build, or one built outside the reproducible container is refused. Use the latest release, and restart
   any `run-workers.sh` loop started on an older one.
-- Claims refused because the key already holds 4 — see [Several workers on one key](#several-workers-on-one-key).
+- Claims refused because the key already holds its limit (16 on the public board) — see
+  [Several workers on one key](#several-workers-on-one-key).
 - Anything else: open an issue with the **Board or prover problem** template.
 
 ## Running your own party
@@ -457,8 +466,9 @@ are joined into what does, so they are the check by hand.
 The coordinator (`coordinator/`) is optional and reusable. If you want to run your own proving effort, for signet, a
 private run or a test, [`docs/RUN_YOUR_OWN_COORDINATOR.md`](docs/RUN_YOUR_OWN_COORDINATOR.md) and
 [`docs/COORDINATOR.md`](docs/COORDINATOR.md) walk through standing one up; `coordinator/deploy/RUNBOOK.md` is the
-operator's runbook for the public board's own box, and `coordinator/deploy/libzync/SWITCH.md` records how it moved
-to Hazync v2. Contributors point their `COORD_URL` at your coordinator, and their proofs land in your ledger, not
+operator's runbook for the public board's own box, [`docs/ENGINE_BOARD_INSTALL.md`](docs/ENGINE_BOARD_INSTALL.md) is
+how the engine board was installed, and `coordinator/deploy/libzync/SWITCH.md` records how it moved to Hazync v2
+(on RISC Zero) before that. Contributors point their `COORD_URL` at your coordinator, and their proofs land in your ledger, not
 ours. Each coordinator is its own island: separate ledger, separate frontier, separate stored proofs. The proofs
 themselves are universal, so anyone can verify a proof from any party.
 

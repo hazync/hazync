@@ -99,7 +99,7 @@ ROUTES = {
     "GET /api/spine/proof":
         "The spine receipt bytes, served as `hazync-spine-1-<hi>.hzk`. Check with `hazync-verify`.",
     "GET /api/zync/proof":
-        "The receipt the zyncAPP facts are at (`ZYNC_PROOF`, kept beside the facts by `hazync-lz-zapp-follow`), served "
+        "The receipt the zyncAPP facts are at (`ZYNC_PROOF`, kept beside the facts by the zAPP follower: `hazync-engine-zapp-follow-tip` on the engine board), served "
         "as `hazync-zapp.hzk`; `404` when unset or missing. Untrusted: the page verifies it, then checks each fact "
         "against it.",
     "GET /api/zapp/deposit/<rest>":
@@ -113,6 +113,12 @@ ROUTES = {
         "`400` before it reaches the service, a query string is dropped (but `at=<height>`, passed on as a height with "
         "`ZYNC_RELAY_AT=1`), `404` when no service is set, `502` when it is down. Untrusted: the page checks every fact "
         "against a proof it verifies itself.",
+    "GET /api/zapp/deposit/<rest>":
+        "Deposit bundles, relayed from the box's own deposit builder when `ZAPP_DEPOSIT_URL` is set: only `/tip` and "
+        "`/deposit/<txid>`; anything else is `400` before it reaches the service, `404` when no service is set, `502` "
+        "when it is down or its answer is over 4 MiB (a 4xx or 503 from the service is passed on). Untrusted: the page "
+        "checks the bundle against the reader's own question. (Coin liveness is relayed the same way under "
+        "`/api/zapp/live/`, with `ZAPP_LIVE_URL`: only `/tip` and `/live/<height|tip>/<txid>/<vout>`.)",
     "GET /api/proof/<id>":
         "A retained verified receipt for range id `n` or `lo-hi`, served as `hazync-<lo>[-<hi>].hzk`. The "
         "id is shape-checked by `parse_any_range` before it becomes a path. Re-verify with "
@@ -199,6 +205,8 @@ ENV = {
     "server:ZYNC_PROOF": "The receipt `/api/zync/proof` serves: the proof of 1..H the zync-serve facts are at. Unset: `404`.",
     "server:ZYNC_SERVE_URL": "The local `zync-serve` behind `/api/zync/*` (e.g. `http://127.0.0.1:8601`). Unset: no relay.",
     "server:ZYNC_RELAY_AT": "`1`: the relay passes `?at=<height>` on (zync-serve's tip mode serves two heights, ZAPP_FOLLOWER Z4). Unset: dropped (an older zync-serve refuses it).",
+    "server:ZAPP_LIVE_URL": "The local coin-liveness producer behind `/api/zapp/live/*` (e.g. `http://127.0.0.1:8603`). Unset: `404`.",
+    "server:ZAPP_DEPOSIT_URL": "The local deposit bundle builder behind `/api/zapp/deposit/*` (e.g. `http://127.0.0.1:8604`). Unset: `404`.",
     "server:HAZYNC_LZ_TIP_FROM": "D1 (REORG.md §19): the first block the TIP RUN serves (X); blocks below come from the board pass. `0`: one run.",
     "server:HAZYNC_LZ_TIP_STATE_DIR": "The tip run's `out/` (its `state_<h>.json` for h >= X - 1, `PREP_TIP.json`, `REWIND`, `reorg/records`).",
     "server:HAZYNC_LZ_TIP_BRIDGE_OUT": "The tip run's leaf bundles (blocks from X).",
