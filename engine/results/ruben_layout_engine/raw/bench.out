@@ -1,0 +1,7 @@
+n0_k0 execute: 93.1 s, cost 3303137, instructions 82808, journal 72 bytes sha256 834a709ba2534ebe3ee1397fd4f7bd288b2acc1d20a08d6c862dcd99b6f04400 
+n0_k1 execute: 58.5 s, cost 3303137, instructions 82808, journal 72 bytes sha256 834a709ba2534ebe3ee1397fd4f7bd288b2acc1d20a08d6c862dcd99b6f04400 
+n1000_k0 execute: 65.3 s, cost 93741748, instructions 1839892, journal 72 bytes sha256 d49eccd63a10fdda1d6f807fb502cc4da9bc21a65e5b27518fc28e6f42ec44df 
+n1000_k1 execute: 58.1 s, cost 116035057, instructions 2196863, journal 72 bytes sha256 62d160e04287cef8ea18a6105573e86ecd8ab7f4a97230608d69ce1b9197aa2e 
+n100000_k0 execute: 51.2 s, cost 8963351436, instructions 174163043, journal 72 bytes sha256 a1e6be014d12ea1f239ec40ce66cbd21b54d01e554253773f44c6169e8fa4fbe 
+n100000_k1 execute: 36.7 s, cost 11265963928, instructions 211265779, journal 72 bytes sha256 09e9a29f074bb8f7a89d8f7cbb70976357150f08acef21fe82627cc22ed54239 
+BENCH_DONE

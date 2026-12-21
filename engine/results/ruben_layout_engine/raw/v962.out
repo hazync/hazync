@@ -1,0 +1,6 @@
+chunk_00 execute: 37.7 s, cost 3523050422, instructions 78352903, journal 394316 bytes sha256 e98f14699d726e8879050c8363cff822693fad428c462022cb1d3ba801acfb5c journal IDENTICAL
+chunk_01 execute: 46.8 s, cost 4720620095, instructions 103326486, journal 839656 bytes sha256 573f9495caf3d14defb41324da63e95b2b33b32b51bd242001e69de5485e2214 journal IDENTICAL
+chunk_02 execute: 39.5 s, cost 4042935284, instructions 93179789, journal 665696 bytes sha256 671771383e2de984bacf8b67243d5be9a0dc19b8c802d995167a2b550ecf7a87 journal IDENTICAL
+chunk_03 execute: 51.6 s, cost 4033828908, instructions 92879739, journal 666056 bytes sha256 a4104a644800bd18576affb225790a47d07f078e9c7ad87dc1bf9a9d8b6facce journal IDENTICAL
+trie execute: 49.8 s, cost 2876699930, instructions 33050906, journal 100 bytes sha256 4730822f36a961e7f0e9b9a1855b99342be67320301d5f82b72cb79c29ccedd3 journal IDENTICAL
+V962_DONE
