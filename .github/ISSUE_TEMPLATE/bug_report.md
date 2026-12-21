@@ -21,7 +21,7 @@ labels: bug
 **Where**
 - Commit or release (`git rev-parse --short HEAD`, or the release tag). A problem with the RISC Zero chain's proofs:
   reproduce with v0.27.1, its last release; v0.23.0 is withdrawn:
-- Component (guest, host, libzync, a zyncAPP such as the header chain, swiftsync-verify (CLI, FFI or WASM),
+- Component (guest, host, libzync, a zyncAPP such as the header chain, the verifier hazync-verify (CLI, FFI or WASM; its source is `swiftsync-verify/`),
   coordinator, worker CLI, Windows GUI, scripts, docs):
 - OS and architecture:
 

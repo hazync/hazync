@@ -192,6 +192,13 @@ def main():
                  if app.stats_rows.type(i) == "text"]
         check("3.4 / 4.0 GB · 97% busy · 71 °C" in drawn, f"...and a card's memory, load and temperature ({drawn})")
         check(len(app.stats_chart.find_all()) > 3, "...and the five-minute chart")
+        check("This session" in drawn and "0 blocks proven · 0 folds done" in drawn,
+              f"...and the session row, both counts from the start (hazync#879) ({drawn})")
+        app._landed["run"] += 3; app._landed["fold"] += 1
+        app._stats_render()
+        drawn = [app.stats_rows.itemcget(i, "text") for i in app.stats_rows.find_all()
+                 if app.stats_rows.type(i) == "text"]
+        check("3 blocks proven · 1 fold done" in drawn, f"...which counts what lands ({drawn})")
         app.stats_box.pack_forget()
 
         # ⚠ review of e6ac8ef, L3: a panel that raises must not end Home's once-a-second refresh, nor fill the log
