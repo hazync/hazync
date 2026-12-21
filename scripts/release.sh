@@ -168,6 +168,17 @@ fi
 if ./scripts/check-versions.sh >/dev/null 2>&1; then ok "check-versions"
 else ./scripts/check-versions.sh | tail -5; refuse "check-versions failed"; fi
 
+# The documented current release must already be THIS release. check-versions accepts a doc AHEAD of the newest tag
+# (a release in preparation) and only fails one BEHIND it, so before the tag exists a doc still naming the previous
+# release passes, and the tag then turns main red (21.12.2026: v1.0.2 shipped with OPERATIONS.md saying v1.0.1).
+CLAIMED=$(grep -ohE 'current release is \*\*v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?\*\*' docs/OPERATIONS.md 2>/dev/null \
+          | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?' | head -1)
+if [ "$CLAIMED" = "$TAG" ]; then ok "docs/OPERATIONS.md names $TAG as the current release"
+else
+    refuse "docs/OPERATIONS.md says the current release is ${CLAIMED:-(no such line)}, not $TAG.
+       Update its 'current release is **$TAG**' line (and CHANGELOG.md) in a PR to main first: the tag would turn main red."
+fi
+
 # The CI gate (scripts/release-ci-gate.sh): every required job passed on THIS commit; release-sign.yml applies it again.
 GATE=$(./scripts/release-ci-gate.sh "$HEAD_SHA" "$REPO_SLUG")
 case $? in 0) ok "$GATE" ;; *) refuse "$GATE" ;; esac
