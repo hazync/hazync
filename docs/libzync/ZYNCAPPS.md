@@ -13,6 +13,8 @@ tested on RISC Zero laptop images only (`3f503000`); it has no engine build. The
 `ChainState` version 2 (SWIFTSYNC_PROOFS.md §3, HANDOVER.md §2); the shared check of §4 is
 `libzync::facts::check_core_statement`.
 
+To ask for a zApp to be built for you, see [`docs/ASK_FOR_A_ZAPP.md`](../ASK_FOR_A_ZAPP.md).
+
 ## 1. Core and zyncAPPs
 
 - **The core** proves one statement: the chain ending at `tip_hash` is valid Bitcoin under Core's rules, from
