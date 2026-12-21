@@ -5,8 +5,9 @@ Its two stages ran in early December on beta binaries: stage B on 03.12 with mai
 (`../coin_match_stageB`), and stage A on 04.12 with `assume_state` at bdfa3163 (`../coin_match_stageA`). Here:
 
 - **Stage B** is re-run on the hosts of the v1.0.2 release commit, whose release core image is `f59101e1`.
-- **Stage A** is not re-run, because Core's UTXO dumps are gone. What was checked instead, and what a re-run takes,
-  is below.
+- **Stage A** is re-run with a new throwaway Core node and `assume_state` built at the v1.0.2 commit.
+
+**Both stages: every result MATCH. Stage A 16 / 16, stage B 12 / 12.**
 
 ## The inputs: unchanged since the December runs
 
@@ -76,31 +77,62 @@ proof check. In `ids.txt` its `vm` hash (`00e00077…`) is the release core's.
 `maxrss` is the host process's own peak, as in the old run, not the engine's. The two runs measure it with different
 tools, so compare it only roughly. Raw output: `run.out`.
 
-## Stage A: not re-run; what it would take
+## Stage A: prep's states against Bitcoin Core's UTXO set (21.12.2026)
 
-Stage A compared those 16 state files with Core v31.1's `dumptxoutset <file> rollback=H`, made by a throwaway pruned
-node that synced from hazync-coord's node over P2P. The node and its 16 dumps were deleted after 04.12.
-`/root/coinmatch` keeps only the scripts, the logs, the checker's header and tracked-coin inputs (355 MB) and copies
-of the state files.
+**Method.** As `../coin_match_stageA`, with its two drivers. The copies in `stageA/` differ only in the work folder,
+and for the dump driver the RPC port (28372), plus a header line.
 
-**What still holds.** The 16 state files are unchanged (above). The 04.12 result, 16 / 16 MATCH with each checker
-`hash_serialized_3` equal to Core's `txoutset_hash`, is therefore a statement about the same coins the preparation
-pass holds today.
+**Core's side.** A new throwaway Core v31.1.0 node, with its own pruned datadir (`-prune=4000`) under
+`/root/coinmatch-f59/a/node`. It synced from hazync-coord's node over P2P (`-connect=127.0.0.1`) to H+1 for each
+height in turn, went offline, and wrote `dumptxoutset <file> rollback=H`. It ran throttled, as in December: nice 19,
+idle IO, `-par=2`. Rollback was only ever used on this throwaway node.
 
-**What changed.** The checker. Between bdfa3163 and 3c9c5e6d, `zapps/assume/src` and
-`zapps/assume/examples/assume_state` are unchanged. Only the CLI (`zapps/assume/cli/src/main.rs`) and lockfile versions
-differ. But its path dependency `swiftsync-verify` changed in 29 files, so the checker at v1.0.2 has not been run
-against Core's coins.
+**Our side.** `assume_state` (`zapps/assume/examples`), built with `cargo build --release --locked` from a fresh clone
+at 3c9c5e6d (tag v1.0.2). Its sha256 is `c902dd0b246881815255b810ea1e6c056cffcf7e16b4fde4335a438577866bee`. For each H
+it computes the ECMH of Core's coins and compares it with prep's `live_hash` in `state_<H>.json`. It also computes
+Core's `hash_serialized_3` from the same file, which is checked against Core's own `txoutset_hash` (the parse check).
 
-**A re-run needs Core's dumps again.** The node was synced from nothing to each height in turn. The 04.12 run's
-`dump.log` gives its size:
+**The inputs.** The 16 state files are the ones checked above (their sha256 equals both the 04.12 record and
+hazync-proof's files today: `stageA/logs/states.sha256`). The headers and BIP30-tracked lists are 04.12's
+`inputs_multi.py` outputs, reused: `scripts/libzync/assume_inputs.py` and `utreexo_ref.py` are unchanged between
+bdfa3163 and 3c9c5e6d. Their sha256s are in `stageA/logs/inputs.sha256`.
 
-| | 04.12 run |
+**Results: 16 / 16 MATCH.**
+
+| H | result | coins (= Core coins_written) | value (sat) | tracked live / listed | hash_serialized_3 = Core txoutset_hash | check s |
+|--:|---|--:|--:|--:|---|--:|
+| 50,000 | MATCH | 41,531 | 250,000,000,000,000 | 0 / 0 | `82bc9853…1793` yes | 0.39 |
+| 91,880 | MATCH | 63,189 | 459,390,000,000,000 | 0 / 0 | `f1ae3896…46b9` yes | 0.46 |
+| 100,000 | MATCH | 71,888 | 499,990,000,000,000 | 0 / 0 | `c10e49b7…9a06` yes | 0.49 |
+| 150,000 | MATCH | 1,127,181 | 749,989,998,999,999 | 21 / 21 | `c9c0a392…436a` yes | 1.77 |
+| 174,000 | MATCH | 1,468,699 | 869,989,032,815,376 | 101 / 101 | `8830464d…3d17` yes | 2.21 |
+| 200,000 | MATCH | 2,318,056 | 999,988,998,361,183 | 62 / 62 | `8cb879bd…0410` yes | 3.09 |
+| 227,931 | MATCH | 4,027,633 | 1,094,813,980,751,183 | 57 / 57 | `95d74202…5a5b` yes | 5.31 |
+| 250,000 | MATCH | 6,802,755 | 1,149,986,480,131,183 | 44 / 44 | `dd8e8cfd…649c` yes | 8.83 |
+| 300,000 | MATCH | 10,852,334 | 1,274,986,479,244,827 | 39 / 39 | `0e99cf24…1cf6` yes | 13.93 |
+| 350,000 | MATCH | 18,094,255 | 1,399,986,477,136,098 | 36 / 36 | `65de933b…967b` yes | 23.47 |
+| 363,725 | MATCH | 21,192,631 | 1,434,298,976,681,190 | 36 / 36 | `be688ca7…68f9` yes | 27.92 |
+| 400,000 | MATCH | 34,820,275 | 1,524,986,113,306,633 | 36 / 36 | `713707b7…b1e8` yes | 44.30 |
+| 450,000 | MATCH | 44,997,700 | 1,612,484,859,894,561 | 35 / 35 | `f95afef2…d364` yes | 57.64 |
+| 481,824 | MATCH | 51,164,548 | 1,652,264,859,356,305 | 33 / 33 | `d61db414…0e77` yes | 67.88 |
+| 500,000 | MATCH | 59,949,466 | 1,674,984,858,620,507 | 33 / 33 | `045337ea…e57c` yes | 78.24 |
+| 550,000 | MATCH | 50,067,846 | 1,737,482,982,924,471 | 31 / 31 | `4f66b94d…d2ff` yes | 65.90 |
+
+Every column of every row is identical to the 04.12 run's (`../coin_match_stageA/logs/check.tsv`): coins, value,
+tracked coins, both hashes, and the sha256 of each Core dump file. Core wrote byte-identical snapshots, and the v1.0.2
+checker reads them as the beta.2 one did.
+
+**Time and disk.**
+
+| | 21.12.2026 |
 |---|---|
-| node sync, genesis to 550,002, throttled (nice 19, idle IO, `-par=2`) | 11,983 s of sync, 3.6 h in all with the dumps |
-| the 16 dumps | 12.8 GB together, the largest 2.62 GB (500,000) |
-| the node's own disk (`-prune=4000`, chainstate at 550,000) | not recorded; about 4 GB of blocks plus the chainstate |
+| wall, first sync to `ALL CHECKED` | 14:32:58 to 17:47:58 CET, 3 h 15 min |
+| node sync, summed over the 16 heights | 10,996 s |
+| the 16 dumps | 535 s |
+| the 16 checks | 401.8 s |
+| peak size of the work folder (node + dumps + inputs + checker build; sampled every 60 s, `stageA/logs/disk.log`) | 11.68 GB |
+| peak disk use on `/` above the start | 10.59 GB |
 
-That is roughly 20 to 25 GB at peak if the dumps are kept until checked, inside hazync-coord's 322 GB free. It uses
-only a new throwaway datadir. It never uses `rollback` on hazync-coord's own node or on hazync-proof's node. It was
-not started, because a new node sync was outside what this run was asked to do.
+The peak stays low because `check_driver.sh` deletes each dump as soon as it matches. Afterwards the throwaway node
+(6.4 GB), the checker build and the copied inputs were deleted. `/root/coinmatch-f59/a` keeps only the drivers and
+logs, and `stageA/logs/` here has the same logs.
