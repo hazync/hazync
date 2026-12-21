@@ -64,6 +64,8 @@ if (LIVE) {
   // block 9's key: 6 coins ever paid by 8,956, 5 of them spent (the number only grows with the chain)
   check(h.proven && h.answer.paid >= 6 && h.answer.paid === h.answer.spent + h.answer.coins && h.answer.coins === b.answer.coins
     && h.answer.amount === b.answer.amount, `history agrees with the balance, and counts every coin ever paid: ${h.summary}`);
+  const nb = await hz.balance('1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'), nh = await hz.history('1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa');
+  check(nb.proven && nb.answer.amount === 0 && nh.proven && nh.answer.paid === 0, `an address never paid (by this height) is a proven zero: ${nb.summary}`);
   const c = await hz.coin(`${T9}:0`);
   check(c.proven && c.answer.state === 'spent' && c.answer.spentIn.height === 170, `coin: ${c.summary}`);
   const d = await hz.deposit(T170, { vout: 1, amount: 4000000000 });

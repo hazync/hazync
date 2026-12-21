@@ -166,13 +166,16 @@ export async function connect(options = {}) {
     const w = String(fct?.what || '');
     const bm = w.match(/holds ([0-9]+) unspent coin\(s\), ([0-9]+) sat, at height [0-9]+$/);
     const hm = w.match(/: ([0-9]+) coin\(s\) ever paid, ([0-9]+) spent, ([0-9]+) unspent holding ([0-9]+) sat$/);
+    //   either   '… has NEVER been paid a spendable coin (height H)'   (a proven zero)
+    const never = /has NEVER been paid a spendable coin \(height [0-9]+\)$/.test(w);
     const m = kind === 'balance' ? bm : hm;
-    const read = proven && !!m;
-    const answer = !read ? null : kind === 'balance'
+    const read = proven && (!!m || never);
+    const answer = !read ? null : never ? { script: spk, coins: 0, amount: 0, ...(kind === 'history' ? { paid: 0, spent: 0 } : {}), at: head.height, text: w }
+      : kind === 'balance'
       ? { script: spk, coins: Number(bm[1]), amount: Number(bm[2]), at: head.height, text: w }
       : { script: spk, paid: Number(hm[1]), spent: Number(hm[2]), coins: Number(hm[3]), amount: Number(hm[4]), at: head.height, text: w };
     const pl = (n) => `${fmt(n)} coin${n === 1 ? '' : 's'}`;
-    const says = !read ? '' : kind === 'balance' ? `${short(spk)} holds ${btc(answer.amount)} in ${pl(answer.coins)}`
+    const says = !read ? '' : never ? `${short(spk)} has never been paid a spendable coin` : kind === 'balance' ? `${short(spk)} holds ${btc(answer.amount)} in ${pl(answer.coins)}`
       : `${short(spk)} has been paid ${pl(answer.paid)}: ${fmt(answer.spent)} spent, ${fmt(answer.coins)} unspent holding ${btc(answer.amount)}`;
     if (proven && !read) c.checks = [...(c.checks || []), { ok: false, what: `the module's answer is in a form this library does not read: ${w.slice(0, 160)}` }];
     return result(c, c.verdict, { proven: read, provenTo: head.height, answer, says });
