@@ -156,28 +156,58 @@ The per-round lines are in `memsafety_results.tsv`.
   (#847).
 - The zAPP libFuzzer targets (11 h each in `../fuzz_long_3f300611`) are not part of the core image, so I did not
   re-run them here. The utreexo_verify and deposit_bundle gaps from that campaign remain open.
-- The long differential campaign is still running and gets its own entry when it finishes (see the interim note
-  below).
+- The long differential campaign is in its own section below.
 
-## The 48 h differential campaign: interim note (08.12.2026 07:24 UTC)
+## The 48 h differential campaign (07.12 11:06 to 09.12 11:13 UTC)
 
-**The unit.** `hazync-fuzz-long-f59101e1.service` on hazync-coord. It is enabled, resumes after a restart, and runs
-on CPUs 0-3, 8 and 9 at nice 15 with MemoryMax 16G. It started 07.12 11:06 UTC. Each worker runs until its own
-counted differential time reaches 48 h.
+**The unit.** `hazync-fuzz-long-f59101e1.service` on hazync-coord, running `longfuzz.py` on f253f0d1 (core image
+f59101e1). It is enabled, resumes after a restart, and ran on CPUs 0-3, 8 and 9 at nice 15 with MemoryMax 16G. Each
+worker ran until its own counted differential time reached 48 h. The log ends `LONGFUZZ_DONE: every worker reached
+its target` at 09.12 11:13:43 UTC.
 
-| worker | counted so far | work | rate |
+**Verdict: 0 disagreements, 0 findings. Six harness errors, all in the block generator, none a finding.**
+
+The counts below are from the campaign's own records on hazync-coord under `/root/fuzz-long-f59101e1/`. They were
+summed on 21.12.2026 from `state/*.tsv`, the per-segment and per-round records that `longfuzz.py` writes, and checked
+against `longfuzz.log`:
+
+| worker | counted | segments / rounds | work | findings | rc ≠ 0 | harness errors |
+|---|---|---|---|---|---|---|
+| block0 (engine guest vs Bitcoin Core 28.0, fuzz.py in 4 h segments) | 48.05 h | 13 segments | 158,969 cases, 210,502 blocks | 0 | 0 | 1 |
+| block1 | 48.05 h | 13 | 158,480 cases, 210,052 blocks | 0 | 0 | 2 |
+| block2 | 48.05 h | 13 | 158,836 cases, 210,211 blocks | 0 | 0 | 3 |
+| block3 | 48.05 h | 13 | 159,073 cases, 210,330 blocks | 0 | 0 | 0 |
+| **block, all four** | | 52 | **635,358 cases, 841,095 blocks** | **0** | 0 | 6 |
+| diff0 (differential.py: engine exports vs the Python references, 200,000 cases a round) | 48.02 h | 525 rounds | 1,515,755,060 checks | every round DIFFERENTIAL_OK | 0 | - |
+| diff1 | 48.06 h | 526 rounds | 1,518,624,623 checks | every round DIFFERENTIAL_OK | 0 | - |
+| **differential, both** | | 1,051 | **3,034,379,683 checks, 0 mismatches** | | | |
+
+**The block-level cases, all four workers:**
+
+| | count |
+|---|---|
+| blocks that Core accepts | 437,224 |
+| blocks that Core rejects | 403,871 |
+| cases carrying a lie about a spent coin (refused by the guest, as it must) | 14,021 |
+| cases where the host refused before the guest ran and Core also rejected | 2,346 |
+| blocks whose Core verdict came from block-proposal mode (within the accept and reject counts) | 5,801 |
+| `findings.jsonl` files written | 0 |
+
+**The six harness errors.** `FINDINGS` holds six lines, one for each, and each points at a `harness_errors.txt`.
+Each case died in the generator before Core or the guest saw a block. fuzz.py recorded it, put Core back on the base
+tip and went on:
+
+| worker, segment (seed) | case | error | where |
 |---|---|---|---|
-| 4 block-level workers (engine guest vs Bitcoin Core 28.0, fuzz.py in 4 h segments) | 17.93 h each | 60,462 / 60,532 / 60,498 / 60,648 cases | about 3,375 cases/h each |
-| 2 differential.py workers (engine exports vs the Python references) | 20.2 h each | 655,362,964 / 655,389,458 checks | about 32.4 M checks/h each |
+| block1, 4 (7004) | 711 | `ValueError: empty range for randrange()` | fuzz.py:537, `m_sig` variant `flip` on an empty signature |
+| block2, 6 (7006) | 8479 | the same | fuzz.py:537 |
+| block0, 6 (7006) | 8331 | the same | fuzz.py:537 |
+| block2, 8 (7008) | 1822 | the same | fuzz.py:537 |
+| block2, 11 (7011) | 5134 | the same | fuzz.py:537 |
+| block1, 11 (7011) | 10207 | `IndexError: list index out of range` | fuzz.py:502, `m_bip68` |
 
-**Disagreements so far: 0. One harness error.** In block1, segment 4 (seed 7004), case 711 died in the generator,
-before Core or the guest saw a block:
-
-- **The cause.** fuzz.py:537 (`m_sig`, variant `flip`) calls `randrange(len(s))` on an empty signature:
-  `ValueError: empty range for randrange()`.
-- **What happened next.** fuzz.py recorded it in `harness_errors.txt`, put Core back on the base tip and went on.
-- **Not a finding.** It is not a disagreement and says nothing about the guest. The generator needs a guard for an
-  empty signature. Fixing fuzz.py waits until the campaign ends, because the running unit reads it.
+They are not disagreements and say nothing about the guest. Both generator bugs are still in `engine/fuzz/block/fuzz.py`
+on main (21.12.2026): line 537 has no guard for an empty signature, and `m_bip68` indexes past its list.
 
 ## Files
 

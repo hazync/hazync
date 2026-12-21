@@ -1,0 +1,14 @@
+METHOD_ID d338add088b0ad71ecd95aed3790bc542bb589387e456d99a7b188f46742f522
+BLOCK 170 rc=0 wall=26.5s maxrss_kb=12032 MATCH fields_compared=21 anchor_id_differs=True self_id_differs=True
+BLOCK 1000 rc=0 wall=26.3s maxrss_kb=12032 MATCH fields_compared=21 anchor_id_differs=True self_id_differs=True
+BLOCK 100000 rc=0 wall=28.9s maxrss_kb=12032 MATCH fields_compared=21 anchor_id_differs=True self_id_differs=True
+BLOCK 200000 rc=0 wall=42.6s maxrss_kb=12732 MATCH fields_compared=21 anchor_id_differs=True self_id_differs=True
+BLOCK 270000 rc=0 wall=43.8s maxrss_kb=16064 MATCH fields_compared=21 anchor_id_differs=True self_id_differs=True
+BLOCK 280000 rc=0 wall=37.3s maxrss_kb=12032 MATCH fields_compared=21 anchor_id_differs=True self_id_differs=True
+BLOCK 290000 rc=0 wall=47.8s maxrss_kb=24452 MATCH fields_compared=21 anchor_id_differs=True self_id_differs=True
+BLOCK 300000 rc=0 wall=36.3s maxrss_kb=12032 MATCH fields_compared=21 anchor_id_differs=True self_id_differs=True
+BLOCK 400000 rc=0 wall=101.9s maxrss_kb=47156 MATCH fields_compared=21 anchor_id_differs=True self_id_differs=True
+BLOCK 481824 rc=0 wall=107.1s maxrss_kb=53512 MATCH fields_compared=21 anchor_id_differs=True self_id_differs=True
+BLOCK 500000 rc=0 wall=109.9s maxrss_kb=54332 MATCH fields_compared=21 anchor_id_differs=True self_id_differs=True
+BLOCK 550000 rc=0 wall=113.6s maxrss_kb=51732 MATCH fields_compared=21 anchor_id_differs=True self_id_differs=True
+STAGEB_DONE
