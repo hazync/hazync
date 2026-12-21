@@ -2,8 +2,8 @@
 # release's hazync-zapp-liveness, `serve` over the history.bin hazync-engine-zapp-follow-tip publishes at the spine's H
 # (the same H as Coin check's proof), behind the coordinator's /api/zapp/live/* (ZAPP_LIVE_URL). Untrusted: the page
 # checks each answer's proof against the board's core proof and the reader's own coin.
-# A coin's creating block comes from the box's node, through a login limited to getblockhash, getblock and
-# getblockheader (bitcoin.conf rpcauth=hazync-zapp + rpcwhitelist, rpcwhitelistdefault=0; its password only in
+# A coin's creating block comes from the box's node, through a login limited to getblockhash, getblock,
+# getblockheader, getrawtransaction and getblockcount, the five the liveness and deposit services use (bitcoin.conf rpcauth=hazync-zapp + rpcwhitelist, rpcwhitelistdefault=0; its password only in
 # /etc/hazync-engine/zapp-rpc.conf, 0640 root:hazync, never in the repo).
 # The history is replayed in memory (as the history-mode zync-serve): MemoryMax 1G, revisit before the spine nears
 # ~125,000. Restarted by the follower after each run (ExecStartPost there), so it serves the new H.
