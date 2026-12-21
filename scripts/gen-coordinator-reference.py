@@ -98,6 +98,10 @@ ROUTES = {
         "`VRANGES_CACHE_TTL`.",
     "GET /api/spine/proof":
         "The spine receipt bytes, served as `hazync-spine-1-<hi>.hzk`. Check with `hazync-verify`.",
+    "GET /api/key":
+        "An API key's plan (`credit` or `enterprise`), credit in US dollars, answers so far, and the prices, for the key "
+        "sent as the `X-API-Key` header (`coordinator/apikeys.py`, ROADMAP 7.9). `401` with no key, a wrong one or a "
+        "disabled one. Keys are made with `apikeys.py create` and only their SHA-256 is stored.",
     "GET /api/zync/proof":
         "The receipt the zyncAPP facts are at (`ZYNC_PROOF`, kept beside the facts by `hazync-lz-zapp-follow`), served "
         "as `hazync-zapp.hzk`; `404` when unset or missing. Untrusted: the page verifies it, then checks each fact "

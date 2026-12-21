@@ -25,6 +25,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import urllib.request
 import urllib.error
 from urllib.parse import urlparse, parse_qs
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import apikeys  # noqa: E402  (API keys, metering and credit on the zApp answers, ROADMAP 7.9)
 
 PORT       = int(os.environ.get("COORD_PORT", "8899"))
 BIND       = os.environ.get("COORD_BIND", "0.0.0.0")   # set to 127.0.0.1 when behind a reverse proxy
@@ -686,6 +688,7 @@ def init_db():
     c.execute("CREATE INDEX IF NOT EXISTS ranges_receipt_sha ON ranges(receipt_sha)")
     # Reorgs (docs/libzync/REORG.md §7, P4): one row per rewind applied, and the rows it moved out of vranges and
     # ranges, kept as a record with their epoch (reorg_rewind).
+    apikeys.init(c)
     c.execute("CREATE TABLE IF NOT EXISTS reorgs(epoch INTEGER PRIMARY KEY, src TEXT NOT NULL, record_sha TEXT UNIQUE,"
               " prep_epoch INTEGER, fork INTEGER NOT NULL, fork_hash TEXT, depth INTEGER, orphaned TEXT, new TEXT,"
               " moved TEXT, state TEXT NOT NULL, at REAL NOT NULL, done_at REAL)")
@@ -5626,12 +5629,17 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         for k, v in (headers or {}).items(): self.send_header(k, v)
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-API-Key")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.end_headers()
         if raw is not None: self.wfile.write(raw)
         elif obj is not None: self.wfile.write(json.dumps(obj).encode())
     def do_OPTIONS(self): self._send(204)
+    def _settle(self, who, kind):
+        c = db()
+        try: apikeys.settle(c, who, kind)
+        except sqlite3.Error as e: print(f"api usage not recorded: {e}", flush=True)   # never fail an answer on metering
+        finally: c.close()
     def log_message(self, *a): pass
     def _client_ip(self):
         # Trust X-Forwarded-For ONLY when the direct peer is a configured reverse proxy; otherwise a
@@ -5754,15 +5762,28 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, raw=open(ZYNC_PROOF, "rb").read(), ctype="application/octet-stream",
                                   headers={"Content-Disposition": 'attachment; filename="hazync-zapp.hzk"'})
             return self._send(404, {"error": "no zyncAPP proof on this coordinator"})
+        if p == "/api/key":                                # an API key's plan, credit and use (apikeys.py)
+            c = db()
+            try: return self._send(*apikeys.status(c, self.headers.get("X-API-Key", "").strip()))
+            finally: c.close()
+        _kind = apikeys.answer_kind(p)                     # a metered zApp answer (ROADMAP 7.9): keys, credit, free limit
+        if _kind:
+            c = db()
+            try: _code, _who = apikeys.gate(c, self._client_ip(), self.headers.get("X-API-Key", "").strip(), _kind)
+            finally: c.close()
+            if _code: return self._send(_code, {"error": _who})
         if p.startswith("/api/zapp/deposit/"):            # deposit bundles, relayed (untrusted: the page checks them)
             code, body = zapp_relay(ZAPP_DEPOSIT, _DEPOSIT_PATH, p[len("/api/zapp/deposit"):], "deposit", 4 * 1024 * 1024)
+            if code == 200 and _kind: self._settle(_who, _kind)
             return self._send(code, raw=body) if code == 200 else self._send(code, {"error": body})
         if p.startswith("/api/zapp/live/") or p == "/api/zapp/live":   # coin liveness, relayed (untrusted: the page checks it)
             code, body = live_relay(p[len("/api/zapp/live"):] or "/")
+            if code == 200 and _kind: self._settle(_who, _kind)
             return self._send(code, raw=body) if code == 200 else self._send(code, {"error": body})
         if p.startswith("/api/zync/"):                     # zyncAPP facts, relayed from a local zync-serve (untrusted)
             _at = parse_qs(urlparse(self.path).query).get("at")
             code, body = zync_relay(p[len("/api/zync"):], _at[0] if _at else None)
+            if code == 200 and _kind: self._settle(_who, _kind)
             return self._send(code, raw=body) if code == 200 else self._send(code, {"error": body})
         m = re.fullmatch(r"/api/reorg/([0-9]{1,9})", p)
         if m:                                              # one reorg in full (REORG §7)
