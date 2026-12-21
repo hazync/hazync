@@ -724,6 +724,8 @@ class App(tk.Tk):
             cpu = s.get("cpu")
             rows.append(("Processor", None if cpu is None else cpu / 100.0,
                          "measuring…" if cpu is None else f"{cpu:.0f}%"))
+        # what this window has finished since it opened (hazync#879: under the progress bar alone it was missed)
+        rows.append(("This session", False, activity.session_counts(self._landed)))
         cv.configure(height=len(rows) * self.ROW_H + 4)
         bar_w = 140
         # the bars start after the WIDEST label, so a long card name ("RTX PRO 6000 Blackwell Server Edition") is
