@@ -1,0 +1,21 @@
+base 170060 swiftsync: adds=66 subs=61 collect=false acc_x_top_word=cb9df48d undo: block 170060 inputs 63 hash f4cc5afbe2ffed276e2f7e591d6d1f20e79b073e977887499677374a7f704f5a 
+base 650000 swiftsync: adds=2877 subs=8725 collect=false acc_x_top_word=2c3814b9 undo: block 650000 inputs 8823 hash 0cd3ed6eee2e61299259602c77dd41334666c86d8b4dfc89bb99232909c5cb80 
+base 692261 swiftsync: adds=6982 subs=6157 collect=false acc_x_top_word=4fd93b80 undo: block 692261 inputs 6632 hash 81162531aa495e83c45d59cedc989c86be29126b736dd6001f97c5db58b6a126 
+ruben 170060 exp-ruben: positions ECMH acc_x_top_word=acf59b32 swiftsync: adds=66 subs=61 collect=false acc_x_top_word=cb9df48d undo: block 170060 inputs 63 hash f4cc5afbe2ffed276e2f7e591d6d1f20e79b073e977887499677374a7f704f5a 
+ruben 650000 exp-ruben: positions ECMH acc_x_top_word=3fa60bbc swiftsync: adds=2877 subs=8725 collect=false acc_x_top_word=2c3814b9 undo: block 650000 inputs 8823 hash 0cd3ed6eee2e61299259602c77dd41334666c86d8b4dfc89bb99232909c5cb80 
+ruben 692261 exp-ruben: positions ECMH acc_x_top_word=e59a89a3 swiftsync: adds=6982 subs=6157 collect=false acc_x_top_word=4fd93b80 undo: block 692261 inputs 6632 hash 81162531aa495e83c45d59cedc989c86be29126b736dd6001f97c5db58b6a126 
+base 700000 swiftsync: adds=5977 subs=6206 collect=false acc_x_top_word=45ce2bd0 undo: block 700000 inputs 6342 hash 087b7edca4c2ea349819d7ba3b6735f60f42bb405f657f715ecc05e7a6deffc2 
+base 750000 swiftsync: adds=7916 subs=6113 collect=false acc_x_top_word=76d1fb36 undo: block 750000 inputs 6423 hash 466001f4597eefbe9b7e3f10b8fec9b66a825506d807bcb0afd3617d9836e371 
+ruben 700000 exp-ruben: positions ECMH acc_x_top_word=71fab655 swiftsync: adds=5977 subs=6206 collect=false acc_x_top_word=45ce2bd0 undo: block 700000 inputs 6342 hash 087b7edca4c2ea349819d7ba3b6735f60f42bb405f657f715ecc05e7a6deffc2 
+base 800000 swiftsync: adds=10692 subs=3521 collect=false acc_x_top_word=699da164 undo: block 800000 inputs 4911 hash c118a598ecc6ca86bdfb49a7a21a3d7bc950a3a515ffa6029e14a38e506bd953 
+ruben 750000 exp-ruben: positions ECMH acc_x_top_word=a7611a9f swiftsync: adds=7916 subs=6113 collect=false acc_x_top_word=76d1fb36 undo: block 750000 inputs 6423 hash 466001f4597eefbe9b7e3f10b8fec9b66a825506d807bcb0afd3617d9836e371 
+ruben 800000 exp-ruben: positions ECMH acc_x_top_word=17bc25b2 swiftsync: adds=10692 subs=3521 collect=false acc_x_top_word=699da164 undo: block 800000 inputs 4911 hash c118a598ecc6ca86bdfb49a7a21a3d7bc950a3a515ffa6029e14a38e506bd953 
+base 850000 swiftsync: adds=8542 subs=4987 collect=false acc_x_top_word=23dc48b8 undo: block 850000 inputs 6086 hash e116b4df02c23ae9858f78f85e747a491655ea47e058490c3b4dc21b7187ffd4 
+ruben 850000 exp-ruben: positions ECMH acc_x_top_word=74f79456 swiftsync: adds=8542 subs=4987 collect=false acc_x_top_word=23dc48b8 undo: block 850000 inputs 6086 hash e116b4df02c23ae9858f78f85e747a491655ea47e058490c3b4dc21b7187ffd4 
+base 900000 swiftsync: adds=2571 subs=3694 collect=false acc_x_top_word=2b840c45 undo: block 900000 inputs 4386 hash 4b3969d47623d72b9e85b55b79289833a6fbb6aedf7db13ac4a2668410765fa5 
+ruben 900000 exp-ruben: positions ECMH acc_x_top_word=9cb90a31 swiftsync: adds=2571 subs=3694 collect=false acc_x_top_word=2b840c45 undo: block 900000 inputs 4386 hash 4b3969d47623d72b9e85b55b79289833a6fbb6aedf7db13ac4a2668410765fa5 
+base 962000 swiftsync: adds=1782 subs=2542 collect=false acc_x_top_word=4b4318a6 undo: block 962000 inputs 8006 hash 013d6a7ff612f421e126bf36d56852b585353921452d3bb0713c307a1cf43dcf 
+ruben 962000 exp-ruben: positions ECMH acc_x_top_word=cb232348 swiftsync: adds=1782 subs=2542 collect=false acc_x_top_word=4b4318a6 undo: block 962000 inputs 8006 hash 013d6a7ff612f421e126bf36d56852b585353921452d3bb0713c307a1cf43dcf 
+base 970000 swiftsync: adds=787 subs=2133 collect=false acc_x_top_word=b99417a7 undo: block 970000 inputs 7283 hash 303f54d6be6c5d62c887cc2163447fae7d8952fd43841e746b5cecef017092be 
+ruben 970000 exp-ruben: positions ECMH acc_x_top_word=77903091 swiftsync: adds=787 subs=2133 collect=false acc_x_top_word=b99417a7 undo: block 970000 inputs 7283 hash 303f54d6be6c5d62c887cc2163447fae7d8952fd43841e746b5cecef017092be 
+CHECK_DONE

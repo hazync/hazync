@@ -1,0 +1,15 @@
+== shared libzync files: lines reachable from the guest (all code lines in the file, tests excluded) ==
+coinlog.rs: 130 reachable of 195 (non-test) ; items: H, IV_NODE, IV_SPENT, W, compress_blk, compress_w, h_of, parent, parent_blk, parent_w, spender, spent, spent_w, w_of
+   coinlog.rs still reached WITHOUT coinlog_forest (guest + ttree): 112; items: H, IV_NODE, W, compress_blk, compress_w, h_of, parent_blk, parent_w, spender, w_of
+   coinlog.rs reached from coinlog_forest alone: 130; items: H, IV_NODE, IV_SPENT, W, compress_blk, compress_w, h_of, parent, parent_blk, parent_w, spender, spent, spent_w, w_of
+coinlog_forest.rs: 149 reachable of 295 (non-test) ; items: LogError, Spend, apply, decode_witness, shape_ok, update, update_one
+ttree.rs: 456 reachable of 542 (non-test) ; items: Acc, CH, Cx, KIND_TRIE, KIND_TRIE_PART, KIND_TRIE_PARTS, KIND_TRIE_SPLIT, Key, PART_JOURNAL_WORDS, Rs, SPLIT_JOURNAL_WORDS, TAG_PART, TErr, TRIE_JOURNAL_WORDS, Up, ZERO, addr_into, alloc, apply_part, apply_stream_parts, apply_stream_perm, bit, build_sub, build_top, chain, coin_into, crate, digest_words, impl:Cx, impl:Rs, le_bytes, list_digest, make_ups, one_sided, parts_decode, prefix_of, split, sub_node, sub_pass, top_node, top_pass, trie_journal, ups_digest
+== guest sources: lines under #[cfg(feature = ...)] ==
+main.rs: feature coinlog: 34 lines in 10 gated items/statements
+main.rs: feature trie: 94 lines in 9 gated items/statements
+main.rs: total code lines 1913
+agg_lite.rs: feature coinlog: 2 lines in 1 gated items/statements
+agg_lite.rs: feature trie: 162 lines in 23 gated items/statements
+agg_lite.rs: feature utxohash: 5 lines in 1 gated items/statements
+agg_lite.rs: total code lines 723
+swiftsync.rs: total code lines 104
