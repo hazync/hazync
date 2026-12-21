@@ -104,7 +104,7 @@ proved from genesis in public, on the released provers (this stage). We cannot p
 | 6.2 | Release (CI + GPU gates), deploy, check deployed (sweep with no name filter) **Done:** v1.0.0 built and signed 15.12.2026 and held as a draft while the live protocol cut over; v1.0.1 (19.12, the verifier's tokens say hazync) and v1.0.2 (20.12, fixes, the latest) released through the CI and GPU gates. |
 | 6.3 | Cutover: board, path services, web, docs point at the engine chain **Done 15-21.12.2026:** the board, the path services, the site and the README point at the engine chain. |
 | 6.4 | The RISC Zero chain's services retired (its proofs stay verifiable with its released verifiers) **Done 21.12.2026** (#881). |
-| 6.5 | Delving / paper updates (the user's plan) **Open:** the paper is published after a joint review now that 1.0 is out; its performance table waits for the multi-card benchmark of the release image. The Delving post goes with it. |
+| 6.5 | Delving / paper updates (the user's plan) **Open, now 7.15:** the paper is published after a joint review now that 1.0 is out; its performance table waits for the multi-card benchmark of the release image. The Delving post goes with it. |
 | 6.6 | **User 27.11: update ALL docs, the paper and the web pages for the engine.** Every README, docs/, CLAUDE.md-level docs, module docs, the paper (private, ~/libzync-gpu/paper, never in the repo), hazync.org pages (public text: wording approved by the user before deploy). Inventory in engine/DOCS_SWEEP.md; drafts can start now, published with the release **21.12.2026:** still to rewrite for the live engine board: docs/libzync/{UTREEXO_ZAPP,LIBZYNC,REORG,ZAPP_FOLLOWER}.md (ZAPP_FOLLOWER partly, #882), docs/HANDOVER.md, docs/OPERATIONS.md, coordinator/deploy/RUNBOOK.md, CONTRIBUTING.md, tools/win-gui/README.md, docs/COORDINATOR_REFERENCE.md, docs/RUN_YOUR_OWN_COORDINATOR.md (engine/DOCS_SWEEP.md). |
 
 ## Stage 7: after 1.0, the proven chain and zApps as the product (21.12.2026)
@@ -129,4 +129,5 @@ live answers only reach as far as the board's proof from genesis.
 | 7.12 | Cards: the release CUDA builds carry no Blackwell B-series code (sm_100/103), so a B200 or B300 cannot run the shipped prover; measured 20.12.2026 at about twice to three times an RTX PRO 6000's cost per block, so later. 4 GB cards (2.8) | ☐ |
 | 7.13 | The Windows app shows this session's blocks proven and folds done (#879, in #880) | ◐ |
 | 7.14 | Credit the early provers on the site | ☐ |
+| 7.15 | **Publish the paper.** Its image ids are already on the release image f59101e1; left: the performance table from a multi-card benchmark of that image (cards quoted first), a newcomer read and a referee read, our joint review, then ePrint and the Delving post with it. With the header-speed piece (7.10) | ☐ |
 
