@@ -243,6 +243,18 @@ rc, out = spine_local(env={"SPINE_SEEN_FILE": seen})
 check(rc == 0 and os.path.exists(seen), "a good genesis proof is remembered as seen", out)
 rc, out = run(args, {"SPINE_SEEN_FILE": seen})
 check(rc != 0 and "no genesis proof started yet" not in out, "a genesis proof seen before and now missing is NOT excused", out)
+check(open(seen).read().count("\n") == 1, "the seen marker holds one line, not one per pass", open(seen).read())
+rc, out = spine_local(env={"SPINE_SEEN_FILE": seen})
+check(open(seen).read().count("\n") == 1, "a second good pass still leaves one line", open(seen).read())
+half = os.path.join(T, "spine-bin-only")
+os.makedirs(half, exist_ok=True)
+open(os.path.join(half, "spine.bin"), "wb").write(b"x")
+rc, out = run([sys.executable, SPINE, "--spine-dir", half, "--db", db, "--verify", FAKE_VERIFY, "--bitcoin-cli", FAKE_CLI,
+               "--method-id", MID], {"SPINE_SEEN_FILE": os.path.join(T, "never-seen.test")})
+check(rc != 0 and "no genesis proof started yet" not in out, "a spine.bin with no spine.json is NOT 'not started'", out)
+rc, out = spine_local(env={"SPINE_SEEN_FILE": os.path.join(T, "no-such-dir", "check-spine.seen")})
+check(rc == 2 and "recording that this genesis proof was seen" in out,
+      "a seen marker that cannot be written is COULD NOT CHECK (exit 2), never a quiet line", out)
 
 # ── check-spine.py on the libzync board (HAZYNC_LIBZYNC=1): the libzync verifier prints text, not JSON ──────────────
 LZ_MID = "8888d59c4b8c699fd4cc3afaf8168ff2baa1f6511b1dcea1c23f041b2b2315f4"
