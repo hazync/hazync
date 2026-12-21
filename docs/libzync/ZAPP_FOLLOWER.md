@@ -437,3 +437,13 @@ flipped is refused). The prep from genesis to 8,660 took 36 s, 592 MB resident.
 the tip its disk trie is a third copy of the chain's (the engine prep's is 629 GB at 805,000). Revisit before the spine
 passes ~500,000. The history-mode service (`hazync-engine-zync-serve`, 8601) and its follower still run, unused, as the
 fallback; retire them once tip mode has run for a week.
+
+**Liveness on the same height (21.12.2026).** `hazync-engine-zapp-liveness.service` runs the v1.0.2 release's
+`hazync-zapp-liveness serve` (port 8603) over the history.bin this follower publishes, so its answers are at the same H as
+the proof; the follower restarts it after each run (`ExecStartPost`). The coordinator relays `/api/zapp/live/tip` and
+`/api/zapp/live/live/<h|tip>/<txid>/<vout>` (`ZAPP_LIVE_URL`, `coordinator/test_zync_relay.py` step 6). A coin's creating
+block comes from the box's node through the login `hazync-zapp` (bitcoin.conf `rpcauth` + `rpcwhitelist=hazync-zapp:
+getblockhash,getblock,getblockheader,getrawtransaction,getblockcount`, `rpcwhitelistdefault=0` so the other logins keep
+full rights; password only in `/etc/hazync-engine/zapp-rpc.conf`, 0640 root:hazync). Adding it took two bitcoind
+restarts, 17 s and 12 s (MEASURED); boardfetch failed while the node loaded and came back by itself. The history is
+replayed in memory, as the history-mode zync-serve: revisit before the spine nears ~125,000.

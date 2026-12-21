@@ -6,7 +6,9 @@
   3. anything else (other paths, traversal, non-hex) is 400 and never reaches zync-serve; a query string is dropped,
      but for `at=<height>` (ZAPP_FOLLOWER Z4), passed on as a height and nothing else;
   4. the fact service's 404 stays a 404; it being down is a 502, not a hang or a 500;
-  5. /api/zync/proof serves ZYNC_PROOF's bytes from the coordinator (404 unset or missing), never relayed.
+  5. /api/zync/proof serves ZYNC_PROOF's bytes from the coordinator (404 unset or missing), never relayed;
+  6. /api/zapp/live/* (the liveness producer, ZAPP_LIVE_URL): 404 unset; /tip and /live/<h|tip>/<txid>/<vout> relayed
+     unchanged, anything else 400 before the service, a query string dropped.
 
   python3 test_zync_relay.py            # must PASS
   python3 test_zync_relay.py --control  # the path filter accepts anything; MUST FAIL
@@ -23,6 +25,7 @@ import server  # noqa: E402
 server.init_db()
 if CONTROL:
     server._ZYNC_PATH = re.compile(r".*")
+    server._LIVE_PATH = re.compile(r".*")
     print("CONTROL: the relay's path filter accepts anything -- the checks below MUST fail")
 
 seen = []
@@ -99,6 +102,21 @@ check(code == 200 and body == open(pf, "rb").read() and not seen, "ZYNC_PROOF se
 server.ZYNC_PROOF = pf + ".missing"
 code, _ = get("/api/zync/proof")
 check(code == 404, "ZYNC_PROOF names a missing file: 404")
+# 6. the liveness relay
+seen.clear()
+server.ZAPP_LIVE = ""
+code, _ = get(f"/api/zapp/live/live/tip/{TX}/0")
+check(code == 404 and not seen, "no ZAPP_LIVE_URL: 404, nothing contacted")
+server.ZAPP_LIVE = f"http://127.0.0.1:{fake.server_address[1]}"
+for p in ("/tip", f"/live/tip/{TX}/0", f"/live/8668/{TX}/12"):
+    seen.clear()
+    code, body = get("/api/zapp/live" + p + "?x=1")
+    check(code == 200 and json.loads(body).get("path") == p and seen == [p], f"liveness relayed unchanged: {p[:30]}")
+for p in ("/live/tip/" + TX, f"/live/x/{TX}/0", f"/live/tip/{TX[:-2]}/0", f"/live/tip/{TX}/0/x", "/admin", "/", "/live/../tip",
+          f"/live/12345678901/{TX}/0", f"/live/tip/{TX.upper()}/0"):
+    seen.clear()
+    code, _ = get("/api/zapp/live" + p)
+    check(code in (400, 404) and not seen, f"liveness refused before the service: {p[:34]} ({code})")
 fake.shutdown(); fake.server_close()
 code, _ = get("/api/zync/tip")
 check(code == 502, f"the fact service down: 502 ({code})")

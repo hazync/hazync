@@ -35,6 +35,8 @@ Environment="ZAPP_ACTIVE=systemctl is-active --quiet hazync-engine-zync-serve-ti
 ExecStartPre=/usr/local/sbin/hazync-engine-zapp-follow
 # the spine copy step 1 prepped to (its tmp/spine.bin), not the live one: the board adds blocks between the two steps
 ExecStart=/usr/bin/env COORD_SPINE=/srv/bulk/hazync-engine-zapp-tip/tmp /usr/local/sbin/hazync-engine-zapp-follow-tip
+# the liveness producer reads history.bin at start: restart it on the new H (only if it runs)
+ExecStartPost=-/bin/systemctl try-restart hazync-engine-zapp-liveness.service
 TimeoutStartSec=4h
 Nice=10
 IOSchedulingClass=idle
