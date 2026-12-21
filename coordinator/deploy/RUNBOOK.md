@@ -96,7 +96,10 @@ release that **changes the image id** also needs the board pass restarted, becau
 image that prepared it: follow [`libzync/SWITCH.md`](libzync/SWITCH.md) step 0, including reinstalling the `lz` units
 (they carry the id in `--method-id` / `HAZYNC_METHOD_ID`; `scripts/check-versions.sh` fails a repo whose units name
 another image than `reproduce/LIBZYNC_IDS`, and `check-deployment.sh --local` a box whose installed units do). A
-release whose board **restarts from genesis** is [`libzync/RESET_v026.md`](libzync/RESET_v026.md) (v0.26.0).
+release whose board **restarts from genesis** is [`libzync/RESET_v026.md`](libzync/RESET_v026.md) (v0.26.0). ⚠ A
+restart from genesis that keeps the board's state directory must also delete `check-spine.seen` beside
+`coordinator.db` (or `$SPINE_SEEN_FILE`): it records that this board once had a genesis proof, so until it goes
+check-spine treats the empty new board as a LOST genesis proof and alerts every 10 minutes (hazync-admin#14).
 
 ### Following the tip: D1 (the tip run) and Coin check's tip mode — deploy on hazync-proof
 
