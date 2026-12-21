@@ -14,7 +14,7 @@
 // Questions (each returns a Result):
 //   hz.proof()                                  the board's proof itself: how far Bitcoin is proven from genesis
 //   hz.balance(addressOrScript)                 what an address holds, and in how many coins            (Coin check)
-//   hz.history(addressOrScript)                 every coin ever paid to it                               (Coin check)
+//   hz.history(addressOrScript)                 how many coins were ever paid to it, spent, and unspent   (Coin check)
 //   hz.coin('<txid>:<vout>')                    is this coin unspent, or what spent it                  (Liveness)
 //   hz.deposit(txid, { vout, amount, minDepth })  is this payment in a fully validated block, how deep     (Deposit)
 //   hz.assumevalid()                            a block hash a node may give -assumevalid, and why        (Assume)
@@ -160,11 +160,22 @@ export async function connect(options = {}) {
     const c = v.verifyFacts({ ...base, facts: { tries: [fact] }, expect });
     const fct = (c.facts || [])[0];
     const proven = holds(c.verdict) && !!fct && (fct.ok || fct.holds_at != null);
-    const [n, sat] = String(fact.expect || '').split(':').map(Number);   // the server's claim, true once proven
-    const answer = { script: spk, coins: n, amount: sat, at: head.height, text: fct?.what };
-    const says = kind === 'balance' ? `${short(spk)} holds ${btc(sat)} in ${fmt(n)} coin${n === 1 ? '' : 's'}`
-      : `${short(spk)} was paid ${fmt(n)} coin${n === 1 ? '' : 's'}, ${btc(sat)} in all`;
-    return result(c, c.verdict, { proven, provenTo: head.height, answer, says });
+    // the numbers come from what the MODULE says holds (its checked words), never from the server's claim alone:
+    //   balance  '… holds <n> unspent coin(s), <sat> sat, at height H'
+    //   history  '… complete history at height H: <paid> coin(s) ever paid, <spent> spent, <n> unspent holding <sat> sat'
+    const w = String(fct?.what || '');
+    const bm = w.match(/holds ([0-9]+) unspent coin\(s\), ([0-9]+) sat, at height [0-9]+$/);
+    const hm = w.match(/: ([0-9]+) coin\(s\) ever paid, ([0-9]+) spent, ([0-9]+) unspent holding ([0-9]+) sat$/);
+    const m = kind === 'balance' ? bm : hm;
+    const read = proven && !!m;
+    const answer = !read ? null : kind === 'balance'
+      ? { script: spk, coins: Number(bm[1]), amount: Number(bm[2]), at: head.height, text: w }
+      : { script: spk, paid: Number(hm[1]), spent: Number(hm[2]), coins: Number(hm[3]), amount: Number(hm[4]), at: head.height, text: w };
+    const pl = (n) => `${fmt(n)} coin${n === 1 ? '' : 's'}`;
+    const says = !read ? '' : kind === 'balance' ? `${short(spk)} holds ${btc(answer.amount)} in ${pl(answer.coins)}`
+      : `${short(spk)} has been paid ${pl(answer.paid)}: ${fmt(answer.spent)} spent, ${fmt(answer.coins)} unspent holding ${btc(answer.amount)}`;
+    if (proven && !read) c.checks = [...(c.checks || []), { ok: false, what: `the module's answer is in a form this library does not read: ${w.slice(0, 160)}` }];
+    return result(c, c.verdict, { proven: read, provenTo: head.height, answer, says });
   }
 
   return {

@@ -25,7 +25,7 @@ lies, or answers a different question than the one you asked, you get a failed c
 |---|---|---|
 | `hz.proof()` | how far Bitcoin is proven from genesis | the core |
 | `hz.balance(address)` | what an address holds, and in how many coins | Coin check |
-| `hz.history(address)` | every coin ever paid to it | Coin check |
+| `hz.history(address)` | how many coins were ever paid to it, how many are spent, and what's left | Coin check |
 | `hz.coin('<txid>:<vout>')` | is this coin unspent, or what spent it | Liveness |
 | `hz.deposit(txid, { vout, amount, minDepth })` | is this payment in a fully validated block, and how deep | Deposit |
 | `hz.assumevalid()` | a block hash a node may give `-assumevalid`, and why it is safe | Assume |

@@ -61,7 +61,9 @@ if (LIVE) {
   const b = await hz.balance(SPK);
   check(b.proven && b.answer.amount > 0 && !b.ok, `balance (proven, not ok below 970,000): ${b.summary}`);
   const h = await hz.history(SPK);
-  check(h.proven && h.answer.coins >= 1, `history: ${h.summary}`);
+  // block 9's key: 6 coins ever paid by 8,956, 5 of them spent (the number only grows with the chain)
+  check(h.proven && h.answer.paid >= 6 && h.answer.paid === h.answer.spent + h.answer.coins && h.answer.coins === b.answer.coins
+    && h.answer.amount === b.answer.amount, `history agrees with the balance, and counts every coin ever paid: ${h.summary}`);
   const c = await hz.coin(`${T9}:0`);
   check(c.proven && c.answer.state === 'spent' && c.answer.spentIn.height === 170, `coin: ${c.summary}`);
   const d = await hz.deposit(T170, { vout: 1, amount: 4000000000 });
