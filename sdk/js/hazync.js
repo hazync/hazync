@@ -102,7 +102,8 @@ export async function connect(options = {}) {
   }
 
   async function get(path, what) {
-    const r = await f(`${api}${path}`, { cache: 'no-cache' });
+    // an API key goes only to the Hazync API, never to the tip source or the module host
+    const r = await f(`${api}${path}`, options.apiKey ? { cache: 'no-cache', headers: { 'X-API-Key': options.apiKey } } : { cache: 'no-cache' });
     if (!r.ok) {
       let why = `${r.status}`;
       try { why = (await r.json()).error || why; } catch { /* not JSON */ }

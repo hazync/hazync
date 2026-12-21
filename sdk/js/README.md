@@ -63,6 +63,7 @@ const hz = await connect({
   api: 'https://api.hazync.org/api',   // the board; your own board or a mirror works the same
   tip: 'mempool',                       // where the live tip comes from (below)
   modules: './',                        // where the zAPP modules are: a base URL, or async (file) => bytes
+  apiKey: 'hzapi_…',                    // optional: your API key, sent only to the board
 });
 ```
 
@@ -71,6 +72,10 @@ const hz = await connect({
 - `tip: false` makes no comparison, so verdicts stop at `tip-unchecked` or `from-genesis` and `ok` is never true.
 - `tip: async (height) => '<height>:<hash>@<tip height>'` uses your own node. Return `'@<tip height>'` when its chain
   ends below `height`.
+
+- `apiKey`: answers are free today and need no key. A key, sent as the `X-API-Key` header and only to `api`, is for
+  higher limits and for business plans once those start: see [Ask for a zApp](../../docs/ASK_FOR_A_ZAPP.md), or
+  write to defenwycke@hazync.org.
 
 The board learns which question you asked. To keep that private, run your own board.
 

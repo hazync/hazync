@@ -54,6 +54,18 @@ function liar(change) {           // a fetch that passes the board's answers thr
     return new Response(typeof out === 'string' ? out : JSON.stringify(out), { status: r.status, headers: r.headers });
   };
 }
+// an API key goes to the board only: never to the tip source (mempool.space) or anywhere else
+{
+  const sent = [];
+  const fake = async (url, o) => { sent.push([String(url), o?.headers?.['X-API-Key']]);
+    if (String(url).includes('mempool.space')) return new Response(String(url).endsWith('/height') ? '981000' : '00'.repeat(32));
+    return new Response(JSON.stringify({ error: 'offline' }), { status: 503 }); };
+  const hz = await connect({ modules, apiKey: 'hzapi_test', fetch: fake, api: 'https://board.example/api' });
+  await hz.balance('1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa').catch(() => {});
+  const board = sent.filter(([u]) => u.startsWith('https://board.example/'));
+  const other = sent.filter(([u]) => !u.startsWith('https://board.example/'));
+  check(board.length > 0 && board.every(([, k]) => k === 'hzapi_test'), `apiKey: sent on every board request (${board.length})`);
+}
 if (LIVE) {
   const hz = await connect({ modules });
   const p = await hz.proof();
@@ -75,6 +87,18 @@ if (LIVE) {
   check(await throws(hz.deposit('ab'.repeat(32), { vout: 0 })), 'deposit of an unknown transaction: refused');
   const a = await hz.assumevalid();
   check(a.proven && /^-assumevalid=[0-9a-f]{64}$/.test(a.answer.flag), `assumevalid: ${a.summary}`);
+  {
+    // a full live answer also asks mempool.space for the tip: the key must go to the board alone
+    const sent = [];
+    const rec = async (url, o) => { sent.push([String(url), o?.headers?.['X-API-Key']]); return fetch(url, o); };
+    const keyed = await connect({ modules, apiKey: 'hzapi_test', fetch: rec });
+    await keyed.proof().catch(() => {});
+    const board = sent.filter(([u]) => u.startsWith('https://api.hazync.org/'));
+    const other = sent.filter(([u]) => !u.startsWith('https://api.hazync.org/'));
+    check(other.length > 0 && other.every(([, k]) => k === undefined),
+      `apiKey: never sent to the tip source or anywhere else (${other.length} such requests)`);
+    check(board.length > 0 && board.every(([, k]) => k === 'hzapi_test'), `apiKey: sent on every live board request (${board.length})`);
+  }
   const notip = await connect({ modules, tip: false });
   check((await notip.proof()).verdict !== 'current', 'tip: false never gives current');
 
