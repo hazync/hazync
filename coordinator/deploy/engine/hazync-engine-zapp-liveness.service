@@ -1,0 +1,28 @@
+# The coin-liveness zAPP's producer on the ENGINE board (docs/libzync/LIVENESS_ZAPP.md §6, 21.12.2026): the v1.0.2
+# release's hazync-zapp-liveness, `serve` over the history.bin hazync-engine-zapp-follow-tip publishes at the spine's H
+# (the same H as Coin check's proof), behind the coordinator's /api/zapp/live/* (ZAPP_LIVE_URL). Untrusted: the page
+# checks each answer's proof against the board's core proof and the reader's own coin.
+# A coin's creating block comes from the box's node, through a login limited to getblockhash, getblock,
+# getblockheader, getrawtransaction and getblockcount, the five the liveness and deposit services use (bitcoin.conf rpcauth=hazync-zapp + rpcwhitelist, rpcwhitelistdefault=0; its password only in
+# /etc/hazync-engine/zapp-rpc.conf, 0640 root:hazync, never in the repo).
+# The history is replayed in memory (as the history-mode zync-serve): MemoryMax 1G, revisit before the spine nears
+# ~125,000. Restarted by the follower after each run (ExecStartPost there), so it serves the new H.
+[Unit]
+Description=Hazync engine board: the coin-liveness zAPP's producer behind /api/zapp/live/* (local only)
+After=network.target bitcoind.service
+
+[Service]
+User=hazync
+ExecStart=/opt/hazync-engine/bin/hazync-zapp-liveness serve /var/lib/hazync-engine-board/zapp-tip/history.bin 127.0.0.1:8603 \
+    --bitcoin-cli "/usr/local/bin/bitcoin-cli -conf=/etc/hazync-engine/zapp-rpc.conf"
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/hazync-engine-board/zapp-tip /opt/hazync-engine/bin /etc/hazync-engine/zapp-rpc.conf
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

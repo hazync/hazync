@@ -1,0 +1,42 @@
+# Coin check's follower in TIP MODE (docs/libzync/ZAPP_FOLLOWER.md §14, admin#17, 21.12.2026). Two steps, one unit:
+#   1. ExecStartPre: deploy/libzync/hazync-lz-zapp-follow.sh (installed as /usr/local/sbin/hazync-engine-zapp-follow)
+#      with ZAPP_TRIE_DIR: its own prep from genesis to the spine's H on a DISK trie (Z1's format, roots.log), history.bin
+#      published for the liveness and deposit producers. Nothing restarted.
+#   2. ExecStart: deploy/libzync/hazync-lz-zapp-follow-tip.sh (as /usr/local/sbin/hazync-engine-zapp-follow-tip) with
+#      that run as its only source (TIP_FROM unset): binds the spine to state_H.json, pins H, writes at.json, restarts
+#      hazync-engine-zync-serve-tip and publishes proof.rcpt once H is served.
+# Its own stores, apart from the history-mode follower's (/srv/bulk/hazync-engine-zapp), so both run side by side until
+# the coordinator's relay is switched to port 8602.
+[Unit]
+Description=Hazync engine board: keep Coin check's tip-mode facts and proof on the engine board's spine
+After=network.target bitcoind.service hazync-engine-coordinator.service
+OnFailure=hazync-alert@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/hazync-engine/board.env
+Environment=ZAPP_ROOT=/srv/bulk/hazync-engine-zapp-tip
+Environment=ZAPP_TRIE_DIR=/srv/bulk/hazync-engine-zapp-tip/trie
+Environment=ZAPP_SERVE_DIR=/var/lib/hazync-engine-board/zapp-tip
+Environment=ZAPP_WORK=/srv/bulk/hazync-engine-zapp-tip/work
+Environment=COORD_SPINE=/var/lib/hazync-engine-board/spine
+Environment=ZAPP_HOST=/opt/hazync-engine/bin/host
+Environment=ZAPP_FETCH=/srv/bulk/hazync-engine-board/bin/fetch_block_rpc.py
+Environment=HAZYNC_RPC_COOKIE=/var/lib/bitcoind/.cookie
+Environment=HAZYNC_PREP_WAIT_S=120
+Environment=HAZYNC_TRIE_CACHE_MB=1024
+Environment=BOARD_OUT=/srv/bulk/hazync-engine-zapp-tip/out
+Environment=BOARD_TRIE=/srv/bulk/hazync-engine-zapp-tip/trie
+Environment=TIP_FROM=
+Environment=ZAPP_COORD=
+Environment=ZAPP_ZS_URL=http://127.0.0.1:8602
+Environment="ZAPP_RESTART=systemctl restart hazync-engine-zync-serve-tip"
+Environment="ZAPP_ACTIVE=systemctl is-active --quiet hazync-engine-zync-serve-tip"
+ExecStartPre=/usr/local/sbin/hazync-engine-zapp-follow
+# the spine copy step 1 prepped to (its tmp/spine.bin), not the live one: the board adds blocks between the two steps
+ExecStart=/usr/bin/env COORD_SPINE=/srv/bulk/hazync-engine-zapp-tip/tmp /usr/local/sbin/hazync-engine-zapp-follow-tip
+# the liveness producer reads history.bin at start: restart it on the new H (only if it runs)
+ExecStartPost=-/bin/systemctl try-restart hazync-engine-zapp-liveness.service
+TimeoutStartSec=4h
+Nice=10
+IOSchedulingClass=idle

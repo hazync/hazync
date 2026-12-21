@@ -1076,6 +1076,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_zync_relay.py --control
+      - name: zApp answers - API keys, the free limit and prepaid credit
+        run: cd coordinator && python3 test_api_keys.py
+      - name: zApp answer gate POSITIVE CONTROL (the gate lets everything through - must FAIL)
+        run: |
+          cd coordinator
+          python3 test_api_keys.py --control
       - name: libzync switch — contributors carry over with their identity, never their CORE block counts
         run: cd coordinator && python3 test_libzync_carry.py
       - name: libzync contributor carry POSITIVE CONTROL (copies CORE block counts — must FAIL)

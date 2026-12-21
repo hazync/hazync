@@ -1,0 +1,26 @@
+# The deposit zAPP's producer on the ENGINE board (21.12.2026): hazync-engine-zapp-deposit.py wraps the v1.0.2 release's
+# `hazync-zapp-deposit build` (no service mode of its own) behind the coordinator's /api/zapp/deposit/* (ZAPP_DEPOSIT_URL),
+# on the proof and history.bin hazync-engine-zapp-follow-tip publishes. Untrusted: the page checks each bundle with the
+# zAPP's own module against the reader's own question. Node access through the read-only login hazync-zapp
+# (/etc/hazync-engine/zapp-rpc.conf, see hazync-engine-zapp-liveness.service). One build at a time; bundles cached
+# per height in its StateDirectory.
+[Unit]
+Description=Hazync engine board: the deposit zAPP's bundle builder behind /api/zapp/deposit/* (local only)
+After=network.target bitcoind.service
+
+[Service]
+User=hazync
+ExecStart=/usr/bin/python3 /opt/hazync-engine/bin/hazync-engine-zapp-deposit.py 127.0.0.1 8604
+StateDirectory=hazync-engine-zapp-deposit
+Environment=ZAPP_DEPOSIT_CACHE=/var/lib/hazync-engine-zapp-deposit
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/hazync-engine-board/zapp-tip /opt/hazync-engine/bin /etc/hazync-engine/zapp-rpc.conf
+MemoryMax=2G
+
+[Install]
+WantedBy=multi-user.target

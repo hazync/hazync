@@ -23,6 +23,11 @@
 #   hazync-lz-zapp-follow            (the timer runs this)
 # Env: ZAPP_ROOT (stores, blocks, states), ZAPP_SERVE_DIR (zync-serve's files), COORD_SPINE, ZAPP_HOST (a libzync host
 # with HAZYNC_PREP_HISTORY: v0.24.0's host predates it), ZAPP_FETCH (fetch_block_rpc.py), HAZYNC_RPC_COOKIE.
+# ZAPP_TRIE_DIR (set: TIP MODE's prep, docs/libzync/ZAPP_FOLLOWER.md §14): prep keeps its trie ON DISK there (Z1's format,
+# with roots.log), so nothing is ever loaded whole, and this run stops once its stores are at the spine's H: it publishes
+# nothing and restarts nothing. hazync-lz-zapp-follow-tip.sh then serves that trie at H (this run's out/ and trie are its
+# "board pass" source, TIP_FROM unset) and publishes the proof. history.bin is still written, for the liveness and deposit
+# producers, which read it from disk.
 # For tests only: ZAPP_OWNER (the served files' owner, default hazync; empty: as is), ZAPP_RESTART / ZAPP_ACTIVE (the
 # commands that restart zync-serve and ask whether it is up), ZAPP_SETTLE_S (5).
 set -euo pipefail
@@ -34,6 +39,7 @@ FETCH=${ZAPP_FETCH:-/srv/bulk/libzync-board/bin/fetch_block_rpc.py}
 OWNER=${ZAPP_OWNER-hazync}
 RESTART=${ZAPP_RESTART:-systemctl restart hazync-lz-zync-serve}
 ACTIVE=${ZAPP_ACTIVE:-systemctl is-active --quiet hazync-lz-zync-serve}
+TRIE=${ZAPP_TRIE_DIR:-}
 own() { if [ -n "$OWNER" ]; then echo "-o $OWNER -g $OWNER"; fi; }
 log() { echo "[$(date -u +%FT%TZ)] $*"; }
 die() { log "ERROR: $*"; exit 1; }
@@ -54,11 +60,13 @@ H=$(echo "$OKLINE" | tr ' ' '\n' | sed -n 's/^hi=//p')
 BH=$(echo "$OKLINE" | tr ' ' '\n' | sed -n 's/^out_bhash=//p')
 [ -n "$H" ] && [ -n "$BH" ] || die "the spine does not verify as a genesis-anchored proof under this host's image"
 
+stip_early() { python3 -c 'import json,sys;print(bytes(json.load(open(sys.argv[1]))["tip_hash"]).hex())' "$Z/out/state_$1.json" 2>/dev/null || true; }
 # 2. the last height this follower's stores are at (a save point with every file prep resumes from), else genesis
 last=0
 for h in $(find "$Z/out/" -maxdepth 1 -name 'state_*.smt' -printf '%f\n' | sed -n 's/^state_\([0-9]*\)\.smt$/\1/p' | sort -rn); do
     if [ -s "$Z/out/state_$h.json" ] && [ -e "$Z/out/state_$h.coinlog" ] && [ -e "$Z/out/state_$h.trie" ]; then last=$h; break; fi
 done
+if [ -n "$TRIE" ] && [ "$H" -eq "$last" ] && [ "$(stip_early "$H")" = "$BH" ]; then log "at $H, nothing new (prep only)"; exit 0; fi
 if [ "$H" -le "$last" ]; then
     [ -s "$SERVE/proof.rcpt" ] && cmp -s "$Z/tmp/spine.bin" "$SERVE/proof.rcpt" && { log "at $H, nothing new"; exit 0; }
 fi
@@ -94,6 +102,7 @@ if [ -n "$why" ]; then
     log "a reorg: the spine is at $H (block ${BH:0:16}), this follower's stores at $last ($why): moved to orphaned/$ts, prep again from genesis"
     mkdir -p "$Z/orphaned/$ts"
     for d in cl out blocks; do if [ -e "$Z/$d" ]; then mv "$Z/$d" "$Z/orphaned/$ts/"; fi; done
+    if [ -n "$TRIE" ] && [ -e "$TRIE" ]; then mv "$TRIE" "$Z/orphaned/$ts/trie"; fi   # the disk trie has no undo either
     find "$Z/orphaned/" -mindepth 1 -maxdepth 1 -type d ! -name "$ts" -exec rm -rf {} +    # only the newest kept
     mkdir -p "$Z/blocks" "$Z/cl" "$Z/out"
     last=0
@@ -110,9 +119,11 @@ if [ "$H" -gt "$last" ]; then
     # from genesis: a rebuild that died before its first save point leaves a coin log a run from genesis refuses;
     # nothing in it is worth keeping (as libzync-prep-run.sh does, round 3 LOW)
     if [ "$last" -eq 0 ]; then anchor=genesis; unset HAZYNC_PREP_CONTINUE; rm -f "$Z/out/history.bin"; rm -rf "${Z:?}/cl/"*
+        if [ -n "$TRIE" ]; then rm -rf "${TRIE:?}"; fi
     else anchor="$Z/out/state_$last.json"; export HAZYNC_PREP_CONTINUE=1; fi
     # The trie stays in memory (no HAZYNC_TRIE_DIR): a disk trie saves only a one-line "HZTRIE-DISK" marker as
     # state_H.trie, which zync-serve cannot load. zync-serve holds the trie in memory anyway.
+    if [ -n "$TRIE" ]; then mkdir -p "$TRIE"; export HAZYNC_TRIE_DIR="$TRIE"; else unset HAZYNC_TRIE_DIR; fi
     HAZYNC_COINLOG_DIR="$Z/cl" HAZYNC_PREP_HISTORY=1 HAZYNC_PREP_CONSUME=1 \
         "$HOST" libzync-prep $((last + 1)) "$H" "$Z/blocks" "$anchor" "$Z/out" > "$Z/tmp/prep.log" 2>&1 \
         || { tail -5 "$Z/tmp/prep.log"; die "prep $((last + 1))..$H failed"; }
@@ -123,7 +134,7 @@ fi
 PH=$(python3 -c 'import json,sys;print(bytes(json.load(open(sys.argv[1]))["tip_hash"]).hex())' "$Z/out/state_$H.json" 2>/dev/null || true)
 [ "$PH" = "$BH" ] || die "prep's block $H (${PH:-none}) is not the proof's ($BH): the node is on another branch or $H was reorged; not published"
 [ -s "$Z/out/state_$H.trie" ] || die "prep left no trie snapshot at $H"
-[ "$(head -c 8 "$Z/out/state_$H.trie")" = HZTRIE01 ] || die "state_$H.trie is not a trie snapshot zync-serve can load"
+[ -n "$TRIE" ] || [ "$(head -c 8 "$Z/out/state_$H.trie")" = HZTRIE01 ] || die "state_$H.trie is not a trie snapshot zync-serve can load"
 # history.bin must run from genesis to exactly H: H+1 records (zync-serve refuses a trie at another height anyway)
 n=$(python3 - "$Z/out/history.bin" <<'PY'
 import sys, struct
@@ -136,6 +147,24 @@ print(n if i == len(b) else -1)
 PY
 )
 [ "$n" -eq $((H + 1)) ] || die "history.bin holds $n records, not $((H + 1)) (genesis..$H)"
+prune() {   # keep the newest two save points' stores; the per-block state files below them are not needed again
+    find "$Z/out/" -maxdepth 1 -name 'state_*.smt' -printf '%f\n' | sed -n 's/^state_\([0-9]*\)\.smt$/\1/p' | sort -n | head -n -2 |
+        while read -r h; do rm -f "$Z/out/state_$h".{smt,coinlog,trie}; done
+    find "$Z/out/" -maxdepth 1 -name 'state_*.json' -printf '%f\n' | sed -n 's/^state_\([0-9]*\)\.json$/\1/p' |
+        while read -r h; do if [ "$h" -lt "$last" ]; then rm -f "$Z/out/state_$h.json"; fi; done   # not `[ ] &&`: a false last test fails the run under set -e
+}
+if [ -n "$TRIE" ]; then
+    # tip mode: the trie stays where prep wrote it; history.bin is published (atomically) for the liveness and deposit
+    # producers, which read it at start. hazync-lz-zapp-follow-tip.sh serves the trie and publishes the proof.
+    # shellcheck disable=SC2046  # own prints "-o U -g U" or nothing: split on purpose
+    install -d $(own) "$SERVE"
+    # shellcheck disable=SC2046  # as above
+    install -m 0644 $(own) "$Z/out/history.bin" "$SERVE/.history.bin.new"
+    mv -f "$SERVE/.history.bin.new" "$SERVE/history.bin"
+    prune
+    log "prepped to $H on the disk trie $TRIE (prep only: the tip follower serves it)"
+    exit 0
+fi
 
 # 3. publish the three files together, then restart zync-serve (it reads them at start)
 # shellcheck disable=SC2046  # own prints "-o U -g U" or nothing: split on purpose
@@ -154,9 +183,5 @@ if ! $ACTIVE; then
     $RESTART
     die "zync-serve did not stay up on the files for $H: the previous set is restored"
 fi
-# keep the newest two save points' stores; the per-block state files below them are not needed again
-find "$Z/out/" -maxdepth 1 -name 'state_*.smt' -printf '%f\n' | sed -n 's/^state_\([0-9]*\)\.smt$/\1/p' | sort -n | head -n -2 |
-    while read -r h; do rm -f "$Z/out/state_$h".{smt,coinlog,trie}; done
-find "$Z/out/" -maxdepth 1 -name 'state_*.json' -printf '%f\n' | sed -n 's/^state_\([0-9]*\)\.json$/\1/p' |
-    while read -r h; do if [ "$h" -lt "$last" ]; then rm -f "$Z/out/state_$h.json"; fi; done   # not `[ ] &&`: a false last test fails the run under set -e
+prune
 log "serving facts at $H (proof: the spine of 1..$H)"
