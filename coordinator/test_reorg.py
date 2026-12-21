@@ -372,7 +372,7 @@ port = (lambda so: (so.bind(("127.0.0.1", 0)), so.getsockname()[1], so.close())[
 srv = os.path.join(T, "server.py")
 open(srv, "w").write(src)
 env = dict(os.environ, COORD_PORT=str(port), COORD_BIND="127.0.0.1", COORD_ALLOW_MOCK="", REORG_POLL_S="3600",
-           PYTHONUNBUFFERED="1")
+           PYTHONUNBUFFERED="1", PYTHONPATH=HERE)   # the copy imports apikeys.py from beside the real server.py
 proc = subprocess.Popen([sys.executable, srv], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 meta = None
 for _ in range(100):
