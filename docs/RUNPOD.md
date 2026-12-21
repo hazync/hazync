@@ -57,7 +57,9 @@ did not mean.
 
 ## 3. Deploy
 
-Open the template "Prove Bitcoin for Hazync", pick any NVIDIA GPU, and deploy. You can leave every setting as it is.
+Open the template "Prove Bitcoin for Hazync"
+(<https://console.runpod.io/hub/template/y5fbmivb5q?ref=7i4o1y3x>, or search RunPod's templates for its name), pick any
+NVIDIA GPU, and deploy. You can leave every setting as it is.
 The ones you can change:
 
 | Variable | Default | What it does |
