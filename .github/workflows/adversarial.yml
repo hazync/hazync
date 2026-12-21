@@ -734,6 +734,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_fold_claims.py --control
+      - name: Fold workers on one box keep their own scratch folders (#890)
+        run: cd coordinator && python3 test_fold_work.py
+      - name: Fold scratch POSITIVE CONTROL (one shared folder cleared on start - must FAIL)
+        run: |
+          cd coordinator
+          python3 test_fold_work.py --control
       - name: A lost claim response orphans no block (#268)
         # The real worker against the real handler, with the first claim's response dropped after the
         # server committed it. The retry must get the same block back, not orphan it for an hour.
