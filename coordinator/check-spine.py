@@ -233,19 +233,29 @@ def spine_not_started(spine_dir, db):
     board after its 15.12.2026 restart: blocks 1 and 2 proved, no spine) failed every 10 minutes and alerted each
     time, which buries a real alert. ⛔ And a spine that WAS seen and is now missing is never excused: that is the
     loss this check exists to catch, so it goes on to the read below and fails there."""
-    if os.path.exists(os.path.join(spine_dir, "spine.json")):
+    # Either file of a genesis proof means one was made here: a spine.bin left without its spine.json is a damaged
+    # genesis proof, not one that never started (Fable review, 19.12.2026).
+    if any(os.path.exists(os.path.join(spine_dir, f)) for f in ("spine.json", "spine.bin")):
         return False
     return not os.path.exists(seen_marker(db))
 
 
 def mark_seen(db, hi):
-    """Remember that a genesis proof existed (best effort: a marker that cannot be written only keeps the old,
-    stricter-than-needed behaviour off, never a check)."""
+    """Remember that a genesis proof existed, so that one missing later is a LOSS and not "not started".
+
+    Returns None, or why the marker could not be written. ⛔ An unwritable marker is NOT harmless: without it a
+    genesis proof that later goes missing reads as "not started" and exits 0, so loss detection is off for ever. The
+    caller reports it as COULD NOT CHECK (exit 2, an alert), never as a quiet line (Fable review, 19.12.2026).
+    The file holds one line, the latest, rewritten in place (it used to grow by one line every pass)."""
+    path = seen_marker(db)
     try:
-        with open(seen_marker(db), "a") as f:
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f:
             f.write(f"{int(time.time())} blocks 1..{hi}\n")
+        os.replace(tmp, path)
+        return None
     except OSError as e:
-        print(f"  (could not record that a genesis proof was seen: {e})")
+        return f"{path}: {e}"
 
 
 def main(argv=None):
@@ -292,7 +302,10 @@ def main(argv=None):
     if consistent:
         rep.ok(f"the proof's bytes hash to its head record (blocks 1 to {hi:,}, sha256 {got_sha[:12]}…)")
         if not remote:
-            mark_seen(a.db, hi)   # from now on a missing genesis proof on this board is a LOSS, not "not started"
+            why = mark_seen(a.db, hi)   # from now on a missing genesis proof on this board is a LOSS, not "not started"
+            if why:
+                rep.cannot_check(f"recording that this genesis proof was seen ({why}): without it a later loss of the "
+                                 f"genesis proof would read as 'not started yet'")
     else:
         rep.fail(f"the proof's bytes do not hash to its head record after 3 reads: {got_sha[:12]}… against "
                  f"{str(head.get('sha256'))[:12]}…")
