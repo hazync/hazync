@@ -499,6 +499,34 @@ os.remove(W.B2_KEYS)
 t, prio, body = daily(with_ledger(FakeS3(ALL), ledger_copy(3 * 3600)))
 check(prio == "high" and "B2: no keys file" in body, f"B2 configured but its keys file missing is a problem, not a skip ({t})")
 
+# 6. a board whose host pins another image than the repo's METHOD_ID (the engine board, 21.12.2026): OFFSITE_METHOD_ID
+# names the bucket folder, as the mirror's --method-id does. Unset, the summary reads the repo's folder and finds nothing.
+def moved(s3, to):
+    for d in (s3.objects, s3.data):
+        for k in [k for k in d if "-37987b85/" in k]:
+            d[k.replace("-37987b85/", f"-{to}/")] = d.pop(k)
+    return s3
+ENGINE_ID = "f59101e1" + "0" * 56
+W.METHOD_ID = ENGINE_ID
+s3 = moved(with_ledger(FakeS3(ALL), ledger_copy(3 * 3600)), "f59101e1")
+t, prio, body = daily(s3)
+r2_listed = {prefix for bucket, prefix in s3.listed if bucket == W.BUCKET}
+check({"proofs-f59101e1/", "spine-f59101e1/"} <= r2_listed and "proofs-37987b85/" not in r2_listed,
+      f"OFFSITE_METHOD_ID names the folder the summary reads ({sorted(r2_listed)})")
+check("Proofs in R2: 4 of 4" in body and "Spine in R2: [1..1,000]" in body,
+      "...and the engine board's proofs and spine are found there")
+W.METHOD_ID = ""
+t, prio, body = daily(moved(with_ledger(FakeS3(ALL), ledger_copy(3 * 3600)), "f59101e1"))
+check("MISSING from R2" in body and "Spine in R2: NO copy" in body,
+      "control: without it the summary reads the repo's folder, and the engine board's copies are not there")
+W.METHOD_ID = "f59101e1"
+try:
+    W.id_prefix(M)
+    check(False, "a short OFFSITE_METHOD_ID is refused")
+except SystemExit:
+    check(True, "a short OFFSITE_METHOD_ID is refused")
+W.METHOD_ID = ""
+
 print(f"{'CONTROL: ' if CONTROL else ''}{fails} failure(s)")
 if CONTROL:
     sys.exit(0 if fails else 1)

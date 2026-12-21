@@ -15,6 +15,18 @@
 >   box only, not in this directory**; `hazync-check-unit-drift` reports a drop-in that is in no repo file unless it
 >   is declared in `../unit-drift-allow.txt`.
 > - The bridge drop-ins (`hazync-bridge-*`) belong to units that are now stopped and disabled.
+>
+> **The engine board (21.12.2026).** The old boards are retired: their units are stopped and disabled, their data is
+> kept. The shared units that stayed were pointed at the engine board with a drop-in named **`zzz-engine.conf`** each,
+> which loads after `zz-libzync.conf`, so deleting it is the rollback. These ARE in this directory:
+> `hazync-coordinator-backup-zzz-engine.conf`, `hazync-offsite-ledger-b2-zzz-engine.conf`,
+> `hazync-offsite-watch-zzz-engine.conf`, `hazync-offsite-summary-zzz-engine.conf` and `litestream-zzz-engine.conf`.
+> `hazync-check-continuity` and `hazync-retention-check` read only the old ledger and are disabled; the engine board's
+> own checks are `hazync-engine-check-{proofs,spine,reorg}`. `hazync-offsite-keys{,-b2}`, `hazync-check-breakers`,
+> `hazync-node-tip`, `hazync-check-disk` and `hazync-check-unit-drift` serve the engine board as they are.
+`hazync-headers-api-zzz-engine.conf` points the Block check's path service at the engine header chain
+(`/var/lib/hazync-engine-headers`, published by `hazync-engine-headers-follow` every 10 min); the RISC Zero
+follower's folder stopped at 978,485 on 02.12.2026.
 
 Applied to the live coordinator box on 2026-08-02: first hardening (audit M-1), then the path
 migration off `/root` (#58) that unblocked the rest of it. Kept here so both are reproducible rather

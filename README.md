@@ -62,8 +62,8 @@ proofs only. The engine chain starts again from genesis.
 ## Where it actually stands
 
 Honest, because overclaiming here would be the whole problem again. Every figure below was measured; the release
-notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1), [v1.0.0-beta.2](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2) and [v1.0.0-beta.3](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.3) and
-[`engine/results/`](engine/results/) are the sources.
+notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.1), [v1.0.0-beta.2](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.2), [v1.0.0-beta.3](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.3) and
+[v1.0.1](https://github.com/hazync/hazync/releases/tag/v1.0.1), and [`engine/results/`](engine/results/), are the sources.
 
 **Works today**
 
@@ -75,13 +75,17 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
   full table).
 - **The whole header chain in one proof:** genesis to block 975,278 under the headers image `77d89201`, with a Merkle
   Mountain Range of every block hash, in 277 s on one RTX PRO 6000 (5,969.5 s on v0.27.1), a 323 KB proof file. A
-  follower on my server keeps an engine header proof within a block or two of the tip
-  ([`engine/results/headers_follow_live/`](engine/results/headers_follow_live/RESULTS.md)); serving it publicly comes
-  with 1.0.0.
+  follower on my server proves the new headers every ten minutes and publishes the proof, which
+  [hazync.org/headers/](https://hazync.org/headers/) checks in your browser: it compares the proof's tip with
+  mempool.space, or with a block you paste from a source you trust, and shows whether any block, or a transaction in
+  it, is on the proven chain ([`engine/results/headers_follow_live/`](engine/results/headers_follow_live/RESULTS.md)).
+- **The public board** at [hazync.org](https://hazync.org/) has proved the chain upward from genesis on the engine, in
+  public, since the cutover on 15.12.2026, and anyone with an NVIDIA card can join it
+  ([`CONTRIBUTING.md`](CONTRIBUTING.md)). Its progress is live on the site.
 - A real proof of mainnet from **genesis to block 200** by the published core image: 2,864 s on one A40, a 275 KB
   proof file ([`engine/results/engine200_f59101e1/`](engine/results/engine200_f59101e1/README.md)). It ships with the
-  release as `hazync-sample-proof.hze`, so you can check a proof with only the download — `hazync-verify
-  hazync-sample-proof.hze` — before the public board opens at 1.0.0. Until a proof passes the checkpoint (block
+  release as `hazync-sample-proof.hze`, so you can check a proof with only the download: `hazync-verify
+  hazync-sample-proof.hze`. Until a proof passes the checkpoint (block
   970,000) a verifier reads it as **PROVEN FROM GENESIS TO h** ([`engine/VERIFIER.md`](engine/VERIFIER.md) "Verdicts").
 - **zyncAPPs**, separate programs that answer one question from a core proof
   ([`docs/libzync/ZYNCAPPS.md`](docs/libzync/ZYNCAPPS.md)): a **coin check** that verifies the proof on your own device
@@ -94,7 +98,7 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
   build, every one ([`engine/results/core_vectors/`](engine/results/core_vectors/RESULTS.md))
 - Proving on **Linux and on Windows**, on GPUs from a GTX 1080 Ti to an RTX PRO 6000 Blackwell. The beta's own Windows
   build proved block 976,379 in 103.0 s and the whole header chain in 407.1 s on an RTX PRO 6000 Blackwell Server
-  Edition under Windows, every proof verified on Linux
+  Edition under Windows, every proof verified on Linux. The Windows app proves and folds for the board
 - Blocks proved independently and **joined** into one proof, and a chain carried from one OpenVM version to the next
   without re-proving (tested from v2.0.2 to v2.1.0, [`engine/HANDOVER.md`](engine/HANDOVER.md))
 - Reproducible builds: every Linux binary, browser module and image rebuilds byte for byte from source
@@ -102,21 +106,23 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
 **Not yet**
 
 - **No independent audit.** Five review rounds of my own on the engine code found and fixed real bugs
-  ([`engine/reviews/`](engine/reviews/)), and OpenVM's changes since its own audit are still to review. The parts that
+  ([`engine/reviews/`](engine/reviews/)), and OpenVM's changes since its own audit have had no outside review. The parts that
   are not Core's code (the coin log, the trie, the batch signature check, the aggregate) are where review matters most
-- **No proof of the whole chain's blocks on the engine yet** (the header chain is proved, above). The board opens at
-  1.0.0 and proves the chain from genesis in public; proofs made with the beta do not count toward it
-- Following the chain's tip with the core proof is not running yet: tip following on signet and mainnet comes before
-  1.0.0. Reorg handling is designed for it ([`docs/libzync/REORG.md`](docs/libzync/REORG.md))
+- **No proof of the whole chain's blocks on the engine yet** (the header chain is proved, above). The board is proving
+  it from genesis; proofs made with the betas do not count toward it
+- **Following the chain's tip with the core proof** comes once the board's proof from genesis reaches the tip. Reorg
+  handling is designed for it ([`docs/libzync/REORG.md`](docs/libzync/REORG.md))
 
 ## How you can help
 
-1. **Try the beta.** Download [v1.0.0-beta.3](https://github.com/hazync/hazync/releases/tag/v1.0.0-beta.3) (every
-   sha256 is in the PGP-signed `SHA256SUMS.txt`), prove a block or check a proof, and tell me in an issue how it went,
-   above all on cards and systems I have not tested. On Windows, `hazync-setup-x86_64-windows.exe` installs it with no
-   admin rights, Python or git. An NVIDIA card is best; without one the CPU prover still proves, slowly.
-2. **Prove blocks, from 1.0.0.** At 1.0.0 the board at [hazync.org](https://hazync.org/) opens and every proved block
-   moves it towards a proof of the whole chain: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+1. **Prove blocks.** Every block proved on the board at [hazync.org](https://hazync.org/) moves it towards a proof of
+   the whole chain: [`CONTRIBUTING.md`](CONTRIBUTING.md). Download the [latest release](https://github.com/hazync/hazync/releases/latest)
+   (every sha256 is in the PGP-signed `SHA256SUMS.txt`). On Windows, `hazync-setup-x86_64-windows.exe` installs it
+   with no admin rights, Python or git; on RunPod there is a ready image ([`docs/RUNPOD.md`](docs/RUNPOD.md)). An NVIDIA card is
+   best; without one the CPU prover still proves, slowly. Tell me in an issue how it went, above all on cards and
+   systems I have not tested.
+2. **Sponsor blocks.** Pay for the GPU time to prove particular blocks, and your name goes on them, from $1 a block:
+   pick them on the [block map](https://hazync.org/block-map/).
 3. **Try to break it.** The most valuable finding is a block Hazync calls valid and Bitcoin Core would not.
    [`SECURITY.md`](SECURITY.md) says how to report one.
 4. **Review the parts that are not Core's code**: the coin log, the trie, the batch signature check, the aggregate.
@@ -139,11 +145,12 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
 
 **Hazync v1**, the original design, which proved each signature with Core's code directly (image `37987b85`), is
 superseded by Hazync v2. Its last release is [v0.22.1](https://github.com/hazync/hazync/releases/tag/v0.22.1), which
-still verifies v1 proofs; its board reached frontier 144,769 and is kept read-only as the record. Its documents are
+still verifies v1 proofs; its board reached frontier 144,769, and its ledger and proofs are kept as the record. Its documents are
 in [`docs/history/`](docs/history/README.md) and its code in [`history/`](history/README.md). Release v0.23.0, the
 first with libzync, is **withdrawn**: it was built on RISC Zero 3.0.5, whose soundness bugs 3.1.0 fixes
 ([`CHANGELOG.md`](CHANGELOG.md)). Hazync v2 on RISC Zero ran the public board from 12.11.2026 to 26.11.2026, under
-`8888d59c` and then `46666b6f`; that board stays up read-only as its record.
+`8888d59c` and then `46666b6f`; that board was retired on 21.12.2026, and its ledger and proofs are kept as its record
+and stay checkable with v0.27.1's verifier.
 
 ## Licence
 
