@@ -1,0 +1,8 @@
+part	cost	instructions	exec_s	journal	batch
+chunk_00	3336352155	76996034	15.6	identical	deferred=1734,fallback=49,ok=true rej=0
+chunk_01	3105300339	70333324	13.8	identical	deferred=1586,fallback=19,ok=true rej=0
+chunk_02	2720755978	62084171	14.0	identical	deferred=1609,fallback=4,ok=true rej=0
+chunk_03	3529950274	80935435	14.0	identical	deferred=1734,fallback=0,ok=true rej=0
+chunk_04	3529738879	81798694	14.4	identical	deferred=1642,fallback=0,ok=true rej=0
+trie	4833997999	52752948	14.1	identical	- rej=0
+agg	?	?	?	-	- rej=0
