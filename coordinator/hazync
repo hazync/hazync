@@ -2320,12 +2320,208 @@ def _line_buffer_output():
         except Exception:
             pass    # not a TextIOWrapper (embedded, redirected by a test harness): leave it alone
 
+# ── The terminal face (22.12.2026): a header, the board's status and a menu, ONLY for a person at a terminal ────────
+# A bare `hazync` at a terminal opens the menu; `hazync run` at a terminal prints the header first. Anything else
+# (a pod's log, run-workers.sh, a pipe, a script) gets exactly the plain output it always did: these never print
+# unless stdout AND stdin are a terminal, and HAZYNC_PLAIN=1 turns them off. NO_COLOR (no-color.org) drops colour.
+# Colours are hazync.org's own (tools/win-gui/brand.py, read off site.css): ink, the lamp's orange, slate.
+_BRAND_RGB = {"ink": (0x16, 0x21, 0x2b), "fog": (0xe3, 0xe7, 0xea), "lamp": (0xe8, 0x9b, 0x3c), "slate": (0x93, 0xa0, 0xaa),
+              "good": (0x6c, 0xc4, 0x9c), "bad": (0xe0, 0x7a, 0x7a)}
+_BASIC = {"ink": "37", "fog": "97", "lamp": "33", "slate": "90", "good": "32", "bad": "31"}
+
+
+def _interactive():
+    if os.environ.get("HAZYNC_PLAIN") == "1":
+        return False
+    try:
+        return sys.stdout.isatty() and sys.stdin.isatty() and os.environ.get("TERM", "") != "dumb"
+    except Exception:
+        return False
+
+
+def _paint(text, name, bold=False, bg=None):
+    if os.environ.get("NO_COLOR"):
+        return text
+    true = os.environ.get("COLORTERM", "").lower() in ("truecolor", "24bit")
+    codes = ["1"] if bold else []
+    if true:
+        codes.append("38;2;%d;%d;%d" % _BRAND_RGB[name])
+        if bg:
+            codes.append("48;2;%d;%d;%d" % _BRAND_RGB[bg])
+    else:
+        codes.append(_BASIC[name])
+    return "\033[%sm%s\033[0m" % (";".join(codes), text)
+
+
+def _board_progress():
+    # one try, 5 s: the menu must open at once on a machine that cannot reach the board, and _open's last failure is a
+    # SystemExit (a script's `run` should stop there; a menu should not)
+    try:
+        req = urllib.request.Request(COORD + "/api/state?slim=1", headers={"User-Agent": UA})
+        return (json.loads(_open(req, timeout=5, tries=1).read().decode()).get("progress") or {})
+    except (Exception, SystemExit):
+        return None
+
+
+def _header(compact=False):
+    """The logo (hazync.org's favicon: an ink block and an orange one, as text), the name, the version, who is proving,
+    the board's progress, and the credit line."""
+    logo_a, logo_b = _paint("█" * 9, "fog"), _paint("███", "lamp")
+    handle = HANDLE.read_text().strip() if HANDLE.exists() else None
+    print()
+    print("   " + logo_a + logo_b + "   " + _paint("HAZYNC", "fog", bold=True) + "  " + _paint("prover " + VERSION, "slate"))
+    print("   " + logo_a + logo_b + "   " + _paint("Bitcoin's history, proved block by block with Core's own consensus code", "slate"))
+    print("   " + logo_a + logo_b + "   " + _paint("by Defenwycke  ·  hazync.org", "slate"))
+    print()
+    who = _paint(handle, "lamp", bold=True) if handle else _paint("no prover name yet (choose 6)", "bad")
+    print("   prover  " + who + _paint("   board " + COORD, "slate"))
+    p = _board_progress()
+    if p is None:
+        print("   " + _paint("the board did not answer: check your connection or COORD_URL", "bad"))
+    elif p:
+        tip = p.get("tip") or 0
+        pct = (100.0 * (p.get("proven") or 0) / tip) if tip else 0.0
+        line = ("   proved  " + _paint(f"{p.get('proven', 0):,}", "good", bold=True) + _paint(f" blocks ({pct:.1f}% of {tip:,})", "slate")
+                + "   proof from genesis to " + _paint(f"{p.get('spine_hi', 0):,}", "good", bold=True)
+                + _paint(f"   provers {p.get('contributors', 0)}", "slate"))
+        print(line)
+    if not compact:
+        print("   " + _paint("─" * 74, "slate"))
+
+
+_MENU = [
+    ("1", "Prove blocks", "claim a block, prove it on this machine and submit it; repeats until you press Ctrl-C", ["run"]),
+    ("2", "Fold", "join proved blocks into bigger proofs, the work the proof from genesis needs most", ["fold"]),
+    ("3", "Self-test", "check the prover, its image and your card, and prove block 1 (slow on a CPU)", ["selftest"]),
+    ("4", "Board", "where the board stands; claims nothing", ["pick"]),
+    ("5", "Settings", "your prover name, phone alerts, and every setting this prover reads", "settings"),
+    ("h", "Help", "every command, for scripts and servers", "help"),
+    ("q", "Quit", "", None),
+]
+
+# The settings a contributor may change, what each does, and where it comes from. Environment variables are read at
+# start, so the screen says how to set one; the prover name and the phone alerts are saved in HAZYNC_HOME, so the
+# screen changes those itself. The alert topic is a secret (anyone who knows it can read the alerts): never shown.
+_SETTINGS = [
+    ("COORD_URL", "the board this prover works for", lambda: COORD),
+    ("HAZYNC_HOME", "your key, prover name, alerts and receipts; another folder is another prover", lambda: str(HOME)),
+    ("HAZYNC_HOST", "the prover binary (found by itself beside this script, in ~/.hazync/bin or on PATH)",
+     lambda: HOSTBIN or "not found: the prover binaries go beside this script"),
+    ("HAZYNC_NTFY", "where phone alerts go (set by Settings, a below); off disables them",
+     lambda: "on" if (os.environ.get("HAZYNC_NTFY", "") not in ("", "off") or (NTFY_FILE.exists() and os.environ.get("HAZYNC_NTFY") != "off")) else "off"),
+]
+
+
+def _settings():
+    while True:
+        print()
+        print("   " + _paint("Settings", "fog", bold=True))
+        handle = HANDLE.read_text().strip() if HANDLE.exists() else None
+        print("   " + _paint("prover name".ljust(13), "fog") + (_paint(handle, "lamp", bold=True) if handle else _paint("not set", "bad"))
+              + _paint("   the name the board credits for your blocks", "slate"))
+        for name, what, val in _SETTINGS:
+            print("   " + _paint(name.ljust(13), "fog") + _paint(str(val()), "good") + _paint("   " + what, "slate"))
+        print()
+        print("   " + _paint("Change an environment setting by starting the prover with it, for example:", "slate"))
+        print("     " + _paint("COORD_URL=https://api.hazync.org hazync-worker", "fog"))
+        print("   " + _paint("Several workers on one machine (proving, folding, the proof from genesis):", "slate"))
+        print("     " + _paint("MODE=mixed HAZYNC_FOLD_WORKERS=1 ./hazync-run-workers.sh 2", "fog") + _paint("   (CONTRIBUTING.md)", "slate"))
+        print()
+        for key, what in (("n", "set your prover name"), ("a", "turn on phone alerts (a new private topic)"),
+                          ("t", "send a test alert"), ("o", "turn phone alerts off"), ("b", "back to the menu")):
+            print("   " + _paint(f" {key} ", "lamp", bold=True) + " " + _paint(what, "fog"))
+        try:
+            pick = input("\n   " + _paint("choose: ", "lamp", bold=True)).strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print(); return
+        print()
+        if pick == "b" or pick == "":
+            return
+        if pick == "n":
+            try:
+                name = input("   " + _paint("new prover name (letters, digits, - and _; Enter keeps it): ", "fog")).strip()
+            except (EOFError, KeyboardInterrupt):
+                print(); continue
+            if not name:
+                continue
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", name):
+                print("   " + _paint("not changed: use up to 32 letters, digits, - or _", "bad")); continue
+            _child(["id", name])
+        elif pick in ("a", "t", "o"):
+            _child(["notify", {"a": "new", "t": "test", "o": "off"}[pick]])
+
+
+def _help():
+    print(__doc__)
+
+
+
+def _child(argv):
+    """Run one command in a child, plain (HAZYNC_PLAIN=1: no header again inside it), and return its exit code."""
+    env = dict(os.environ, HAZYNC_PLAIN="1")
+    try:
+        return subprocess.call([sys.executable, os.path.abspath(__file__)] + argv, env=env)
+    except KeyboardInterrupt:
+        return 130
+
+
+def _menu():
+    while True:
+        _header()
+        for key, name, what, _ in _MENU:
+            print("   " + _paint(f" {key} ", "lamp", bold=True) + " " + _paint(f"{name:<14}", "fog", bold=True) + _paint(what, "slate"))
+        print()
+        try:
+            pick = input("   " + _paint("choose: ", "lamp", bold=True)).strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print(); return
+        item = next((m for m in _MENU if m[0] == pick), None)
+        if not item:
+            continue
+        if item[3] is None:
+            return
+        print()
+        if item[3] == "settings":
+            _settings(); continue
+        if item[3] == "help":
+            _help()
+        elif item[3] == ["run"]:
+            print("   " + _paint("proving until you press Ctrl-C (a block in progress is handed back to the board)", "slate"))
+            n = 0
+            while True:
+                rc = _child(["run"])
+                if rc == 130:
+                    break
+                if rc == 0:
+                    n += 1
+                    print("   " + _paint(f"blocks proved this session: {n}", "good", bold=True))
+                    continue
+                if rc == 64:   # EX_CONFIG: this box cannot prove (no card, no prover): retrying only claims and abandons
+                    print("   " + _paint("this machine cannot prove as set up: choose 3 (Self-test) to see why", "bad"))
+                    break
+                print("   " + _paint(f"that block did not finish (exit {rc}); trying the next one in 30 s, Ctrl-C to stop", "bad"))
+                try:
+                    time.sleep(30)
+                except KeyboardInterrupt:
+                    break
+        else:
+            _child(item[3])
+        try:
+            input("\n   " + _paint("press Enter for the menu", "slate"))
+        except (EOFError, KeyboardInterrupt):
+            print(); return
+
+
 def main():
     _line_buffer_output()
     # No global signal handlers. `run` installs its own while it holds a claim, to hand the block back on
     # SIGTERM (#725, POST /api/release): Python's default SIGTERM kills the interpreter outright, and the
     # block then stayed held until its claim lapsed.
     argv = sys.argv[1:]
+    if not argv and _interactive():
+        _menu(); sys.exit(0)
+    if argv and argv[0] == "run" and _interactive():
+        _header(compact=True); print()
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(__doc__); sys.exit(0 if argv else 1)   # explicit --help succeeds; a bare invocation is an error
     c, a = argv[0], argv[1:]
