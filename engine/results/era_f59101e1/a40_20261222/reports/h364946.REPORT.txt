@@ -1,0 +1,7 @@
+trie: proved 41.0 s (worker 2, done at 41.0 s), journal 100 bytes sha256 74f5a16b4cc1903c r0 IDENTICAL
+chunk_00: proved 41.0 s (worker 1, done at 41.0 s), journal 454224 bytes sha256 00543167e648994b r0 IDENTICAL
+chunk_01: proved 41.0 s (worker 0, done at 41.0 s), journal 564896 bytes sha256 1c78b4824c11f76a r0 IDENTICAL
+chunk_02: proved 28.3 s (worker 0, done at 69.3 s), journal 564896 bytes sha256 c6173273042f260b r0 IDENTICAL
+chunk_03: proved 28.1 s (worker 1, done at 69.1 s), journal 564176 bytes sha256 c4adc4f5889b3137 r0 IDENTICAL
+aggregate (5 children verified in-guest): proved 33.8 s, journal 4364 bytes sha256 6c420ea9038aaf2a6d7b07038922b8370dd7dad28aa18fd0d4746ab19b171c76; vs RISC Zero: None (same length, differing bytes)
+block: leaves 71.6 s + aggregate 33.8 s = 106.2 s; final proof verified in 0.02 s

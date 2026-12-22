@@ -1,0 +1,19 @@
+trie: proved 42.3 s (worker 0, done at 42.3 s), journal 100 bytes sha256 8cb3b3f8ddc5b071 r0 IDENTICAL
+chunk_04: proved 29.8 s (worker 2, done at 29.8 s), journal 102736 bytes sha256 3d4fab2bceefa432 r0 IDENTICAL
+chunk_00: proved 25.1 s (worker 1, done at 25.1 s), journal 133024 bytes sha256 79996bea66615975 r0 IDENTICAL
+chunk_05: proved 17.6 s (worker 1, done at 42.7 s), journal 44336 bytes sha256 e8c2957b9448b203 r0 IDENTICAL
+chunk_07: proved 15.5 s (worker 2, done at 45.4 s), journal 110716 bytes sha256 8248b21f13793561 r0 IDENTICAL
+chunk_06: proved 16.9 s (worker 0, done at 59.1 s), journal 84300 bytes sha256 dbf871b06404e1a1 r0 IDENTICAL
+chunk_13: proved 13.1 s (worker 1, done at 55.8 s), journal 103780 bytes sha256 43f0a4d7fa4c4f8a r0 IDENTICAL
+chunk_14: proved 13.5 s (worker 2, done at 58.8 s), journal 96008 bytes sha256 052d60ce4c86c02d r0 IDENTICAL
+chunk_02: proved 12.5 s (worker 1, done at 68.2 s), journal 71828 bytes sha256 4680643a1c9f500f r0 IDENTICAL
+chunk_01: proved 14.3 s (worker 2, done at 73.2 s), journal 63400 bytes sha256 4d3cc1df08b1a776 r0 IDENTICAL
+chunk_10: proved 14.1 s (worker 0, done at 73.2 s), journal 64780 bytes sha256 fbc77bcde9dc2621 r0 IDENTICAL
+chunk_12: proved 12.1 s (worker 1, done at 80.4 s), journal 57572 bytes sha256 25e590c36a960d59 r0 IDENTICAL
+chunk_08: proved 10.6 s (worker 2, done at 83.7 s), journal 43500 bytes sha256 bca0cb3aaaf57550 r0 IDENTICAL
+chunk_11: proved 10.1 s (worker 0, done at 83.4 s), journal 37604 bytes sha256 f7b2b45de49645f3 r0 IDENTICAL
+chunk_03: proved 9.8 s (worker 1, done at 90.2 s), journal 416 bytes sha256 57144e6704158202 r0 IDENTICAL
+chunk_09: proved 8.1 s (worker 0, done at 91.4 s), journal 37604 bytes sha256 2c2089e866947cca r0 IDENTICAL
+chunk_15: proved 6.9 s (worker 2, done at 90.6 s), journal 17640 bytes sha256 16ec88111236ba2b r0 IDENTICAL
+aggregate (17 children verified in-guest): proved 29.8 s, journal 5280 bytes sha256 6bfee6c3561f1ccfe51a44edaf2600652f38678e3cbd76e80fe1bcae1e92bfbc; vs RISC Zero: None (same length, differing bytes)
+block: leaves 99.2 s + aggregate 29.8 s = 131.5 s; final proof verified in 0.02 s
