@@ -258,7 +258,7 @@ Environment=HAZYNC_RPC_COOKIE=/var/lib/bitcoind/.cookie
 # libzync-board-prep.service
 Environment=LZ_ROOT=/srv/bulk/libzync-board LZ_HI=974936
 Environment=HAZYNC_PREP_SAVE_EVERY=1000 HAZYNC_PREP_REPORT_EVERY=10000 HAZYNC_PREP_MIN_FREE_GB=250
-Environment=HAZYNC_PREP_LEAF_WINDOW=5000
+Environment=HAZYNC_PREP_LEAF_WINDOW=20000
 ```
 
 - `LZ_HI` is the last height of the run. `fetch_block_rpc.py` also reads `HAZYNC_RPC_HOST`, `HAZYNC_RPC_PORT`,
