@@ -26,7 +26,7 @@ not start without that file.
 | `hazync-engine-coordinator` | the board: claims, verification (`host verify-any` under the pinned key), folds, the spine, the reorg ledger rewind. The installer's `50-board.conf` binds `127.0.0.1:8920`; `zzz-public.conf`, sorted last, binds `0.0.0.0:8920` for nginx on the web box (`api.hazync.org`; the firewall lets only that box in), so a re-run of the installer cannot take the board off the air |
 | `hazync-engine-boardprep`, `hazync-engine-boardfetch` | the board pass: one leaf bundle per block for 1..978,499 (`LZ_HI`), at most `HAZYNC_PREP_LEAF_WINDOW` (5,000) waiting to be proved; capped `MemoryHigh=10G` / `MemoryMax=14G`, the first thing the OOM killer takes |
 | `hazync-engine-prep`, `hazync-engine-fetch` | the tip run (REORG.md §19, D1): the engine prep from genesis, following the node's tip (`LZ_HI=follow`), writing a bundle for every block from X = 978,500 |
-| `hazync-engine-prune-leaves.timer` | every 10 min: deletes proven bundles below the frontier (`MARGIN=1000`) and the tip run's once proven and 6 blocks deep |
+| `hazync-engine-prune-leaves.timer` | every 2 min: deletes proven bundles below the frontier (`MARGIN=1000`) and the tip run's once proven and 6 blocks deep |
 | `hazync-engine-check-reorg.timer` | every 5 min: pages while the coordinator's reorg backstop is latched or stale (REORG.md §17-§18) |
 | `hazync-engine-check-proofs.timer` | nightly (04:47 UTC): every stored proof still verifies |
 | `hazync-engine-check-spine.timer` | every 10 min: the spine verifies and ends on Bitcoin's chain |
