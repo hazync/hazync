@@ -679,6 +679,26 @@ pub(crate) fn resplit_on_oom<T>(
     Ok(nodes.into_iter().map(|n| match n { Node::Done(b, t) => (b, t), Node::Todo(_) => unreachable!() }).collect())
 }
 
+/// MEASUREMENT ONLY (exp/sig-direct-bench): HAZYNC_BENCH_SIG_DIRECT=1 writes every signature hint with valid = 0, so the
+/// guest checks every deferred verify directly (one u1·G + u2·Q MSM on OpenVM's curve chip per signature, the path an
+/// invalid hint takes) and the batch is empty. The block's result is the same; only the cost moves. A host-side switch:
+/// the guest and the image id are untouched, and a hint is untrusted input either way.
+pub(crate) fn bench_sig_direct() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var("HAZYNC_BENCH_SIG_DIRECT").is_ok_and(|v| v == "1");
+        if on { eprintln!("WARNING: HAZYNC_BENCH_SIG_DIRECT=1: every signature hint is written invalid (all-direct; a measurement, not batching)"); }
+        on
+    })
+}
+
+/// `libzync::host::sig_hint`, with the valid word cleared under HAZYNC_BENCH_SIG_DIRECT=1 (bench_sig_direct).
+pub(crate) fn bench_sig_hint(rec: &libzync::host::SigRecord) -> [u8; libzync::wire::SIG_HINT_BYTES] {
+    let mut h = libzync::host::sig_hint(rec);
+    if bench_sig_direct() { h[..4].copy_from_slice(&0u32.to_le_bytes()); }
+    h
+}
+
 /// libzync: `libzync-hints <out>` — the block's hint bundle (libzync::host::BlockBundle), from runs on the ENGINE
 /// (HAZYNC_ENGINE + HAZYNC_ENGINE_KEYS):
 ///
@@ -725,7 +745,7 @@ pub(crate) fn libzync_hints_cmd(out: &str) {
     for ((lo, hi), x) in &done {
         let mut blob = Vec::new();
         for rec in libzync::host::sig_records(&x.log) {
-            let hint = libzync::host::sig_hint(&rec);
+            let hint = bench_sig_hint(&rec);
             nrec += 1;
             nvalid += (hint[0] == 1) as usize;
             blob.extend_from_slice(&hint);
@@ -1019,7 +1039,7 @@ pub(crate) fn lz_prove_range_cmd(lo: u32, hi: u32, dir: &str, anchor_path: &str,
         let bp = format!("{out}/bundle_{h}.lzb");
         let mut bd = libzync::host::BlockBundle { height: h, block_hash: header_hash(&w.header), ..Default::default() };
         let sig_blob = |log: &[u8]| -> Vec<u8> {
-            libzync::host::sig_records(&String::from_utf8_lossy(log)).iter().flat_map(libzync::host::sig_hint).collect()
+            libzync::host::sig_records(&String::from_utf8_lossy(log)).iter().flat_map(bench_sig_hint).collect()
         };
         if !bounds.is_empty() {
             let done: Vec<(Span, Vec<u8>)> = {
