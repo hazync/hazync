@@ -207,7 +207,7 @@ dropin_boardprep() {
     printf 'After=%s\nWants=%s\n[Service]\n' "$(unit hazync-engine-boardfetch.service)" "$(unit hazync-engine-boardfetch.service)"
     env_lines "LZ_ROOT=$BOARD_ROOT" "LZ_HI=$BOARD_HI" "HAZYNC_PREP_SAVE_EVERY=${BOARD_SAVE_EVERY:-1000}" \
         "HAZYNC_PREP_REPORT_EVERY=${BOARD_SAVE_EVERY:-1000}" "HAZYNC_PREP_MIN_FREE_GB=${BOARD_MIN_FREE_GB:-300}" \
-        "HAZYNC_PREP_LEAF_WINDOW=${BOARD_LEAF_WINDOW:-5000}" "HAZYNC_REORG_ACK_DIR=$ACK" "HAZYNC_REORG_ACK=$REORG_ACK"
+        "HAZYNC_PREP_LEAF_WINDOW=${BOARD_LEAF_WINDOW:-20000}" "HAZYNC_REORG_ACK_DIR=$ACK" "HAZYNC_REORG_ACK=$REORG_ACK"
     printf 'MemoryHigh=%s\nMemoryMax=%s\n' "${BOARD_MEM_HIGH:-10G}" "${BOARD_MEM_MAX:-14G}"
 }
 rpc_env() { echo "HAZYNC_RPC_COOKIE=${RPC_COOKIE:-/var/lib/bitcoind/.cookie}"; [ -z "${RPC_PORT:-}" ] || echo "HAZYNC_RPC_PORT=$RPC_PORT"; }
