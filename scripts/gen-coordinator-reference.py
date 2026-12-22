@@ -424,6 +424,7 @@ ENV = {
 
 # Variables the CLI or launcher sets for the processes it starts. Keyed "<source key>:<NAME>".
 PASSED = {
+    "cli:HAZYNC_PLAIN": "The terminal menu runs each command plain, without a second header.",
     "cli:HAZYNC_BRIDGE_OUT": "Bundle directory for `prove-range-bridge`.",
     "cli:HAZYNC_WITNESS_DIR": "Witness directory for the replay path `prove-range`.",
     "cli:HAZYNC_SEG_PO2": "Segment size for this attempt, stepping down on failure; an inherited value "
