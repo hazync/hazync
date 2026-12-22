@@ -1,0 +1,26 @@
+# Coin check on the ENGINE board in TIP MODE (docs/libzync/ZAPP_FOLLOWER.md §14, admin#17, 21.12.2026): zync-serve reads
+# the counting trie from disk at the roots hazync-engine-zapp-follow-tip pins and lists in at.json, so nothing is loaded
+# whole and memory stays flat at any height (the history-mode unit, hazync-engine-zync-serve, loads history.bin and the
+# trie whole and stops scaling near block ~125,000). No proof check at start: the page verifies the proof itself and
+# checks every fact against it; the follower serves only roots the spine's own end state names.
+# The binary is built with `cargo build --profile zync-serve --features tip --bin zync-serve` (panic = unwind: tip mode
+# refuses to start otherwise) and installed as /opt/hazync-engine/bin/zync-serve-tip.
+[Unit]
+Description=Hazync engine board: zync-serve TIP MODE, Coin check's facts read from the follower's disk trie (local only)
+After=network.target
+
+[Service]
+User=hazync
+ExecStart=/opt/hazync-engine/bin/zync-serve-tip --tip --at-file /var/lib/hazync-engine-board/zapp-tip/at.json 127.0.0.1:8602
+Environment=ZYNC_WALK_CAP=100000
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/hazync-engine-board/zapp-tip /opt/hazync-engine/bin /srv/bulk/hazync-engine-zapp-tip/trie
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

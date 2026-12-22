@@ -102,6 +102,11 @@ ROUTES = {
         "The receipt the zyncAPP facts are at (`ZYNC_PROOF`, kept beside the facts by `hazync-lz-zapp-follow`), served "
         "as `hazync-zapp.hzk`; `404` when unset or missing. Untrusted: the page verifies it, then checks each fact "
         "against it.",
+    "GET /api/zapp/deposit/<rest>":
+        "Deposit zAPP bundles, relayed from the box's own bundle builder when `ZAPP_DEPOSIT_URL` is set: only `/tip` "
+        "and `/deposit/<txid>` (64 lowercase hex); anything else is `400` before it reaches the service, `404` when no "
+        "service is set, `502` when it is down or its answer is over 4 MiB. Untrusted: the page checks the bundle "
+        "against the reader's own question.",
     "GET /api/zync/<rest>":
         "zyncAPP facts (hazync.org/zapp/), relayed from the box's own `zync-serve` when `ZYNC_SERVE_URL` is set: only "
         "`/tip`, `/trie/balance/<spk>`, `/trie/history/<spk>` and `/trie/coin/<spk>/<txid>/<vout>`; anything else is "
@@ -189,6 +194,8 @@ ROUTES = {
 
 # Keyed "<source key>:<NAME>".
 ENV = {
+    "server:ZAPP_LIVE_URL": "The local coin-liveness service behind `/api/zapp/live/*` (e.g. `http://127.0.0.1:8603`). Unset: `404`.",
+    "server:ZAPP_DEPOSIT_URL": "The local deposit bundle builder behind `/api/zapp/deposit/*` (e.g. `http://127.0.0.1:8604`). Unset: `404`.",
     "server:ZYNC_PROOF": "The receipt `/api/zync/proof` serves: the proof of 1..H the zync-serve facts are at. Unset: `404`.",
     "server:ZYNC_SERVE_URL": "The local `zync-serve` behind `/api/zync/*` (e.g. `http://127.0.0.1:8601`). Unset: no relay.",
     "server:ZYNC_RELAY_AT": "`1`: the relay passes `?at=<height>` on (zync-serve's tip mode serves two heights, ZAPP_FOLLOWER Z4). Unset: dropped (an older zync-serve refuses it).",
