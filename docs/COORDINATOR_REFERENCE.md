@@ -264,6 +264,7 @@ From `main()`'s dispatch table; usage and summary from the module docstring.
 | `COORD_URL` | `https://api.hazync.org` | Coordinator base URL, used for the `/api/meta` guest-id pre-flight. |
 | `LOG_DIR` | `$HOME/hazync-workers` | Per-worker logs `worker_<i>.log` and bundle directories `bundles_<i>`. |
 | `MODE` | `prove` | What the loops run; see the modes table. |
+| `HAZYNC_FOLD_WORKERS` | `1` | In `mixed`, how many workers fold (default 1); the rest prove, but for the spine worker (the last, when N > 2). Refused if it leaves no worker proving (ROADMAP 7.2). |
 | `DRAIN_WAIT` | `7200` | Seconds `--drain` waits for blocks in flight to be submitted before it stops them anyway (default 7200). |
 | `HAZYNC_HOST` | (required) | Prover binary. Required, and must be executable. |
 | `HAZYNC_ENGINE` | `(empty)` | The OpenVM prover (`hzengine`), for the engine board (engine/BOARD_ENGINE.md). Set: the workers prove through it, `HAZYNC_HOST` drives them; checked executable before anything is claimed. Unset: the host proves alone. |
@@ -293,7 +294,7 @@ From `main()`'s dispatch table; usage and summary from the module docstring.
 |---|---|
 | `prove` | every loop runs `hazync run` |
 | `fold` | every loop runs `hazync fold` |
-| `mixed` | with N > 1 loop N-1 folds, and with N > 2 loop N advances the spine; the rest prove. Run it on ONE box: the spine needs one worker fleet-wide |
+| `mixed` | with N > 2 loop N advances the spine, the HAZYNC_FOLD_WORKERS loops below it (default 1) fold, and the rest prove. Run it on ONE box: the spine needs one worker fleet-wide |
 | `spine` | every loop runs `hazync spine` |
 
 ⚠ The script's own header comment lists `MODE` as `prove | fold | mixed`, omitting `spine`; the `case` statement accepts the modes above.

@@ -1124,6 +1124,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_worker_gpu_pin.py --control
+      - name: Mixed mode splits a pod between provers, folders and the spine as HAZYNC_FOLD_WORKERS says (ROADMAP 7.2)
+        run: cd coordinator && python3 test_fold_workers.py
+      - name: Fold-split POSITIVE CONTROL (the old one-folder rule - must FAIL)
+        run: |
+          cd coordinator
+          python3 test_fold_workers.py --control
       - name: The spine waits for a wide piece when HAZYNC_SPINE_MIN_WIDTH says so (ROADMAP 7.2)
         run: cd coordinator && python3 test_spine_patience.py
       - name: Spine-patience POSITIVE CONTROL (a spine that never waits - must FAIL)

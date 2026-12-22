@@ -1,0 +1,43 @@
+my-batched out-my-batched/976379/chunk_00.log:batch: deferred=1734 fallback=49 ok=true
+my-batched out-my-batched/976379/chunk_01.log:batch: deferred=1586 fallback=19 ok=true
+my-batched out-my-batched/976379/chunk_02.log:batch: deferred=1609 fallback=4 ok=true
+my-batched out-my-batched/976379/chunk_03.log:batch: deferred=1734 fallback=0 ok=true
+my-batched out-my-batched/976379/chunk_04.log:batch: deferred=1642 fallback=0 ok=true
+my-direct out-my-direct/976379/chunk_00.log:batch: deferred=0 fallback=1783 ok=true
+my-direct out-my-direct/976379/chunk_01.log:batch: deferred=0 fallback=1605 ok=true
+my-direct out-my-direct/976379/chunk_02.log:batch: deferred=0 fallback=1613 ok=true
+my-direct out-my-direct/976379/chunk_03.log:batch: deferred=0 fallback=1734 ok=true
+my-direct out-my-direct/976379/chunk_04.log:batch: deferred=0 fallback=1642 ok=true
+swiftsync: adds=4076 subs=5134 collect=false acc_x_top_word=abb64ea7
+undo: block 976379 inputs 8130 hash db002a6545451ef8a91737ece72b7d264f4398e72d2e90ac3abf759d33352732
+
+thread 'main' (1) panicked at hz-platform/risc0-zkvm/src/lib.rs:250:13:
+engine: a dry run cannot commit a journal
+a2f8d170e19478f73c884ac09c4930d044e59874ec422b935556a61cf3b19de9  batched.tgz
+7b148c930285c4a2e1d866d73278d7d243a006b2c86996ee19edfa4659607adb  direct.tgz
+b99f821e2049e67a1725daf58a75127b5def8b39eec0c493d78014d1a7b44b7a  pod.tgz
+made 22.12.2026 07:54 UTC on v2202607385736487251
+image f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb
+host c768e41dea338e08e3f089fca10b754a2879e7a5bd3328ade3f2faf4bf060a40 /root/sigdirect/rel/hazync-host-x86_64-linux-gnu
+host_direct f294bd7b6b77e95d1ab6bb937701369dd8c46fd4eb74b0bc9910f8c54e14259d /root/sigdirect/t-host/release/host (the direct export's host)
+hzengine 89251783690fee898a91f1944190eef1297f3b3d538e89cf4a040445689a7b36 /root/sigdirect/rel/hazync-engine-x86_64-linux-gnu
+keys /root/sigdirect/rel/keys-core
+txcounts e286e6262f34a3fbec2abb270e928895464f0fcc4af29be30932882128b8784a
+repo 320892a5
+blocks 4 (missing 0)
+sig_direct batched = release hints; direct = HAZYNC_BENCH_SIG_DIRECT=1 (exp/sig-direct-bench)
+a18edb9785edbde9285bc9290088a71411568f549ecbb4ffdcdf993e4ac947f4  out-my-batched/976379/agg.in
+a18edb9785edbde9285bc9290088a71411568f549ecbb4ffdcdf993e4ac947f4  out-my-direct/976379/agg.in
+a18edb9785edbde9285bc9290088a71411568f549ecbb4ffdcdf993e4ac947f4  out-rel-batched/976379/agg.in
+67836905508705735b6b02b0daf84c8836a75a53a40204023f728308d4e8033c  out-my-batched/976379/trie.in
+67836905508705735b6b02b0daf84c8836a75a53a40204023f728308d4e8033c  out-my-direct/976379/trie.in
+67836905508705735b6b02b0daf84c8836a75a53a40204023f728308d4e8033c  out-rel-batched/976379/trie.in
+2d4e4cf39010a2d5417b02e8be4f9a12889e86c57adca7ca19a813e89fbd5e54  rel/hazync-engine-build.txt
+89251783690fee898a91f1944190eef1297f3b3d538e89cf4a040445689a7b36  rel/hazync-engine-x86_64-linux-gnu
+b4380babbffbb3290bc181f5518308c7bd32ccf46bd5c739e98a8239b9c695fb  rel/hazync-engine-x86_64-linux-gnu-cuda
+c768e41dea338e08e3f089fca10b754a2879e7a5bd3328ade3f2faf4bf060a40  rel/hazync-host-x86_64-linux-gnu
+812b5c70c7cfd7145fd85351ce6c4fa500ef10fa3034f330a38dec7ba116c39b  rel/hazync-keys-core.tar.gz
+69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea  rel/keys-core/vk.bin
+f294bd7b6b77e95d1ab6bb937701369dd8c46fd4eb74b0bc9910f8c54e14259d  t-host/release/host
+a5f3bcd5971e4aa921cd76a9dc8d219dec1a0c22400eca6552491da1a9868234  blocks/block_976379.json
+e286e6262f34a3fbec2abb270e928895464f0fcc4af29be30932882128b8784a  txcounts.txt

@@ -6,6 +6,7 @@
 #   ./coordinator/run-workers.sh 4 --stop       # stop them now: blocks in flight are abandoned, their claims lapse
 #   MODE=fold ./coordinator/run-workers.sh 2    # 2 workers FOLDING instead of proving
 #   MODE=mixed ./coordinator/run-workers.sh 4   # N-2 proving, 1 folding, 1 advancing the spine
+#   MODE=mixed HAZYNC_FOLD_WORKERS=2 ./coordinator/run-workers.sh 4   # 1 proving, 2 folding, 1 on the spine
 #   MODE=spine ./coordinator/run-workers.sh 1   # just the spine (only ever needs ONE)
 #
 # ⛔ "only ever needs ONE" is FLEET-WIDE, not per box — and `mixed` is how it gets broken.
@@ -25,6 +26,12 @@
 #   HAZYNC_BASE   Core/secp source root                (default $HOME/hazync-build)
 #   LOG_DIR       per-worker logs                      (default $HOME/hazync-workers)
 #   MODE          prove | fold | mixed                  (default prove)
+#   HAZYNC_FOLD_WORKERS  in `mixed`, how many workers fold (default 1). The rest prove, but for the spine worker
+#                 (the last, when N > 2). At least one must prove: 1 to N-1 without a spine worker, 1 to N-2 with one.
+#                 Why: the workers on one GPU take turns on it (the GPU lock), so the split of workers is the split of
+#                 the card's time. Every proved block needs about one fold before the spine can take it, so a board
+#                 whose folding falls behind its proving anchors slowly (ROADMAP 7.2); more fold workers fix that.
+#                 Safe with several fold workers on one pod since each has its own scratch folder (#890/#891).
 #   NOTIFY_FAIL_STREAK  failures in a row before a worker pushes an alert (default 5; alerts need `hazync notify`)
 #
 # WHY FOLDING GETS A MODE. Proving is the expensive job; folding is what turns a heap of per-block
@@ -65,6 +72,16 @@ case "$MODE" in
         esac ;;
     *) echo "MODE must be prove, fold, mixed or spine (got: $MODE)" >&2; exit 2 ;;
 esac
+FOLD_N="${HAZYNC_FOLD_WORKERS:-1}"
+if [ "$MODE" = mixed ] && [ -z "$STOP" ]; then
+    [[ "$N" =~ ^[0-9]+$ ]] || { echo "the worker count must be a number (got: $N)" >&2; exit 2; }
+    [[ "$FOLD_N" =~ ^[0-9]+$ ]] && [ "$FOLD_N" -ge 1 ] || { echo "HAZYNC_FOLD_WORKERS must be a number from 1 (got: $FOLD_N)" >&2; exit 2; }
+    _spine=0; [ "$N" -gt 2 ] && _spine=1
+    if [ "$N" -gt 1 ] && [ "$FOLD_N" -gt $((N - _spine - 1)) ]; then
+        echo "HAZYNC_FOLD_WORKERS=$FOLD_N leaves no worker proving: with $N workers in mixed mode at most $((N - _spine - 1)) may fold" >&2
+        exit 2
+    fi
+fi
 # The CLI is `hazync` in the repo and `hazync-worker` on the release — `hazync` alone is too generic
 # a name to drop into someone's PATH, so packaging renames it. This script only ever looked for the
 # repo name, so following CONTRIBUTING literally (which says `chmod +x hazync-worker run-workers.sh`)
@@ -305,7 +322,7 @@ if [ -n "${HAZYNC_ENGINE:-}" ] && [ "${_ngpu:-0}" -gt 1 ] && [ "$_eg" -le 1 ] \
 fi
 
 for i in $(seq 1 "$N"); do
-    # In `mixed`, the LAST worker folds and the rest prove — so `MODE=mixed run-workers.sh 1` still
+    # In `mixed`, HAZYNC_FOLD_WORKERS workers (default 1) fold and the rest prove — so `MODE=mixed run-workers.sh 1` still
     # proves, rather than silently starting a box with nothing generating new proofs.
     # SPINE is the one serial job in the system — only the leftmost range can be anchored, so a
     # second spine worker would just contend for the same absorption. `mixed` therefore allocates
@@ -318,7 +335,10 @@ for i in $(seq 1 "$N"); do
     # or something stale. Found exactly that way after the v0.14.0 re-baseline (hazync#74).
     if [ "$MODE" = spine ] || { [ "$MODE" = mixed ] && [ "$i" = "$N" ] && [ "$N" -gt 2 ]; }; then
         job="spine"; tag="hazync-spine-loop-$i"
-    elif [ "$MODE" = fold ] || { [ "$MODE" = mixed ] && [ "$i" = "$((N-1))" ] && [ "$N" -gt 1 ]; }; then
+    # The fold workers are the FOLD_N just below the spine worker (or the last FOLD_N without one), so the defaults
+    # are unchanged: N=2 is prove + fold, N=3 prove + fold + spine, N=4 two provers + fold + spine.
+    elif [ "$MODE" = fold ] || { [ "$MODE" = mixed ] && [ "$N" -gt 1 ] \
+            && [ "$i" -le $((N - ( N > 2 ? 1 : 0 ))) ] && [ "$i" -gt $((N - ( N > 2 ? 1 : 0 ) - FOLD_N)) ]; }; then
         job="fold"; tag="hazync-fold-loop-$i"
     else
         job="run";  tag="hazync-worker-loop-$i"

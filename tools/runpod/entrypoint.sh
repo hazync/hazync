@@ -26,6 +26,9 @@
 #   HAZYNC_DRAIN_WAIT      seconds a stop waits for blocks in flight before stopping the workers (default 0, below)
 #   HAZYNC_ENGINE_FLAVOUR  cuda (default) | cpu: the release's CPU engine, ONLY for testing the image without a GPU
 #   MODE                   the launcher's job: prove (default) | fold | spine | mixed
+#   HAZYNC_FOLD_WORKERS    in mixed, how many of the workers fold (default 1; the rest prove, and with 3 or more
+#                          workers the last one anchors): MODE=mixed HAZYNC_WORKERS=4 HAZYNC_FOLD_WORKERS=2 is 1 prove,
+#                          2 fold, 1 anchor. Only ONE pod fleet-wide may run mixed with 3+ workers (one anchoring worker).
 #   HAZYNC_SPINE_MIN_WIDTH on the one anchoring pod: wait for a folded piece this wide before anchoring it (default 1,
 #                          at once; 64 gives most of the card to folding). HAZYNC_SPINE_MAX_WAIT caps the wait (1800 s)
 set -uo pipefail
