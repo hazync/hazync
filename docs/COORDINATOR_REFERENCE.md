@@ -240,6 +240,9 @@ From `main()`'s dispatch table; usage and summary from the module docstring.
 | `HAZYNC_SUBMIT_RETRIES` | `'5'` | `_submit_retries()` | How often a submission answered 503 `retry` (the board could not read a state just then) is sent again. Default 5. |
 | `HAZYNC_TIP` | — | `claim_body()` | `1`: this box can prove a mainnet tip block in reasonable time; claims say `tip: true` and a board with TIP_CLAIM_FIRST offers tip blocks first. |
 | `HAZYNC_SPINE_VRANGES_TTL` | `'300'` | constant `SPINE_VRANGES_TTL` | Seconds `hazync spine` reuses its copy of `/api/vranges`. |
+| `HAZYNC_SPINE_MIN_WIDTH` | `'1'` | constant `SPINE_MIN_WIDTH` | `hazync spine` waits until the folded piece at its edge is this many blocks wide (capped at the widest the fold tree allows there) before absorbing it. Default 1: absorb at once. 64 frees most of a shared card for folding (ROADMAP 7.2). |
+| `HAZYNC_SPINE_MAX_WAIT` | `'1800'` | constant `SPINE_MAX_WAIT` | The longest `hazync spine` waits at one edge for HAZYNC_SPINE_MIN_WIDTH, in seconds (default 1800); then it absorbs what there is. |
+| `HAZYNC_SPINE_WAIT_POLL` | `'60'` | constant `SPINE_WAIT_POLL` | Seconds between checks while `hazync spine` waits for a wider piece (default 60). |
 
 ### Set for the host binary
 

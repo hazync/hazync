@@ -26,6 +26,8 @@
 #   HAZYNC_DRAIN_WAIT      seconds a stop waits for blocks in flight before stopping the workers (default 0, below)
 #   HAZYNC_ENGINE_FLAVOUR  cuda (default) | cpu: the release's CPU engine, ONLY for testing the image without a GPU
 #   MODE                   the launcher's job: prove (default) | fold | spine | mixed
+#   HAZYNC_SPINE_MIN_WIDTH on the one anchoring pod: wait for a folded piece this wide before anchoring it (default 1,
+#                          at once; 64 gives most of the card to folding). HAZYNC_SPINE_MAX_WAIT caps the wait (1800 s)
 set -uo pipefail
 set +x                      # the key passes through this shell: never trace it, whatever SHELLOPTS said
 exec 2>&1                   # one ordered stream: RunPod's log view shows stdout

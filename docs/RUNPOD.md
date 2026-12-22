@@ -66,6 +66,7 @@ The ones you can change:
 |---|---|---|
 | `HAZYNC_WORKERS` | one per GPU (max 4) | workers on the pod, 1 to 4. By default each card runs its own worker proving its own block, so every card stays busy. One key holds at most 4 open claims across all your pods, so this caps at 4. Set it to pick the number yourself. |
 | `HAZYNC_ENGINE_GPUS` | unset | set this to prove **one** block at a time across this many cards (intra-block), instead of the default of a different block on each card. It is only faster on blocks large enough to fill the cards (late blocks); on small ones the extra cards wait. |
+| `HAZYNC_SPINE_MIN_WIDTH` | `1` | only on the pod that anchors: wait until a folded piece this many blocks wide is ready before anchoring it, so the card goes to folding instead of many small anchoring steps (64 works well); `HAZYNC_SPINE_MAX_WAIT` caps the wait (1800 s) |
 | `COORD_URL` | `https://api.hazync.org` | the board |
 | `HAZYNC_DRAIN_WAIT` | `0` | seconds a stop waits for blocks in flight before handing them back (see below) |
 
