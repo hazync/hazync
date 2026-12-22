@@ -48,10 +48,16 @@ for d in W:
             fr = re.findall(r'File "[^"]*fuzz\.py", line (\d+), in (\w+)', block)
             herr[f"fuzz.py:{fr[-1][0]} ({fr[-1][1]})" if fr else "unknown"] += 1
     per_worker[os.path.basename(d)] = n
-    lg = f"{d}/run.log"
-    if os.path.exists(lg):
-        first = min(first or os.path.getctime(lg), os.path.getctime(lg)); last = max(last or 0, os.path.getmtime(lg))
+    if os.path.exists(f"{d}/cases.jsonl"):
+        last = max(last or 0, os.path.getmtime(f"{d}/cases.jsonl"))
 
+ct = os.path.join(root, "campaign.txt")   # run.sh: "started <UTC time> ..."
+if os.path.exists(ct):
+    import datetime
+    m = re.search(r"started (\S+)", open(ct).read())
+    first = datetime.datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp() if m else None
+same = sum(n for (a, b), n in pairs.items() if a == b)
+tot["both_reject_same_reason"] = same; tot["both_reject"] = sum(pairs.values())
 out = {"workers": per_worker, "totals": dict(tot), "findings": dict(findings), "harness_errors": dict(herr),
        "core_verdicts": dict(kinds.most_common()), "mutators": dict(muts.most_common()),
        "reason_pairs_both_reject": {f"{a} | {b}": n for (a, b), n in pairs.most_common()},
@@ -66,6 +72,6 @@ print(f"harness errors (generator, before Core / guest) {sum(herr.values())}: {d
 if out["wall_hours"]:
     print(f"wall {out['wall_hours']} h; guest-side seconds {round(secs)}; {tot['cases'] / out['wall_hours']:.0f} cases/h, {tot['blocks'] / out['wall_hours']:.0f} blocks/h")
 print("core verdicts:", ", ".join(f"{k} {v}" for k, v in kinds.most_common()))
-print("both-reject reason pairs (core | guest):")
+print(f"both-reject reason pairs (core | guest), same named reason on {same} of {tot['both_reject']}:")
 for (a, b), n in pairs.most_common():
     print(f"  {n:6d}  {a} | {b}")
