@@ -11,12 +11,12 @@ no record. 81 files of the 145.
 
 | file | lines | state |
 |---|---|---|
-| docs/libzync/UTREEXO_ZAPP.md | 88 | ◐ 02.12.2026 (after v1.0.0-beta.1): status, §4, §10.7 and the CLI: published images built in, the FROM_GENESIS verdict; §5 the engine prove form (`--stream`, then `hzengine prove`); §6 the engine proof size. Left: the follower sections (§10.5-10.6) wait for the engine utreexo follower (3.4); §7/§8 are RISC Zero records |
+| docs/libzync/UTREEXO_ZAPP.md | 88 | ✅ 21.12.2026: status first: no utreexo service runs on the engine board (it needs proving runs of its own; the core proof it would follow is the spine, ~9,000 on 21.12.2026); §10.6 "not deployed" dated. §5-§10 bodies stay RISC Zero records (§5 the engine's prove form) |
 | docs/libzync/ROADMAP.md | 52 | ✅ (superseded by engine/ROADMAP.md; kept as a record) |
-| docs/libzync/LIBZYNC.md | 45 | ◐ 02.12.2026 (after v1.0.0-beta.1): intro, §2 verdicts (PROVEN FROM GENESIS TO h), §7, §8 (container build, the verify command) for the published engine. §4-§6 stay RISC Zero records (engine numbers: engine/results); a full rewrite with the paper |
+| docs/libzync/LIBZYNC.md | 45 | ✅ 21.12.2026: intro (the board on the engine since 15.12.2026, v1.0.1/v1.0.2, progress 21.12), §3 zyncAPPs (engine images, the live services and what has none), §7 (the board, reorgs, OpenVM review wording as README). §4-§6 stay RISC Zero records (engine numbers: engine/results); a full rewrite with the paper |
 | docs/libzync/DEPOSIT_ZAPP.md | 42 | ✅ (§7 is a dated RISC Zero record; on-chain path: not built for the engine) |
 | docs/libzync/ZAPP_TESTING.md | 40 | ✅ (a dated plan; engine note added: what carried over, what went) |
-| docs/libzync/REORG.md | 32 | ◐ 02.12.2026 (after v1.0.0-beta.1): note updated: the beta did not move the board; rewritten when the board moves to the engine (1.0.0) |
+| docs/libzync/REORG.md | 32 | ✅ 21.12.2026: an "On the engine board" status table first (RISC Zero names to engine units, X = 978,500, automatic rewinds on the tip run with the coordinator's ack, checks, offsite); §2-§19 stay the RISC Zero record. Not checked: whether the tip run has reached X |
 | docs/libzync/LIVENESS_ZAPP.md | 26 | ✅ (proof sizes from the engine vectors; check times and §8 are RISC Zero records) |
 | docs/SOUNDNESS.md | 25 | ✅ 02.12.2026 (after v1.0.0-beta.1): §1 the engine's published ids and key pins, the RISC Zero ids kept as a labelled record; the engine profiles 0xf1/0xf5; §3 the verdict set; §4 the audit and the container rebuild; §5/§6 |
 | docs/libzync/STATEMENT_ZAPP.md | 23 | ✅ (§8 shape B is a RISC Zero record) |
@@ -26,7 +26,7 @@ no record. 81 files of the 145.
 | docs/README.md | 18 | ✅ (02.12.2026 (after v1.0.0-beta.1): the engine as current with its ids; the RISC Zero board as the record; the release table) |
 | SECURITY.md | 18 | ✅ (PR #798: the engine, the supported-versions table with v1.0.0-beta.1) |
 | docs/libzync/ASSUME_ZAPPS.md | 16 | ✅ (§5 a dated RISC Zero record; finding: scripts/libzync/assume_check.sh passes no --image/--vk) |
-| docs/HANDOVER.md | 16 | ◐ 02.12.2026 (after v1.0.0-beta.1): marked the RISC Zero record; the handover-verifier image and keys are published, no engine handover made on a published chain. Rewritten with the board (1.0.0) |
+| docs/HANDOVER.md | 16 | ✅ 21.12.2026: status note (no handover on the engine board; engine/HANDOVER.md rehearsed; the 28.11 verify-any lineage gap, not re-checked), §1 OpenVM rows; §2-§5 headed RISC Zero record. The engine runbook is written with the first engine handover |
 | THIRD_PARTY_NOTICES.md | 16 | ✅ (OpenVM, stark-backend, engine/journal, the engine guest patches added; the RISC Zero entries stay while prover/ builds on it) |
 | README.md | 16 | ✅ 02.12.2026 (after v1.0.0-beta.1): the program (the published engine ids), where it stands (the beta's measured speeds, header chain, 1..200, zyncAPPs, Windows), not yet, how to help, the release table; the RISC Zero board as history. scripts/check-versions.sh now requires the engine core id here |
 | docs/libzync/UNDO.md | 14 | ✅ |
@@ -35,7 +35,7 @@ no record. 81 files of the 145.
 | docs/EXTERNAL_REVIEW.md | 8 | ✅ 02.12.2026 (after v1.0.0-beta.1): the check runs on the published image (18/18 vectors, PROVEN FROM GENESIS TO 200), §1 reproduces the engine ids (engine-ids.sh vs engine-release.tsv), the engine batch-signature files, the engine review rounds |
 | docs/libzync/PROOF_BUNDLE.md | 7 | ✅ (layout checked on the real engine bundle: L = 275,183, then HZE1) |
 | docs/EXPLAINER.md | 7 | ✅ 02.12.2026 (after v1.0.0-beta.1): a section on the new engine (measured speeds), the zAPP list with zeroconf, the status lines for the beta and 1.0.0 |
-| docs/libzync/ZAPP_FOLLOWER.md | 6 | ◐ 02.12.2026 (after v1.0.0-beta.1): note updated (only the engine header follower runs); rewritten with the board (1.0.0) |
+| docs/libzync/ZAPP_FOLLOWER.md | 6 | ✅ 21.12.2026: top note says what is deployed (§15 from board/zapp-tip-mode, kept): Coin check tip mode on its own prep, liveness and deposit on the same H, the history-mode fallback; §1-§14 are the RISC Zero record |
 | docs/libzync/CONSENSUS_RULES.md | 6 | ✅ (the engine's patches and its Core-vector result added; the RISC Zero patch table kept, labelled) |
 | swiftsync-verify-wasm/README.md | 5 | ✅ |
 | .claude/skills/benchmark-infographic/SKILL.md | 4 | ✅ no change: it renders the evidence of past distributed-proof runs, whose artefacts are RISC Zero receipts |
@@ -57,20 +57,20 @@ no record. 81 files of the 145.
 | file | lines | state |
 |---|---|---|
 | docs/BUILD_AND_RELEASE.md | 77 | ✅ 02.12.2026 (after v1.0.0-beta.1): the top section is the engine release as cut (v1.0.0-beta.1, 49 assets, the gate's times); §2, §3.2 (to release-sign.yml), §3.4, §3.5 labelled RISC Zero records; §3.3 the pre-release `latest` rule. engine/RELEASE_TOOLING.md and scripts/release-assets.txt got a dated note that their prep and PENDING notes are records |
-| docs/OPERATIONS.md | 68 | ◐ 02.12.2026 (after v1.0.0-beta.1): engine note (the beta, the same-card comparison, what runs on hazync-proof); §0 labelled a record (stopped 26.11.2026); the canonical id described as the RISC Zero chain's; the current-release line names v1.0.0-beta.1 (PR #798). §0/§3 rewritten when the engine board is deployed (6.3) |
+| docs/OPERATIONS.md | 68 | ✅ 21.12.2026: intro engine first; new §0 the engine board (hazync-proof, hazync-engine-* units, board.env, board pass + tip run, checks, offsite, backups, zAPP services, sponsor bot, who proves, CLAIM_OPEN_MAX=16, progress 21.12); old §0/§0.1 kept as §0.2/§0.3 records; §2.7 names v1.0.2; §3 quick start, systemd and upgrade on the engine settings, claim limit 16. §1, §2, §4, §5, §6.4 stay records |
 | coordinator/deploy/libzync/RESET_v026.md | 63 | ✅ record note (the reset was done 16.11.2026; RISC Zero board; the engine board is the next release) |
-| coordinator/deploy/RUNBOOK.md | 40 | ◐ 02.12.2026 (after v1.0.0-beta.1): engine note: the beta, the 1.0.0 cutover, the live engine header follower (not served publicly). The page stays the RISC Zero board's until 6.3 |
-| CONTRIBUTING.md | 39 | ◐ 02.12.2026 (after v1.0.0-beta.1): the notes: the board ran (stopped 26.11.2026), the beta and what it ships, beta proofs do not count, the board on the engine at 1.0.0, the beta's Windows times; the verifier lines. The body is the RISC Zero board's guide until it is rewritten for 1.0.0 |
+| coordinator/deploy/RUNBOOK.md | 40 | ✅ 21.12.2026: new section "The live board: the engine" (every unit, the coordinator's settings, the zzz-engine shared jobs, what was retired 21.12, where state lives, health, updating with install-board.sh, reorgs); the v2 section kept as "Record: Hazync v2 on RISC Zero"; Backup & restore and Claim hogs notes |
+| CONTRIBUTING.md | 39 | ✅ 21.12.2026: the ways to prove (CLI, RunPod, Windows app) and sponsoring, progress 21.12; served proof names corrected to `.hzk` (the coordinator's Content-Disposition; the page said `.hze`, so the spine glob matched nothing); receipt -> proof; the claim limit 16; the v0.24.0 notes reduced to a record |
 | scripts/zapp-regtest/README.md | 18 | ✅ engine note: chain, oracle and check.sh unchanged; receipts/, execute.sh, gpu/ labelled RISC Zero records; the engine re-prove is queued, not built |
 | coordinator/README.md | 18 | ✅ (02.12.2026 (after v1.0.0-beta.1): 1.0.0 deploys the engine board) |
 | coordinator/deploy/libzync/SWITCH.md | 17 | ✅ record note |
-| tools/win-gui/README.md | 15 | ◐ 02.12.2026 (after v1.0.0-beta.1): the app's engine records (supervisor.py), the beta ships the installer and the engine zips, no self-update to a beta, the beta's Windows times. Left (code, not docs): the segment-size controls and the CPU sentence are still RISC Zero's (engine/WINDOWS_TEST.md) |
-| docs/COORDINATOR_REFERENCE.md | 15 | ◐ generated: `gen-coordinator-reference.py --check` passes 02.12.2026; it changes with the code at the board move |
+| tools/win-gui/README.md | 15 | ✅ 21.12.2026: the note is v1.0.2's (the app proves and folds on the board, its fixes, the updater on full releases); an engine table before the RISC Zero one. Left (code, not docs): the segment-size controls, `CPU_BLOCK1_S` and the compute-7.0 floor (`cards.FLOOR`) are still RISC Zero's |
+| docs/COORDINATOR_REFERENCE.md | 15 | ✅ 21.12.2026: `--check` FAILED after board/zapp-tip-mode (the deposit route and ZAPP_LIVE_URL / ZAPP_DEPOSIT_URL had no descriptions); descriptions added to scripts/gen-coordinator-reference.py, regenerated, `--check` passes. Left: its nginx table comes from coordinator/deploy/nginx-hazync.conf, the old /hazync/api example on port 8899, not the live api.hazync.org -> 8920 |
 | coordinator/deploy/headers/README.md | 13 | ✅ engine note: a RISC Zero follower record (zyncapp headers-prove gone with C8 step 2); the engine follower is 3.4; the engine header proof's measured numbers |
 | coordinator/deploy/utreexo/README.md | 11 | ✅ engine note: a RISC Zero follower record (the tip-prove call without --stream gone with C8 step 2); the engine follower is 3.4 |
 | docs/COORDINATOR.md | 9 | ✅ (02.12.2026 (after v1.0.0-beta.1): 1.0.0 deploys the engine board under the published core image) |
 | prover/README.md | 8 | ✅ (rewritten with C8 step 6) |
-| docs/RUN_YOUR_OWN_COORDINATOR.md | 6 | ◐ 02.12.2026 (after v1.0.0-beta.1): the beta's assets and the core record (b65280b6 / 550a26cf), the RISC Zero range of "latest" (v0.26.0 to v0.27.1), the worker example. Rewritten with the board (1.0.0) |
+| docs/RUN_YOUR_OWN_COORDINATOR.md | 6 | ✅ 21.12.2026: rewritten for the engine board (the installer and configs, the units, the measured cost, the host/key/pin check, the coordinator's settings, workers with the engine settings); the RISC Zero v2 guide kept at the end as a record |
 | coordinator/deploy/headers-api/README.md | 6 | ✅ engine note (no prover in the service; same MMR peaks on the engine) |
 | tools/milestone/README.md | 5 | ✅ deleted with tools/milestone/ (C8: the RISC Zero milestone fleet scripts, replaced by tip_engine.py) |
 | prover/host/tests/data/risc0_vectors/README.md | 2 | ✅ deleted with the RISC Zero receipt tests (C8 step 4) |
@@ -115,6 +115,15 @@ pieces that come online only as the board proves up toward the tip (the tip and 
 GPU dry run) are flagged rather than described (engine/BOARD_ENGINE.md), and those bodies stay the RISC Zero board's
 design and measurements as a record until the engine equivalents land. The board's public API front is switched over
 at launch. Checks: scripts/check-versions.sh, every relative link of the changed files.
+
+
+## The docs sweep at the live board (21.12.2026)
+
+At the cutover (bff03c0e, 15.12.2026) most of the deferred pages got notes, but their bodies still described the
+RISC Zero board, "the next release" or "at launch", and the rows stayed ◐. On 21.12.2026, after the old boards were
+retired (#881) and the zAPP services went live (#882), the eleven ◐ rows above
+were rewritten to describe the board as it runs: the engine first, the RISC Zero parts kept and labelled as the record.
+Checks: scripts/check-versions.sh, gen-coordinator-reference.py --check, and every relative link of the changed files.
 
 ## C. hazync.org (hazync-web): 21 pages + 404
 

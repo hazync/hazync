@@ -1,6 +1,11 @@
 # zyncAPP: proven Utreexo roots for assumeutreexo (design and prototype, #723)
 
-Status (02.12.2026): engine (OpenVM) proofs. The base and a tip step are proved on the engine on CPU (a base after
+Status (21.12.2026): **no utreexo service runs.** The public board has proved on the engine from genesis since
+15.12.2026, and its zAPP services (Coin check, liveness, deposit, the header chain; ZAPP_FOLLOWER.md §15) run beside
+it, but utreexo is not among them: serving proven roots needs proving runs of its own. The core proof a tip mode would follow is the board's spine, about 9,000 blocks from genesis on
+21.12.2026, so a root served today could be no higher than that (§10.5: the core proof's height bounds H).
+
+Status (02.12.2026, still true but for the above): engine (OpenVM) proofs. The base and a tip step are proved on the engine on CPU (a base after
 block 100 and a step 100 -> 150, each over the engine chain's core proof of mainnet 1..200; engine/results/zapp_utreexo),
 and `zapp-utreexo`, its library and WASM check engine proofs only. The utreexo, utreexo-tip and core images were
 published with v1.0.0-beta.1 (a pre-release, 02.12.2026; [`reproduce/engine-release.tsv`](../../reproduce/engine-release.tsv))
@@ -604,7 +609,7 @@ GB) in one step, holding both tables while it rehashes (ESTIMATE ~14 GB for the 
 
 ### 10.6 What is served, where, and reorgs
 
-**Served** (proposal; not deployed): a folder like the headers zAPP's (`/headers-live/`), e.g.
+**Served** (proposal; not deployed, on the RISC Zero board or the engine board, 21.12.2026): a folder like the headers zAPP's (`/headers-live/`), e.g.
 `https://hazync.org/utreexo-live/`, rsynced from the proving box with a key pinned to `rrsync -wo`:
 
 | file | what |
