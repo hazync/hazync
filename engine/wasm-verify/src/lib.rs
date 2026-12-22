@@ -4,8 +4,12 @@
 //! unpinned key answered "valid" for a forged key and proof, so they are gone. vk = bitcode of VmStarkVerifyingKey
 //! (agg.vk + baseline), proof = VmStarkProof in its PLAIN encoding (what the HZE1 file carries).
 //!
-//! `verify_full(vk, vk_sha256, proof, journal, image_id)`: what a page needs to trust a Hazync result (engine/verify-core:
-//! the key must be the PINNED one, `vk_sha256` a constant the page is published with). On top of the STARK
+//! `verify_full(vk, vk_sha256, proof, journal, image_id)`: the proof-system half of trusting a Hazync result, NOT all of
+//! it (engine/verify-core: the key must be the PINNED one, `vk_sha256` a constant the page is published with). It does not
+//! read the journal: a page that uses it alone must still check the statement, at least that the journal's `self_id`
+//! equals the published image id (a genuine image given another id as input would vouch for that image's children),
+//! and the anchor, profile, lineage, work and time. The release's `hazync-verify.wasm` (swiftsync-verify, which builds on
+//! this) does all of them (engine/VERIFIER.md steps 3-12); use it. On top of the STARK
 //! (which already checks the user public values' Merkle proof against the proven final memory, the program
 //! commitment, the initial memory and the exit code against the vk's baseline):
 //! - the image: SHA-256(exe || vm), computed from the vk's baseline as engine/host/src/engine.rs `image_of` does,
