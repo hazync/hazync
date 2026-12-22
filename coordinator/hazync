@@ -592,7 +592,13 @@ def cmd_rotate(args):
 def cmd_pick(args):
     """Show what you would be given next. Does NOT claim it — use `hazync run` for that."""
     st = json.loads(get("/api/state?slim=1").decode())
-    print(f"board frontier: {st.get('frontier', '?')}")
+    # the board reports the frontier under "progress" (and the next open block nowhere); the top-level key is gone
+    p = st.get("progress") or {}
+    fr = p.get("frontier", st.get("frontier"))
+    print(f"board frontier: {fr if fr is not None else '?'} (every block up to it is proved)")
+    for k, what in (("spine_hi", "proof from genesis reaches block"), ("proven", "blocks proved"), ("tip", "Bitcoin tip")):
+        if k in p:
+            print(f"{what}: {p[k]}")
     print("claim the next block with:  hazync run")
 
 _HARD_ERR = ("parse bundle", "invalid type", "deserialize", "missing field", "METHOD_ID", "image id",
