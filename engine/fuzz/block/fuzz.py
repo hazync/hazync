@@ -614,7 +614,10 @@ def m_laxder(g, h, txs, tc, fees):
     cand = [(i, j) for i, t in enumerate(txs) for j, c in enumerate(tc[i]) if c.kind in ("p2pkh", "multisig")]
     if not cand: return None
     i, j = g.r.choice(cand); t = txs[i]; k = tc[i][j].kind; w = g.r.choice(["pad_r", "pad_s", "long_len", "trailing"])
-    items = list(CScript(t.vin[j].scriptSig))
+    try:
+        items = list(CScript(t.vin[j].scriptSig))
+    except Exception:  # noqa: BLE001 -- an earlier m_sig left a scriptSig that does not parse
+        return None
     at = 0 if k == "p2pkh" else g.r.choice([1, 2])
     if at >= len(items) or not isinstance(items[at], bytes) or len(items[at]) < 9 or items[at][0] != 0x30: return None
     items[at] = lax_der(items[at], w)
