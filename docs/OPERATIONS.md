@@ -409,7 +409,8 @@ it runs once per artifact. `SKIP_GROTH16=1` boxes cannot `snark-wrap` at all.
 ### 2.7 METHOD_ID and reproducibility
 
 **Releases.** The current release is **v1.0.3** (22.12.2026: a pod can give folding more of its card,
-`HAZYNC_FOLD_WORKERS`, and fold workers on one pod no longer clash; the image, keys, provers and verifier unchanged from
+`HAZYNC_FOLD_WORKERS`, fold workers on one pod no longer clash, the anchoring worker can wait for wide pieces
+(`HAZYNC_SPINE_MIN_WIDTH`) and the Linux worker has a terminal menu; the image, keys, provers and verifier unchanged from
 v1.0.2). v1.0.2 (20.12.2026) fixed the Windows app and the tooling around the prover. v1.0.1 (19.12.2026) is the first full release: the engine, OpenVM
 v2.1.0, core image `f59101e1`, reproduce/engine-release.tsv; the image is unchanged since v1.0.0-beta.3, so
 v1.0.0-beta.3 and v1.0.0-rc.1 proofs still verify under it. `scripts/check-versions.sh` requires this line to name the newest tag
