@@ -13,6 +13,16 @@ Hazync v2's release notes are in [`docs/`](docs/README.md).
 Releases up to v0.22.1 are **Hazync v1** (the original per-signature CORE design, image `37987b85` since v0.21.0);
 v0.23.0 onwards are **Hazync v2** (the libzync engine).
 
+## v1.0.3 — 2026-12-22 — folding keeps up with proving — image unchanged (`f59101e1`)
+A release for provers; the image, the keys and every proof are unchanged from v1.0.2, and the provers, the verifier,
+the zApp tools and the browser modules are byte-identical. Fold workers on one pod each have their own scratch folder,
+so they no longer delete each other's inputs, and `HAZYNC_FOLD_WORKERS` sets how many of a `MODE=mixed` pod's workers
+fold; `HAZYNC_SPINE_MIN_WIDTH` lets the anchoring worker wait for a wide folded piece instead of a step per small one.
+The Linux worker opens a header, the board's progress and a menu (with settings and help) at a terminal, and stays
+plain for pods and scripts; `hazync pick` shows the frontier again. The Windows app shows the session's proved and
+folded counts. Notes: the
+[release page](https://github.com/hazync/hazync/releases/tag/v1.0.3).
+
 ## v1.0.2 — 2026-12-20 — fixes to the Windows app and around the prover — image unchanged (`f59101e1`)
 A fixes release; the image, the keys and every proof are unchanged from v1.0.1, and the provers are byte-identical.
 The Windows app now gets as far as proving on the live board: its engine check, the worker's verifying key, a crash

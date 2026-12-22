@@ -1,0 +1,19 @@
+trie: proved 20.5 s (worker 1, done at 20.5 s), journal 100 bytes sha256 43c64b481c73d8cb r0 IDENTICAL
+chunk_00: proved 88.5 s (worker 2, done at 88.5 s), journal 25052 bytes sha256 0234e8d149b5a514 r0 IDENTICAL
+chunk_04: proved 87.8 s (worker 0, done at 87.8 s), journal 28892 bytes sha256 d4e4ce74bd347465 r0 IDENTICAL
+chunk_03: proved 77.2 s (worker 1, done at 97.6 s), journal 27704 bytes sha256 fbb89a213f8c5284 r0 IDENTICAL
+chunk_05: proved 81.6 s (worker 0, done at 169.4 s), journal 30212 bytes sha256 85a5afd9e94bac09 r0 IDENTICAL
+chunk_01: proved 81.6 s (worker 2, done at 170.1 s), journal 25724 bytes sha256 59d96f7ddd2d95eb r0 IDENTICAL
+chunk_02: proved 74.0 s (worker 1, done at 171.7 s), journal 26648 bytes sha256 49b96af941d7922d r0 IDENTICAL
+chunk_07: proved 82.6 s (worker 0, done at 252.0 s), journal 33512 bytes sha256 dea21c10e209d5e8 r0 IDENTICAL
+chunk_06: proved 83.1 s (worker 2, done at 253.2 s), journal 31664 bytes sha256 04e08c34b7439a8b r0 IDENTICAL
+chunk_08: proved 81.6 s (worker 1, done at 253.3 s), journal 35624 bytes sha256 2f10fc45fddecc19 r0 IDENTICAL
+chunk_09: proved 77.1 s (worker 0, done at 329.0 s), journal 38264 bytes sha256 0ed7335844a1227c r0 IDENTICAL
+chunk_10: proved 83.9 s (worker 2, done at 337.0 s), journal 41564 bytes sha256 c3377aba1b6baabf r0 IDENTICAL
+chunk_11: proved 83.7 s (worker 1, done at 337.0 s), journal 45920 bytes sha256 9bbf0c9e77dec375 r0 IDENTICAL
+chunk_12: proved 77.6 s (worker 0, done at 406.7 s), journal 51992 bytes sha256 a2baa5c21ee657f8 r0 IDENTICAL
+chunk_13: proved 77.8 s (worker 1, done at 414.9 s), journal 61364 bytes sha256 9453ae0a1b9e6905 r0 IDENTICAL
+chunk_14: proved 81.8 s (worker 2, done at 418.8 s), journal 79448 bytes sha256 21d5860301a026d7 r0 IDENTICAL
+chunk_15: proved 38.4 s (worker 0, done at 445.1 s), journal 157724 bytes sha256 8edad84d0eb641c0 r0 IDENTICAL
+aggregate (17 children verified in-guest): proved 24.1 s, journal 4748 bytes sha256 a1e606ac076edfed3e08583c857497c7518dad97ab26db38c0be5010286551c6; vs RISC Zero: None (same length, differing bytes)
+block: leaves 454.3 s + aggregate 24.1 s = 480.9 s; final proof verified in 0.02 s
