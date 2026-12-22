@@ -1,0 +1,11 @@
+{
+ "cases": 30,
+ "blocks": 35,
+ "core_accept": 16,
+ "core_reject": 19,
+ "lie_refused": 0,
+ "host_refused_both_reject": 0,
+ "secs_guest": 6.342629432678223,
+ "judged_by_proposal": 6,
+ "finding_COINS-DIFFER": 13
+}
