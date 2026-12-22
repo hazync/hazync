@@ -82,6 +82,19 @@ A lie that makes the guest refuse a Core-valid block is the expected outcome (co
 never make it accept what Core refuses, or commit other coins. Not compared: `time-too-new` (the guest has no clock,
 CONSENSUS_RULES.md "Rules left out on purpose"; block times here are in 2011); the mainnet BIP30 exceptions (regtest).
 
+Late activations (`--act-heights dersig@H,cltv@H,csv@H,segwit@H`): regtest buries these at 0 / 1, so their
+pre-activation rules (lax DER, NOP2 / NOP3, locktime against the block's own time, no witness data, NULLDUMMY off)
+are otherwise never decided. bitcoind gets each as `-testactivationheight`; the native guest must be built with the same
+`HZ_ACT_HEIGHTS` (build.sh; native_edits.py 5 rewrites the three places the regtest heights are compile-time constants,
+in the assembled copy only, and fuzz.py checks `guest-regtest.act`). Below SEGWIT_H the generator mostly spends
+non-witness coins and leaves out the commitment (sometimes keeps it, whole or output only), and `laxder` re-encodes a
+legacy signature in non-strict DER. Not offered: bip34 (the product host reads REGTEST.bip34_height,
+prover/host/src/tracked.rs, so it would need a host built from the same edit); P2SH and taproot (Core 28.0 enforces both
+at every height, validation.cpp GetBlockScriptFlags, so there is no earlier rule to compare).
+
+    HZ_ACT_HEIGHTS=dersig@234,cltv@234,csv@234,segwit@234 OUT=build-edge build.sh regtest
+    fuzz.py run ... --keys <keys for build-edge/guest-regtest> --act-heights dersig@234,cltv@234,csv@234,segwit@234
+
 Controls: `FUZZ_CONTROL=verdict` inverts Core's first verdict and `FUZZ_CONTROL=coins` drops one of Core's created
 coins; each run must report findings (RESULTS.md).
 
