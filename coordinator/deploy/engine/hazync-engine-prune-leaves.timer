@@ -1,10 +1,12 @@
 [Unit]
-Description=Hazync engine board leaf pruner, every 10 minutes
+Description=Hazync engine board leaf pruner, every 2 minutes
 
 # The libzync unit's schedule (deploy/libzync/hazync-lz-prune-leaves.timer). Installed by install-board.sh.
 [Timer]
 OnBootSec=5min
-OnUnitActiveSec=10min
+# 2 min since 22.12.2026: the paced board pass moves on only after a prune, so at 10 min new blocks reached the board
+# in batches every 10 minutes and fast provers sat idle between them
+OnUnitActiveSec=2min
 
 [Install]
 WantedBy=timers.target

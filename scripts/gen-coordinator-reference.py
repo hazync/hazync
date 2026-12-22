@@ -399,6 +399,7 @@ ENV = {
     "launcher:COORD_URL": "Coordinator base URL, used for the `/api/meta` guest-id pre-flight.",
     "launcher:LOG_DIR": "Per-worker logs `worker_<i>.log` and bundle directories `bundles_<i>`.",
     "launcher:MODE": "What the loops run; see the modes table.",
+    "launcher:HAZYNC_FOLD_WORKERS": "In `mixed`, how many workers fold (default 1); the rest prove, but for the spine worker (the last, when N > 2). Refused if it leaves no worker proving (ROADMAP 7.2).",
     "launcher:HAZYNC_HOST": "Prover binary. Required, and must be executable.",
     "launcher:HAZYNC_BASE": "Core/secp source root, exported to the workers.",
     "launcher:HAZYNC_ENGINE": "The OpenVM prover (`hzengine`), for the engine board (engine/BOARD_ENGINE.md). Set: the workers prove through it, `HAZYNC_HOST` drives them; checked executable before anything is claimed. Unset: the host proves alone.",
@@ -446,7 +447,7 @@ PASSED = {
 MODES = {
     "prove": "every loop runs `hazync run`",
     "fold": "every loop runs `hazync fold`",
-    "mixed": "with N > 1 loop N-1 folds, and with N > 2 loop N advances the spine; the rest prove. Run it on "
+    "mixed": "with N > 2 loop N advances the spine, the HAZYNC_FOLD_WORKERS loops below it (default 1) fold, and the rest prove. Run it on "
              "ONE box: the spine needs one worker fleet-wide",
     "spine": "every loop runs `hazync spine`",
 }

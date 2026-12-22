@@ -1,0 +1,146 @@
+  libzync: inputs 0..1677: 1165 pubkey hints, signatures COLLECT (no bundle entry)
+CPU segment cap 8 GiB: 46.4 GiB available / 1 prover(s), predicted peak 28.1 GiB (engine/results/cpu_segment_cap)
+segmentation max memory: 8 GiB
+[1;32mINFO    [0m generate_cached_trace [ 1.68ms | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 1.72s | 0.02% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 702µs | 0.04% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 1.71s | 0.06% / 99.94% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 11.9ms | 0.69% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 2.31ms | 0.13% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 66.8ms | 3.90% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 750ms | 43.71% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 883ms | 51.44% ]
+[1;32mINFO    [0m generate_cached_trace [ 387µs | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 3.78s | 0.01% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 649µs | 0.02% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 3.78s | 0.05% / 99.98% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 33.2ms | 0.88% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 4.54ms | 0.12% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 171ms | 4.52% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 1.82s | 48.21% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 1.74s | 46.20% ]
+[1;32mINFO    [0m generate_cached_trace [ 434µs | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 1.91s | 0.02% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 788µs | 0.04% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 1.90s | 0.06% / 99.94% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 12.7ms | 0.67% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 2.14ms | 0.11% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 72.3ms | 3.80% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 872ms | 45.77% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 944ms | 49.53% ]
+[1;32mINFO    [0m generate_cached_trace [ 409µs | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 1.83s | 0.02% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 631µs | 0.03% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 1.82s | 0.06% / 99.95% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 10.5ms | 0.58% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 2.81ms | 0.15% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 68.8ms | 3.77% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 870ms | 47.63% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 872ms | 47.76% ]
+[1;32mINFO    [0m generate_cached_trace [ 378µs | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 1.68s | 0.02% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 690µs | 0.04% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 1.68s | 0.05% / 99.94% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 11.1ms | 0.66% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 2.28ms | 0.14% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 72.0ms | 4.28% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 786ms | 46.71% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 809ms | 48.10% ]
+[1;32mINFO    [0m generate_cached_trace [ 521µs | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 1.73s | 0.02% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 747µs | 0.04% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 1.73s | 0.08% / 99.94% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 19.2ms | 1.11% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 2.08ms | 0.12% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 63.0ms | 3.65% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 829ms | 48.03% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 811ms | 46.94% ]
+[1;32mINFO    [0m generate_cached_trace [ 424µs | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 3.25s | 0.01% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 677µs | 0.02% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 3.25s | 0.05% / 99.97% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 31.7ms | 0.97% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 4.12ms | 0.13% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 169ms | 5.19% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 1.50s | 46.17% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 1.54s | 47.45% ]
+[1;32mINFO    [0m generate_cached_trace [ 576µs | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 1.60s | 0.02% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 712µs | 0.04% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 1.60s | 0.05% / 99.93% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 9.21ms | 0.58% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 2.77ms | 0.17% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 78.7ms | 4.92% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 722ms | 45.20% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 783ms | 49.01% ]
+[1;32mINFO    [0m generate_cached_trace [ 489µs | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 1.65s | 0.03% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 703µs | 0.04% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 1.65s | 0.07% / 99.93% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 10.5ms | 0.64% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 2.62ms | 0.16% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 71.3ms | 4.33% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 779ms | 47.30% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 782ms | 47.45% ]
+[1;32mINFO    [0m generate_cached_trace [ 422µs | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 1.69s | 0.02% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 598µs | 0.04% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 1.69s | 0.05% / 99.95% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 9.36ms | 0.55% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 2.16ms | 0.13% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 69.6ms | 4.11% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 767ms | 45.37% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 841ms | 49.73% ]
+[1;32mINFO    [0m generate_cached_trace [ 1.04ms | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 3.46s | 0.06% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 2.42ms | 0.07% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 3.45s | 0.06% / 99.87% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 33.9ms | 0.98% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 5.16ms | 0.15% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 167ms | 4.84% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 1.54s | 44.66% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 1.70s | 49.17% ]
+[1;32mINFO    [0m generate_cached_trace [ 327µs | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 1.65s | 0.02% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 638µs | 0.04% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 1.65s | 0.08% / 99.94% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 10.7ms | 0.65% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 2.47ms | 0.15% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 70.3ms | 4.26% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 791ms | 47.96% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 772ms | 46.84% ]
+[1;32mINFO    [0m generate_cached_trace [ 483µs | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 1.79s | 0.02% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 763µs | 0.04% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 1.79s | 0.06% / 99.94% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 11.5ms | 0.64% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 2.24ms | 0.13% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 65.5ms | 3.66% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 791ms | 44.11% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 920ms | 51.34% ]
+[1;32mINFO    [0m generate_cached_trace [ 345µs | 100.00% ] air: "SymbolicExpressionAir"
+[1;32mINFO    [0m trace_commit_cpu [ 1.67s | 0.02% / 100.00% ]
+[1;32mINFO    [0m ┝━ stacked_matrix [ 597µs | 0.04% ]
+[1;32mINFO    [0m ┕━ rs_encode_and_merkle_cpu [ 1.67s | 0.06% / 99.95% ]
+[1;32mINFO    [0m    ┝━ eval_to_coeff_phase [ 9.89ms | 0.59% ]
+[1;32mINFO    [0m    ┝━ transpose_to_rm [ 2.38ms | 0.14% ]
+[1;32mINFO    [0m    ┝━ dft_batch [ 71.3ms | 4.27% ]
+[1;32mINFO    [0m    ┝━ row_hash [ 781ms | 46.76% ]
+[1;32mINFO    [0m    ┕━ digest_layers [ 804ms | 48.12% ]
+  engine: /root/sigdirect/rel/hazync-engine-x86_64-linux-gnu serving keys /root/sigdirect/rel/keys-core; work dir /root/sigdirect/out-my-direct/976379.lzb.work/engine/s0
+execute: 33.0 s, cost 122438311451, instructions 3169899046, journal 444936 bytes sha256 47caf0547727fe38e71e0666ca540fc6add051d083db18ade15e8736f0f62681
+  libzync: inputs 1677..3182: 1219 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 18.2 s, cost 110152065822, instructions 2850133174, journal 383764 bytes sha256 5409809d7aa1124536c884fac50dca5ac3f1470cf746c47e081967daaea004a2
+  libzync: inputs 3182..4763: 976 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 18.6 s, cost 110060674594, instructions 2849259105, journal 309772 bytes sha256 0a8f37032838a6c9dcf8adc2341dcc1ad88849885743b6df00923d992b908e1b
+  libzync: inputs 4763..6488: 491 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 19.9 s, cost 119456650446, instructions 3090789510, journal 549844 bytes sha256 7bb0687a9ae13cbe5bb1d6ea6d8de40d3e1667cbb6132231099afa2196695944
+  libzync: inputs 6488..8130: 8 pubkey hints, signatures COLLECT (no bundle entry)
+execute: 18.9 s, cost 113420307482, instructions 2934725831, journal 590872 bytes sha256 e75563d59c9329ae919198656720b710cc94f2e2db228303ba0af25bf49167a3
+WARNING: HAZYNC_BENCH_SIG_DIRECT=1: every signature hint is written invalid (all-direct; a measurement, not batching)
+  libzync: ECMH COLLECT (no bundle)
+execute: 4.6 s, guest exit 2 (no journal)
+libzync-hints: block 976379 5 chunks on the ENGINE -> /root/sigdirect/out-my-direct/976379.lzb
+  batch: 8377 verifies, 0 valid, 8377 left to libsecp
+  ecmh: 9210 operations, 624456 bytes
+  time: chunks 140.5 s, batch hints 0.5 s, aggregate + ecmh 5.7 s, total 146.8 s

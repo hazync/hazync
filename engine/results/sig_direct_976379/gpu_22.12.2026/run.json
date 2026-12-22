@@ -1,0 +1,54 @@
+{
+ "card": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+ "prefix": "hz-era-tqftqh9fb4-",
+ "bundle_sha256": "b99f821e2049e67a1725daf58a75127b5def8b39eec0c493d78014d1a7b44b7a",
+ "image": "f59101e1cd98679ece7a9a46b04de150fb7d5e891855b6fa9986869fb8b66ecb",
+ "source": "release",
+ "tag": "v1.0.2",
+ "key_pin": "69ed5f10c30eb46991ef7179c808e0bb2f8c4146ea6b8420dde5c4240dd2a3ea",
+ "budget_usd": 2.0,
+ "minutes": 40,
+ "events": [
+  [
+   1797927497.6,
+   "create"
+  ],
+  [
+   1797927498.8,
+   "rented p5utrvcbfokwf9 at $2.79/hr: 36 min"
+  ],
+  [
+   1797927509.9,
+   "ssh"
+  ],
+  [
+   1797928887.7,
+   "uploaded"
+  ],
+  [
+   1797928981.0,
+   "booted"
+  ],
+  [
+   1797928982.7,
+   "proving"
+  ],
+  [
+   1797929385.0,
+   "all blocks done"
+  ],
+  [
+   1797929391.0,
+   "harvested"
+  ]
+ ],
+ "pod_id": "p5utrvcbfokwf9",
+ "created": 1797927498.814487,
+ "usd_hr": 2.79,
+ "deadline": 1797929691.814487,
+ "harvest": "ok",
+ "released": 1797929397.8346121,
+ "usd_spent_est": 1.4717,
+ "release": "released ['p5utrvcbfokwf9']",
+ "outcome": "all blocks done"
+}
