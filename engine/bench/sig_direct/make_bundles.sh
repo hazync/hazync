@@ -9,12 +9,14 @@
 #   pod.tgz       what the pod proves: four entries, batched_r1, direct_r1, batched_r2, direct_r2 (interleaved, so a
 #                 drift over the pod's life falls on both). prove_loop.sh proves blocks.tsv in its order, and
 #                 pod_boot.sh's untimed warm-up proves the first entry once before any of them.
-# Environment: KEYS (the image keys dir the exports were executed under), HOST, HZENGINE, TXCOUNTS, INPUTS (recorded only).
+# Environment: KEYS (the image keys dir the exports were executed under), HOST, HOST_DIRECT, HZENGINE, TXCOUNTS, INPUTS
+# (recorded only).
 set -euo pipefail
 B=${1:?batched export dir}; D=${2:?direct export dir}; O=${3:?out dir}
 KEYS=${KEYS:?KEYS}; HOST=${HOST:?HOST}; HZENGINE=${HZENGINE:?HZENGINE}; TXCOUNTS=${TXCOUNTS:?TXCOUNTS}
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 mkdir -p "$O"
+B=$(cd "$B" && pwd); D=$(cd "$D" && pwd); O=$(cd "$O" && pwd)
 img=$(python3 -I -c 'import hashlib,json,sys; j=json.load(open(sys.argv[1])); print(hashlib.sha256(bytes.fromhex(j["exe"])+bytes.fromhex(j["vm"])).hexdigest())' "$KEYS/image.json")
 for x in "$B" "$D"; do
   [ -f "$x/agg.in" ] || { echo "make_bundles: $x is not a finished export" >&2; exit 1; }
@@ -42,6 +44,7 @@ bundle(){
     echo "made $(date -u +%d.%m.%Y\ %H:%M) UTC on $(hostname)"
     echo "image $img"
     echo "host $(sha256sum "$HOST" | cut -c1-64) $HOST"
+    [ -z "${HOST_DIRECT:-}" ] || echo "host_direct $(sha256sum "$HOST_DIRECT" | cut -c1-64) $HOST_DIRECT (the direct export's host)"
     echo "hzengine $(sha256sum "$HZENGINE" | cut -c1-64) $HZENGINE"
     echo "keys $KEYS"
     echo "txcounts $(sha256sum "$TXCOUNTS" | cut -c1-64)"

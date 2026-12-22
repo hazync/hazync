@@ -1,0 +1,28 @@
+  predicted cost 4036250176 (8130 inputs, 5 chunks); executions on the ENGINE
+  libzync: inputs 0..1677: 1165 pubkey hints, 1783 signature hints
+CPU segment cap 8 GiB: 46.1 GiB available / 1 prover(s), predicted peak 28.1 GiB (engine/results/cpu_segment_cap)
+segmentation max memory: 8 GiB
+  engine: /root/sigdirect/rel/hazync-engine-x86_64-linux-gnu serving keys /root/sigdirect/rel/keys-core; work dir /root/sigdirect/out-rel-batched/976379/engine/s0
+execute: 15.8 s, cost 3336352155, instructions 76996034, journal 444936 bytes sha256 47caf0547727fe38e71e0666ca540fc6add051d083db18ade15e8736f0f62681
+  chunk   0 [0..1677) exported: 610584 bytes in, engine cost 3336352155
+  libzync: inputs 1677..3182: 1219 pubkey hints, 1605 signature hints
+execute: 1.0 s, cost 3105300339, instructions 70333324, journal 383764 bytes sha256 5409809d7aa1124536c884fac50dca5ac3f1470cf746c47e081967daaea004a2
+  chunk   1 [1677..3182) exported: 565828 bytes in, engine cost 3105300339
+  libzync: inputs 3182..4763: 976 pubkey hints, 1613 signature hints
+execute: 0.9 s, cost 2720755978, instructions 62084171, journal 309772 bytes sha256 0a8f37032838a6c9dcf8adc2341dcc1ad88849885743b6df00923d992b908e1b
+  chunk   2 [3182..4763) exported: 521488 bytes in, engine cost 2720755978
+  libzync: inputs 4763..6488: 491 pubkey hints, 1734 signature hints
+execute: 1.0 s, cost 3529950274, instructions 80935435, journal 549844 bytes sha256 7bb0687a9ae13cbe5bb1d6ea6d8de40d3e1667cbb6132231099afa2196695944
+  chunk   3 [4763..6488) exported: 605440 bytes in, engine cost 3529950274
+  libzync: inputs 6488..8130: 8 pubkey hints, 1642 signature hints
+execute: 1.0 s, cost 3529738879, instructions 81798694, journal 590872 bytes sha256 e75563d59c9329ae919198656720b710cc94f2e2db228303ba0af25bf49167a3
+  chunk   4 [6488..8130) exported: 558832 bytes in, engine cost 3529738879
+  libzync: ECMH COLLECT (no bundle)
+  libzync: ECMH COLLECT (no bundle)
+execute: 4.8 s, guest exit 2 (no journal)
+  coinlog SYNTH: log size 2429665714 (k = 1.64), 5134 spends, 45359 siblings
+execute: 0.5 s, cost 4833997999, instructions 52752948, journal 100 bytes sha256 8898bc02ef45b4a7cd72c05326b002d60c6ecfe64864f805bd2a27437cd5272d
+  trie: 5134 marks, 7072 inserts, witness 1304207 words; trie update executed on the engine: cost 4833997999
+  coinlog: 5134 spends of earlier coins, 4076 appends
+  libzync: 624456 bytes of ECMH hints, no hints file
+ENGINE_EXPORT_DONE /root/sigdirect/out-rel-batched/976379: 5 chunks, aggregate stream 4406984 bytes (executed on the engine; the aggregate is proved by prove-block)

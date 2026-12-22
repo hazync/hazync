@@ -14,14 +14,19 @@
 # ⛔ --live SPENDS MONEY: only when the rental has been agreed. Environment:
 #   BUNDLE (default /root/sigdirect/bundles/pod.tgz; its sha256 must equal pod.tgz.sha256 beside it)
 #   BUDGET_USD (default 2), MINUTES (default 40): the run stops at the shorter of the two (run_card.py)
-#   RUNDIR (default /root/sigdirect/gpu-<UTC time>), REPO (default the checkout this script is in)
+#   RUNDIR (default gpu-<UTC time> beside the bundle), REPO (default the checkout this script is in)
+#   RUNPOD_API_KEY_FILE (default ~/.runpod.key), GNUPGHOME (the release signing key 852C2B31 must be in it)
+# Where: run_card.py needs the RunPod key, which is on the laptop, not on hazync-coord. From a checkout of this branch:
+#   scp hazync-coord:/root/sigdirect/bundles/pod.tgz hazync-coord:/root/sigdirect/bundles/pod.tgz.sha256 .
+#   BUNDLE=$PWD/pod.tgz bash engine/bench/sig_direct/gpu_run.sh            # the checks only
+#   BUNDLE=$PWD/pod.tgz bash engine/bench/sig_direct/gpu_run.sh --live     # rents ONE pod
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); REPO=${REPO:-$(cd "$HERE/../../.." && pwd)}
 BUNDLE=${BUNDLE:-/root/sigdirect/bundles/pod.tgz}
 CARD="NVIDIA RTX PRO 6000 Blackwell Workstation Edition"
 TAG=v1.0.2
 BUDGET_USD=${BUDGET_USD:-2}; MINUTES=${MINUTES:-40}
-RUNDIR=${RUNDIR:-/root/sigdirect/gpu-$(date -u +%Y%m%d-%H%M%S)}
+RUNDIR=${RUNDIR:-$(dirname "$BUNDLE")/gpu-$(date -u +%Y%m%d-%H%M%S)}
 LIVE=; [ "${1:-}" = --live ] && LIVE=--live
 [ -s "$BUNDLE" ] || { echo "gpu_run: no bundle $BUNDLE (make_bundles.sh)" >&2; exit 1; }
 want=$(cut -c1-64 "$BUNDLE.sha256" 2>/dev/null || true)
