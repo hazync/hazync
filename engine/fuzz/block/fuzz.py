@@ -26,6 +26,11 @@ ap.add_argument("--hours", type=float, default=0)
 ap.add_argument("--cases", type=int, default=0)
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--keep-all", action="store_true", help="keep every case, not only disagreements")
+ap.add_argument("--engine", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "native_engine.py"),
+                help="the engine the host runs the guest on: native_engine.py (default, the native i686 build) or a real "
+                     "`hzengine` (the RV32 guest executed by OpenVM; --keys then a real metering image, core-regtest-meter)")
+ap.add_argument("--disk", default="/mnt/c", help="the filesystem whose free space is watched (skipped if absent)")
+ap.add_argument("--min-free-gb", type=int, default=25, help="stop when --disk has less free space than this")
 A = ap.parse_args()
 
 sys.path.insert(0, os.path.join(A.core_src, "test/functional"))
@@ -858,7 +863,7 @@ def run_guest(root, name, jsons, env_extra):
     o = f"{root}/cases/{name}/out"
     shutil.rmtree(o, ignore_errors=True)
     env = {k: v for k, v in os.environ.items() if not k.startswith("HAZYNC_")}
-    env.update(HAZYNC_ENGINE=os.path.join(os.path.dirname(os.path.abspath(__file__)), "native_engine.py"),
+    env.update(HAZYNC_ENGINE=A.engine,
                HAZYNC_ENGINE_KEYS=A.keys, HAZYNC_ENGINE_DEV="1", HAZYNC_ENGINE_PER_GPU="1", HAZYNC_RIG="1",
                HAZYNC_PROFILE_LAYOUT="cost", HAZYNC_CHUNKS="1")
     env.update(env_extra)
@@ -1118,7 +1123,7 @@ def anchor(root, tip):
             os.remove(f)
     o = f"{root}/base/genesis_run"
     env = {k: v for k, v in os.environ.items() if not k.startswith("HAZYNC_")}
-    env.update(HAZYNC_ENGINE=os.path.join(os.path.dirname(os.path.abspath(__file__)), "native_engine.py"), HAZYNC_ENGINE_KEYS=A.keys,
+    env.update(HAZYNC_ENGINE=A.engine, HAZYNC_ENGINE_KEYS=A.keys,
                HAZYNC_ENGINE_DEV="1", HAZYNC_ENGINE_PER_GPU="1", HAZYNC_RIG="1", HAZYNC_PROFILE_LAYOUT="cost", HAZYNC_CHUNKS="1")
     r = subprocess.run([A.host, "libzync-prove-range", "1", str(BASE), f"{root}/base", "genesis", o], env=env, capture_output=True, text=True, errors="replace")
     open(f"{root}/base/genesis_run.log", "w").write(r.stdout + r.stderr)
@@ -1149,8 +1154,8 @@ def main():
         while not stop["now"]:
             if A.hours and time.time() - t0 > A.hours * 3600: break
             if A.cases and i >= A.cases: break
-            if shutil.disk_usage("/mnt/c").free < 25 << 30 if os.path.exists("/mnt/c") else False:
-                print("C: below 25 GB: stop", flush=True); break
+            if shutil.disk_usage(A.disk).free < A.min_free_gb << 30 if os.path.exists(A.disk) else False:
+                print(f"{A.disk}: below {A.min_free_gb} GB: stop", flush=True); break
             random.seed(A.seed * 1_000_003 + A.worker * 100_003 + i)   # test_framework's keys, per case
             try:
                 rec = run_case(root, core, base, tipj, i, random.Random(A.seed * 1_000_003 + A.worker * 100_003 + i), stats)
