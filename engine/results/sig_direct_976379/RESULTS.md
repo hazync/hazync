@@ -1,7 +1,33 @@
 # What signature batching buys on the engine: block 976,379, batched against all-direct (22.12.2026)
 
-A referee asked what batching the signature checks gains on OpenVM; the paper said it "has not been measured". This is the
-free half: execute-mode measurements on CPU, no GPU rented, nothing spent. The GPU half is prepared and not run (§4).
+A referee asked what batching the signature checks gains on OpenVM; the paper said it "has not been measured". §1 is the
+free half (execute mode on CPU); §0 is the GPU measurement, run 22.12.2026 on one RTX PRO 6000 Workstation pod.
+
+## 0. Measured on a GPU (22.12.2026): batching saves 29% of the block's proving time
+
+One RTX PRO 6000 Blackwell Workstation Edition (RunPod secure cloud, $2.79/hr, pod p5utrvcbfokwf9), the v1.0.2 release
+prover and core keys (image f59101e1, key pin 69ed5f10), the era runner (`engine/bench/sig_direct/gpu_run.sh --live`,
+bundle `pod.tgz` sha256 b99f821e...). After an untimed warm-up, four proofs of 976,379 interleaved batched, direct,
+batched, direct. Every proof verified on the pod and again here under the pinned key. About $1.47 spent.
+
+| run | wall s | leaves s | aggregate s | chunk proofs, sum s | trie s | peak GPU MiB |
+|---|---|---|---|---|---|---|
+| batched r1 | 79.152 | 51.4 | 24.7 | 107.4 | 28.4 | 73,556 |
+| direct r1 | 111.796 | 84.0 | 24.7 | 194.5 | 28.3 | 79,068 |
+| batched r2 | 78.943 | 51.4 | 24.6 | 107.6 | 28.3 | 73,588 |
+| direct r2 | 110.442 | 82.8 | 24.6 | 191.1 | 27.1 | 79,036 |
+
+- **Whole block:** batched 79.0 s, all-direct 111.1 s (means of two runs). All-direct takes 1.406x as long: batching
+  saves 32.1 s, 28.9% of the all-direct time.
+- **Where it comes from:** the five chunk proofs, 107.5 s against 192.8 s summed (1.79x). The trie and the aggregate
+  are the same in both.
+- **Metered cost understates it:** the chunks' metered cost rises only 1.241x (§1), but their GPU time rises 1.79x. The
+  §2 estimate, which scaled time by cost, said 1.11-1.13x for the block and is superseded by this table.
+- **Repeatability:** the two runs of each variant agree within 1.3%.
+- **This pod against 21.12's:** the batched time (79 s) is slower than 21.12's 52.3 s on another Workstation pod. The
+  comparison here is within one pod, interleaved.
+
+Files: `gpu_22.12.2026/` (summary, per-proof REPORT and verify logs, results.tsv, run.json without the boot text).
 
 ## Set-up
 
@@ -68,7 +94,7 @@ free half: execute-mode measurements on CPU, no GPU rented, nothing spent. The G
   So: **the aggregate's input is byte-identical in both runs and its validation work is the same. Its in-guest
   verification of the child proofs was not measured here.** Its GPU time is in the prepared GPU run.
 
-## 2. Estimate of the GPU wall time (ESTIMATE, not a measurement)
+## 2. Estimate of the GPU wall time (ESTIMATE, superseded by §0)
 
 Reference (measured): `engine/results/era_f59101e1/ws_20261221`, the v1.0.2 release on one RTX PRO 6000 Blackwell
 Workstation Edition, 21.12.2026, block 976,379 batched. Wall time **52.3 s**: leaves 32.5 s (5 chunks and the trie on 3
@@ -89,7 +115,7 @@ share one card. And the run-to-run spread on this card was up to 1.10x between t
 (era_f59101e1), which is the same size as the effect. Hence two runs of each, interleaved, in §4. The peak GPU memory
 may rise: the direct chunks are 23-27% larger than the largest batched chunk.
 
-## 3. Prepared, not run: the GPU step
+## 3. The GPU step (run 22.12.2026: §0)
 
 On hazync-coord, `/root/sigdirect/bundles/` (era bundle format: MANIFEST, blocks.tsv, export/<name>/):
 
