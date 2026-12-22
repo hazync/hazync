@@ -26,6 +26,9 @@
 #   HAZYNC_DRAIN_WAIT      seconds a stop waits for blocks in flight before stopping the workers (default 0, below)
 #   HAZYNC_ENGINE_FLAVOUR  cuda (default) | cpu: the release's CPU engine, ONLY for testing the image without a GPU
 #   MODE                   the launcher's job: prove (default) | fold | spine | mixed
+#   HAZYNC_FOLD_WORKERS    in mixed, how many of the workers fold (default 1; the rest prove, and with 3 or more
+#                          workers the last one anchors): MODE=mixed HAZYNC_WORKERS=4 HAZYNC_FOLD_WORKERS=2 is 1 prove,
+#                          2 fold, 1 anchor. Only ONE pod fleet-wide may run mixed with 3+ workers (one anchoring worker).
 set -uo pipefail
 set +x                      # the key passes through this shell: never trace it, whatever SHELLOPTS said
 exec 2>&1                   # one ordered stream: RunPod's log view shows stdout
