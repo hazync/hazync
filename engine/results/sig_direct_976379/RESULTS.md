@@ -110,7 +110,8 @@ leaves and aggregate (REPORT.txt, with each chunk's time), peak GPU memory and m
 500 ms), and the prover's peak RSS when the pod has /usr/bin/time. Every proof is verified on the pod and again
 locally under the pinned key. It harvests with retries and sha256 checks before releasing the pod by its prefix,
 under a hard budget and deadline. `summarize.py` then writes `summary.tsv` / `summary.md`. The RunPod key is on the
-laptop, so it runs from there (header of gpu_run.sh). Without `--live` it does every check and rents nothing.
+laptop, so it runs from there (header of gpu_run.sh). Without `--live` it does every check and rents nothing. Dry run on 22.12.2026 from the laptop: "checks passed: 4 blocks, image f59101e1, key pin 69ed5f10, NVIDIA RTX
+PRO 6000 Blackwell Workstation Edition listed at $2.79/hr; the run stops by 36 min", nothing rented.
 
 **Rental estimate (ESTIMATE):** proving about 4 x 55 s ≈ 4 min, plus a warm-up of about 1 min. The bundle upload is
 47 MB, against 386 MB for the era run, whose upload took about 12 min. Add boot (prover and key download, CUDA runtime)
