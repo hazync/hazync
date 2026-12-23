@@ -123,6 +123,8 @@ impl Nodes for FileNodes {
 
 const UNSPENT: [u8; 12] = [0xFF; 12];
 const BLOCK_REC: u64 = 129;
+/// How much of history.bin a catch-up reads at a time.
+const CHUNK: u64 = 32 << 20;
 
 /// One height's entry in `blocks.bin`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -236,19 +238,24 @@ impl DiskLog {
             // first call (or a history that shrank): find where the store's tip record ends
             self.hist_off = self.offset_after_tip(&mut f, size, history)?;
         }
-        if size == self.hist_off {
-            return Ok(());
+        // in bounded chunks: memory stays at one chunk's records however far behind the store is (a chunk always holds
+        // at least one whole record: it grows to fit one bigger than itself)
+        let mut chunk: u64 = CHUNK;
+        while self.hist_off < size {
+            f.seek(SeekFrom::Start(self.hist_off)).map_err(|e| e.to_string())?;
+            let mut b = Vec::new();
+            (&mut f).take(chunk.min(size - self.hist_off)).read_to_end(&mut b).map_err(|e| e.to_string())?;
+            let first = self.tip().map(|h| h + 1).unwrap_or(0);
+            let (recs, used) = decode_from(&b, first);
+            if recs.is_empty() {
+                if (b.len() as u64) < chunk { break; }   // a torn or foreign tail: wait for the writer
+                chunk *= 2;
+                continue;
+            }
+            self.apply(&recs)?;
+            self.hist_off += used as u64;
+            chunk = CHUNK;
         }
-        f.seek(SeekFrom::Start(self.hist_off)).map_err(|e| e.to_string())?;
-        let mut b = Vec::new();
-        f.take(size - self.hist_off).read_to_end(&mut b).map_err(|e| e.to_string())?;
-        let first = self.tip().map(|h| h + 1).unwrap_or(0);
-        let (recs, used) = decode_from(&b, first);
-        if recs.is_empty() {
-            return Ok(());
-        }
-        self.apply(&recs)?;
-        self.hist_off += used as u64;
         Ok(())
     }
 
