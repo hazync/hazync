@@ -225,7 +225,7 @@ From `main()`'s dispatch table; usage and summary from the module docstring.
 | `WITNESS_DIR` | `str(HOME / 'witnesses')` | constant `WITNESS` | Legacy per-block witnesses for the replay path. |
 | `BUNDLE_DIR` | `str(HOME / 'bundles')` | constant `BUNDLES` | Bundles fetched from the coordinator for the bridge path. |
 | `HAZYNC_ALLOW_DEV_WRITES` | — | `_guard_dev_writes()` | `1`, `true` or `yes` lets a source checkout (`VERSION = "dev"`) POST to the default public coordinator. |
-| `HAZYNC_NTFY` | `''` / — | `_ntfy_url()`, `cmd_notify()` | An ntfy topic or URL for alerts when this worker stops or cannot work; overrides what `hazync notify` saved. `off` disables. |
+| `HAZYNC_NTFY` | `''` / — | `_ntfy_url()`, `cmd_notify()`, constant `_SETTINGS` | An ntfy topic or URL for alerts when this worker stops or cannot work; overrides what `hazync notify` saved. `off` disables. |
 | `HAZYNC_NTFY_REPEAT` | `'3600'` | `notify()` | Seconds before the same problem is pushed again. |
 | `HAZYNC_GPU_LOCK` | `'/tmp/hazync-gpu.lock'` | `gpu_lock()` | Lock file serialising GPU jobs on one box; `none` disables it. |
 | `HAZYNC_STALL_MIN` | `'600'` | `_prove_watched_inner()` | Minimum seconds without segment progress before a prove is killed. An engine prove (`HAZYNC_ENGINE` set) prints no segment lines: it is killed after this long with no output line and no CPU use by its process group (where CPU cannot be read, the larger of this and `HAZYNC_FIRST_PROGRESS`). |
@@ -243,11 +243,16 @@ From `main()`'s dispatch table; usage and summary from the module docstring.
 | `HAZYNC_SPINE_MIN_WIDTH` | `'1'` | constant `SPINE_MIN_WIDTH` | `hazync spine` waits until the folded piece at its edge is this many blocks wide (capped at the widest the fold tree allows there) before absorbing it. Default 1: absorb at once. 64 frees most of a shared card for folding (ROADMAP 7.2). |
 | `HAZYNC_SPINE_MAX_WAIT` | `'1800'` | constant `SPINE_MAX_WAIT` | The longest `hazync spine` waits at one edge for HAZYNC_SPINE_MIN_WIDTH, in seconds (default 1800); then it absorbs what there is. |
 | `HAZYNC_SPINE_WAIT_POLL` | `'60'` | constant `SPINE_WAIT_POLL` | Seconds between checks while `hazync spine` waits for a wider piece (default 60). |
+| `HAZYNC_PLAIN` | — | `_interactive()` | `1` turns off the terminal header and menu even at a terminal (pods, the launcher and pipes never get them); the menu sets it for the commands it runs. |
+| `TERM` | `''` | `_interactive()` | `dumb` (or unset) keeps the worker plain: no header or menu. |
+| `NO_COLOR` | — | `_paint()` | Set to anything: the terminal header and menu print without colour (https://no-color.org). |
+| `COLORTERM` | `''` | `_paint()` | `truecolor` or `24bit`: the header uses the site's exact colours; otherwise the nearest of 256. |
 
 ### Set for the host binary
 
 | variable | value | set in | meaning |
 |---|---|---|---|
+| `HAZYNC_PLAIN` | `'1'` | `_child()` | The terminal menu runs each command plain, without a second header. |
 | `HAZYNC_PROGRESS_EVERY` | `'1' (unless already set)` | `_run_with_seg_retry()` | Makes the host print one line per completed segment, which the watchdog reads (#256). |
 | `HAZYNC_BRIDGE_OUT` | `BUNDLES` / `str(wd)` | `cmd_prove()`, `cmd_selftest()` | Bundle directory for `prove-range-bridge`. |
 | `HAZYNC_WITNESS_DIR` | `WITNESS` | `cmd_prove()` | Witness directory for the replay path `prove-range`. |

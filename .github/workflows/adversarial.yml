@@ -1130,6 +1130,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_fold_workers.py --control
+      - name: The worker's header and menu show only at a terminal; pods and pipes stay plain
+        run: cd coordinator && python3 test_worker_terminal.py
+      - name: Terminal-face POSITIVE CONTROL (a copy that thinks every output is a terminal - must FAIL)
+        run: |
+          cd coordinator
+          python3 test_worker_terminal.py --control
       - name: The spine waits for a wide piece when HAZYNC_SPINE_MIN_WIDTH says so (ROADMAP 7.2)
         run: cd coordinator && python3 test_spine_patience.py
       - name: Spine-patience POSITIVE CONTROL (a spine that never waits - must FAIL)

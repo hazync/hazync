@@ -388,6 +388,10 @@ ENV = {
                                    "output or CPU does (default 12 h). Past it the prove is killed and not retried.",
     "cli:HAZYNC_FOLD_CONCURRENCY": "Folds run concurrently within one tree level.",
     "cli:HAZYNC_SPINE_VRANGES_TTL": "Seconds `hazync spine` reuses its copy of `/api/vranges`.",
+    "cli:HAZYNC_PLAIN": "`1` turns off the terminal header and menu even at a terminal (pods, the launcher and pipes never get them); the menu sets it for the commands it runs.",
+    "cli:TERM": "`dumb` (or unset) keeps the worker plain: no header or menu.",
+    "cli:NO_COLOR": "Set to anything: the terminal header and menu print without colour (https://no-color.org).",
+    "cli:COLORTERM": "`truecolor` or `24bit`: the header uses the site's exact colours; otherwise the nearest of 256.",
     "cli:HAZYNC_SPINE_MIN_WIDTH": "`hazync spine` waits until the folded piece at its edge is this many blocks wide (capped at the widest the fold tree allows there) before absorbing it. Default 1: absorb at once. 64 frees most of a shared card for folding (ROADMAP 7.2).",
     "cli:HAZYNC_SPINE_MAX_WAIT": "The longest `hazync spine` waits at one edge for HAZYNC_SPINE_MIN_WIDTH, in seconds (default 1800); then it absorbs what there is.",
     "cli:HAZYNC_SPINE_WAIT_POLL": "Seconds between checks while `hazync spine` waits for a wider piece (default 60).",
@@ -424,6 +428,7 @@ ENV = {
 
 # Variables the CLI or launcher sets for the processes it starts. Keyed "<source key>:<NAME>".
 PASSED = {
+    "cli:HAZYNC_PLAIN": "The terminal menu runs each command plain, without a second header.",
     "cli:HAZYNC_BRIDGE_OUT": "Bundle directory for `prove-range-bridge`.",
     "cli:HAZYNC_WITNESS_DIR": "Witness directory for the replay path `prove-range`.",
     "cli:HAZYNC_SEG_PO2": "Segment size for this attempt, stepping down on failure; an inherited value "
