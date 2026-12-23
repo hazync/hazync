@@ -50,6 +50,33 @@ open(f"{g}/openvm_init.rs", "w").write(
     "// NATIVE (fuzz/block native_edits.py 4): as `cargo openvm` generates it from engine.rs BASE_CONFIG\n"
     f"openvm_algebra_guest::moduli_macros::moduli_init! {{ {mod} }}\n"
     f"openvm_ecc_guest::sw_macros::sw_init! {{ {', '.join(chr(34) + c + chr(34) for c in curves)} }}\n")
+# 5. HZ_ACT_HEIGHTS=dersig@H,cltv@H,csv@H,segwit@H (regtest builds only, build.sh refuses it otherwise): the regtest
+#    buried-deployment heights, as Core's -testactivationheight sets them for bitcoind, in the ASSEMBLED copy only. They
+#    are compile-time constants in three places (libzync/src/net.rs REGTEST, script_flags.rs, verify_input.cpp
+#    net_params()), each rewritten here; assert_core_constants still pins the Rust ones to Core's compiled chainparams at
+#    every run, so a missed one stops the guest. bip34 is not offered: the product host reads REGTEST.bip34_height too
+#    (prover/host/src/tracked.rs), so it would need a host built from the same edit.
+act = os.environ.get("HZ_ACT_HEIGHTS", "")
+if act:
+    hs = dict(x.split("@") for x in act.split(","))
+    if set(hs) != {"dersig", "cltv", "csv", "segwit"} or not all(v.isdigit() for v in hs.values()):
+        sys.exit("native_edits.py: HZ_ACT_HEIGHTS must name exactly dersig, cltv, csv, segwit (name@height)")
+    net = os.path.normpath(f"{g}/../../../libzync/src/net.rs")
+    edit(net, "    bip66_height: 1,\n    bip65_height: 1,\n    csv_height: 1,\n    segwit_height: 0,",
+         f"    bip66_height: {hs['dersig']},\n    bip65_height: {hs['cltv']},\n    csv_height: {hs['csv']},\n    segwit_height: {hs['segwit']},   // NATIVE (fuzz/block native_edits.py 5)")
+    sf = f"{g}/src/script_flags.rs"
+    for name, key in (("BIP66_HEIGHT", "dersig"), ("BIP65_HEIGHT", "cltv"), ("CSV_HEIGHT", "csv")):
+        edit(sf, f'#[cfg(any(feature = "signet", feature = "regtest"))]\npub const {name}: u32 = 1;',
+             f'#[cfg(feature = "signet")]\npub const {name}: u32 = 1;\n#[cfg(feature = "regtest")]\npub const {name}: u32 = {hs[key]}; // NATIVE (native_edits.py 5)')
+    edit(sf, '#[cfg(feature = "regtest")]\npub const SEGWIT_HEIGHT: u32 = 0;',
+         f'#[cfg(feature = "regtest")]\npub const SEGWIT_HEIGHT: u32 = {hs["segwit"]}; // NATIVE (native_edits.py 5)')
+    edit(f"{g}/verify_input.cpp", "        o.activation_heights[Consensus::DEPLOYMENT_HEIGHTINCB] = 110;\n",
+         "        o.activation_heights[Consensus::DEPLOYMENT_HEIGHTINCB] = 110;\n"
+         f"        o.activation_heights[Consensus::DEPLOYMENT_DERSIG] = {hs['dersig']};   // NATIVE (native_edits.py 5)\n"
+         f"        o.activation_heights[Consensus::DEPLOYMENT_CLTV] = {hs['cltv']};\n"
+         f"        o.activation_heights[Consensus::DEPLOYMENT_CSV] = {hs['csv']};\n"
+         f"        o.activation_heights[Consensus::DEPLOYMENT_SEGWIT] = {hs['segwit']};\n")
+    print("native edit 5: regtest activation heights", act)
 for f in ("Cargo.lock",):
     if os.path.exists(f"{g}/{f}"):
         os.remove(f"{g}/{f}")

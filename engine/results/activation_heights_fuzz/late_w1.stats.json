@@ -1,0 +1,10 @@
+{
+ "cases": 5871,
+ "blocks": 6893,
+ "core_accept": 2972,
+ "core_reject": 3921,
+ "lie_refused": 112,
+ "host_refused_both_reject": 16,
+ "secs_guest": 1073.0686404705048,
+ "judged_by_proposal": 1409
+}

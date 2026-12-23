@@ -1,0 +1,12 @@
+{
+ "cases": 30,
+ "blocks": 33,
+ "core_accept": 13,
+ "core_reject": 20,
+ "lie_refused": 1,
+ "host_refused_both_reject": 0,
+ "secs_guest": 5.71599555015564,
+ "judged_by_proposal": 11,
+ "finding_CORE-ACCEPT-GUEST-REJECT": 16,
+ "finding_CORE-REJECT-GUEST-ACCEPT": 12
+}

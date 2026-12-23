@@ -26,6 +26,7 @@ ap.add_argument("--hours", type=float, default=0)
 ap.add_argument("--cases", type=int, default=0)
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--keep-all", action="store_true", help="keep every case, not only disagreements")
+ap.add_argument("--act-heights", default="", help="dersig@H,cltv@H,csv@H,segwit@H: late regtest activations, for bitcoind (-testactivationheight) and the native guest (built with the same HZ_ACT_HEIGHTS, build.sh)")
 A = ap.parse_args()
 
 sys.path.insert(0, os.path.join(A.core_src, "test/functional"))
@@ -40,6 +41,10 @@ from test_framework.script import (CScript, CScriptOp, LegacySignatureHash, OP_0
 
 ANYONE = CScript([OP_TRUE])
 BASE = 232
+# --act-heights: Core gets each as -testactivationheight; the generator reads SEGWIT_H (no witness data below it unless a
+# case means to test unexpected-witness). Default: regtest's own (dersig/cltv/csv 1, segwit 0).
+ACT = dict(x.split("@") for x in A.act_heights.split(",")) if A.act_heights else {}
+SEGWIT_H = int(ACT.get("segwit", 0))
 HEAVY = CScript([OP_0, OP_IF] + [OP_CHECKMULTISIG] * 197 + [OP_ENDIF, OP_1])   # 197 x 20 sigops, never executed
 SEQ_FINAL = 0xffffffff
 
@@ -63,7 +68,8 @@ class Core:
         self.cli_bin = os.path.join(os.path.dirname(A.bitcoind), "bitcoin-cli")
         shutil.rmtree(datadir, ignore_errors=True); os.makedirs(datadir)
         self.p = subprocess.Popen([A.bitcoind, "-regtest", f"-datadir={datadir}", f"-rpcport={self.port}", f"-port={self.port + 1}",
-                                   "-listen=0", "-txindex=0", "-maxmempool=5", "-testactivationheight=bip34@110"],
+                                   "-listen=0", "-txindex=0", "-maxmempool=5", "-testactivationheight=bip34@110"]
+                                  + [f"-testactivationheight={k}@{v}" for k, v in ACT.items()],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(200):
             try:
@@ -264,6 +270,7 @@ def make_output(kind, value):
 
 
 SPENDABLE = ["anyone", "p2sh_true", "p2wsh_true", "p2pkh", "p2wpkh", "p2tr", "tap_script", "multisig", "p2wsh_multi"]
+LEGACY = ["anyone", "p2sh_true", "p2pkh", "multisig"]
 
 
 def tap_leaf_info(x, lk):
@@ -350,6 +357,8 @@ class Gen:
             big = r.random() < 0.08
             n_in = r.randint(40, 400) if big else (1 if r.random() < 0.55 else r.randint(2, 6))
             pred = (lambda k, v: v.kind == "anyone" and v.value < 10 * COIN and not v.flags & 1) if big else self.mature_ok(h)
+            if h < SEGWIT_H and r.random() < 0.95:   # pre-segwit: a witness spend makes the block invalid (unexpected-witness)
+                p0 = pred; pred = lambda k, v, p0=p0: p0(k, v) and v.kind in LEGACY
             ins = self.pick(pool, n_in, pred)
             if not ins:
                 ins = self.pick(pool, 1, self.mature_ok(h))
@@ -587,6 +596,36 @@ def m_tapms(g, h, txs, tc, fees):
     return txs, tc, fees + 100, None
 
 
+def lax_der(sig, w):
+    """A valid DER ECDSA signature (+ hashtype) re-encoded so BIP66's strict DER refuses it and the lax parser
+    (ecdsa_signature_parse_der_lax, Core before BIP66) still reads the same r, s."""
+    d, ht = sig[:-1], sig[-1:]
+    lr = d[3]; r = d[4:4 + lr]; ls = d[5 + lr]; s_ = d[6 + lr:6 + lr + ls]
+    if w == "pad_r": r = b"\0" + r
+    elif w == "pad_s": s_ = b"\0" + s_
+    body = bytes([2, len(r)]) + r + bytes([2, len(s_)]) + s_
+    if w == "long_len": return bytes([0x30, 0x81, len(body)]) + body + ht
+    if w == "trailing": return bytes([0x30, len(body)]) + body + b"\0" + ht   # garbage after the sequence
+    return bytes([0x30, len(body)]) + body + ht
+
+
+def m_laxder(g, h, txs, tc, fees):
+    """pre-BIP66: a legacy signature in non-strict DER (valid before DERSIG, invalid from it)."""
+    cand = [(i, j) for i, t in enumerate(txs) for j, c in enumerate(tc[i]) if c.kind in ("p2pkh", "multisig")]
+    if not cand: return None
+    i, j = g.r.choice(cand); t = txs[i]; k = tc[i][j].kind; w = g.r.choice(["pad_r", "pad_s", "long_len", "trailing"])
+    try:
+        items = list(CScript(t.vin[j].scriptSig))
+    except Exception:  # noqa: BLE001 -- an earlier m_sig left a scriptSig that does not parse
+        return None
+    at = 0 if k == "p2pkh" else g.r.choice([1, 2])
+    if at >= len(items) or not isinstance(items[at], bytes) or len(items[at]) < 9 or items[at][0] != 0x30: return None
+    items[at] = lax_der(items[at], w)
+    t.vin[j].scriptSig = CScript([OP_0 if x == 0 or x == b"" else x for x in items])
+    t.rehash(); g.muts[-1] += f":{k}:{w}"
+    return txs, tc, fees, None
+
+
 def m_64byte(g, h, txs, tc, fees):
     ks = g.pick(g.c.utxo, 1, lambda k, c: c.kind == "anyone" and not (c.flags & 1 and c.height + 100 > h) and not c.flags & 2)
     if not ks: return None
@@ -740,7 +779,7 @@ def m_empty(g, h, txs, tc, fees):
 
 MUTATORS = [m_tapms, m_dup_input, m_double_spend, m_spend_missing, m_spend_spent, m_spend_immature, m_spend_own_coinbase, m_spend_later,
             m_value, m_coinbase_value, m_locktime, m_bip68, m_scripts, m_sig, m_64byte, m_split, m_bip30, m_sigops, m_weight,
-            m_merkle, m_commitment, m_coinbase_shape, m_header, m_shuffle, m_duplicate_tx, m_empty]
+            m_merkle, m_commitment, m_coinbase_shape, m_header, m_shuffle, m_duplicate_tx, m_empty, m_laxder]
 if os.environ.get("FUZZ_ONLY"):   # self-tests: only these mutators (comma-separated names without m_)
     MUTATORS = [m for m in MUTATORS if m.__name__[2:] in os.environ["FUZZ_ONLY"].split(",")]
     assert MUTATORS, "FUZZ_ONLY names no mutator"
@@ -811,7 +850,13 @@ def gen_case(base, rng, tag):
                 hooks.append((hook, len(g.muts) - 1))
         cb = g.coinbase(h, max(0, fees), g.cb_delta)
         b = create_block(g.c.tip, cb, g.c.prev_time() + 1, version=4, txlist=list(txs))
-        add_witness_commitment(b)
+        pre = h < SEGWIT_H and rng.choice(["none"] * 6 + ["full"] * 2 + ["output_only"] * 2)
+        if pre:
+            g.muts.append(f"b{bi}:presegwit:{pre}")
+        if not pre or pre != "none":
+            add_witness_commitment(b)
+            if pre == "output_only":
+                b.vtx[0].wit.vtxinwit = []; b.vtx[0].rehash()
         for hk, g.cur in hooks:
             hk(b)
         b.hashMerkleRoot = b.calc_merkle_root() ^ (1 if g.bad_root else 0)
@@ -1059,7 +1104,9 @@ def build_base(root, core):
     def mk(h, txs=(), coinbase=None, fees=0):
         cb = coinbase or create_coinbase(h, script_pubkey=ANYONE, fees=fees)
         b = create_block(c.tip, cb, c.prev_time() + 1, version=4, txlist=list(txs))
-        add_witness_commitment(b); b.solve(); return b
+        if h >= SEGWIT_H:
+            add_witness_commitment(b)
+        b.solve(); return b
 
     def mature(k=1):
         r = [o for o, u in sorted(c.utxo.items(), key=lambda kv: kv[1].height) if u.height + 100 <= c.height + 1 and u.kind == "anyone" and not u.flags & 2]
@@ -1131,8 +1178,16 @@ def anchor(root, tip):
     open(tf, "w").write(tip + "\n")
 
 
+def check_act():
+    """The native guest the keys name must have been built with the heights Core is given (build.sh HZ_ACT_HEIGHTS)."""
+    g = open(os.path.join(A.keys, "NATIVE_GUEST")).read().strip()
+    got = open(g + ".act").read().strip() if os.path.exists(g + ".act") else ""
+    assert got == A.act_heights, f"native guest {g} was built with activation heights {got!r}, Core is given {A.act_heights!r}"
+
+
 def main():
     root = os.path.abspath(A.out)
+    check_act()
     os.makedirs(root, exist_ok=True)
     random.seed(A.seed * 1000 + A.worker)
     core = Core(f"{root}/node", A.worker)

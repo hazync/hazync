@@ -10,6 +10,8 @@
 set -euo pipefail
 NET=${1:?usage: build.sh regtest|mainnet}
 case $NET in regtest|mainnet) ;; *) echo "network: regtest or mainnet"; exit 2 ;; esac
+# HZ_ACT_HEIGHTS=dersig@H,cltv@H,csv@H,segwit@H: regtest activation heights (native_edits.py 5), for fuzz.py --act-heights
+[ -n "${HZ_ACT_HEIGHTS:-}" ] && [ "$NET" != regtest ] && { echo "HZ_ACT_HEIGHTS is for a regtest build"; exit 2; }
 H=$(cd "$(dirname "$0")" && pwd); R=$(cd "$H/../../.." && pwd)
 BASE=${HZ_BASE:?HZ_BASE: a tree laid out by engine/guest/base.sh}
 M32=${M32:?M32: a dir with m32-gcc and m32-g++ (gcc -m32 with a 32-bit libc / libstdc++)}
@@ -57,4 +59,5 @@ export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2} CARGO_TARGET_DIR=${CARGO_TARGET_D
 for v in $(compgen -e | grep '^CARGO_FEATURE_'); do unset "$v"; done
 ( cd "$G" && HAZYNC_NETWORK=$([ "$NET" = regtest ] && echo regtest) cargo build --release --target i686-unknown-linux-gnu --features "$FEATS" 2>&1 | tail -3 )
 cp "$CARGO_TARGET_DIR/i686-unknown-linux-gnu/release/hazync-engine-guest" "$OUT/guest-$NET"
+echo "${HZ_ACT_HEIGHTS:-}" > "$OUT/guest-$NET.act"   # fuzz.py --act-heights checks it
 echo "built $OUT/guest-$NET (assembled from $(git -C "$R" rev-parse --short HEAD); sha256 $(sha256sum "$OUT/guest-$NET" | cut -c1-16))"
