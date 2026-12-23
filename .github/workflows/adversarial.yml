@@ -1142,6 +1142,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_spine_patience.py --control
+      - name: hazync pick prints the board's frontier from its progress
+        run: cd coordinator && python3 test_worker_pick.py
+      - name: pick POSITIVE CONTROL (the old top-level read prints a question mark - must FAIL)
+        run: |
+          cd coordinator
+          python3 test_worker_pick.py --control
       - name: Worker watches a prove for progress, not silence (#256)
         run: cd coordinator && python3 test_worker_progress.py
       - name: Progress watchdog POSITIVE CONTROL (progress lines unrecognised — must FAIL)
