@@ -489,16 +489,43 @@ pub fn make_bundle(network: &str, core: &[u8], header_receipts: &[Vec<u8>], hist
                    height: u32, txid: &[u8; 32], core_tip_mmr_path: &[[u8; 32]], block_mmr_path: Option<&[[u8; 32]]>)
                    -> Result<DepositBundle, String> {
     let cs = core_state(core)?;
+    let forest = if height <= cs.height {
+        use libzync::history::{decode_all, replay};
+        let recs = decode_all(history.ok_or("a block at or below the core tip needs the core run's history.bin")?)?;
+        let r = replay(&recs, cs.height, cs.height)?;
+        Some(BlockForest { hashes: recs[..=cs.height as usize].iter().map(|x| x.hash).collect(), leaves: r.block_leaves,
+                           states: r.states, undos: r.undos })
+    } else { None };
+    make_bundle_forest(network, core, header_receipts, forest.as_ref(), raw_block, height, txid, core_tip_mmr_path, block_mmr_path)
+}
+
+/// The block forest of the core proof's run, heights 0..=its tip: each block's hash, leaf, coin-state digest after it and
+/// undo hash (`history::replay`'s, or the same read from a disk store, `zapp-deposit build --store`).
+pub struct BlockForest {
+    pub hashes: Vec<[u8; 32]>,
+    pub leaves: Vec<[u8; 32]>,
+    pub states: Vec<[u8; 32]>,
+    pub undos: Vec<Option<[u8; 32]>>,
+}
+
+/// [`make_bundle`] from a block forest already built (`forest`: heights 0..=the core tip; needed for a block at or
+/// below it). Checked against the core proof's block roots, as from a history.
+#[allow(clippy::too_many_arguments)]
+pub fn make_bundle_forest(network: &str, core: &[u8], header_receipts: &[Vec<u8>], forest: Option<&BlockForest>, raw_block: &[u8],
+                          height: u32, txid: &[u8; 32], core_tip_mmr_path: &[[u8; 32]], block_mmr_path: Option<&[[u8; 32]]>)
+                          -> Result<DepositBundle, String> {
+    let cs = core_state(core)?;
     let (header, txs) = libzync::facts::parse_block(raw_block).ok_or("the block does not parse")?;
     let ids: Vec<[u8; 32]> = txs.iter().map(libzync::facts::txid).collect();
     let index = ids.iter().position(|i| i == txid).ok_or("the transaction is not in that block")?;
     let bhash = libzync::facts::header_hash(&header);
     let (forest, mmr_path) = if height <= cs.height {
-        use libzync::history::{block_path, decode_all, replay};
-        let recs = decode_all(history.ok_or("a block at or below the core tip needs the core run's history.bin")?)?;
-        let r = replay(&recs, cs.height, cs.height)?;
-        if recs[height as usize].hash != bhash { return Err("the block is not the proven chain's at that height (history hash differs)".into()); }
-        let (path, roots) = block_path(&r.block_leaves, height as u64);
+        let r = forest.ok_or("a block at or below the core tip needs the core run's history.bin")?;
+        if r.leaves.len() != cs.height as usize + 1 || r.hashes.len() != r.leaves.len() || r.states.len() != r.leaves.len() || r.undos.len() != r.leaves.len() {
+            return Err("the block forest does not end at this core proof's tip".into());
+        }
+        if r.hashes[height as usize] != bhash { return Err("the block is not the proven chain's at that height (history hash differs)".into()); }
+        let (path, roots) = libzync::history::block_path(&r.leaves, height as u64);
         if roots != cs.block_roots { return Err("history.bin is not this core proof's run (its block forest differs)".into()); }
         (Some(ForestOpening { state: hex(&r.states[height as usize]), undo: r.undos[height as usize].map(|u| hex(&u)),
                               path: path.iter().map(|x| hex(x)).collect() }), None)
