@@ -530,3 +530,10 @@ pub fn core_state(receipt: &[u8]) -> Result<ChainState, String> {
 
 #[cfg(test)]
 mod tests;
+
+/// `build --store`'s bundle from a block forest already built (src/forest.rs). Last in this file, and not in the WASM
+/// module, so the module's bytes and every line above stay as pinned.
+#[cfg(not(target_arch = "wasm32"))]
+mod forest;
+#[cfg(not(target_arch = "wasm32"))]
+pub use forest::{make_bundle_forest, BlockForest};
