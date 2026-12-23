@@ -453,6 +453,8 @@ MODES = {
     "mixed": "with N > 2 loop N advances the spine, the HAZYNC_FOLD_WORKERS loops below it (default 1) fold, and the rest prove. Run it on "
              "ONE box: the spine needs one worker fleet-wide",
     "spine": "every loop runs `hazync spine`",
+    "auto": "every loop runs `hazync auto`: it folds one pair if the board offers a free one, else proves one block, so the "
+            "pod's split between proving and folding follows the board's backlog (#890). It never anchors",
 }
 
 
