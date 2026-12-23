@@ -3,6 +3,7 @@
 tried ONCE, not walked down a ladder of segment sizes the engine does not have (each rung would be the same run).
 
   1. `engine` from seg-po2: the ladder is a single attempt; a failing prove runs the host exactly once;
+  1b. the same with a stale HAZYNC_SEG_PO2 in the environment (#888): still one attempt;
   2. a number from seg-po2 (a RISC Zero host): the ladder still walks down to 18 (unchanged);
   3. the worker asks seg-po2 with the prove's environment (HAZYNC_ENGINE is what makes the host say `engine`);
   4. an engine box that cannot prove at all (hzengine cannot load libcudart.so.12; no key directory) stops the worker
@@ -15,7 +16,7 @@ tried ONCE, not walked down a ladder of segment sizes the engine does not have (
      is inside the guest, engine/HANDOVER.md).
 
   python3 test_worker_engine.py            # must PASS
-  python3 test_worker_engine.py --control  # the engine answer and the engine box errors ignored; checks 1, 4 MUST FAIL
+  python3 test_worker_engine.py --control  # the engine answer and the engine box errors ignored; checks 1, 1b, 4 MUST FAIL
 """
 import importlib.machinery
 import importlib.util
@@ -89,6 +90,21 @@ try:
 except SystemExit:
     pass
 check(runs(count) == 1, f"a failing prove on the engine runs the host once (ran {runs(count)} times)")
+
+# 1b. #888: an old HAZYNC_SEG_PO2 left in the environment (the Windows app set one per card until v1.0.4) does not turn
+#     an engine host's single attempt into a ladder of identical runs
+host1b, count1b = fake_host("enghost_po2")
+env1b = dict(os.environ, HAZYNC_ENGINE="/bin/hzengine-stub", HAZYNC_SEG_PO2="19")
+got1b = ladder(host1b, env1b) if not CONTROL else hz._seg_ladder(dict(env1b))
+hz.HOSTBIN = host1b
+hz._SEG_TOP_CACHE["v"] = False
+try:
+    hz._run_with_seg_retry(["prove-range-bridge", "1"], env1b if not CONTROL else {k: v for k, v in env1b.items() if k != "HAZYNC_ENGINE"},
+                           T, "block 1")
+except SystemExit:
+    pass
+check(got1b == (None,) and runs(count1b) == 1,
+      f"an engine host ignores a stale HAZYNC_SEG_PO2: one attempt (ladder {got1b}, ran {runs(count1b)} times)")
 
 # 2. a RISC Zero host: unchanged
 host2, count2 = fake_host("r0host")
