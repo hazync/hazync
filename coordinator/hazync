@@ -14,6 +14,7 @@ hazync — Proof Party contributor CLI.
                             # (on the engine one host proves a block on every GPU of its box)
   hazync selftest           # pre-flight: prover present, guest id matches, verifies a real proof, PROVES block 1 (slow on CPU)
   hazync fold [n]           # fold n adjacent proven ranges into wider ones (default 1) — helps everyone
+  hazync auto               # fold one pair if the board offers one, else prove one block (#890: a pod balances itself)
   hazync spine [n]          # advance the genesis-anchored spine n steps, each absorbing the widest chunk available (default: all)
   hazync notify new         # push to your phone (ntfy) when this worker stops or cannot work; also: test | off | <topic or URL>
 
@@ -2012,6 +2013,12 @@ def cmd_fold(args):
                  "  Download one from https://github.com/hazync/hazync/releases/latest\n"
                  "  or set HAZYNC_HOST=/path/to/host.")
     want = int(args[0]) if args and args[0].isdigit() else 1
+    _fold(want)
+
+
+def _fold(want, yield_when_taken=False):
+    """Fold up to `want` pairs; returns how many landed. With `yield_when_taken` (`hazync auto`), every candidate
+    being held by another folder ends the attempt instead of waiting for a fresh list, so the worker proves instead."""
     sk, pub, handle = identity()
     work = fold_work_dir(RCPTDIR)
     done = 0
@@ -2037,6 +2044,9 @@ def cmd_fold(args):
             # 10-25% of their folds as "already proven".
             p = claim_fold_pair(pairs, sk, pub, handle)
             if p is None:
+                if yield_when_taken:
+                    print("every foldable pair is held by another folder.")
+                    break
                 time.sleep(2)             # every candidate was taken by someone else: ask for a fresh list
                 continue
             lp, rp, res = p["left"], p["right"], p["result"]
@@ -2070,6 +2080,27 @@ def cmd_fold(args):
         shutil.rmtree(work, ignore_errors=True)
     if done:
         print(f"folded {done} pair(s).")
+    return done
+
+
+def cmd_auto(args):
+    """One worker that keeps the pod's proving and folding in balance by itself (#890, ROADMAP 7.2): each round it folds
+    one pair if the board offers one that nobody holds, and otherwise proves one block, as `hazync run`.
+
+    Folding goes first because it is the short one: the chain proof can only absorb what has been folded, and a fold is
+    cheaper than a proof. When folding has caught up, the board offers no pair and the worker proves, which makes new
+    pairs. So a pod of `auto` workers needs no split setting: the board's own backlog sets it. It never anchors (only
+    one spine worker may run fleet-wide)."""
+    if not HOSTBIN:
+        return cmd_run(args)          # cmd_run says what is missing
+    try:
+        pairs = json.loads(get("/api/foldable")).get("pairs", [])
+    except Exception as e:
+        print(f"could not ask the board for foldable pairs ({e}); proving instead.")
+        pairs = []
+    if pairs and _fold(1, yield_when_taken=True):
+        return
+    return cmd_run(args)
 
 # How long a spine run trusts its copy of /api/vranges before fetching it again. The fold tree grows
 # while the spine walks, and a stale copy only ever costs width (the single block is always offered),
@@ -2579,7 +2610,7 @@ def main():
         print(__doc__); sys.exit(0 if argv else 1)   # explicit --help succeeds; a bare invocation is an error
     c, a = argv[0], argv[1:]
     fn = {"id": cmd_id, "pick": cmd_pick, "prove": cmd_prove, "selftest": cmd_selftest,
-          "submit": cmd_submit, "run": cmd_run, "spine": cmd_spine, "fold": cmd_fold,
+          "submit": cmd_submit, "run": cmd_run, "spine": cmd_spine, "fold": cmd_fold, "auto": cmd_auto,
           "rotate": cmd_rotate, "notify": cmd_notify, "release": cmd_release}.get(c)
     if not fn:
         print(f"unknown command '{c}'\n"); print(__doc__); sys.exit(1)
