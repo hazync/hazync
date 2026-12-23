@@ -1136,6 +1136,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_worker_terminal.py --control
+      - name: The spine waits for a wide piece when HAZYNC_SPINE_MIN_WIDTH says so (ROADMAP 7.2)
+        run: cd coordinator && python3 test_spine_patience.py
+      - name: Spine-patience POSITIVE CONTROL (a spine that never waits - must FAIL)
+        run: |
+          cd coordinator
+          python3 test_spine_patience.py --control
       - name: Worker watches a prove for progress, not silence (#256)
         run: cd coordinator && python3 test_worker_progress.py
       - name: Progress watchdog POSITIVE CONTROL (progress lines unrecognised — must FAIL)

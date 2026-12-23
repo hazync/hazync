@@ -392,6 +392,9 @@ ENV = {
     "cli:TERM": "`dumb` (or unset) keeps the worker plain: no header or menu.",
     "cli:NO_COLOR": "Set to anything: the terminal header and menu print without colour (https://no-color.org).",
     "cli:COLORTERM": "`truecolor` or `24bit`: the header uses the site's exact colours; otherwise the nearest of 256.",
+    "cli:HAZYNC_SPINE_MIN_WIDTH": "`hazync spine` waits until the folded piece at its edge is this many blocks wide (capped at the widest the fold tree allows there) before absorbing it. Default 1: absorb at once. 64 frees most of a shared card for folding (ROADMAP 7.2).",
+    "cli:HAZYNC_SPINE_MAX_WAIT": "The longest `hazync spine` waits at one edge for HAZYNC_SPINE_MIN_WIDTH, in seconds (default 1800); then it absorbs what there is.",
+    "cli:HAZYNC_SPINE_WAIT_POLL": "Seconds between checks while `hazync spine` waits for a wider piece (default 60).",
     "cli:HAZYNC_NTFY": "An ntfy topic or URL for alerts when this worker stops or cannot work; overrides what "
                        "`hazync notify` saved. `off` disables.",
     "cli:HAZYNC_NTFY_REPEAT": "Seconds before the same problem is pushed again.",

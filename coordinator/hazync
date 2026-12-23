@@ -2096,6 +2096,40 @@ def spine_chunks(index, nxt):
     """
     return list(index.get(nxt, ())) + [(nxt, f"/api/proof/{nxt}")]
 
+# ROADMAP 7.2, measured 22.12.2026: the spine took a step every ~37 s, each absorbing whatever had been folded at its edge
+# (2 to 16 blocks, 5.6 on average), because the folders work lowest-first just above it and it takes each piece as soon
+# as it exists. A step costs about the same GPU time whatever its width, so those ~97 steps an hour held most of the
+# anchoring pod's card, and the folders, the job in short supply, rarely got it. With HAZYNC_SPINE_MIN_WIDTH the spine
+# waits until the piece at its edge is that wide (capped at the widest the fold tree allows there), for at most
+# HAZYNC_SPINE_MAX_WAIT seconds, then takes what there is. Default 1: absorb at once, as before.
+SPINE_MIN_WIDTH = max(1, int(os.environ.get("HAZYNC_SPINE_MIN_WIDTH", "1") or 1))
+SPINE_MAX_WAIT = float(os.environ.get("HAZYNC_SPINE_MAX_WAIT", "1800") or 1800)
+SPINE_WAIT_POLL = float(os.environ.get("HAZYNC_SPINE_WAIT_POLL", "60") or 60)
+
+
+def spine_target_width(nxt, min_width):
+    """How wide a piece the spine waits for at block `nxt`: min_width, but never wider than the widest node of the
+    canonical fold tree that can start at nxt (a node of width w starts at a block b with (b - 1) % w == 0), or it
+    would wait for a piece that can never exist. Absorbing what it then finds re-aligns the edge, so the target
+    climbs to min_width within a few steps."""
+    if min_width <= 1:
+        return 1
+    k = nxt - 1
+    align = (k & -k) if k > 0 else min_width
+    return max(1, min(min_width, align))
+
+
+def spine_should_wait(index, nxt, min_width, waited, max_wait):
+    """True while the spine should wait for a wider piece at `nxt`: the widest verified multi-block piece there is
+    narrower than spine_target_width, and it has waited less than max_wait seconds at this edge. Never when there is
+    no piece at all (that is the old "not proven yet" exit, unchanged)."""
+    target = spine_target_width(nxt, min_width)
+    if target <= 1 or waited >= max_wait:
+        return False
+    widest = max((hi - nxt + 1 for hi, _ in index.get(nxt, ())), default=1)
+    return widest < target
+
+
 def cmd_spine(args):
     """Advance the genesis-anchored spine: `spine [1..N] + [N+1..M] -> [1..M]`, repeatedly (#30).
 
@@ -2188,6 +2222,7 @@ def cmd_spine(args):
         return spine_chunks(index, nxt)
 
     done = blocks = 0
+    wait_at, wait_from = None, 0.0
     try:
         while want is None or done < want:
             head = None
@@ -2232,6 +2267,18 @@ def cmd_spine(args):
                          f"proved inside the guest (engine/HANDOVER.md); nothing was submitted.")
             outcome, fetched = None, False
             cands = chunks_at(nxt)
+            if SPINE_MIN_WIDTH > 1:
+                if wait_at != nxt:
+                    wait_at, wait_from = nxt, time.monotonic()
+                waited = time.monotonic() - wait_from
+                if spine_should_wait(index, nxt, SPINE_MIN_WIDTH, waited, SPINE_MAX_WAIT):
+                    widest = max((hi - nxt + 1 for hi, _ in index.get(nxt, ())), default=1)
+                    print(f"  waiting for a wider piece at block {nxt}: {widest} folded, waiting for "
+                          f"{spine_target_width(nxt, SPINE_MIN_WIDTH)} (HAZYNC_SPINE_MIN_WIDTH), "
+                          f"{int(waited)} of {int(SPINE_MAX_WAIT)} s")
+                    time.sleep(SPINE_WAIT_POLL)
+                    index_at = None          # read the board's pieces again: the folders have been working
+                    continue
             for i, (hi, path) in enumerate(cands):
                 narrower = i + 1 < len(cands)
                 # The chunk is a retained receipt from the board — nothing is re-proved here.
