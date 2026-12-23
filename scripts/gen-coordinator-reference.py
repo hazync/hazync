@@ -388,6 +388,10 @@ ENV = {
                                    "output or CPU does (default 12 h). Past it the prove is killed and not retried.",
     "cli:HAZYNC_FOLD_CONCURRENCY": "Folds run concurrently within one tree level.",
     "cli:HAZYNC_SPINE_VRANGES_TTL": "Seconds `hazync spine` reuses its copy of `/api/vranges`.",
+    "cli:HAZYNC_PLAIN": "`1` turns off the terminal header and menu even at a terminal (pods, the launcher and pipes never get them); the menu sets it for the commands it runs.",
+    "cli:TERM": "`dumb` (or unset) keeps the worker plain: no header or menu.",
+    "cli:NO_COLOR": "Set to anything: the terminal header and menu print without colour (https://no-color.org).",
+    "cli:COLORTERM": "`truecolor` or `24bit`: the header uses the site's exact colours; otherwise the nearest of 256.",
     "cli:HAZYNC_NTFY": "An ntfy topic or URL for alerts when this worker stops or cannot work; overrides what "
                        "`hazync notify` saved. `off` disables.",
     "cli:HAZYNC_NTFY_REPEAT": "Seconds before the same problem is pushed again.",
@@ -421,6 +425,7 @@ ENV = {
 
 # Variables the CLI or launcher sets for the processes it starts. Keyed "<source key>:<NAME>".
 PASSED = {
+    "cli:HAZYNC_PLAIN": "The terminal menu runs each command plain, without a second header.",
     "cli:HAZYNC_BRIDGE_OUT": "Bundle directory for `prove-range-bridge`.",
     "cli:HAZYNC_WITNESS_DIR": "Witness directory for the replay path `prove-range`.",
     "cli:HAZYNC_SEG_PO2": "Segment size for this attempt, stepping down on failure; an inherited value "
