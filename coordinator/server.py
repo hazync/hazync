@@ -1263,6 +1263,17 @@ _spine_seed_failed = collections.OrderedDict()
 _SPINE_SEED_FAILED_MAX = 1024
 
 
+def _tail_words(text, n=160):
+    """The last n characters of a verifier's output, cut at a word: a cut inside a word read "of of this coordinator's
+    engine image" (the tail of "proof", then "of"), on every refused note since the engine board started."""
+    text = text.strip()
+    if len(text) <= n:
+        return text
+    tail = text[-n:]
+    sp = tail.find(" ")
+    return "…" + (tail[sp + 1:] if 0 <= sp < 40 else tail)
+
+
 def verify_receipt(receipt: bytes, rng):
     """Verify a submitted range receipt on CPU — no folding, no GPU (the 'verify-only' coordinator).
 
@@ -1317,8 +1328,8 @@ def verify_receipt(receipt: bytes, rng):
             # recent reorg explains is recognised (reorg_failure_excused) and not counted against the new block
             shaped = next((x for x in _REORG_SHAPED if x in both), None)
             if shaped:
-                return False, f"receipt rejected — {shaped} (the board's chain may have moved under it: a reorg?): " + both[-160:], None
-            return False, "receipt rejected — not a valid proof (forged/tampered/corrupt): " + both[-160:], None
+                return False, f"receipt rejected — {shaped} (the board's chain may have moved under it: a reorg?): " + _tail_words(both), None
+            return False, "receipt rejected — not a valid proof (forged/tampered/corrupt): " + _tail_words(both), None
         kv = dict(t.split("=", 1) for t in line[len("RANGE-OK"):].split() if "=" in t)
         if LIBZYNC and kv.get("end") != "board":
             # an older host ignores --check-end: fail closed rather than accept an unchecked end
