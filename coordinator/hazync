@@ -1256,7 +1256,13 @@ def cmd_prove(args, claimed=False, submit_leaves=False):
                     (RCPTDIR / f"{h}.bin").write_bytes(_lf.read_bytes())
                     _sk, _pub2, _handle = identity()
                     _ok, _err = _post_receipt(str(h), _lf.read_bytes(), _sk, _pub2, _handle)
-                    if not _ok:
+                    if not _ok and _err.startswith(UNSENT):
+                        # never judged (the board unreachable, rate-limited or busy every try): kept and sent again
+                        # by the next `hazync run`, not dropped
+                        _keep_unsent(str(h))
+                        print(f"  block {h}: not sent after {_submit_retries() + 1} tries ({_err[len(UNSENT):][:120]}) "
+                              f"— kept, the next `hazync run` sends it again; carrying on", flush=True)
+                    elif not _ok:
                         print(f"  block {h}: not accepted ({_err[:120]}) — carrying on", flush=True)
                 except Exception as _e:
                     print(f"  block {h}: could not submit ({_e}) — carrying on", flush=True)
@@ -1364,6 +1370,27 @@ def _fold_and_save(parts, out, work, env):
               f"  ({time.time() - t0:.0f}s, concurrency {conc})", flush=True)
     os.replace(os.path.join(work, parts[0]), out)
 
+def _post_submit(body):
+    """POST /api/submit, with the failures that say nothing about the proof made retryable.
+
+    A dropped connection, a timeout or a refused connection, and the board's 429 rate limit: the proof was never
+    judged, so it is sent again like a 503 `retry` (ZKBLOCK123's range runs left blocks 88,032 and 88,037 unproved,
+    24.12.2026: a leaf whose upload failed was dropped with "could not submit — carrying on")."""
+    try:
+        res = post("/api/submit", body)
+    except (urllib.error.URLError, OSError) as e:      # URLError, timeouts and resets are all OSError
+        return {"error": f"could not reach the coordinator ({e})", "retry": True}
+    if res.get("http_status") == 429:
+        return dict(res, retry=True)
+    return res
+
+
+def _keep_unsent(rng):
+    """Mark RCPTDIR/<rng>.bin to be sent again by the next `hazync run` (resend_unsent)."""
+    UNSENT_DIR.mkdir(parents=True, exist_ok=True)
+    (UNSENT_DIR / rng).write_text(str(int(time.time())))
+
+
 def _post_receipt(rng, receipt, sk, pub, handle):
     """POST one receipt and report (ok, error). Does NOT exit.
 
@@ -1378,7 +1405,7 @@ def _post_receipt(rng, receipt, sk, pub, handle):
     # or a reorg moving it; REORG.md §19): nothing was counted, so it is sent again a few times (HAZYNC_SUBMIT_RETRIES)
     tries = _submit_retries()
     for k in range(tries + 1):
-        res = post("/api/submit", body)
+        res = _post_submit(body)
         if not res.get("retry") or k == tries:
             break
         wait = min(30 * (k + 1), 120)
@@ -1455,8 +1482,7 @@ def cmd_submit(args):
     if ok:
         sys.exit(0)
     if err.startswith(UNSENT):
-        UNSENT_DIR.mkdir(parents=True, exist_ok=True)
-        (UNSENT_DIR / rng).write_text(str(int(time.time())))
+        _keep_unsent(rng)
         print(f"… the coordinator could not check the proof of {rng} after {_submit_retries() + 1} tries ({err[len(UNSENT):][:160]}): "
               f"NOT rejected; it is kept and sent again by the next `hazync run`.")
         sys.exit(EX_TEMPFAIL)
