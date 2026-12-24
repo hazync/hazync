@@ -10,8 +10,8 @@ returns libsecp's verdict on every input (R4-6, reading; the differential test r
 
 | # | finding | checked by me | state |
 |---|---|---|---|
-| R4-1 #1 | the guest takes each child's deferral INPUT COMMITMENT from the host unchecked (engine/platform/risc0-zkvm/src/lib.rs st(): `commits` from the control chunk; verify(): verify_stark_unchecked(&commit)); the commitment is what folds in the child key's constraint-DAG commit (a cached trace of the verify-stark circuit, has_cached: true); OpenVM's SDK says callers must do that fold (deferral_circuit_cached_commits). If nothing else pins the DAG, a child proved under relaxed constraints passes every guest check: every join, aggregate, zAPP and handover would be forgeable. Reviewer confidence ~65%, no PoC. | YES, both halves read: the shim passes the host's commit through; OpenVM's guest API takes input_commit as given (guest-libs/verify-stark/guest/src/lib.rs) and its own example host supplies it (examples/verify-stark) | a dedicated agent runs the deciding test (same-shape keys -> same verify-stark key?) and, if real, builds the fix on branch r4-1-dag-binding: the guest computes the input commit from the transcript commit and the expected DAG commit as a guest CONSTANT, with a forged-fold negative. Reopens R3-1 #4 (rated Info). Possibly an OpenVM-level hazard (their example does the same): disclosure is the user's call, privately; nothing sent |
-| R4-2 F5 | the recursion's SymbolicExpressionAir cached trace has a prover-chosen height, no markers (cf. ProgramAir #3158) | no (handed to the R4-1 agent: the same cached DAG trace) | settled with R4-1 #1 |
+| R4-1 #1 | a binding issue in Hazync's use of the proof system's deferral; details withheld until 28.02.2027 (see `WITHHELD.md`) | YES | settled: see Status below |
+| R4-2 F5 | related to R4-1 #1; details withheld until 28.02.2027 (see `WITHHELD.md`) | handed to the R4-1 agent | settled with R4-1 #1 |
 
 ## To fix (batched with R4-1's image change: every image id moves once)
 
@@ -37,8 +37,7 @@ returns libsecp's verdict on every input (R4-6, reading; the differential test r
 
 ## Noted, no change
 
-R4-1 #2-#4 (the vk.bin pin is required and enough for the top proof; what expected_def_hook_commit covers; a proof
-with no deferrals cannot carry a child-reflecting journal); R4-2 F2, F4, F6, F7; R4-3 I-1..I-3 (incl. the txlog path:
+R4-1 #2-#4 (withheld with #1); R4-2 F2, F4, F6, F7; R4-3 I-1..I-3 (incl. the txlog path:
 off in release images, sound if enabled); R4-6 F2.
 
 ## Final round
@@ -50,6 +49,6 @@ settled release and signing path.
 
 | # | state |
 |---|---|
-| R4-1 #1 | **CONFIRMED REAL** (r4_1_decision.md on branch r4-1-dag-binding): a child key with its constraint DAG changed gives an IDENTICAL verify-stark circuit key, def_circuit_commit and image id; only the DAG commit differs, and the guest took the folded input commitment from the host. PoC on hazync-coord: a node proved by an attacker host with both children verified under the modified DAG, accepted by `hzengine verify` under the pinned agg.vk. **Fix** (reviewed by me): the guest computes poseidon2_hash_slice(ts_commit || CHILD_DAG_COMMIT) itself (engine/platform/risc0-zkvm child_dag.rs; host checks the constant against the SDK and every child baseline); honest blocks 1..2 proved and verified with it (the fold matches OpenVM's bit for bit); the forged run refused (no proof). Every image id moves (core 9bc551f8...). Exposure: none (no engine chain or proof released or relied on). Being integrated with the batch on branch r4-integration. OpenVM-level: their example guest and SDK leave the fold to callers: a private disclosure is the user's call; nothing sent. |
-| R4-2 F5 | the cached DAG trace's HEIGHT is not pinned by the commitment; residue after the fix: the real committed data read at another height (not attacker-chosen); negative test (claim log_height +/- 1) being written on r4-integration |
+| R4-1 #1 | **CONFIRMED REAL and fixed** before any engine chain or proof was released (exposure: none). Every image id moved. The report, decision record and test are withheld until 28.02.2027 (see `WITHHELD.md`). |
+| R4-2 F5 | related to R4-1 #1; settled with its fix, and a negative test added on r4-integration; details withheld until 28.02.2027 (see `WITHHELD.md`) |
 | R4-3 L-1 | **fixed** on the verdicts branch (13206a7e, 28.11.2026): T may weigh at most 4,000,000 WU less the minimum header + coinbase weight (zapps/zeroconf/src/lib.rs `min_block_overhead_weight`, the derivation in its comment: header 320 WU, tx count 4 WU, a minimal coinbase with the BIP34 height push and one output; with a witness, the commitment output and the 32-byte reserved value: 572 WU without a witness and 760 WU with one at heights 17..127, 580 / 768 at 970,001); tested at and one over the bound with and without a witness; the 80,000 sigop bound unchanged. The zeroconf module is fd6b8986 |
