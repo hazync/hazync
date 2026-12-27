@@ -24,6 +24,10 @@
 > `hazync-check-continuity` and `hazync-retention-check` read only the old ledger and are disabled; the engine board's
 > own checks are `hazync-engine-check-{proofs,spine,reorg}`. `hazync-offsite-keys{,-b2}`, `hazync-check-breakers`,
 > `hazync-node-tip`, `hazync-check-disk` and `hazync-check-unit-drift` serve the engine board as they are.
+`hazync-engine-coordinator-zz-fold-claim-cap.conf` (21.12.2026) raises `FOLD_CLAIM_CAP` from 2 to 8 on the engine board:
+my pods share one key, and with about 6 fold workers the rest folded unclaimed and duplicated each other
+(engine/ROADMAP.md 7.2, #890). Copied from the box 23.12.2026; the other engine coordinator drop-ins match the box.
+
 `hazync-headers-api-zzz-engine.conf` points the Block check's path service at the engine header chain
 (`/var/lib/hazync-engine-headers`, published by `hazync-engine-headers-follow` every 10 min); the RISC Zero
 follower's folder stopped at 978,485 on 02.12.2026.
