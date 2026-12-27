@@ -10,8 +10,8 @@ Paths are as `server.py` sees them. The public coordinator is behind nginx, whic
 
 | nginx location | proxied to |
 |---|---|
-| `= /hazync/api/state` | `http://127.0.0.1:8899/api/state` |
-| `/hazync/api/` | `http://127.0.0.1:8899/api/` |
+| `= /api/state` | `http://127.0.0.1:8920/api/state` |
+| `/api/` | `http://127.0.0.1:8920/api/` |
 
 Nginx limits the API to `10r/s` per client address; `client_max_body_size 8m`.
 
