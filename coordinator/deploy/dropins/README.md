@@ -1,14 +1,14 @@
 # systemd drop-ins — hardening and the /root migration
 
-> **Hazync v2 (since 2026-11-12).** Every file here was written for the Hazync v1 units (`hazync-coordinator`,
-> `hazync-bridge`, …), and this page records how they came about. At the switch to v2
+> **libzync (since 2026-11-12).** Every file here was written for the first board's units (`hazync-coordinator`,
+> `hazync-bridge`, …), and this page records how they came about. At the switch to libzync on RISC Zero
 > ([`../libzync/SWITCH.md`](../libzync/SWITCH.md) section 3):
 >
 > - `hazync-lz-coordinator` was given copies of the coordinator's `btcpay`, `zz-proxies`, `ratelimit`, `sponsor-bot`,
 >   `sponsor-open`, `zz-signed-claims`, `alert`, `hardening`, `umask` and `50-open-files…` drop-ins, plus its own port
 >   and bind (8899, `0.0.0.0`). ⛔ **Never** `paths-and-user.conf` or `network.conf`: the first points the data paths
->   and `ReadWritePaths` at the v1 board and would override the v2 paths.
-> - The v1 units that stayed and were pointed at the v2 board got a drop-in named **`zz-libzync.conf`** each
+>   and `ReadWritePaths` at the first board and would override the libzync paths.
+> - The first board's units that stayed and were pointed at the RISC Zero board got a drop-in named **`zz-libzync.conf`** each
 >   (`hazync-check-continuity`, `hazync-retention-check`, `hazync-coordinator-backup`, `hazync-offsite-ledger-b2`,
 >   `hazync-offsite-keys{,-b2}`, `hazync-check-bundle-gap`, `hazync-sponsor-bot`), and `hazync-lz-prune-leaves` one
 >   that sets `COORD=http://127.0.0.1:8899`. They load last, so deleting them is the rollback. ⚠ **They are on the

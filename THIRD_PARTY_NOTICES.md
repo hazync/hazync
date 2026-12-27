@@ -5,8 +5,8 @@ third-party components under their own licences. This file records them.
 
 ## Compiled into the zkVM guest
 
-The patch sets below are the ones Hazync v2's published images (v0.24.0) are built with, as applied by
-`scripts/libzync-base.sh`; Hazync v1's CORE build applied a subset. The engine guest (OpenVM, engine/guest/base.sh) uses
+The patch sets below are the ones the published libzync images on RISC Zero (v0.24.0) are built with, as applied by
+`scripts/libzync-base.sh`; the first design's CORE build (v0.21–v0.22) applied a subset. The engine guest (OpenVM, engine/guest/base.sh) uses
 the same Core base and adds `engine/guest/core-0201-sha-openvm-native.patch` and `core-0202-sha-finalize-in-place.patch`
 to Bitcoin Core, and `secp-0201-openvm-batch-liftx.patch` and `secp-0202-sha-openvm-native.patch` to a pristine
 libsecp256k1 v0.5.1, without the RISC Zero field and group patches (0005 0006 0008 0012 0013).
@@ -22,7 +22,7 @@ libsecp256k1 v0.5.1, without the RISC Zero field and group patches (0005 0006 00
   verification. Copyright (c) 2013 Pieter Wuille and contributors. **Modified:** `patches/0012` (selects a
   coprocessor-backed field backend at libsecp's field-backend interface; the backend sources are
   `prover/methods/guest/field_bigint2*.h`) and `patches/0013` (recovers a pubkey's Y from a witness hint that
-  libsecp's own field arithmetic checks before accepting), both since v0.21.0; and in Hazync v2 also `0005`,
+  libsecp's own field arithmetic checks before accepting), both since v0.21.0; and in libzync on RISC Zero also `0005`,
   `0006`, `0008` (ECDSA and Schnorr group arithmetic and scalar inversion through the coprocessor),
   `patches/libzync/0102` (batch-verification hooks) and `0103` (SHA-256 through the accelerator).
 

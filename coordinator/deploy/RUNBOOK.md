@@ -2,11 +2,11 @@
 
 > **Since 15.12.2026 the public board runs on the engine** (OpenVM v2.1.0, core image `f59101e1`, key pin
 > `69ed5f10…`, [`../../reproduce/engine-release.tsv`](../../reproduce/engine-release.tsv)), restarted from genesis. The
-> next section is how that board runs. **Everything after it is the record** of the boards before: Hazync v2 on RISC
-> Zero (12.11.2026 to 26.11.2026, images `8888d59c` then `46666b6f`; retired on 21.12.2026, #881) and the Hazync v1
-> (CORE) board (the archive bridge, `hazync-coordinator`, the `/var/lib/hazync` paths). Several v1 units still run,
+> next section is how that board runs. **Everything after it is the record** of the boards before: libzync on RISC
+> Zero (12.11.2026 to 26.11.2026, images `8888d59c` then `46666b6f`; retired on 21.12.2026, #881) and the first
+> (CORE) board, before 1.0 (the archive bridge, `hazync-coordinator`, the `/var/lib/hazync` paths). Several of the first board's units still run,
 > retargeted at the engine board (below), so those sections stay the reference for them. How the board was switched to
-> v2 is [`libzync/SWITCH.md`](libzync/SWITCH.md); how the engine board is installed is
+> libzync on RISC Zero is [`libzync/SWITCH.md`](libzync/SWITCH.md); how the engine board is installed is
 > [`../../docs/ENGINE_BOARD_INSTALL.md`](../../docs/ENGINE_BOARD_INSTALL.md).
 
 ## The live board: the engine (since 15.12.2026)
@@ -98,15 +98,15 @@ have not checked here whether the tip run has reached X yet (`tip_run` in `/api/
 
 ---
 
-## Record: Hazync v2 on RISC Zero (12.11.2026 to 26.11.2026)
+## Record: libzync on RISC Zero (12.11.2026 to 26.11.2026)
 
 > **Record.** This board's proving stopped on 26.11.2026 (engine/ROADMAP.md 5.4: the board pass, the paper prep and
 > the sponsor bot were turned off); it stopped taking work at the engine cutover on 15.12.2026 and was retired on
 > 21.12.2026 (#881): its `hazync-lz-*` / `libzync-*` units removed, its ledger and proofs kept (above, "Where state
 > lives"). Its proofs stay checkable with v0.27.1, the last RISC Zero release. Everything in this section, down to the
-> v1 board, is how it ran, in the present tense it was written in.
+> first board, is how it ran, in the present tense it was written in.
 
-One box, **hazync-proof** (server 1), runs the board. There is no bridge in v2: a prep pass on the same box writes one
+One box, **hazync-proof** (server 1), runs the board. There is no bridge in libzync: a prep pass on the same box writes one
 leaf bundle per block, paced by proving. Following the tip with libzync is **not running yet** (SWITCH.md § 6); it is
 built (REORG.md §19, ZAPP_FOLLOWER.md §14) and its deploy procedure is [below](#following-the-tip-d1-the-tip-run-and-coin-checks-tip-mode--deploy-on-hazync-proof).
 
@@ -118,20 +118,20 @@ built (REORG.md §19, ZAPP_FOLLOWER.md §14) and its deploy procedure is [below]
 | `hazync-lz-zync-serve` | the zyncAPP fact service behind `/api/zync/*`, local on `127.0.0.1:8601` |
 | `libzync-board-fetch`, `libzync-board-prep` | the board pass: bitcoind blocks in, one `leaf_<n>.bin` (LZLEAF02) per block out, at most `HAZYNC_PREP_LEAF_WINDOW` (5,000) waiting to be proved |
 | `hazync-lz-prune-leaves.timer` | deletes proven leaves below the frontier so the pass can continue; keeps `leaf_1.bin` (selftest and the pods' GPU smoke use it). Points at `COORD=http://127.0.0.1:8899` (the repo unit since 2026-11-12; the box also carries it as a `zz-libzync.conf` drop-in) |
-| `hazync-lz-check-proofs.timer`, `hazync-lz-check-spine.timer` | the integrity checks, retargeted at v2 (they replace the CORE `hazync-check-proofs` / `hazync-check-spine`) |
+| `hazync-lz-check-proofs.timer`, `hazync-lz-check-spine.timer` | the integrity checks, retargeted at libzync (they replace the CORE `hazync-check-proofs` / `hazync-check-spine`) |
 | `hazync-lz-check-reorg.timer` | every 5 min: pages while the coordinator's reorg backstop is latched (a verified range off prep's chain) or has not run for 15 min (REORG.md §17-§18) |
 | `libzync-xcheck.timer` | the board pass and the paper prep run (`libzync-prep`, kept until it reaches the tip) agree on the chain state |
 | `hazync-lz-offsite-proofs{,-b2}.timer`, `hazync-lz-offsite-spine{,-b2}.timer` | receipts and the spine to R2 (`hazync-proofs`) and B2 (`hazync-backup`) under `proofs-46666b6f/` and `spine-46666b6f/` (the `8888d59c` board's copies stay under `proofs-8888d59c/`, `spine-8888d59c/` as its record). The spine copies fail while the spine is empty |
 | `hazync-headers-follow.timer` | the header-chain zyncAPP at the tip ([`headers/README.md`](headers/README.md)) |
 | `hazync-sponsor-bot` | on again since 2026-11-12, retargeted at the leaves (`HAZYNC_LIBZYNC=1`); caps $50/run, $10/hr, 4 pods, pods under $1/hr |
 
-**Kept from v1, retargeted** by a `zz-libzync.conf` drop-in each (on the box only; deleting them is the rollback):
+**Kept from the first board, retargeted** by a `zz-libzync.conf` drop-in each (on the box only; deleting them is the rollback):
 `hazync-check-continuity`, `hazync-retention-check`, `hazync-coordinator-backup` (writes to
 `/srv/bulk/hazync/backups-lz`, no remote), `hazync-offsite-ledger-b2`, `hazync-offsite-keys{,-b2}`,
 `hazync-check-bundle-gap` (reinstalled; the old installed copy predated libzync support).
 **Kept unchanged:** `hazync-check-board-progress`, `hazync-check-breakers`, `hazync-check-disk`,
 `hazync-check-unit-drift`, `hazync-node-tip`, `hazync-offsite-watch`, `hazync-offsite-summary`, and `litestream`
-— which replicates both ledgers since 2026-11-12 (v1 to `coordinator-server1`, v2 to `coordinator-lz-server1`).
+— which replicates both ledgers since 2026-11-12 (the first board's to `coordinator-server1`, libzync's to `coordinator-lz-server1`).
 `hazync-lz-zapp-follow.timer` keeps Coin check's facts and proof at the board's spine (every 10 min; ROADMAP O2).
 
 **Retired** (stopped and disabled): `hazync-coordinator`, `hazync-bridge`, `hazync-bridge-backfill`,
@@ -150,7 +150,7 @@ built (REORG.md §19, ZAPP_FOLLOWER.md §14) and its deploy procedure is [below]
 | hosts | `/opt/hazync-lz/bin/host` (coordinator, checks), `/srv/bulk/libzync-board/bin/host_lz` (the pass) and `/srv/bulk/libzync-zapp/bin/host` (the zyncAPP follower); all must print the board's image for `method-id` (`46666b6f…` after the v0.26.0 reset) |
 | code | the checkout at `/opt/hazync-lz` |
 | local backups | `/srv/bulk/hazync/backups-lz` |
-| the v1 record, read-only | `/var/lib/hazync`, and `proofs-37987b85/`, `spine-37987b85/` in R2 and B2 |
+| the first board's record, read-only | `/var/lib/hazync`, and `proofs-37987b85/`, `spine-37987b85/` in R2 and B2 |
 | the `8888d59c` board's record, after the v0.26.0 reset | `/var/lib/hazync-lz.8888d59c`, `/root/lz-8888d59c.db`, and `proofs-8888d59c/`, `spine-8888d59c/` in R2 and B2 ([`libzync/RESET_v026.md`](libzync/RESET_v026.md)) |
 
 **Is it healthy?**
@@ -170,7 +170,7 @@ The checks alert through `hazync-alert@` exactly as in [Alerts](#alerts) below. 
 usually a claim, not a fault: see the proving-fleet notes in [`docs/OPERATIONS.md`](../../docs/OPERATIONS.md) §0.3.
 
 **Releasing and updating.** Cutting a release: [`docs/BUILD_AND_RELEASE.md`](../../docs/BUILD_AND_RELEASE.md).
-Updating the coordinator code is §1a with the v2 unit:
+Updating the coordinator code is §1a with the libzync unit:
 `UNIT=hazync-lz-coordinator /opt/hazync-lz/coordinator/deploy/deploy-coordinator.sh <tag>` (it checks
 `127.0.0.1:${COORD_PORT:-8899}` afterwards). A new **host with the same image id** is installed as both hosts above. A
 release that **changes the image id** also needs the board pass restarted, because every leaf is stamped with the
@@ -411,7 +411,7 @@ sudo -u hazync sqlite3 -readonly /var/lib/hazync-lz/coordinator.db \
 `HAZYNC_TIP=1`, and nothing on the box does today. Candidates: a `hazync run` loop with `HAZYNC_TIP=1` on a capable box
 (a tip block is ~200 s on 4 RTX PRO 6000s, MEASURED in Phase 5; one large card, ESTIMATE tens of minutes), the tip rig
 (`tip_board.py` sends the flag with `HAZYNC_TIP=1`; it points at `api.hazync.org`, the libzync board since 12.11.2026,
-and was built to prove the v1 board's blocks: that it proves libzync blocks is NOT verified), or sponsorships of tip
+and was built to prove the first board's blocks: that it proves libzync blocks is NOT verified), or sponsorships of tip
 blocks for the sponsor bot. Without one, ~4,500 bundles wait from X and 144 more a day, and
 `hazync-lz-check-reorg` pages "TIP BLOCKS NOT PROVED" after a day (`CHECK_TIP_PROOF_STALE_S`).
 
@@ -421,7 +421,7 @@ the decision above.
 
 ---
 
-# The Hazync v1 (CORE) board
+# The first (CORE) board, before 1.0
 
 Stand up the coordinator **co-located with the archive-node bridge and a full `bitcoind`** on one box, and
 wire it under **one domain** (`hazync.org`) through an nginx proxy — the box is invisible
@@ -743,7 +743,7 @@ for u in hazync-coordinator hazync-bridge hazync-coordinator-backup hazync-reten
   install -D -m 0644 coordinator/deploy/dropins/$u-alert.conf /etc/systemd/system/$u.service.d/alert.conf
 done
 systemctl daemon-reload                      # no restart needed; ExecStopPost= applies to the next stop
-# the board box (Hazync v2): the prep and fetch units stop with exit 4 at a reorg (docs/libzync/REORG.md §11) and must
+# the board box (libzync on RISC Zero): the prep and fetch units stop with exit 4 at a reorg (docs/libzync/REORG.md §11) and must
 # FAIL and alert, which needs both their unit files (RestartPreventExitStatus=) and these drop-ins (OnFailure=)
 for u in libzync-prep libzync-fetch libzync-board-prep libzync-board-fetch; do
   install -m 0644 coordinator/deploy/libzync/$u.service /etc/systemd/system/
@@ -964,7 +964,7 @@ offsite. A same-disk copy dies with the box.
 > **On the engine board (21.12.2026).** The jobs below now copy the engine board's ledger
 > (`/var/lib/hazync-engine-board/coordinator.db`) and its proofs and spine (`proofs-f59101e1/`, `spine-f59101e1/`),
 > through the `zzz-engine.conf` drop-ins and the `hazync-engine-offsite-*` units listed in "The live board: the
-> engine" above. The paths, buckets and measurements below are the v1 and RISC Zero boards' as written; the older
+> engine" above. The paths, buckets and measurements below are the first and RISC Zero boards' as written; the older
 > boards' last copies stay where they were.
 
 ### Offsite copies in Cloudflare R2 (since 2026-09-15)
@@ -1273,7 +1273,7 @@ signs, set `CLAIM_REQUIRE_SIG=1` and restart: unsigned claims then get `403`.
 
 ## Tip bundles: pushing them to the coordinator (hazync-admin#2)
 
-> v1 only: these are CORE bridge bundles. The v2 board has no tip pipeline yet (SWITCH.md § 6).
+> The first board only: these are CORE bridge bundles. The RISC Zero board has no tip pipeline yet (SWITCH.md § 6).
 
 Since 2026-09-20 the tip bridge runs on its **own box**, while `server.py` still serves
 `bundle_<n>.json` from a directory it expects to be local. That is not only a serving matter:

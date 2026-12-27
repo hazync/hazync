@@ -1,10 +1,10 @@
 # Build and release
 
 How Hazync's host, guest and verifiers are built, how the image ids are pinned and reproduced, and how a release
-is cut, gated, signed and checked. §3.2 is the flow as run for **v0.24.0** (2026-11-12): **Hazync v2** (the libzync
-engine) on **RISC Zero 3.1.0** (`risc0-zkvm` 3.1.0, circuits 4.1.0). Merged from `BUILDS.md` and
-`RELEASE_PROCESS.md` (September 2026); the parts marked **v1** are the record of Hazync v1 (the original "CORE"
-design, last released as v0.22.1) and are kept as history, not as instructions.
+is cut, gated, signed and checked. §3.2 is the flow as run for **v0.24.0** (2026-11-12): **libzync on RISC Zero**
+(the libzync engine on **RISC Zero 3.1.0**: `risc0-zkvm` 3.1.0, circuits 4.1.0). Merged from `BUILDS.md` and
+`RELEASE_PROCESS.md` (September 2026); the parts marked as the **first design**'s are the record of the original
+"CORE" design (before 1.0, last released as v0.22.1) and are kept as history, not as instructions.
 
 **The engine (updated 02.12.2026).** Releases are the engine's since **v1.0.0-beta.1** (02.12.2026, a GitHub
 pre-release: never "latest", so `/releases/latest/` and the Windows app's updater stay on v0.27.1 until 1.0.0;
@@ -77,14 +77,14 @@ that is not the record; CI's `host-reproducible` job rebuilds it from scratch on
 `scripts/release-ci-gate.sh` requires it. How the record was measured is in the file. Before this, the old route was
 already repeatable on one box: two clones built the same bytes (also in the file); nothing recorded or compared it.
 
-⚠ **Hazync v1 (CORE) was retired from the active tree on 2026-11-09** ([`../history/README.md`](../history/README.md)).
-The v1 verifiers (`verifier/`, `verifier-ffi/`, `verifier-wasm/`), the SNARK fixtures (`prover/testdata/snark/`)
+⚠ **The first design (CORE) was retired from the active tree on 2026-11-09** ([`../history/README.md`](../history/README.md)).
+The first design's verifiers (`verifier/`, `verifier-ffi/`, `verifier-wasm/`), the SNARK fixtures (`prover/testdata/snark/`)
 and `scripts/rebaseline-id.sh` named below are now under `history/` at those paths, the host is libzync-only, and
-`reproduce/METHOD_ID` names Hazync v2's published mainnet image. v0.23.0 (the first v2 release, RISC Zero 3.0.5,
+`reproduce/METHOD_ID` names libzync's published RISC Zero mainnet image. v0.23.0 (the first libzync release, RISC Zero 3.0.5,
 image `863c9ce3…`) is **withdrawn**: 3.1.0 fixes soundness bugs in RISC Zero's proof system and 3.1.0 verifiers
 refuse 3.0.x receipts ([`RELEASE_NOTES_v0.24.0.md`](RELEASE_NOTES_v0.24.0.md)).
 
-**RISC Zero record (v0.23.0 to v0.27.1).** The release tooling as it was for Hazync v2 on RISC Zero (the v1 text below
+**RISC Zero record (v0.23.0 to v0.27.1).** The release tooling as it was for libzync on RISC Zero (the first design's text below
 is the record for v0.22.1 and earlier); the engine's is above:
 
 - **Assets** are listed once, in `scripts/release-assets.txt` (read by `scripts/release.sh` and `release-sign.yml`):
@@ -121,25 +121,25 @@ is the record for v0.22.1 and earlier); the engine's is above:
 The scripts are authoritative: `scripts/release.sh`, `scripts/package-release.sh`, `scripts/check-dist.sh`,
 `scripts/windows-host.sh`, `scripts/check-release-verifiers.sh`, `.github/workflows/release-sign.yml`,
 `scripts/check-deployed-verifier.sh`. Coordinator deployment and day-to-day operation stay in
-[`coordinator/deploy/RUNBOOK.md`](../coordinator/deploy/RUNBOOK.md) and, for the v2 board,
+[`coordinator/deploy/RUNBOOK.md`](../coordinator/deploy/RUNBOOK.md) and, for the RISC Zero board,
 [`coordinator/deploy/libzync/SWITCH.md`](../coordinator/deploy/libzync/SWITCH.md); see also
-[OPERATIONS.md](OPERATIONS.md), [COORDINATOR.md](COORDINATOR.md) and the v1
+[OPERATIONS.md](OPERATIONS.md), [COORDINATOR.md](COORDINATOR.md) and the first design's
 [security model](history/SECURITY_MODEL_CORE.md).
 
 ---
 
-## 1 · Builds (v1 record: the CORE channels)
+## 1 · Builds (the first design's record: the CORE channels)
 
-Everything in §1 measured Hazync v1's guest (the CORE/GHOST channels on Bitcoin Core's C++), not Hazync v2.
-v2's measurements are in `experimental/libzync-bench/results/` (for example `CYCLES_REAL_STATE.md`: 19.9x fewer
-proven cycles than v1 on block 200,000, 9.5x across eight blocks 200k–300k).
+Everything in §1 measured the first design's guest (the CORE/GHOST channels on Bitcoin Core's C++), not libzync.
+libzync's RISC Zero measurements are in `experimental/libzync-bench/results/` (for example `CYCLES_REAL_STATE.md`:
+19.9x fewer proven cycles than the first design on block 200,000, 9.5x across eight blocks 200k–300k).
 
 ### 1.1 The three channels — one canonical guest id (hazync#225)
 
 | channel | role | contributes to the board? |
 |---|---|---|
 | **stock** | the digest **oracle**: the fidelity floor every acceleration is checked against | no |
-| **CORE** (§1.3) | **canonical** v0.21.0–v0.22.1: what the v1 release binary built and the v1 board counted | was **yes** |
+| **CORE** (§1.3) | **canonical** v0.21.0–v0.22.1: what the first design's release binary built and the first board counted | was **yes** |
 | **GHOST** (§1.4) | experimental, where new levers land first | no |
 
 Stock is kept because it is how a claim that an acceleration left consensus untouched is made. Core was
@@ -288,7 +288,7 @@ straggler: the cost packer balances its own predictor and always reports a perfe
 (`reproduce/LIBZYNC_IDS`, built by `reproduce/libzync.Dockerfile`); v0.24.0 and v0.25.0 shipped `8888d59c`, which the
 text below was written for.
 
-**Hazync v2 (v0.24.0):**
+**libzync on RISC Zero (v0.24.0):**
 
 ```bash
 docker build -t hazync-libzync-repro -f reproduce/libzync.Dockerfile .
@@ -310,9 +310,9 @@ path had reached the bytes through cargo's `-C metadata` hash of the path depend
 and `05754e5f…`), and a host C compiler reaches a zAPP module whose graph compiles C. In the container the stage path,
 the Rust toolchain and (where needed) clang are the same on every machine; `SWIFTSYNC_WASM_STAGE` is refused.
 
-**Hazync v1 (record).** The rest of this section describes the CORE images `reproduce/Dockerfile` built;
-the CORE id it names, `37987b85`, is superseded (v0.22.1 is the last v1 release, and v1 proofs still verify with
-it). Also pinned: `reproduce/GUEST_ELF_SHA256`,
+**The first design (record).** The rest of this section describes the CORE images `reproduce/Dockerfile` built;
+the CORE id it names, `37987b85`, is superseded (v0.22.1 is the first design's last release, and its proofs still verify
+with it). Also pinned: `reproduce/GUEST_ELF_SHA256`,
 `reproduce/LINEAGE.tsv` (`scripts/lineage.sh --write` appends a row from git history once an id change is
 committed; `lineage.sh --check` is the CI gate).
 
@@ -384,7 +384,7 @@ strings <artifact> | grep -c <old-id>   # want 0
 of this is merged first:
 
 - [ ] **Release notes** in a file, passed as `NOTES=<file>`: `docs/RELEASE_NOTES_vX.Y.Z.md` (v0.23.0 and v0.24.0
-      are there; v1's are in `docs/history/releases/`).
+      are there; the first design's are in `docs/history/releases/`).
 - [ ] **`CHANGELOG.md`** entry, newest first; mark it **re-baseline** if the id moved.
 - [ ] **`docs/OPERATIONS.md`**: bump "The current release is **vX.Y.Z**". `scripts/check-versions.sh` check 4
       reads that line: newer than the newest tag passes, older fails.
@@ -786,11 +786,11 @@ grep -ac <old-id> v    # want 0
 
 Served at `https://hazync.org/verify/` (from `hazync/hazync-web`). A stale module has the same size and
 exports as a correct one, so it is caught only by calling it. Deploy after every release whose
-`hazync-verify.wasm` differs from the deployed one (every v2 release so far: a new RISC Zero version or image moves
+`hazync-verify.wasm` differs from the deployed one (every libzync release on RISC Zero: a new RISC Zero version or image moves
 it), and on an id change in the **same cutover** as the coordinator binary swap and board reset (earlier rejects the
 live old board; later rejects the new one). Since v0.23.0 the module is the libzync verifier
 (`swiftsync-verify-wasm`), and its glue `hazync-verify.js` has the libzync API (`loadVerifier`, `verify({network,
-image, receipt})`, `imageId(network)`), not v1's: serve the release's `.wasm` and `.js` **together**. From v0.27.0 the
+image, receipt})`, `imageId(network)`), not the first design's: serve the release's `.wasm` and `.js` **together**. From v0.27.0 the
 core module has no `verifyHeaders`: the header checks are the header-chain zyncAPP's own module
 ([`../zapps/headers/wasm/`](../zapps/headers/wasm/README.md), `zapp-headers.js`), and a page that loads the new core
 module and still calls `verifyHeaders` on it finds no such function, so deploy the two **in the same change**.
@@ -825,7 +825,7 @@ It requires: the served loader byte-identical to `swiftsync-verify-wasm/swiftsyn
 size equal to the release asset and `swiftsync-verify-wasm/README.md`'s `raw`; `imageId('mainnet')` and
 `/api/meta`'s `method_id` equal to `reproduce/METHOD_ID`; the live spine verified (verdict `ok` or `demo`) and
 genesis-anchored in the served module; a one-bit-flipped spine not verified. (`release.sh`'s closing message still
-says this script drives the v1 module; the script itself was rewritten for the libzync glue.)
+says this script drives the first design's module; the script itself was rewritten for the libzync glue.)
 
 After the release: restart provers on the
 new binaries (on a re-baseline, purge their bundle caches, §3.5).
@@ -835,18 +835,18 @@ new binaries (on a re-baseline, purge their bundle caches, §3.5).
 > RISC Zero record. On the engine an image change is a new `reproduce/engine-release.tsv` line set from the container
 > build, and the board (from 1.0.0) proves from genesis again under it.
 
-**Hazync v2.** The ids live in `reproduce/LIBZYNC_IDS` and `reproduce/METHOD_ID`. ⛔ **A pinned image comes only
+**libzync on RISC Zero.** The ids live in `reproduce/LIBZYNC_IDS` and `reproduce/METHOD_ID`. ⛔ **A pinned image comes only
 from the container, from a clean environment:** `reproduce/libzync-ids.sh` unsets every `HAZYNC_*` variable before it
 builds (a lever such as `HAZYNC_NO_SCRIPTS` or `HAZYNC_HASHWRITER_BUF` left set would change the image while the line
 printed still names the plain one), and the Core and secp trees are the ones `scripts/libzync-base.sh` makes from the
 pinned sources and `patches/`. A laptop or hand build gives another id by design (absolute paths) and is never pinned.
 Pin new ones from two agreeing `reproduce/libzync.Dockerfile` runs with `python3 reproduce/pin-libzync-ids.py <ids file> <source commit>`, which
 also rewrites the verifier tables in `swiftsync-verify` and `swiftsync-verify-ffi`; and `check-versions.sh` checks the documented sites.
-The v2 board restarts from genesis on an id change, because every leaf bundle is stamped with the image that
+The RISC Zero board restarted from genesis on an id change, because every leaf bundle is stamped with the image that
 prepared it: for v0.24.0 (`863c9ce3` → `8888d59c`) that was step 0 of
 [`coordinator/deploy/libzync/SWITCH.md`](../coordinator/deploy/libzync/SWITCH.md). The rest of this section is the
-**v1** procedure (`rebaseline-id.sh` is now `history/scripts/rebaseline-id.sh`, the SNARK fixtures and v1 verifiers
-are under `history/`, and the bridge has no v2 counterpart), kept as the record.
+**first design's** procedure (`rebaseline-id.sh` is now `history/scripts/rebaseline-id.sh`, the SNARK fixtures and
+the first design's verifiers are under `history/`, and the bridge has no libzync counterpart), kept as the record.
 
 A guest change moves `METHOD_ID`; the coordinator then (correctly) rejects every proof on the board, which
 restarts from genesis. Batch guest changes deliberately.
@@ -958,7 +958,7 @@ the new `/api/meta` id, so update every worker's `HAZYNC_HOST` too.
 
 ## 4 · Release pitfalls (each broke or nearly broke a release)
 
-Hazync v2:
+libzync on RISC Zero:
 
 - **The wasm's bytes depend on the host Rust.** Rust 1.99.0 gives the published `446fdaeb…`; 1.97.1 gives
   `a3a85b7f…`. `build.sh` pins 1.99.0 since 2026-11-12; a new pin means a new published sha (§2).
@@ -972,7 +972,7 @@ Hazync v2:
 - **Blackwell workstation cards JIT on first prove.** The release CUDA host has no sm_120 SASS, so an RTX PRO 6000
   spends about 10 minutes compiling PTX on its first prove on a fresh machine (§3.2). It is not a hang.
 
-Hazync v1 (record; several still apply to any release):
+The first design (record; several still apply to any release):
 
 - **Stale id read off an old binary** (v0.16.0, three times): exit code + mtime before `method-id` (§2).
 - **Non-canonical build paths** (2026-08-03): three ids from one tree; only `/hazync-zkvm` is publishable.

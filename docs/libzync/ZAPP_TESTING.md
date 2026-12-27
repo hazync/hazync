@@ -112,8 +112,8 @@ deterministic; the raw blocks are committed as hex and replayed with `submitbloc
 `libzync-prove-range 1 112 <block json dir> genesis <out>`, real proofs, no dev mode; branch B resumes from a copy of
 the out dir at 110 (`HAZYNC_RESUME=1`; I must check that it accepts other block files above k). Only the tip receipts
 the tests need are kept (110, A 112, B 113, and 104 for H < T cases), about 225 kB each, with each run's `history.bin`
-and trie snapshot. **ESTIMATE:** on one RTX PRO 6000, 116 blocks × 22-27 s per early block (OPERATIONS.md, first v2
-run) ≈ 45-55 min, about $2.50 at $2.79/hr; on hazync-coord's CPU, 116 × 943-1,062 s per block (HINTS_ZAPP.md §10,
+and trie snapshot. **ESTIMATE:** on one RTX PRO 6000, 116 blocks × 22-27 s per early block (OPERATIONS.md, first
+RISC Zero board run) ≈ 45-55 min, about $2.50 at $2.79/hr; on hazync-coord's CPU, 116 × 943-1,062 s per block (HINTS_ZAPP.md §10,
 mainnet 1..3) ≈ 32 h. I would run it in one GPU batch with the other proofs of §6, not on its own.
 
 **Prerequisites** (code, decided before I build the harness):

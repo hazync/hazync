@@ -91,10 +91,10 @@ The RISC Zero record, as written (up to v0.27.1):
 | **libzync CUDA** host proves mainnet leaves on a real GPU under WDDM (blocks 170 and 400,000), verified on Windows and Linux | ✅ **measured 2026-11-09, RTX PRO 6000** (`experimental/libzync-bench/windows/`) |
 | The libzync Windows CUDA host is a **release asset** (`hazync-host-x86_64-windows-cuda.zip`: `host.exe` + `cudart64_12.dll`), built by `windows-prove.yml` and checked by `scripts/release.sh` | ✅ since v0.23.0 |
 | The Windows **CPU** host is a release asset too (`hazync-host-x86_64-windows-cpu.zip`: `host.exe` alone), from `windows-prove.yml`'s `prove` job, which ran it on Windows (`method-id`, then mainnet block 1 proved and verified), and the installer ships it in `prover-cpu\` | ✅ since v0.26.1 |
-| **CPU** build proves a block on Windows | ✅ measured (v1 host) |
+| **CPU** build proves a block on Windows | ✅ measured (the first design's host) |
 | This GUI opens and works on Windows | ✅ **tested on Windows Python 3.13** |
-| This GUI drives a prove end to end on Windows | ✅ **measured 2026-10-05 with the v1 host: `PROVED in 2220.7s — receipt VERIFIED against METHOD_ID`**; re-run 19.11.2026 with the libzync host through the app on a GTX 1050 Ti (4 GB): mainnet block 4,401 proved at `HAZYNC_SEG_PO2=18` (21 ran out of memory; `supervisor.py`, `_SEG_PO2_FOR_VRAM`) |
-| v1 (CORE) **CUDA** build proves a block on a GTX 1050 Ti | ⛔ never completed: the card is below the prover's floor (below) |
+| This GUI drives a prove end to end on Windows | ✅ **measured 2026-10-05 with the first design's host: `PROVED in 2220.7s — receipt VERIFIED against METHOD_ID`**; re-run 19.11.2026 with the libzync host through the app on a GTX 1050 Ti (4 GB): mainnet block 4,401 proved at `HAZYNC_SEG_PO2=18` (21 ran out of memory; `supervisor.py`, `_SEG_PO2_FOR_VRAM`) |
+| The first design's (CORE) **CUDA** build proves a block on a GTX 1050 Ti | ⛔ never completed: the card is below the prover's floor (below) |
 
 The CUDA host needs a card of **compute capability 7.0 or newer**. The Windows CUDA host carries native code for
 sm_61, sm_70 and sm_80 (read from the v0.27.0 binary with `scripts/gpu_code_archs.py`; sm_120 does not build under
@@ -102,7 +102,7 @@ MSVC, `.github/workflows/windows-prove.yml`). A build with the same GPU code pro
 WDDM on 2026-11-09 (row above, block 170 in 319 s), so a long, silent first prove on a Blackwell card is expected. The
 Linux CUDA host has native sm_120 code since v0.25.0, so on Blackwell the WSL2 route starts faster.
 
-### v1 history: why CUDA proving failed on a GTX 1050 Ti
+### The first design: why CUDA proving failed on a GTX 1050 Ti
 
 ⛔⛔ **It is a CARD-SUPPORT question, not a Windows one.** Measured 2026-10-05 on a GTX 1050 Ti with
 a build that prints the GPU's own error before discarding it:

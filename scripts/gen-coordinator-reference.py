@@ -128,8 +128,8 @@ ROUTES = {
         "Bulk bundle sync (#69): a streamed tar of `MANIFEST.json` (`served`, `missing`) then the bundles "
         "for `?from=&count=`, `count` at most `BULK_MAX`. `400` on a malformed request.",
     "GET /api/witness/<height>":
-        "One block's prepared input, served raw from `bundle_path()`: on a v2 (`HAZYNC_LIBZYNC=1`) board the "
-        "binary leaf bundle `leaf_<n>.bin` (`LZLEAF` magic) from the bridge directory; on a v1 board the bridge "
+        "One block's prepared input, served raw from `bundle_path()`: on a libzync (`HAZYNC_LIBZYNC=1`) board the "
+        "binary leaf bundle `leaf_<n>.bin` (`LZLEAF` magic) from the bridge directory; on a first-design (CORE) board the bridge "
         "bundle `bundle_<n>.json`; else the legacy `block_<n>.json`. Accepts a height or a range id (its `lo`). "
         "`404` if none exists: the public board prunes a leaf once its block is proved below the frontier, so it "
         "serves block 1 and blocks near the frontier.",
