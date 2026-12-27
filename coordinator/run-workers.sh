@@ -8,6 +8,7 @@
 #   MODE=mixed ./coordinator/run-workers.sh 4   # N-2 proving, 1 folding, 1 advancing the spine
 #   MODE=mixed HAZYNC_FOLD_WORKERS=2 ./coordinator/run-workers.sh 4   # 1 proving, 2 folding, 1 on the spine
 #   MODE=spine ./coordinator/run-workers.sh 1   # just the spine (only ever needs ONE)
+#   MODE=auto ./coordinator/run-workers.sh 4    # 4 workers that each fold while the board offers pairs, else prove (#890)
 #
 # ⛔ "only ever needs ONE" is FLEET-WIDE, not per box — and `mixed` is how it gets broken.
 #    MODE=mixed allocates one spine worker PER BOX, so running it on N boxes gives N spine
@@ -25,7 +26,7 @@
 #   COORD_URL     coordinator base URL                 (default https://api.hazync.org)
 #   HAZYNC_BASE   Core/secp source root                (default $HOME/hazync-build)
 #   LOG_DIR       per-worker logs                      (default $HOME/hazync-workers)
-#   MODE          prove | fold | mixed                  (default prove)
+#   MODE          prove | fold | mixed | spine | auto   (default prove; auto never anchors)
 #   HAZYNC_FOLD_WORKERS  in `mixed`, how many workers fold (default 1). The rest prove, but for the spine worker
 #                 (the last, when N > 2). At least one must prove: 1 to N-1 without a spine worker, 1 to N-2 with one.
 #                 Why: the workers on one GPU take turns on it (the GPU lock), so the split of workers is the split of
@@ -60,7 +61,7 @@ LOG_DIR="${LOG_DIR:-$HOME/hazync-workers}"
 MODE="${MODE:-prove}"
 job_args=""      # extra CLI arguments (none since MODE=distributed went with CUTOVER C8)
 case "$MODE" in
-    prove|fold|mixed|spine) ;;
+    prove|fold|mixed|spine|auto) ;;
     # Mode 6 (seg-serve / seg-connect, one block's RISC Zero segments over many cards) went with CUTOVER C8: on the
     # engine one host proves a block on every GPU of its box (HAZYNC_ENGINE_GPUS). --stop / --drain still run, so a
     # box upgraded under an old distributed loop can stop it.
@@ -70,7 +71,7 @@ case "$MODE" in
             echo "one host proves a block on every GPU of its box: MODE=prove with HAZYNC_ENGINE_GPUS (engine/BOARD_ENGINE.md)." >&2
             exit 2 ;;
         esac ;;
-    *) echo "MODE must be prove, fold, mixed or spine (got: $MODE)" >&2; exit 2 ;;
+    *) echo "MODE must be prove, fold, mixed, spine or auto (got: $MODE)" >&2; exit 2 ;;
 esac
 FOLD_N="${HAZYNC_FOLD_WORKERS:-1}"
 if [ "$MODE" = mixed ] && [ -z "$STOP" ]; then
@@ -118,7 +119,7 @@ if [ "$STOP" = "--drain" ]; then
     done
     _wait=${DRAIN_WAIT:-7200}; _t=0
     while :; do
-        _busy=$(pgrep -f 'hazync-worker (run|fold|spine)' 2>/dev/null | grep -c . || true)
+        _busy=$(pgrep -f 'hazync-worker (run|fold|spine|auto)' 2>/dev/null | grep -c . || true)
         [ "${_busy:-0}" -eq 0 ] && break
         [ "$_t" -ge "$_wait" ] && { echo "still $_busy job(s) after ${_wait}s; stopping them now" >&2; break; }
         [ $((_t % 60)) -eq 0 ] && echo "draining: $_busy job(s) finishing their block (no new blocks are taken)"
@@ -139,7 +140,7 @@ if [ "$STOP" = "--stop" ]; then
     # competing with the prove-only fleet the operator had asked for.
     # hazync-distributed-loop was missing: its child was killed and the loop started another.
     for _pat in 'hazync-worker-loop' 'hazync-distributed-loop' 'hazync-fold-loop' 'hazync-spine-loop' \
-                'hazync-worker (run|fold|spine)' 'prove-range-bridge' 'extend-spine'; do
+                'hazync-worker (run|fold|spine|auto)' 'prove-range-bridge' 'extend-spine'; do
         pkill -f "$_pat" 2>/dev/null
     done
     sleep 2
@@ -175,7 +176,7 @@ if [ "$STOP" = "--stop" ]; then
     # its flag. Harmless on a worker pod, where nothing else has that shape, and exactly the kind of
     # accident that puts a phantom in a survivor list. The kill loop above already names each
     # process; the count now uses the same names.
-    _survivors=$(pgrep -f 'hazync-(worker|distributed|fold|spine)-loop|hazync-worker (run|fold|spine)|prove-range-bridge|extend-spine' 2>/dev/null \
+    _survivors=$(pgrep -f 'hazync-(worker|distributed|fold|spine)-loop|hazync-worker (run|fold|spine|auto)|prove-range-bridge|extend-spine' 2>/dev/null \
         | while read -r _pid; do case "$_mine" in *" $_pid "*) ;; *) echo "$_pid" ;; esac; done)
     # ⚠ grep -c on a possibly-empty string, not `pgrep -c`, which prints 0 AND exits 1.
     _left=$(printf '%s' "$_survivors" | grep -c . || true)
@@ -340,6 +341,10 @@ for i in $(seq 1 "$N"); do
     elif [ "$MODE" = fold ] || { [ "$MODE" = mixed ] && [ "$N" -gt 1 ] \
             && [ "$i" -le $((N - ( N > 2 ? 1 : 0 ))) ] && [ "$i" -gt $((N - ( N > 2 ? 1 : 0 ) - FOLD_N)) ]; }; then
         job="fold"; tag="hazync-fold-loop-$i"
+    elif [ "$MODE" = auto ]; then
+        # each round folds if the board offers a free pair, else proves (`hazync auto`, #890). Counted and stopped
+        # with the provers: the same loop tag, so --stop, --drain and the start-up count need nothing new.
+        job="auto"; tag="hazync-worker-loop-$i"
     else
         job="run";  tag="hazync-worker-loop-$i"
     fi

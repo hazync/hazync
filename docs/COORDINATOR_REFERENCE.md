@@ -211,6 +211,7 @@ From `main()`'s dispatch table; usage and summary from the module docstring.
 | `run` | `cmd_run()` | `hazync run [id] --distributed` | REFUSED: mode 6 went with RISC Zero (CUTOVER C8); use HAZYNC_ENGINE_GPUS |
 | `spine` | `cmd_spine()` | `hazync spine [n]` | advance the genesis-anchored spine n steps, each absorbing the widest chunk available (default: all) |
 | `fold` | `cmd_fold()` | `hazync fold [n]` | fold n adjacent proven ranges into wider ones (default 1) — helps everyone |
+| `auto` | `cmd_auto()` | `hazync auto` | fold one pair if the board offers one, else prove one block (#890: a pod balances itself) |
 | `rotate` | `cmd_rotate()` | `hazync rotate <key.hex>` | move an older key's blocks onto this box's identity (both keys sign; off unless the coordinator sets ROTATE_ENABLED=1, #311) |
 | `notify` | `cmd_notify()` | `hazync notify new` | push to your phone (ntfy) when this worker stops or cannot work; also: test \| off \| <topic or URL> |
 | `release` | `cmd_release()` | `hazync release <id> <claim>` | hand a block you claimed back to the board now (claim = the id on its 'claimed block' line) |
@@ -301,5 +302,4 @@ From `main()`'s dispatch table; usage and summary from the module docstring.
 | `fold` | every loop runs `hazync fold` |
 | `mixed` | with N > 2 loop N advances the spine, the HAZYNC_FOLD_WORKERS loops below it (default 1) fold, and the rest prove. Run it on ONE box: the spine needs one worker fleet-wide |
 | `spine` | every loop runs `hazync spine` |
-
-⚠ The script's own header comment lists `MODE` as `prove | fold | mixed`, omitting `spine`; the `case` statement accepts the modes above.
+| `auto` | every loop runs `hazync auto`: it folds one pair if the board offers a free one, else proves one block, so the pod's split between proving and folding follows the board's backlog (#890). It never anchors |
