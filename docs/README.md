@@ -77,7 +77,7 @@ of the past and are not kept current.
 | [`RUN_YOUR_OWN_COORDINATOR.md`](RUN_YOUR_OWN_COORDINATOR.md) | standing up your own Hazync proof party |
 | [`COORDINATOR.md`](COORDINATOR.md) | the coordinator: running your own, sponsorship, the sponsor bot |
 | [`COORDINATOR_REFERENCE.md`](COORDINATOR_REFERENCE.md) | every coordinator route and setting, and the worker CLI, **generated from the code** (`scripts/gen-coordinator-reference.py`) |
-| [`OPERATIONS.md`](OPERATIONS.md) | the operator's manual: §0 the RISC Zero board (stopped 26.11.2026, read-only), §3 board workers (both boards, and the engine worker); the rest is the first board's fleet reference (topology, multi-card fleets, tip runs) |
+| [`OPERATIONS.md`](OPERATIONS.md) | the operator's manual: §0 the live engine board (since 15.12.2026), with §0.2 the RISC Zero board as a record (stopped 26.11.2026, read-only), §3 board workers (both boards, and the engine worker); the rest is the first board's fleet reference (topology, multi-card fleets, tip runs) |
 | [`BUILD_AND_RELEASE.md`](BUILD_AND_RELEASE.md) | builds, image ids and reproducibility, cutting a release |
 | [`../coordinator/deploy/RUNBOOK.md`](../coordinator/deploy/RUNBOOK.md) | the public board's own box, day to day |
 | [`libzync/PREP_MEMORY.md`](libzync/PREP_MEMORY.md) | where prep's memory goes on the board box, and the settings that keep a from-genesis run inside it |
