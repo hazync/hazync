@@ -5,7 +5,7 @@
 # A coin's creating block comes from the box's node, through a login limited to getblockhash, getblock,
 # getblockheader, getrawtransaction and getblockcount, the five the liveness and deposit services use (bitcoin.conf rpcauth=hazync-zapp + rpcwhitelist, rpcwhitelistdefault=0; its password only in
 # /etc/hazync-engine/zapp-rpc.conf, 0640 root:hazync, never in the repo).
-# --disk (v1.0.4, ROADMAP 7.7): the coin log after the history's last height is kept on disk in its StateDirectory and
+# --disk (v1.0.3, ROADMAP 7.7): the coin log after the history's last height is kept on disk in its StateDirectory and
 # extended as history.bin grows (checked before each answer), so an answer at H no longer replays the whole history in
 # memory; an older height still does, for that request only. Restarted by the follower after each run (ExecStartPost
 # there); the store survives a restart and catches up from where it was.
