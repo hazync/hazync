@@ -27,6 +27,11 @@ MK="$Z build --core $CORE $K --history $HIST --height 170 --block $D/block_170_r
 run 0 $MK --txid $T -o $W/core.json
 run 0 $MK $HK --txid $T --headers $H/proof.hze --tip-path $H/mmr_path_200_tip4031.txt -o $W/tip.json
 run 1 $MK --txid 00${T:2} -o $W/none.json
+# --store (ROADMAP 7.7): the block forest from a disk store built from the history, not a replay in memory; the bundle
+# must be byte-for-byte the --history one, built fresh and again from the store as it stands
+run 0 $MK --store $W/store --txid $T -o $W/core_store.json
+run 0 $MK --store $W/store --txid $T -o $W/core_store2.json
+N=$((N+1)); if cmp -s $W/core.json $W/core_store.json && cmp -s $W/core.json $W/core_store2.json; then echo "== --store bundle == --history bundle: PASS"; else echo "== --store bundle differs from --history: WRONG"; BAD=$((BAD+1)); fi
 run 1 $Z build --core $CORE $K --history $HIST --height 171 --block $D/block_170_raw.txt --txid $T -o $W/none.json
 # no --image / --vk: the published core image, its key built in; --vk without --image is refused
 run 0 $Z build --core $CORE --history $HIST --height 170 --block $D/block_170_raw.txt --txid $T -o $W/core0.json

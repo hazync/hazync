@@ -573,12 +573,14 @@ containing it. `--force` discards it (after the backup) and should be the rare c
 
 ---
 
-## 2. Wire the single domain (on the WEB box)
+## 2. Wire the API hostname (on the WEB box)
 
-Paste `coordinator/deploy/nginx-hazync.conf` into the `hazync.org` `server { }` block in
-`/etc/nginx/sites-enabled/hazync.org` on the web box (set `proxy_pass` to the coordinator's IP), then:
+`coordinator/deploy/nginx-hazync.conf` is an engine board's proxy: Part A in nginx's `http { }` context, Part B as the
+API hostname's own server block (api.hazync.org's live file is hazync-web's `deploy/nginx-api.hazync.org.conf`). Set
+`server_name` and `proxy_pass` (the coordinator box's address, port 8920), then:
 
 ```bash
+sudo certbot --nginx -d api.example.org
 sudo nginx -t && sudo systemctl reload nginx
 curl -s https://api.hazync.org/api/state | head -c 300   # now reachable via the domain
 ```

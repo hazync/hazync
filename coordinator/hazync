@@ -14,6 +14,7 @@ hazync — Proof Party contributor CLI.
                             # (on the engine one host proves a block on every GPU of its box)
   hazync selftest           # pre-flight: prover present, guest id matches, verifies a real proof, PROVES block 1 (slow on CPU)
   hazync fold [n]           # fold n adjacent proven ranges into wider ones (default 1) — helps everyone
+  hazync auto               # fold one pair if the board offers one, else prove one block (#890: a pod balances itself)
   hazync spine [n]          # advance the genesis-anchored spine n steps, each absorbing the widest chunk available (default: all)
   hazync notify new         # push to your phone (ntfy) when this worker stops or cannot work; also: test | off | <topic or URL>
 
@@ -624,20 +625,22 @@ def _seg_ladder(env):
     # [first attempt, then every smaller size down to _SEG_MIN]. The first attempt is None = "let the
     # binary (or the operator's HAZYNC_SEG_PO2) decide"; the rest walk down from whatever that was, with
     # no duplicate rung. Falls back to the old fixed ladder if the binary predates `seg-po2`.
-    if env.get("HAZYNC_SEG_PO2", "").isdigit():
+    # The binary is asked FIRST, whatever HAZYNC_SEG_PO2 says: on the engine that setting does nothing, and a value set
+    # anyway (RISC Zero-era configs, the Windows app before v1.0.4 set one per card) must not turn one failure into a
+    # ladder of identical runs (#888).
+    if _SEG_TOP_CACHE["v"] is False:                 # ask the binary once per run, not once per block
+        _SEG_TOP_CACHE["v"] = None
+        try:
+            r = subprocess.run([HOSTBIN, "seg-po2"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, env=env)
+            if r.returncode == 0 and r.stdout.strip().isdigit():
+                _SEG_TOP_CACHE["v"] = int(r.stdout.strip())
+            elif r.returncode == 0 and r.stdout.strip() == "engine":
+                _SEG_TOP_CACHE["v"] = "engine"
+        except Exception:
+            pass
+    top = _SEG_TOP_CACHE["v"]
+    if top != "engine" and env.get("HAZYNC_SEG_PO2", "").isdigit():
         top = int(env["HAZYNC_SEG_PO2"])
-    else:
-        if _SEG_TOP_CACHE["v"] is False:             # ask the binary once per run, not once per block
-            _SEG_TOP_CACHE["v"] = None
-            try:
-                r = subprocess.run([HOSTBIN, "seg-po2"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, env=env)
-                if r.returncode == 0 and r.stdout.strip().isdigit():
-                    _SEG_TOP_CACHE["v"] = int(r.stdout.strip())
-                elif r.returncode == 0 and r.stdout.strip() == "engine":
-                    _SEG_TOP_CACHE["v"] = "engine"
-            except Exception:
-                pass
-        top = _SEG_TOP_CACHE["v"]
     # The engine (OpenVM, HAZYNC_ENGINE) sizes its own segments and has no po2 knob: smaller "segments" would be the
     # same run again, so a failure is final after one attempt (a stall still gets its one retry, below).
     if top == "engine":
@@ -1256,7 +1259,13 @@ def cmd_prove(args, claimed=False, submit_leaves=False):
                     (RCPTDIR / f"{h}.bin").write_bytes(_lf.read_bytes())
                     _sk, _pub2, _handle = identity()
                     _ok, _err = _post_receipt(str(h), _lf.read_bytes(), _sk, _pub2, _handle)
-                    if not _ok:
+                    if not _ok and _err.startswith(UNSENT):
+                        # never judged (the board unreachable, rate-limited or busy every try): kept and sent again
+                        # by the next `hazync run`, not dropped
+                        _keep_unsent(str(h))
+                        print(f"  block {h}: not sent after {_submit_retries() + 1} tries ({_err[len(UNSENT):][:120]}) "
+                              f"— kept, the next `hazync run` sends it again; carrying on", flush=True)
+                    elif not _ok:
                         print(f"  block {h}: not accepted ({_err[:120]}) — carrying on", flush=True)
                 except Exception as _e:
                     print(f"  block {h}: could not submit ({_e}) — carrying on", flush=True)
@@ -1364,6 +1373,27 @@ def _fold_and_save(parts, out, work, env):
               f"  ({time.time() - t0:.0f}s, concurrency {conc})", flush=True)
     os.replace(os.path.join(work, parts[0]), out)
 
+def _post_submit(body):
+    """POST /api/submit, with the failures that say nothing about the proof made retryable.
+
+    A dropped connection, a timeout or a refused connection, and the board's 429 rate limit: the proof was never
+    judged, so it is sent again like a 503 `retry` (ZKBLOCK123's range runs left blocks 88,032 and 88,037 unproved,
+    24.12.2026: a leaf whose upload failed was dropped with "could not submit — carrying on")."""
+    try:
+        res = post("/api/submit", body)
+    except (urllib.error.URLError, OSError) as e:      # URLError, timeouts and resets are all OSError
+        return {"error": f"could not reach the coordinator ({e})", "retry": True}
+    if res.get("http_status") == 429:
+        return dict(res, retry=True)
+    return res
+
+
+def _keep_unsent(rng):
+    """Mark RCPTDIR/<rng>.bin to be sent again by the next `hazync run` (resend_unsent)."""
+    UNSENT_DIR.mkdir(parents=True, exist_ok=True)
+    (UNSENT_DIR / rng).write_text(str(int(time.time())))
+
+
 def _post_receipt(rng, receipt, sk, pub, handle):
     """POST one receipt and report (ok, error). Does NOT exit.
 
@@ -1378,7 +1408,7 @@ def _post_receipt(rng, receipt, sk, pub, handle):
     # or a reorg moving it; REORG.md §19): nothing was counted, so it is sent again a few times (HAZYNC_SUBMIT_RETRIES)
     tries = _submit_retries()
     for k in range(tries + 1):
-        res = post("/api/submit", body)
+        res = _post_submit(body)
         if not res.get("retry") or k == tries:
             break
         wait = min(30 * (k + 1), 120)
@@ -1455,8 +1485,7 @@ def cmd_submit(args):
     if ok:
         sys.exit(0)
     if err.startswith(UNSENT):
-        UNSENT_DIR.mkdir(parents=True, exist_ok=True)
-        (UNSENT_DIR / rng).write_text(str(int(time.time())))
+        _keep_unsent(rng)
         print(f"… the coordinator could not check the proof of {rng} after {_submit_retries() + 1} tries ({err[len(UNSENT):][:160]}): "
               f"NOT rejected; it is kept and sent again by the next `hazync run`.")
         sys.exit(EX_TEMPFAIL)
@@ -2012,6 +2041,12 @@ def cmd_fold(args):
                  "  Download one from https://github.com/hazync/hazync/releases/latest\n"
                  "  or set HAZYNC_HOST=/path/to/host.")
     want = int(args[0]) if args and args[0].isdigit() else 1
+    _fold(want)
+
+
+def _fold(want, yield_when_taken=False):
+    """Fold up to `want` pairs; returns how many landed. With `yield_when_taken` (`hazync auto`), every candidate
+    being held by another folder ends the attempt instead of waiting for a fresh list, so the worker proves instead."""
     sk, pub, handle = identity()
     work = fold_work_dir(RCPTDIR)
     done = 0
@@ -2037,6 +2072,9 @@ def cmd_fold(args):
             # 10-25% of their folds as "already proven".
             p = claim_fold_pair(pairs, sk, pub, handle)
             if p is None:
+                if yield_when_taken:
+                    print("every foldable pair is held by another folder.")
+                    break
                 time.sleep(2)             # every candidate was taken by someone else: ask for a fresh list
                 continue
             lp, rp, res = p["left"], p["right"], p["result"]
@@ -2070,6 +2108,27 @@ def cmd_fold(args):
         shutil.rmtree(work, ignore_errors=True)
     if done:
         print(f"folded {done} pair(s).")
+    return done
+
+
+def cmd_auto(args):
+    """One worker that keeps the pod's proving and folding in balance by itself (#890, ROADMAP 7.2): each round it folds
+    one pair if the board offers one that nobody holds, and otherwise proves one block, as `hazync run`.
+
+    Folding goes first because it is the short one: the chain proof can only absorb what has been folded, and a fold is
+    cheaper than a proof. When folding has caught up, the board offers no pair and the worker proves, which makes new
+    pairs. So a pod of `auto` workers needs no split setting: the board's own backlog sets it. It never anchors (only
+    one spine worker may run fleet-wide)."""
+    if not HOSTBIN:
+        return cmd_run(args)          # cmd_run says what is missing
+    try:
+        pairs = json.loads(get("/api/foldable")).get("pairs", [])
+    except Exception as e:
+        print(f"could not ask the board for foldable pairs ({e}); proving instead.")
+        pairs = []
+    if pairs and _fold(1, yield_when_taken=True):
+        return
+    return cmd_run(args)
 
 # How long a spine run trusts its copy of /api/vranges before fetching it again. The fold tree grows
 # while the spine walks, and a stale copy only ever costs width (the single block is always offered),
@@ -2579,7 +2638,7 @@ def main():
         print(__doc__); sys.exit(0 if argv else 1)   # explicit --help succeeds; a bare invocation is an error
     c, a = argv[0], argv[1:]
     fn = {"id": cmd_id, "pick": cmd_pick, "prove": cmd_prove, "selftest": cmd_selftest,
-          "submit": cmd_submit, "run": cmd_run, "spine": cmd_spine, "fold": cmd_fold,
+          "submit": cmd_submit, "run": cmd_run, "spine": cmd_spine, "fold": cmd_fold, "auto": cmd_auto,
           "rotate": cmd_rotate, "notify": cmd_notify, "release": cmd_release}.get(c)
     if not fn:
         print(f"unknown command '{c}'\n"); print(__doc__); sys.exit(1)

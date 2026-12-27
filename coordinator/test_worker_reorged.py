@@ -9,10 +9,14 @@
   5. HAZYNC_TIP=1 puts "tip": true in the signed claim (claim_body), unset it does not
   6. a proxy's HTML 503 page is retryable on the submit path, a SystemExit elsewhere
   7. HAZYNC_SUBMIT_RETRIES=-1 or "x": clamped (one post, no unbound result)
+  8. a dropped connection or a timeout (never judged): sent again, then verified: ok; past the retries: UNSENT
+  9. the board's 429 rate limit: sent again like a 503; past the retries: UNSENT, not a rejection
+ 10. a range's leaf that stays UNSENT is marked in RCPTDIR/.unsent, so the next run sends it (24.12.2026, 88,032)
 
   python3 test_worker_reorged.py                    # must PASS
   python3 test_worker_reorged.py --control-retry    # no retry on 503: MUST FAIL
   python3 test_worker_reorged.py --control-reorged  # a reorged proof a failure: MUST FAIL
+  python3 test_worker_reorged.py --control-network  # a network error not retried: MUST FAIL
 """
 import importlib.machinery, importlib.util, io, os, sys, tempfile, urllib.error
 
@@ -20,6 +24,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = {
     "--control-retry": ('        if not res.get("retry") or k == tries:\n            break\n', "        break\n"),
     "--control-reorged": ('    if res.get("reorged"):\n', "    if False:\n"),
+    "--control-network": ('        return {"error": f"could not reach the coordinator ({e})", "retry": True}\n',
+                          "        raise\n"),
 }
 CONTROL = next((a for a in sys.argv[1:] if a in PATCHES), None)
 os.environ["HAZYNC_HOME"] = tempfile.mkdtemp(prefix="worker_reorged_")
@@ -49,7 +55,10 @@ def run(answers, rng="977001"):
     seen = []
     def post(path, body):
         seen.append(body)
-        return answers[min(len(seen) - 1, len(answers) - 1)]
+        a = answers[min(len(seen) - 1, len(answers) - 1)]
+        if isinstance(a, BaseException):
+            raise a
+        return a
     hz.post = post
     return hz._post_receipt(rng, b"rcpt", SK(), "ab" * 32, "h"), len(seen)
 
@@ -100,6 +109,34 @@ for v in ("-1", "x"):
     os.environ["HAZYNC_SUBMIT_RETRIES"] = v
     (ok, err), n = run([r503])
     check(n == (1 if v == "-1" else 6) and err.startswith(hz.UNSENT), f"7. HAZYNC_SUBMIT_RETRIES={v}: {n} post(s), clamped")
+os.environ["HAZYNC_SUBMIT_RETRIES"] = "2"
+import socket
+for what, exc in (("a dropped connection", urllib.error.URLError(ConnectionResetError(104, "reset by peer"))),
+                  ("a timeout", socket.timeout("timed out"))):
+    try:
+        (ok, err), n = run([exc, {"ok": True}])
+    except BaseException as e:
+        ok, err, n = False, repr(e), 0
+    check(ok and n == 2, f"8. {what}: sent again, then verified: ok after {n} posts")
+    try:
+        (ok, err), n = run([exc])
+    except BaseException as e:
+        ok, err, n = False, repr(e), 0
+    check(not ok and n == 3 and err.startswith(hz.UNSENT), f"8. {what} on every try: UNSENT after {n} posts, not a rejection")
+r429 = {"error": "rate limit — slow down", "http_status": 429}
+(ok, err), n = run([r429, {"ok": True}])
+check(ok and n == 2, f"9. a 429 rate limit: sent again, then verified: ok after {n} posts")
+(ok, err), n = run([r429])
+check(not ok and n == 3 and err.startswith(hz.UNSENT), f"9. a 429 on every try: UNSENT after {n} posts")
+# 10. the range loop's leaf path: the code that marks an UNSENT leaf
+src_now = open(path).read()
+check("if not _ok and _err.startswith(UNSENT):\n" in src_now and "_keep_unsent(str(h))" in src_now,
+      "10. a range's UNSENT leaf is marked for the next run (the leaf loop calls _keep_unsent)")
+(hz.RCPTDIR / "88032.bin").write_bytes(b"rcpt")
+hz._keep_unsent("88032")
+run([{"ok": True}])
+sent, left = hz.resend_unsent(SK(), "ab" * 32, "h")
+check(sent >= 1 and not (hz.UNSENT_DIR / "88032").exists(), f"10. ... and the next run sends that leaf ({sent}, {left})")
 
 if CONTROL:
     if fails:
