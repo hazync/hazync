@@ -624,13 +624,18 @@ jobs:
           python3 test_reorg_tip.py --control-fresh
           python3 test_reorg_tip.py --control-boardfence
           python3 test_reorg_tip.py --control-unknown
-      - name: The worker retries a 503 retry and takes 409 reorged as nothing to do (REORG.md §19, round 2)
+      - name: The worker retries a 503 retry, a network error and a 429, and takes 409 reorged as nothing to do (REORG.md §19, round 2)
         run: cd coordinator && python3 test_worker_reorged.py
-      - name: Worker-reorged POSITIVE CONTROLS (no retry; reorged a failure - each must FAIL)
+      - name: Worker-reorged POSITIVE CONTROLS (no retry; reorged a failure; network errors not retried - each must FAIL)
         run: |
           cd coordinator
           python3 test_worker_reorged.py --control-retry
           python3 test_worker_reorged.py --control-reorged
+          python3 test_worker_reorged.py --control-network
+      - name: A refused proof's note ends with the verifier's words, cut at a word
+        run: cd coordinator && python3 test_tail_words.py
+      - name: Tail-words POSITIVE CONTROL (the old cut - must FAIL)
+        run: cd coordinator && python3 test_tail_words.py --control
       - name: A worker proves the board's current inputs, keeps none, and hands back a block a reorg took (beta.1 review)
         run: cd coordinator && python3 test_worker_fresh_bundles.py
       - name: Fresh-bundles POSITIVE CONTROL (a cached leaf trusted, a reorged claim kept — must be caught)
