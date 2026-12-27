@@ -25,7 +25,7 @@
 //!       ACCEPTED too (exit 4: a caller that compares the tip by other means says so explicitly). --min-validated-depth: default 1 (the
 //!       deposit's own block fully validated, its burial may be proof of work only); a block above the core tip takes
 //!       --allow-pow-only-block AND --min-validated-depth 0.
-//!   zapp-deposit build --core <core.hze> [--image <hex> --vk <key file> --vk-sha256 <hex>] --history <history.bin> [--headers <proof.hze>]...
+//!   zapp-deposit build --core <core.hze> [--image <hex> --vk <key file> --vk-sha256 <hex>] --history <history.bin> [--store <dir>] [--headers <proof.hze>]...
 //!                      [--headers-image <hex> --headers-vk <key file> --headers-vk-sha256 <hex>] [--headers-file <file>]
 //!                --height <h> --txid <txid> (--block <raw block hex file> | --bitcoin-cli "<cmd>")
 //!                [--tip-path <file>] [--network mainnet|signet] -o <deposit.json>
@@ -44,10 +44,15 @@ use zapp_deposit::{core_state, make_bundle, verify_deposit, DepositAsk};
 use zapp_common::{Identity, IDENTITY_USAGE};
 use zapp_headers::HeaderState;
 
+/// The liveness zAPP's disk store (one file, shared by #[path]): `build --store` reads the block forest from it.
+#[path = "../../../liveness/cli/src/disk.rs"]
+#[allow(dead_code)]
+mod disk;
+
 fn usage() -> ! {
     println!("HAZYNC_VERIFY_FAIL: bad arguments (see usage on stderr)");
     eprintln!("usage: zapp-deposit --txid <txid> [--vout <n>] [--amount <sat>] [--script <hex>] [--op-return <hex>] [--min-depth <n>] [--min-validated-depth <n> (default 1)] [--allow-pow-only-block (needs --min-validated-depth 0)] {IDENTITY_USAGE} [--no-require-identity] [--allow-demo] [--max-tip-age <s>] [--now <s>] [--network <name>] [--image <hex> --vk <key file> --vk-sha256 <hex>] [--headers-image <hex> --headers-vk <key file> --headers-vk-sha256 <hex>] [--own-image] <deposit.json>");
-    eprintln!("       zapp-deposit build --core <core.hze> [--image <hex> --vk <key file> --vk-sha256 <hex>] --history <history.bin> [--headers <proof.hze>]... [--headers-image <hex> --headers-vk <key file> --headers-vk-sha256 <hex>] [--headers-file <file>] --height <h> --txid <txid> (--block <file> | --bitcoin-cli \"<cmd>\") [--tip-path <file>] [--network <name>] -o <deposit.json>");
+    eprintln!("       zapp-deposit build --core <core.hze> [--image <hex> --vk <key file> --vk-sha256 <hex>] --history <history.bin> [--store <dir>] [--headers <proof.hze>]... [--headers-image <hex> --headers-vk <key file> --headers-vk-sha256 <hex>] [--headers-file <file>] --height <h> --txid <txid> (--block <file> | --bitcoin-cli \"<cmd>\") [--tip-path <file>] [--network <name>] -o <deposit.json>");
     eprintln!("       zapp-deposit mmr-path <headers file> <tip height> <height>");
     exit(1);
 }
@@ -161,9 +166,25 @@ fn build_main(a: Vec<String>) {
     };
     let tip_path = match (&given_tip_path, &hs) { (Some(p), _) => p.clone(), (None, Some(h)) => path(h, cs.height as u64), _ => Vec::new() };
     let block_path = match &hs { Some(h) if height > cs.height => Some(path(h, height as u64)), _ => None };
-    let history = get("--history").map(|f| std::fs::read(&f).unwrap_or_else(|e| die(&format!("{f}: {e}"))));
-    let b = make_bundle(&network, &core, &headers, history.as_deref(), &raw_block, height, &txid, &tip_path, block_path.as_deref())
-        .unwrap_or_else(|e| die(&e));
+    let b = match get("--store") {
+        // --store <dir>: the block forest from a disk store extended from --history (ROADMAP 7.7): no replay in memory
+        Some(dir) if height <= cs.height => {
+            let hist = need("--history");
+            libzync::coinlog::use_format_of(cs.profile);
+            let mut st = disk::DiskLog::open(std::path::Path::new(&dir)).unwrap_or_else(|e| die(&format!("{dir}: {e}")));
+            st.catch_up(std::path::Path::new(&hist)).unwrap_or_else(|e| die(&e));
+            let bl = st.blocks(cs.height).unwrap_or_else(|e| die(&format!("{dir}: {e}")));
+            let forest = zapp_deposit::BlockForest {
+                hashes: bl.iter().map(|x| x.hash).collect(), leaves: bl.iter().map(|x| x.leaf).collect(),
+                states: bl.iter().map(|x| x.state).collect(), undos: bl.iter().map(|x| x.undo).collect(),
+            };
+            zapp_deposit::make_bundle_forest(&network, &core, &headers, Some(&forest), &raw_block, height, &txid, &tip_path, block_path.as_deref())
+        }
+        _ => {
+            let history = get("--history").map(|f| std::fs::read(&f).unwrap_or_else(|e| die(&format!("{f}: {e}"))));
+            make_bundle(&network, &core, &headers, history.as_deref(), &raw_block, height, &txid, &tip_path, block_path.as_deref())
+        }
+    }.unwrap_or_else(|e| die(&e));
     // self-check with the verifier: the transaction at depth >= 1, a block above the core tip allowed (it is flagged)
     // as every zAPP resolves it (zapp_corecheck::image_for; "regtest" only under the tests-only regtest-test feature)
     // (a self-check: only FAIL refuses the bundle, so the caller-image cap does not matter here)

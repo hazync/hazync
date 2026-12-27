@@ -21,6 +21,8 @@ import http.server, json, os, re, shutil, subprocess, sys, threading
 SERVE = os.environ.get("ZAPP_SERVE_DIR", "/var/lib/hazync-engine-board/zapp-tip")
 BIN = os.environ.get("ZAPP_DEPOSIT_BIN", "/opt/hazync-engine/bin/hazync-zapp-deposit")
 CACHE = os.environ.get("ZAPP_DEPOSIT_CACHE", "/var/lib/hazync-engine-zapp-deposit")
+# the block forest on disk (`build --store`, v1.0.4, ROADMAP 7.7): kept across heights, extended from each history copy
+STORE = os.environ.get("ZAPP_DEPOSIT_STORE", os.path.join(CACHE, "store"))
 CLI = os.environ.get("ZAPP_BITCOIN_CLI", "/usr/local/bin/bitcoin-cli -conf=/etc/hazync-engine/zapp-rpc.conf")
 TIMEOUT = int(os.environ.get("BUILD_TIMEOUT_S", "120"))
 LOCK = threading.Lock()
@@ -66,7 +68,7 @@ def build(txid):
         if not os.path.exists(f):
             os.makedirs(d, exist_ok=True)
             for old in os.listdir(CACHE):                       # only the current height's bundles are kept
-                if old != str(H):
+                if old != str(H) and os.path.join(CACHE, old) != STORE:
                     shutil.rmtree(os.path.join(CACHE, old), ignore_errors=True)
             # the proof and history of ONE run: copied together, then checked to be at H (the follower may move on)
             work = os.path.join(d, ".work")
@@ -77,7 +79,8 @@ def build(txid):
                 return 503, {"error": "the board moved to a new height while building: ask again"}
             try:
                 r = subprocess.run([BIN, "build", "--core", os.path.join(work, "proof.rcpt"),
-                                    "--history", os.path.join(work, "history.bin"), "--height", str(h), "--txid", txid,
+                                    "--history", os.path.join(work, "history.bin"), "--store", STORE,
+                                    "--height", str(h), "--txid", txid,
                                     "--bitcoin-cli", CLI, "-o", f + ".tmp"], capture_output=True, text=True, timeout=TIMEOUT)
             except subprocess.TimeoutExpired:
                 return 503, {"error": f"building the bundle took longer than {TIMEOUT} s"}

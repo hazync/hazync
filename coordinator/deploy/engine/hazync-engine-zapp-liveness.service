@@ -5,8 +5,10 @@
 # A coin's creating block comes from the box's node, through a login limited to getblockhash, getblock,
 # getblockheader, getrawtransaction and getblockcount, the five the liveness and deposit services use (bitcoin.conf rpcauth=hazync-zapp + rpcwhitelist, rpcwhitelistdefault=0; its password only in
 # /etc/hazync-engine/zapp-rpc.conf, 0640 root:hazync, never in the repo).
-# The history is replayed in memory (as the history-mode zync-serve): MemoryMax 1G, revisit before the spine nears
-# ~125,000. Restarted by the follower after each run (ExecStartPost there), so it serves the new H.
+# --disk (v1.0.4, ROADMAP 7.7): the coin log after the history's last height is kept on disk in its StateDirectory and
+# extended as history.bin grows (checked before each answer), so an answer at H no longer replays the whole history in
+# memory; an older height still does, for that request only. Restarted by the follower after each run (ExecStartPost
+# there); the store survives a restart and catches up from where it was.
 [Unit]
 Description=Hazync engine board: the coin-liveness zAPP's producer behind /api/zapp/live/* (local only)
 After=network.target bitcoind.service
@@ -14,7 +16,9 @@ After=network.target bitcoind.service
 [Service]
 User=hazync
 ExecStart=/opt/hazync-engine/bin/hazync-zapp-liveness serve /var/lib/hazync-engine-board/zapp-tip/history.bin 127.0.0.1:8603 \
-    --bitcoin-cli "/usr/local/bin/bitcoin-cli -conf=/etc/hazync-engine/zapp-rpc.conf"
+    --bitcoin-cli "/usr/local/bin/bitcoin-cli -conf=/etc/hazync-engine/zapp-rpc.conf" \
+    --disk /var/lib/hazync-engine-zapp-liveness/store
+StateDirectory=hazync-engine-zapp-liveness
 Restart=on-failure
 RestartSec=10
 NoNewPrivileges=true

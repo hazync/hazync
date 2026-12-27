@@ -459,7 +459,10 @@ block comes from the box's node through the login `hazync-zapp` (bitcoin.conf `r
 getblockhash,getblock,getblockheader,getrawtransaction,getblockcount`, `rpcwhitelistdefault=0` so the other logins keep
 full rights; password only in `/etc/hazync-engine/zapp-rpc.conf`, 0640 root:hazync). Adding it took two bitcoind
 restarts, 17 s and 12 s (MEASURED); boardfetch failed while the node loaded and came back by itself. The history is
-replayed in memory, as the history-mode zync-serve: revisit before the spine nears ~125,000.
+replayed in memory, as the history-mode zync-serve, until v1.0.4: `serve --disk` (ROADMAP 7.7, #915) keeps the coin log
+after the last height on disk in the service's StateDirectory, extended as history.bin grows, and answers at H from it
+(at 200,000: 86 MB peak instead of 1.25 GB, the same proof bytes; engine/results/zapp_disk_store). An older height
+still replays the history, for that request only. Deposit's `build --store` reads the block forest from its own store.
 
 **Deposit on the same height (21.12.2026).** `hazync-zapp-deposit build` has no service mode, so
 `deploy/engine/hazync-engine-zapp-deposit.py` (`hazync-engine-zapp-deposit.service`, port 8604) wraps it: `GET
