@@ -1,0 +1,23 @@
+# The explorer data service on the ENGINE board (coordinator/explorer_api.py): block contents, transactions and board
+# activity for hazync.org's explorer pages, behind the coordinator's /api/x/* (EXPLORER_URL, see
+# dropins/hazync-engine-coordinator-explorer.conf). Read-only: the node through the read-only login hazync-zapp
+# (/etc/hazync-engine/zapp-rpc.conf, which allows getblockhash, getblock, getblockheader, getrawtransaction and
+# getblockcount only), the board database opened read-only. What it says about blocks comes from the node, not a proof.
+[Unit]
+Description=Hazync engine board: the explorer data service behind /api/x/* (local only)
+After=network.target bitcoind.service
+
+[Service]
+User=hazync
+ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/explorer_api.py serve 127.0.0.1:8606 --bitcoin-cli "/usr/local/bin/bitcoin-cli -conf=/etc/hazync-engine/zapp-rpc.conf" --db /var/lib/hazync-engine-board/coordinator.db
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/hazync-engine-board /opt/hazync-engine/coordinator /etc/hazync-engine/zapp-rpc.conf
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

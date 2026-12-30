@@ -119,6 +119,11 @@ ROUTES = {
         "when it is down or its answer is over 4 MiB (a 4xx or 503 from the service is passed on). Untrusted: the page "
         "checks the bundle against the reader's own question. (Coin liveness is relayed the same way under "
         "`/api/zapp/live/`, with `ZAPP_LIVE_URL`: only `/tip` and `/live/<height|tip>/<txid>/<vout>`.)",
+    "GET /api/x/<rest>":
+        "The explorer data service (`coordinator/explorer_api.py`), relayed when `EXPLORER_URL` is set: only "
+        "`/blocks?n=`, `/block/<height>`, `/tx/<txid>`, `/engine`, `/race` and `/edge?lo=&n=`, the query rebuilt from "
+        "whole numbers; anything else is `400` before it reaches the service, `404` when no service is set, `502` "
+        "when it is down or its answer is over 16 MiB. Block contents come from the box's node, not from a proof.",
     "GET /api/proof/<id>":
         "A retained verified receipt for range id `n` or `lo-hi`, served as `hazync-<lo>[-<hi>].hzk`. The "
         "id is shape-checked by `parse_any_range` before it becomes a path. Re-verify with "
@@ -207,6 +212,7 @@ ENV = {
     "server:ZYNC_RELAY_AT": "`1`: the relay passes `?at=<height>` on (zync-serve's tip mode serves two heights, ZAPP_FOLLOWER Z4). Unset: dropped (an older zync-serve refuses it).",
     "server:ZAPP_LIVE_URL": "The local coin-liveness producer behind `/api/zapp/live/*` (e.g. `http://127.0.0.1:8603`). Unset: `404`.",
     "server:ZAPP_DEPOSIT_URL": "The local deposit bundle builder behind `/api/zapp/deposit/*` (e.g. `http://127.0.0.1:8604`). Unset: `404`.",
+    "server:EXPLORER_URL": "The local explorer data service behind `/api/x/*` (e.g. `http://127.0.0.1:8606`). Unset: `404`.",
     "server:HAZYNC_LZ_TIP_FROM": "D1 (REORG.md §19): the first block the TIP RUN serves (X); blocks below come from the board pass. `0`: one run.",
     "server:HAZYNC_LZ_TIP_STATE_DIR": "The tip run's `out/` (its `state_<h>.json` for h >= X - 1, `PREP_TIP.json`, `REWIND`, `reorg/records`).",
     "server:HAZYNC_LZ_TIP_BRIDGE_OUT": "The tip run's leaf bundles (blocks from X).",

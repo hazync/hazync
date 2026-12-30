@@ -1087,6 +1087,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_zync_relay.py --control
+      - name: Explorer data service reads the node through five calls only, and tags every kind
+        run: cd coordinator && python3 test_explorer_api.py
+      - name: Explorer data service POSITIVE CONTROL (every transaction called a payment — must FAIL)
+        run: |
+          cd coordinator
+          if python3 test_explorer_api.py --control; then echo "the control passed, so the test measures nothing"; exit 1; fi
       - name: libzync switch — contributors carry over with their identity, never their CORE block counts
         run: cd coordinator && python3 test_libzync_carry.py
       - name: libzync contributor carry POSITIVE CONTROL (copies CORE block counts — must FAIL)
