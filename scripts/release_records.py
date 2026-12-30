@@ -164,6 +164,12 @@ def main():
             # proof BY the published core image that release.sh verifies the staged verifiers against (step 4/7b/8).
             src = "swiftsync-verify/tests/data/engine200/proof.hze"
             return src, [] if t.get(src) == rd(n) else [f"not COMMIT's {src}"]
+        if n == "hazync-headers-0-975278.stream":
+            # `hazync headers`' input: the hash engine/gpu-gate/SHA256SUMS records, which the worker pins (HDR_STREAM_PIN).
+            src = "engine/gpu-gate/SHA256SUMS"
+            want = [l.split()[0] for l in (t.get(src) or b"").decode().splitlines()
+                    if len(l.split()) == 2 and l.split()[1] == "headers_0_975278.stream"]
+            return src, [] if len(want) == 1 and sha(rd(n)) == want[0] else [f"not {src}'s headers_0_975278.stream"]
         if n == "hazync-worker":
             stamped, k = re.subn(rb'(?m)^VERSION = "dev"$', b'VERSION = "' + a.tag[1:].encode() + b'"', t.get("coordinator/hazync") or b"")
             return "coordinator/hazync, VERSION stamped", [] if k == 1 and rd(n) == stamped else [f'not coordinator/hazync with VERSION = "{a.tag[1:]}"']
