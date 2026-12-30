@@ -16,7 +16,7 @@ Kinds are pattern matches, good enough to colour squares, not an ordinals index:
 (a witness item holds the ord envelope); rune (an output script starts OP_RETURN OP_13); data (any other OP_RETURN);
 consolidation (5 or more inputs, at most 2 outputs); batch (5 or more outputs); otherwise payment.
 
-  python3 explorer_api.py serve 127.0.0.1:8604 --bitcoin-cli "bitcoin-cli -conf=/etc/hazync-engine/zapp-rpc.conf" \
+  python3 explorer_api.py serve 127.0.0.1:8606 --bitcoin-cli "bitcoin-cli -conf=/etc/hazync-engine/zapp-rpc.conf" \
       --db /var/lib/hazync-engine-board/coordinator.db
 """
 import argparse, collections, datetime, http.server, json, re, shlex, sqlite3, subprocess, sys, threading, time

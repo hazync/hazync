@@ -10,7 +10,9 @@
   6. /api/zapp/live/* (the liveness producer, ZAPP_LIVE_URL): 404 unset; /tip and /live/<h|tip>/<txid>/<vout> relayed
      unchanged, anything else 400 before the service, a query string dropped;
   7. /api/zapp/deposit/* (the deposit builder, ZAPP_DEPOSIT_URL): the same, for /tip and /deposit/<txid>; its 404 stays
-     a 404 with the builder's reason.
+     a 404 with the builder's reason;
+  8. /api/x/* (the explorer data service, EXPLORER_URL): 404 unset; its six paths relayed, the query rebuilt from whole
+     numbers (n, lo) and nothing else; anything else 400 before the service.
 
   python3 test_zync_relay.py            # must PASS
   python3 test_zync_relay.py --control  # the path filter accepts anything; MUST FAIL
@@ -29,6 +31,7 @@ if CONTROL:
     server._ZYNC_PATH = re.compile(r".*")
     server._LIVE_PATH = re.compile(r".*")
     server._DEPOSIT_PATH = re.compile(r".*")
+    server._X_PATH = re.compile(r".*")
     print("CONTROL: the relay's path filter accepts anything -- the checks below MUST fail")
 
 seen = []
@@ -138,6 +141,23 @@ for p in (f"/deposit/{TX}/0", f"/deposit/{TX[:-2]}", f"/deposit/{TX.upper()}", "
 seen.clear()
 code, body = get("/api/zapp/deposit/deposit/" + "de" * 32)
 check(code == 404 and "unknown" in body.decode(), f"the builder's 404 stays a 404, with its reason ({code} {body[:60]!r})")
+# 8. the explorer data relay
+seen.clear()
+server.EXPLORER = ""
+code, _ = get("/api/x/engine")
+check(code == 404 and not seen, "no EXPLORER_URL: 404, nothing contacted")
+server.EXPLORER = f"http://127.0.0.1:{fake.server_address[1]}"
+for p, want in (("/blocks?n=5", "/x/blocks?n=5"), ("/blocks", "/x/blocks?n=8"), ("/block/120000", "/x/block/120000"),
+                (f"/tx/{TX}", f"/x/tx/{TX}"), ("/engine?x=1", "/x/engine"), ("/race", "/x/race"),
+                ("/edge?lo=121100&n=2000&evil=1", "/x/edge?lo=121100&n=2000")):
+    seen.clear()
+    code, body = get("/api/x" + p)
+    check(code == 200 and seen == [want], f"explorer relayed as {want[:40]} ({code} {seen})")
+for p in ("/admin", "/block/abc", "/block/12345678", f"/tx/{TX.upper()}", f"/tx/{TX[:-2]}", "/blocks?n=abc", "/blocks?n=100",
+          "/edge?lo=x&n=5", "/edge?n=5", "/block/../engine", "/x/engine", "/blocks?n=5%26lo=1"):
+    seen.clear()
+    code, _ = get("/api/x" + p)
+    check(code in (400, 404) and not seen, f"explorer refused before the service: {p[:34]} ({code})")
 fake.shutdown(); fake.server_close()
 code, _ = get("/api/zync/tip")
 check(code == 502, f"the fact service down: 502 ({code})")

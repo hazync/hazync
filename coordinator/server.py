@@ -4709,6 +4709,24 @@ ZAPP_DEPOSIT = os.environ.get("ZAPP_DEPOSIT_URL", "")       # e.g. http://127.0.
 _DEPOSIT_PATH = re.compile(r"^/(tip|deposit/[0-9a-f]{64})$")
 
 
+# The explorer data service (coordinator/explorer_api.py), local only: block contents, transactions and board activity for
+# hazync.org's explorer pages, /api/x/*. Read-only; what it says about blocks comes from the node, not from a proof, and
+# the pages say so. The query is rebuilt here from whole numbers, never passed on as given.
+EXPLORER = os.environ.get("EXPLORER_URL", "")                # e.g. http://127.0.0.1:8606; unset: 404
+_X_PATH = re.compile(r"^/x/(blocks\?n=[0-9]{1,2}|block/[0-9]{1,7}|tx/[0-9a-f]{64}|engine|race|edge\?lo=[0-9]{1,7}&n=[0-9]{1,4})$")
+
+
+def explorer_relay(path, query):
+    """(status, body) for /api/x/<path>: the path checked, and the only query values it takes (n, lo) as whole numbers."""
+    q = parse_qs(query or "")
+    num = lambda k, d: (q.get(k) or [d])[0]
+    if path == "/blocks":
+        path = f"/blocks?n={num('n', '8')}"
+    elif path == "/edge":
+        path = f"/edge?lo={num('lo', '')}&n={num('n', '1000')}"
+    return zapp_relay(EXPLORER, _X_PATH, "/x" + path, "explorer data", 16 * 1024 * 1024)
+
+
 def zapp_relay(base, path_re, path, what, limit):
     """(status, body) for one zAPP producer: only paths matching path_re, only when its URL (base) is set."""
     if not base:
@@ -5767,6 +5785,9 @@ class H(BaseHTTPRequestHandler):
             return self._send(404, {"error": "no zyncAPP proof on this coordinator"})
         if p.startswith("/api/zapp/deposit/"):            # deposit bundles, relayed (untrusted: the page checks them)
             code, body = zapp_relay(ZAPP_DEPOSIT, _DEPOSIT_PATH, p[len("/api/zapp/deposit"):], "deposit", 4 * 1024 * 1024)
+            return self._send(code, raw=body) if code == 200 else self._send(code, {"error": body})
+        if p.startswith("/api/x/"):                        # the explorer data service, relayed (block contents and board activity)
+            code, body = explorer_relay(p[len("/api/x"):], urlparse(self.path).query)
             return self._send(code, raw=body) if code == 200 else self._send(code, {"error": body})
         if p.startswith("/api/zapp/live/") or p == "/api/zapp/live":   # coin liveness, relayed (untrusted: the page checks it)
             code, body = live_relay(p[len("/api/zapp/live"):] or "/")
