@@ -1660,12 +1660,13 @@ pub fn check_tx_fact(cs: &ChainState, undo_from: u32, f: &TxFact) -> Result<([u8
 #[serde(deny_unknown_fields)]
 pub struct SupplyFact {
     pub height: u32,
-    /// The 80-byte header, hex.
-    pub header: String,
-    /// The coin log's leaf count, total value (satoshis) and roots after the block, as in [`ChainState`].
+    /// The block's hash as block explorers print it (what its block-forest leaf commits).
+    pub hash: String,
+    /// The coin log's leaf count and total value (satoshis) after the block, as in [`ChainState`], and its roots: only
+    /// the present ones (one per set bit of the leaf count), highest level first, as the coin-state digest takes them.
     pub utxo_leaves: u64,
     pub utxo_value: u64,
-    pub utxo_roots: Vec<Option<String>>,
+    pub utxo_roots: Vec<String>,
     /// For a block whose leaf commits one: the block's undo hash, hex (docs/libzync/UNDO.md).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub undo: Option<String>,
@@ -1673,18 +1674,15 @@ pub struct SupplyFact {
 }
 
 /// The producer side: a [`SupplyFact`] for block `height` of a run's history (records 0..=tip, `tip` the proof's height),
-/// with the block's 80-byte header. The proof then opens it in its block forest ([`check_supply_fact`]).
-pub fn supply_fact(recs: &[libzync::history::Rec], header: &[u8; 80], height: u32, tip: u32) -> Result<SupplyFact, String> {
+/// The proof then opens it in its block forest ([`check_supply_fact`]).
+pub fn supply_fact(recs: &[libzync::history::Rec], height: u32, tip: u32) -> Result<SupplyFact, String> {
     let r = libzync::history::replay(recs, height, tip).map_err(|e| e.to_string())?;
-    if libzync::facts::header_hash(header) != recs[height as usize].hash {
-        return Err(format!("that header is not block {height}'s"));
-    }
     let (path, _) = libzync::history::block_path(&r.block_leaves, height as u64);
     let h = |b: &[u8; 32]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
     Ok(SupplyFact {
-        height, header: header.iter().map(|x| format!("{x:02x}")).collect(),
+        height, hash: { let mut b = recs[height as usize].hash; b.reverse(); h(&b) },
         utxo_leaves: r.log.len(), utxo_value: r.value,
-        utxo_roots: r.log.roots().iter().map(|x| x.as_ref().map(h)).collect(),
+        utxo_roots: r.log.roots().iter().rev().flatten().map(h).collect(),
         undo: r.undos[height as usize].as_ref().map(h),
         block_path: path.iter().map(h).collect(),
     })
@@ -1696,15 +1694,21 @@ pub fn check_supply_fact(cs: &ChainState, undo_from: u32, f: &SupplyFact) -> Res
     if f.height > cs.height {
         return Err(format!("block {} is above the proof's tip {}", f.height, cs.height));
     }
-    let header: [u8; 80] = unhex(&f.header).and_then(|h| h.try_into().ok()).ok_or("header: not 80 bytes of hex")?;
-    let roots = f.utxo_roots.iter().map(|r| r.as_ref().map(|x| hex32(&x.to_lowercase()).ok_or("utxo_roots: not 64 hex digits")).transpose())
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut hash = hex32(&f.hash.to_lowercase()).ok_or("hash: not 64 hex digits")?;
+    hash.reverse();
+    if f.utxo_roots.len() != f.utxo_leaves.count_ones() as usize {
+        return Err(format!("utxo_roots: {} given, a log of {} coins has {}", f.utxo_roots.len(), f.utxo_leaves, f.utxo_leaves.count_ones()));
+    }
+    let mut given = f.utxo_roots.iter().map(|x| hex32(&x.to_lowercase()).ok_or("utxo_roots: not 64 hex digits")).collect::<Result<Vec<_>, _>>()?.into_iter();
+    let mut roots: Vec<Option<[u8; 32]>> = (0..64).map(|_| None).collect();
+    for l in (0..64).rev() {
+        if (f.utxo_leaves >> l) & 1 == 1 { roots[l] = given.next(); }
+    }
     let bp = hexes(&f.block_path).ok_or("block_path: not 64-hex-digit hashes")?;
     let undo = f.undo.as_ref().map(|u| hex32(&u.to_lowercase()).ok_or("undo: not 64 hex digits")).transpose()?;
     if (f.height >= undo_from) != undo.is_some() {
         return Err(undo_rule(undo_from, f.height));
     }
-    let hash = libzync::facts::header_hash(&header);
     let state = utxo_state(f.utxo_leaves, f.utxo_value, &roots);
     if !block_in_chain(cs, undo_from, f.height, &hash, &state, undo.as_ref(), &bp) {
         return Err(format!("block {} with those coin totals is not in the proof's block forest", f.height));

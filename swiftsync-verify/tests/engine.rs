@@ -390,9 +390,8 @@ fn engine_supply_facts() {
     let r = run(&file, img, &vk, pin());
     let cs = r.state.as_ref().unwrap();
     let recs = libzync::history::decode_all(&rd("history.bin")).unwrap();
-    let j: serde_json::Value = serde_json::from_slice(&rd("journey_hal_170.json")).unwrap();
-    let header: [u8; 80] = unhex(j["origin"]["header"].as_str().unwrap()).unwrap().try_into().unwrap();
-    let f = supply_fact(&recs, &header, 170, 200).unwrap();
+    let f = supply_fact(&recs, 170, 200).unwrap();
+    assert_eq!(f.hash, "00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee", "block 170");
     let (_, sat) = check_supply_fact(cs, r.undo_from, &f).unwrap();
     // the WASM test (test-facts-frame.mjs) reads this fact; written once: HAZYNC_WRITE_SUPPLY=1 cargo test
     if std::env::var("HAZYNC_WRITE_SUPPLY").is_ok() { std::fs::write(format!("{DIR}/supply_170.json"), serde_json::to_string_pretty(&f).unwrap()).unwrap(); }
@@ -403,12 +402,16 @@ fn engine_supply_facts() {
     assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "one satoshi more");
     let mut g = f.clone(); g.utxo_leaves += 1;
     assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "a coin more");
+    let mut g = f.clone(); g.utxo_roots.pop();
+    assert!(check_supply_fact(cs, r.undo_from, &g).unwrap_err().contains("utxo_roots"), "a root missing");
+    let mut g = f.clone(); g.utxo_roots.swap(0, 1);
+    assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "roots out of order");
     let mut g = f.clone(); g.block_path[0] = "00".repeat(32);
     assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "a changed path node");
     let mut g = f.clone(); g.height = 169;
     assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "block 170's totals claimed for 169");
-    let mut g = f.clone(); g.header.replace_range(0..2, "02");
-    assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "another header");
+    let mut g = f.clone(); g.hash.replace_range(62..64, "ef");
+    assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "another block's hash");
     let mut g = f.clone(); g.height = 201;
     assert!(check_supply_fact(cs, r.undo_from, &g).unwrap_err().contains("above the proof's tip"), "past the tip");
     let back: SupplyFact = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
