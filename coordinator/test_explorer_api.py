@@ -123,13 +123,18 @@ s, b = get("/x/engine")
 check("engine: alice's claim in progress", s == 200 and [x["lo"] for x in b["claims"]] == [9], b.get("claims") if isinstance(b, dict) else b)
 al = [p for p in b.get("provers", []) if p["handle"] == "alice"] if s == 200 else []
 check("engine: alice 5 blocks, spread 2/2/1 over the last three hours", al and al[0]["leaves"] == 5 and [x[0] for x in al[0]["hourly"][:3]] == [2, 2, 1], al and al[0]["hourly"][:3])
+s, b = get("/x/edge?lo=0&n=10")
+check("edge: blocks 0-4 by alice, the 0-1 join by bob, the claim on 9", s == 200 and [x[0] for x in b["leaves"]] == [0, 1, 2, 3, 4]
+      and {x[1] for x in b["leaves"]} == {"alice"} and [x[:3] for x in b["folds"]] == [[0, 1, "bob"]] and [x[:2] for x in b["claims"]] == [[9, "alice"]], b)
+s, b = get("/x/edge?lo=5&n=3")
+check("edge: a window with nothing proven is empty, not an error", s == 200 and b["leaves"] == [] and b["folds"] == [], b)
 s, b = get("/x/race")
 check("race: a day per day since the board opened, then now", s == 200 and b["days"][0]["day"] == "16.12.2026" and b["days"][-1]["day"] == "now", (s, b["days"][-1] if s == 200 else b))
 check("race: the week by prover, alice first", s == 200 and b["week"][0]["handle"] == "alice" and b["week"][0]["leaves"] == 5, b.get("week") if isinstance(b, dict) else b)
 
 # 5. refusals
 before = len(calls)
-for p in ("/x/blocks?n=0", "/x/blocks?n=21", "/x/blocks?n=abc", "/x/block/abc", "/x/block/-1", "/x/tx/XYZ", "/x/tx/" + "AB" * 32):
+for p in ("/x/edge?lo=abc", "/x/edge?lo=1&n=0", "/x/edge?lo=1&n=2001", "/x/blocks?n=0", "/x/blocks?n=21", "/x/blocks?n=abc", "/x/block/abc", "/x/block/-1", "/x/tx/XYZ", "/x/tx/" + "AB" * 32):
     s, _ = get(p); check(f"400 {p}", s == 400, s)
 s, _ = get("/x/tx/../../etc"); check("refused /x/tx/../../etc (not a path it knows)", s == 404, s)
 check("bad input never reached the node", len(calls) == before, calls[before:])

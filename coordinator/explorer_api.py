@@ -26,6 +26,7 @@ ORD_ENVELOPE = "0063036f7264"     # OP_FALSE OP_IF PUSH3 "ord"
 KINDS = ("coinbase", "inscription", "rune", "data", "consolidation", "batch", "payment")
 BOARD_OPENED = datetime.datetime(2026, 12, 16, tzinfo=datetime.timezone.utc)
 MAX_BLOCKS = 20
+MAX_EDGE = 2000                    # blocks in one /x/edge window
 TXID = re.compile(r"^[0-9a-f]{64}$")
 HEIGHT = re.compile(r"^[0-9]{1,7}$")
 
@@ -176,6 +177,22 @@ class Explorer:
             c.close()
         return {"now": now, "claims": claims, "provers": provers}
 
+    def edge(self, lo, n):
+        """Who proved each block in [lo, lo+n), the joins that touch it, and the claims in it: the engine page's grid."""
+        hi = lo + n - 1
+        c = self.db()
+        try:
+            leaves = {}
+            for h, who, ts in c.execute("SELECT lo, handle, ts FROM vranges WHERE lo = hi AND lo BETWEEN ? AND ? ORDER BY ts", (lo, hi)):
+                leaves.setdefault(h, [h, who or "", ts])
+            folds = [[a, b, who or "", ts] for a, b, who, ts in c.execute(
+                "SELECT lo, hi, handle, ts FROM vranges WHERE lo < hi AND hi >= ? AND lo <= ? AND hi - lo < 4096 ORDER BY lo, hi", (lo, hi))]
+            claims = [[a, who or "", since] for a, who, since in c.execute(
+                "SELECT lo, handle, claimed_at FROM ranges WHERE status='claimed' AND lo = hi AND lo BETWEEN ? AND ?", (lo, hi))]
+        finally:
+            c.close()
+        return {"lo": lo, "hi": hi, "leaves": sorted(leaves.values()), "folds": folds, "claims": claims}
+
     def race(self, now=None):
         now = now or time.time()
         c = self.db()
@@ -234,6 +251,11 @@ def handler_for(ex):
                     return self.send(200, ex.tx(parts[2]), 60)
                 if parts == ["x", "engine"]:
                     return self.send(200, ex.engine(), 10)
+                if parts == ["x", "edge"]:
+                    lo, n = q.get("lo", ""), q.get("n", "1000")
+                    if not HEIGHT.match(lo) or not n.isdigit() or not 1 <= int(n) <= MAX_EDGE:
+                        return self.send(400, {"error": f"lo a block height, n 1..{MAX_EDGE}"})
+                    return self.send(200, ex.edge(int(lo), int(n)), 10)
                 if parts == ["x", "race"]:
                     return self.send(200, ex.race(), 300)
                 return self.send(404, {"error": "not found"})
