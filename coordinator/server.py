@@ -4697,10 +4697,11 @@ _ZYNC_PATH = re.compile(r"^/(tip|trie/balance/[0-9a-f]{2,20000}|trie/history/[0-
 ZYNC_RELAY_AT = os.environ.get("ZYNC_RELAY_AT", "0") == "1"
 
 # The coin-liveness zAPP's producer (`hazync-zapp-liveness serve`, docs/libzync/LIVENESS_ZAPP.md §6), local only, over
-# the same history as the fact service: /api/zapp/live/<at|tip>/<txid>/<vout> and /api/zapp/live/tip. Untrusted, as the
+# the same history as the fact service: /api/zapp/live/<at|tip>/<txid>/<vout>, /api/zapp/live/tip and
+# /api/zapp/live/supply/<proof tip>/<height> (a block's coin totals, Bitcoin's supply after it). Untrusted, as the
 # facts: the page verifies the board's proof and checks the liveness proof against it and against its own question.
 ZAPP_LIVE = os.environ.get("ZAPP_LIVE_URL", "")             # e.g. http://127.0.0.1:8603; unset: 404
-_LIVE_PATH = re.compile(r"^/(tip|live/(tip|[0-9]{1,9})/[0-9a-f]{64}/[0-9]{1,10})$")
+_LIVE_PATH = re.compile(r"^/(tip|live/(tip|[0-9]{1,9})/[0-9a-f]{64}/[0-9]{1,10}|supply/[0-9]{1,9}/[0-9]{1,9})$")
 
 
 # The deposit zAPP's bundle builder (hazync-engine-zapp-deposit.py), local only: /api/zapp/deposit/tip and
@@ -4754,7 +4755,7 @@ def live_relay(path):
     if not ZAPP_LIVE:
         return 404, "no liveness service on this coordinator"
     if not _LIVE_PATH.match(path):
-        return 400, "not a liveness path (/tip, /live/<height|tip>/<txid>/<vout>)"
+        return 400, "not a liveness path (/tip, /live/<height|tip>/<txid>/<vout>, /supply/<tip>/<height>)"
     try:
         with urllib.request.urlopen(ZAPP_LIVE.rstrip("/") + path, timeout=30) as r:
             body = r.read(1024 * 1024 + 1)

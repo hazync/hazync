@@ -1458,8 +1458,8 @@ pub struct TrieFact {
 /// it (the trusted tip is never the fact server's word) is the message given.
 pub fn check_facts_wrapper(v: &serde_json::Value) -> Result<(), String> {
     let o = v.as_object().ok_or("facts JSON: not an object ({\"coins\": [...], \"journeys\": [...], \"tries\": [...]})")?;
-    match o.keys().find(|k| !["coins", "journeys", "tries", "expect"].contains(&k.as_str())) {
-        Some(k) => Err(format!("facts JSON: unknown key {k:?} (the keys are coins, journeys and tries)")),
+    match o.keys().find(|k| !["coins", "journeys", "tries", "supplies", "expect"].contains(&k.as_str())) {
+        Some(k) => Err(format!("facts JSON: unknown key {k:?} (the keys are coins, journeys, tries and supplies)")),
         None => Ok(()),
     }
 }
@@ -1651,6 +1651,69 @@ pub fn check_tx_fact(cs: &ChainState, undo_from: u32, f: &TxFact) -> Result<([u8
     let txid = libzync::facts::tx_in_block(&header, &view.stripped, f.index, &br, &cb, &cbb)
         .ok_or_else(|| format!("tx is not at position {} of block {}", f.index, f.height))?;
     Ok((txid, view))
+}
+
+/// Bitcoin's supply after a proven block: the coin totals after block `height` (the preimage of its coin-state digest)
+/// and the block's path in the proof's block forest. Checked, it shows that the unspent coins after that block hold
+/// `utxo_value` satoshis, for any block the proof covers, not only its tip. Unknown fields are refused.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct SupplyFact {
+    pub height: u32,
+    /// The block's hash as block explorers print it (what its block-forest leaf commits).
+    pub hash: String,
+    /// The coin log's leaf count and total value (satoshis) after the block, as in [`ChainState`], and its roots: only
+    /// the present ones (one per set bit of the leaf count), highest level first, as the coin-state digest takes them.
+    pub utxo_leaves: u64,
+    pub utxo_value: u64,
+    pub utxo_roots: Vec<String>,
+    /// For a block whose leaf commits one: the block's undo hash, hex (docs/libzync/UNDO.md).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo: Option<String>,
+    pub block_path: Vec<String>,
+}
+
+/// The producer side: a [`SupplyFact`] for block `height` of a run's history (records 0..=tip, `tip` the proof's height),
+/// The proof then opens it in its block forest ([`check_supply_fact`]).
+pub fn supply_fact(recs: &[libzync::history::Rec], height: u32, tip: u32) -> Result<SupplyFact, String> {
+    let r = libzync::history::replay(recs, height, tip).map_err(|e| e.to_string())?;
+    let (path, _) = libzync::history::block_path(&r.block_leaves, height as u64);
+    let h = |b: &[u8; 32]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+    Ok(SupplyFact {
+        height, hash: { let mut b = recs[height as usize].hash; b.reverse(); h(&b) },
+        utxo_leaves: r.log.len(), utxo_value: r.value,
+        utxo_roots: r.log.roots().iter().rev().flatten().map(h).collect(),
+        undo: r.undos[height as usize].as_ref().map(h),
+        block_path: path.iter().map(h).collect(),
+    })
+}
+
+/// Checks a [`SupplyFact`] against a verified state. Ok: the block's hash and the satoshis in the unspent coins after it.
+pub fn check_supply_fact(cs: &ChainState, undo_from: u32, f: &SupplyFact) -> Result<([u8; 32], u64), String> {
+    libzync::coinlog::use_format_of(cs.profile);
+    if f.height > cs.height {
+        return Err(format!("block {} is above the proof's tip {}", f.height, cs.height));
+    }
+    let mut hash = hex32(&f.hash.to_lowercase()).ok_or("hash: not 64 hex digits")?;
+    hash.reverse();
+    if f.utxo_roots.len() != f.utxo_leaves.count_ones() as usize {
+        return Err(format!("utxo_roots: {} given, a log of {} coins has {}", f.utxo_roots.len(), f.utxo_leaves, f.utxo_leaves.count_ones()));
+    }
+    let mut given = f.utxo_roots.iter().map(|x| hex32(&x.to_lowercase()).ok_or("utxo_roots: not 64 hex digits")).collect::<Result<Vec<_>, _>>()?.into_iter();
+    let mut roots: Vec<Option<[u8; 32]>> = (0..64).map(|_| None).collect();
+    for l in (0..64).rev() {
+        if (f.utxo_leaves >> l) & 1 == 1 { roots[l] = given.next(); }
+    }
+    let bp = hexes(&f.block_path).ok_or("block_path: not 64-hex-digit hashes")?;
+    let undo = f.undo.as_ref().map(|u| hex32(&u.to_lowercase()).ok_or("undo: not 64 hex digits")).transpose()?;
+    if (f.height >= undo_from) != undo.is_some() {
+        return Err(undo_rule(undo_from, f.height));
+    }
+    let state = utxo_state(f.utxo_leaves, f.utxo_value, &roots);
+    if !block_in_chain(cs, undo_from, f.height, &hash, &state, undo.as_ref(), &bp) {
+        return Err(format!("block {} with those coin totals is not in the proof's block forest", f.height));
+    }
+    Ok((hash, f.utxo_value))
 }
 
 /// One hop of a coin's journey: the transaction that created it, the coin's state in the log, and (if spent) the

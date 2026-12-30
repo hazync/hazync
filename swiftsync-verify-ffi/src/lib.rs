@@ -141,6 +141,8 @@ unsafe fn verify_inner(receipt: *const u8, receipt_len: usize, network: u8, now:
             Err(e) => return fail(&format!("facts JSON: {e}")),
         };
         if let Err(e) = swiftsync_verify::check_facts_wrapper(&v) { return fail(&e); }
+        // supply facts are the browser's (the WASM): refused here rather than checked as none
+        if v.get("supplies").is_some() { return fail("facts JSON: \"supplies\" is not checked by the C ABI; use the WASM verifier"); }
         let coins: Vec<swiftsync_verify::CoinFact> = match serde_json::from_value(v.get("coins").cloned().unwrap_or_else(|| serde_json::json!([]))) {
             Ok(c) => c,
             Err(e) => return fail(&format!("facts JSON coins: {e}")),

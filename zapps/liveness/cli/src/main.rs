@@ -268,7 +268,16 @@ fn answer_disk(d: &disk::DiskLog, hist: &str, src: &coin_source::Source, path: &
             None => err(503, "the liveness store is empty".into()),
         },
         ["live", at, txid, vout] => live_disk(d, hist, src, at, txid, vout).map(|b| (200, b)).unwrap_or_else(|(c, e)| err(c, e)),
-        _ => err(404, "routes: /tip, /live/<at|tip>/<txid>/<vout>".into()),
+        // Bitcoin's supply after block h, for a core proof at `tip` (the page checks it against that proof)
+        ["supply", tip, h] => match (tip.parse::<u32>(), h.parse::<u32>()) {
+            (Ok(t), Ok(h)) if d.tip().is_some_and(|s| t <= s) && h <= t => match d.supply(h, t) {
+                Ok(f) => (200, serde_json::to_string(&f).unwrap()),
+                Err(e) => err(500, e),
+            },
+            (Ok(_), Ok(_)) => err(404, format!("the store reaches block {}; the proof and the block must be at or below it, the block at or below the proof", d.tip().unwrap_or(0))),
+            _ => err(400, "supply: /supply/<proof tip>/<height>, both whole numbers".into()),
+        },
+        _ => err(404, "routes: /tip, /live/<at|tip>/<txid>/<vout>, /supply/<tip>/<height>".into()),
     }
 }
 
@@ -368,6 +377,47 @@ mod live_tests {
     fn write_hist(p: &std::path::Path, recs: &[Rec]) {
         let b: Vec<u8> = recs.iter().flat_map(|r| r.encode()).collect();
         std::fs::write(p, b).unwrap();
+    }
+
+    /// Supply facts from the disk store are the producer's (swiftsync_verify::supply_fact, which tests/engine.rs checks
+    /// against the real engine proof of 0..200) at every height, built in one go or caught up in two steps and reopened;
+    /// block 170's is the recorded fixture. The route refuses heights past the store or the proof, and non-numbers.
+    #[test]
+    fn disk_supply_facts() {
+        libzync::coinlog::set_node_format(2);
+        let (recs, src, hist) = engine200();
+        let dir = env!("CARGO_MANIFEST_DIR");
+        let fixture = std::fs::read_to_string(format!("{dir}/../../../swiftsync-verify/tests/data/engine200/supply_170.json")).unwrap();
+        let d = tmpdir("supply");
+        let mut s = disk::DiskLog::open(&d).unwrap();
+        // first 150 records, then the rest, then a fresh open of the same directory
+        let part = d.join("part.bin");
+        write_hist(&part, &recs[..151]);
+        s.catch_up(&part).unwrap();
+        assert_eq!(s.tip(), Some(150));
+        drop(s);
+        let mut s = disk::DiskLog::open(&d).unwrap();
+        s.catch_up(std::path::Path::new(&hist)).unwrap();
+        drop(s);
+        let s = disk::DiskLog::open(&d).unwrap();
+        assert_eq!(s.tip(), Some(200));
+        for tip in [170u32, 200] {
+            for h in 0..=tip {
+                let want = swiftsync_verify::supply_fact(&recs, h, tip).unwrap();
+                let got = s.supply(h, tip).unwrap();
+                assert_eq!(serde_json::to_value(&got).unwrap(), serde_json::to_value(&want).unwrap(), "height {h} at {tip}");
+            }
+        }
+        let f170: serde_json::Value = serde_json::from_str(&fixture).unwrap();
+        assert_eq!(serde_json::to_value(s.supply(170, 200).unwrap()).unwrap(), f170, "the recorded fact");
+        let (c, b) = answer_disk(&s, &hist, &src, "/supply/200/170");
+        assert_eq!(c, 200);
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&b).unwrap(), f170);
+        assert_eq!(answer_disk(&s, &hist, &src, "/supply/201/170").0, 404, "a proof past the store");
+        assert_eq!(answer_disk(&s, &hist, &src, "/supply/170/171").0, 404, "a block past the proof");
+        assert_eq!(answer_disk(&s, &hist, &src, "/supply/tip/170").0, 400);
+        assert_eq!(answer_disk(&s, &hist, &src, "/supply/200").0, 404);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// The disk store answers at the tip exactly as the in-memory replay: the same proof bytes, the same answer, for

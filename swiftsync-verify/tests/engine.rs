@@ -380,3 +380,42 @@ fn tip_verdicts_on_the_real_proof() {
     judge_report_tip(&mut r, Some(&format!("200:{H200}")));
     assert_eq!(r.verdict, Verdict::Fail);
 }
+
+/// Bitcoin's supply after a block below the tip, opened in the engine proof's block forest: blocks 1..170 each made
+/// 50 BTC and none paid a fee, and block 170's payment to Hal moved value without changing it, so 8,500 BTC; at the tip
+/// 200, 10,000 BTC. Any change to the totals, the header or the path is refused, and so is a block past the tip.
+#[test]
+fn engine_supply_facts() {
+    let (file, vk, img) = (rd("proof.hze"), rd("vk.bin"), image());
+    let r = run(&file, img, &vk, pin());
+    let cs = r.state.as_ref().unwrap();
+    let recs = libzync::history::decode_all(&rd("history.bin")).unwrap();
+    let f = supply_fact(&recs, 170, 200).unwrap();
+    assert_eq!(f.hash, "00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee", "block 170");
+    let (_, sat) = check_supply_fact(cs, r.undo_from, &f).unwrap();
+    // the WASM test (test-facts-frame.mjs) reads this fact; written once: HAZYNC_WRITE_SUPPLY=1 cargo test
+    if std::env::var("HAZYNC_WRITE_SUPPLY").is_ok() { std::fs::write(format!("{DIR}/supply_170.json"), serde_json::to_string_pretty(&f).unwrap()).unwrap(); }
+    assert_eq!(serde_json::from_slice::<SupplyFact>(&rd("supply_170.json")).unwrap().utxo_value, 850_000_000_000, "the recorded fact");
+    assert_eq!(sat, 850_000_000_000);
+    assert_eq!(cs.utxo_value, 1_000_000_000_000, "the tip's own total");
+    let mut g = f.clone(); g.utxo_value += 1;
+    assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "one satoshi more");
+    let mut g = f.clone(); g.utxo_leaves += 1;
+    assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "a coin more");
+    let mut g = f.clone(); g.utxo_roots.pop();
+    assert!(check_supply_fact(cs, r.undo_from, &g).unwrap_err().contains("utxo_roots"), "a root missing");
+    let mut g = f.clone(); g.utxo_roots.swap(0, 1);
+    assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "roots out of order");
+    let mut g = f.clone(); g.block_path[0] = "00".repeat(32);
+    assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "a changed path node");
+    let mut g = f.clone(); g.height = 169;
+    assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "block 170's totals claimed for 169");
+    let mut g = f.clone(); g.hash.replace_range(62..64, "ef");
+    assert!(check_supply_fact(cs, r.undo_from, &g).is_err(), "another block's hash");
+    let mut g = f.clone(); g.height = 201;
+    assert!(check_supply_fact(cs, r.undo_from, &g).unwrap_err().contains("above the proof's tip"), "past the tip");
+    let back: SupplyFact = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
+    assert_eq!(check_supply_fact(cs, r.undo_from, &back).unwrap().1, sat, "round trip");
+    let mut v = serde_json::to_value(&f).unwrap(); v["extra"] = serde_json::json!(1);
+    assert!(serde_json::from_value::<SupplyFact>(v).is_err(), "unknown fields refused");
+}

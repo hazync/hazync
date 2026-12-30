@@ -211,6 +211,8 @@ pub extern "C" fn verify_frame(ptr: *mut u8, len: usize) -> *const u8 {
                 "tip": st.map(|c| rev(&c.tip_hash)),
                 "chainwork": st.map(|c| rev(&c.cum_work)),
                 "utxo_leaves": st.map(|c| c.utxo_leaves),
+                // satoshis in the live coins at `height` (ChainState::utxo_value; below 2^53, so a JSON number is exact)
+                "utxo_value": st.map(|c| c.utxo_value),
                 "profile": st.map(|c| swiftsync_verify::describe_profile(c.profile)),
             }).to_string())
         }
@@ -250,16 +252,20 @@ pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
             .map_err(|e| format!("facts JSON journeys: {e}"))?;
         let tries: Vec<swiftsync_verify::TrieFact> = serde_json::from_value(v.get("tries").cloned().unwrap_or_else(|| serde_json::json!([])))
             .map_err(|e| format!("facts JSON tries: {e}"))?;
+        let supplies: Vec<swiftsync_verify::SupplyFact> = serde_json::from_value(v.get("supplies").cloned().unwrap_or_else(|| serde_json::json!([])))
+            .map_err(|e| format!("facts JSON supplies: {e}"))?;
         if v.get("expect").is_some() {
             return Err("\"expect\" inside the facts JSON is refused: pass the expected tip separately, from a source the page trusts".to_string());
         }
         let expect = Some(expect).filter(|e| !e.is_empty());
-        Ok((r, coins, journeys, tries, expect))
+        Ok((r, coins, journeys, tries, supplies, expect))
     });
     match res {
         Err(e) => fail(e),
-        Ok(((mut rep, image), coins, journeys, tries, expect)) => {
-            let any = !coins.is_empty() || !journeys.is_empty() || !tries.is_empty();
+        Ok(((mut rep, image), coins, journeys, tries, supplies, expect)) => {
+            let any = !coins.is_empty() || !journeys.is_empty() || !tries.is_empty() || !supplies.is_empty();
+            // each supply that checked: (height, block hash as explorers print it, satoshis in the unspent coins after it)
+            let mut proven_supply: Vec<(u32, String, u64)> = Vec::new();
             // each fact with the block it is about (Fable f2 #1): a coin fact or journey below the tip held there
             let mut out: Vec<(u32, Result<String, String>)> = Vec::new();
             if rep.verdict == Verdict::Fail {
@@ -277,6 +283,15 @@ pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
                 }
                 for t in &tries {
                     out.push((t.at, swiftsync_verify::check_trie_fact(cs, uf, t)));
+                }
+                for s in &supplies {
+                    let r = swiftsync_verify::check_supply_fact(cs, uf, s).map(|(hash, sat)| {
+                        let mut d = hash; d.reverse();
+                        let disp: String = d.iter().map(|b| format!("{b:02x}")).collect();
+                        proven_supply.push((s.height, disp.clone(), sat));
+                        format!("the unspent coins after block {} {disp} hold {sat} sat", s.height)
+                    });
+                    out.push((s.height, r));
                 }
             } else if any {
                 out.push((0, Err("no verified state to check facts against".to_string())));
@@ -301,6 +316,10 @@ pub extern "C" fn verify_facts(ptr: *mut u8, len: usize) -> *const u8 {
                 "checks": rep.checks.iter().map(|(ok, what)| serde_json::json!({"ok": ok, "what": what})).collect::<Vec<_>>(),
                 "height": rep.state.as_ref().filter(|_| rep.verdict != Verdict::Fail).map(|c| c.height),
                 "facts": facts,
+                // only when every fact checked (a FAIL voids them all, as it voids "height")
+                "supplies": if rep.verdict == Verdict::Fail { Vec::new() } else {
+                    proven_supply.iter().map(|(h, hash, sat)| serde_json::json!({"height": h, "hash": hash, "utxo_value": sat})).collect::<Vec<_>>()
+                },
             }).to_string())
         }
     }
