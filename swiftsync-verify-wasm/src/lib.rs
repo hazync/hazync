@@ -211,6 +211,8 @@ pub extern "C" fn verify_frame(ptr: *mut u8, len: usize) -> *const u8 {
                 "tip": st.map(|c| rev(&c.tip_hash)),
                 "chainwork": st.map(|c| rev(&c.cum_work)),
                 "utxo_leaves": st.map(|c| c.utxo_leaves),
+                // satoshis in the live coins at `height` (ChainState::utxo_value; below 2^53, so a JSON number is exact)
+                "utxo_value": st.map(|c| c.utxo_value),
                 "profile": st.map(|c| swiftsync_verify::describe_profile(c.profile)),
             }).to_string())
         }
