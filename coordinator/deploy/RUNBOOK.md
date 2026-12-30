@@ -34,6 +34,7 @@ not start without that file.
 | `hazync-engine-headers-follow.timer` | every 10 min: re-proves the header chain to the tip on the engine and publishes it (`/headers-live/`); `hazync-headers-api` serves the site's block check from it (`hazync-headers-api-zzz-engine.conf`, `HEADERS_DIR=/var/lib/hazync-engine-headers`) |
 | `hazync-engine-zapp-follow-tip.timer` | 10 min after each run ends: Coin check's own prep on a disk trie up to the spine's height H, then pins H for zync-serve's tip mode and publishes the proof the facts are at, then restarts the liveness producer ([`../../docs/libzync/ZAPP_FOLLOWER.md`](../../docs/libzync/ZAPP_FOLLOWER.md) §15) |
 | `hazync-engine-zync-serve-tip` | Coin check's facts, tip mode, `127.0.0.1:8602`, relayed at `/api/zync/*` (`ZYNC_RELAY_AT=1`) |
+| `hazync-engine-check-zapps.timer` | every 15 min: pages when Coin check, coin liveness or deposit does not answer, or trails the unbroken proof by more than 2,000 blocks |
 | `hazync-engine-zapp-liveness` | the coin-liveness producer, `127.0.0.1:8603`, relayed at `/api/zapp/live/*` |
 | `hazync-engine-zapp-deposit` | the deposit bundle builder, `127.0.0.1:8604`, relayed at `/api/zapp/deposit/*` |
 | `hazync-engine-zync-serve`, `hazync-engine-zapp-follow.timer` | the history-mode Coin check (`127.0.0.1:8601`), unused since the switch to tip mode on 21.12.2026 and kept running as the fallback (ZAPP_FOLLOWER.md §15) |
@@ -339,6 +340,17 @@ install -m 0644 $R/coordinator/deploy/libzync/hazync-lz-check-proofs.service $R/
 systemctl daemon-reload
 systemctl start hazync-lz-check-reorg && journalctl -u hazync-lz-check-reorg -n 3 --no-pager     # "ok: …" (not "TIP RUN STALLED")
 systemctl start hazync-lz-prune-leaves && journalctl -u hazync-lz-prune-leaves -n 5 --no-pager   # "tip run from 974937, node tip …: deleted 0"
+```
+
+**The engine board's zAPP units are installed by hand** (not by `engine/install-board.sh`), so each must be ENABLED, not
+only started, or it stays off after a reboot. On 29.12.2026 the host shut the box down; the tip follower's timer had
+been started on 21.12 but never enabled, so Coin check answered 502 and liveness and deposit stayed at 118,291 for a day,
+with nothing paging. After any reboot, and when installing:
+
+```bash
+systemctl enable --now hazync-engine-zapp-follow.timer hazync-engine-zapp-follow-tip.timer hazync-engine-check-zapps.timer
+systemctl enable hazync-engine-zync-serve hazync-engine-zync-serve-tip hazync-engine-zapp-liveness hazync-engine-zapp-deposit
+systemctl list-unit-files 'hazync-engine-*' --state=disabled   # nothing zAPP-related here
 ```
 
 **6. Coin check's tip mode, beside today's service** (ZAPP_FOLLOWER §14, Z3):
