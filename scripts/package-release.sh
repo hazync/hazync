@@ -302,11 +302,25 @@ else
     install -m 0644 "$HZD/HZENGINE_BUILD" "$OUT/hazync-engine-build.txt"
 fi
 
+# The header chain's input for `hazync headers` (menu 6, 30.12.2026): every header 0..975,278 as the headers zAPP's guest
+# reads it, 78 MB. Made from a node by engine/gpu-gate/make-header-stream.sh, which checks it against
+# engine/gpu-gate/SHA256SUMS; checked again here, and the worker pins the same hash (HDR_STREAM_PIN).
+HS="${HEADERS_STREAM:-engine/gpu-gate/headers_0_975278.stream}"
+hs_want=$(awk '$2 == "headers_0_975278.stream" {print $1}' engine/gpu-gate/SHA256SUMS)
+hs_pin=$(sed -n 's/^HDR_STREAM_PIN = "\([0-9a-f]\{64\}\)".*/\1/p' coordinator/hazync)
+[ "$hs_want" = "$hs_pin" ] || { echo "::error::coordinator/hazync's HDR_STREAM_PIN is not engine/gpu-gate/SHA256SUMS's headers file" >&2; exit 1; }
+if [ ! -f "$HS" ]; then
+    skip "hazync-headers-0-975278.stream" "no $HS (engine/gpu-gate/make-header-stream.sh makes it from a node, or HEADERS_STREAM=<file>)"
+else
+    [ "$(sha256sum "$HS" | cut -c1-64)" = "$hs_want" ] || { echo "::error::$HS is not the pinned headers file" >&2; exit 1; }
+    install -m 0644 "$HS" "$OUT/hazync-headers-0-975278.stream"
+fi
+
 echo "packaged into $OUT:"
 # List everything this script stages, not a subset. A summary that under-reports is how an asset gets
 # dropped without anyone noticing — the operator reads the summary, not the source.
 for f in hazync-worker hazync-coordinator.py hazync-run-workers.sh hazync-sample-proof.hze hazync-verify-x86_64-linux-gnu hazync-verify.wasm hazync-verify.js \
-         hazync-zapp-* hazync-keys-* hazync-engine-x86_64-linux-gnu hazync-engine-x86_64-linux-gnu-cuda hazync-engine-build.txt; do
+         hazync-zapp-* hazync-keys-* hazync-headers-0-975278.stream hazync-engine-x86_64-linux-gnu hazync-engine-x86_64-linux-gnu-cuda hazync-engine-build.txt; do
     for g in "$OUT"/$f; do
         [ -f "$g" ] && printf '  %-40s %10d bytes  %s\n' "$(basename "$g")" "$(stat -c%s "$g")" "$(sha256sum "$g" | cut -c1-16)"
     done
