@@ -118,7 +118,8 @@ ROUTES = {
         "`/deposit/<txid>`; anything else is `400` before it reaches the service, `404` when no service is set, `502` "
         "when it is down or its answer is over 4 MiB (a 4xx or 503 from the service is passed on). Untrusted: the page "
         "checks the bundle against the reader's own question. (Coin liveness is relayed the same way under "
-        "`/api/zapp/live/`, with `ZAPP_LIVE_URL`: only `/tip` and `/live/<height|tip>/<txid>/<vout>`.)",
+        "`/api/zapp/live/`, with `ZAPP_LIVE_URL`: only `/tip`, `/live/<height|tip>/<txid>/<vout>` and "
+        "`/supply/<proof tip>/<height>`, a block's coin totals for the page to check against the proof.)",
     "GET /api/proof/<id>":
         "A retained verified receipt for range id `n` or `lo-hi`, served as `hazync-<lo>[-<hi>].hzk`. The "
         "id is shape-checked by `parse_any_range` before it becomes a path. Re-verify with "

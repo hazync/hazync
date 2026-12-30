@@ -7,7 +7,8 @@
      but for `at=<height>` (ZAPP_FOLLOWER Z4), passed on as a height and nothing else;
   4. the fact service's 404 stays a 404; it being down is a 502, not a hang or a 500;
   5. /api/zync/proof serves ZYNC_PROOF's bytes from the coordinator (404 unset or missing), never relayed;
-  6. /api/zapp/live/* (the liveness producer, ZAPP_LIVE_URL): 404 unset; /tip and /live/<h|tip>/<txid>/<vout> relayed
+  6. /api/zapp/live/* (the liveness producer, ZAPP_LIVE_URL): 404 unset; /tip, /live/<h|tip>/<txid>/<vout> and
+     /supply/<tip>/<h> relayed
      unchanged, anything else 400 before the service, a query string dropped;
   7. /api/zapp/deposit/* (the deposit builder, ZAPP_DEPOSIT_URL): the same, for /tip and /deposit/<txid>; its 404 stays
      a 404 with the builder's reason.
@@ -111,12 +112,13 @@ server.ZAPP_LIVE = ""
 code, _ = get(f"/api/zapp/live/live/tip/{TX}/0")
 check(code == 404 and not seen, "no ZAPP_LIVE_URL: 404, nothing contacted")
 server.ZAPP_LIVE = f"http://127.0.0.1:{fake.server_address[1]}"
-for p in ("/tip", f"/live/tip/{TX}/0", f"/live/8668/{TX}/12"):
+for p in ("/tip", f"/live/tip/{TX}/0", f"/live/8668/{TX}/12", "/supply/126368/120000", "/supply/200/0"):
     seen.clear()
     code, body = get("/api/zapp/live" + p + "?x=1")
     check(code == 200 and json.loads(body).get("path") == p and seen == [p], f"liveness relayed unchanged: {p[:30]}")
 for p in ("/live/tip/" + TX, f"/live/x/{TX}/0", f"/live/tip/{TX[:-2]}/0", f"/live/tip/{TX}/0/x", "/admin", "/", "/live/../tip",
-          f"/live/12345678901/{TX}/0", f"/live/tip/{TX.upper()}/0"):
+          f"/live/12345678901/{TX}/0", f"/live/tip/{TX.upper()}/0", "/supply/tip/170", "/supply/200", "/supply/200/170/1",
+          "/supply/1234567890/1", "/supply/-1/1", "/supply/200/17a"):
     seen.clear()
     code, _ = get("/api/zapp/live" + p)
     check(code in (400, 404) and not seen, f"liveness refused before the service: {p[:34]} ({code})")
