@@ -781,6 +781,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_beat_log.py --control
+      - name: zAPP check pages when a zAPP is down or behind (30.12.2026)
+        run: cd coordinator && python3 test_check_zapps.py
+      - name: zAPP check POSITIVE CONTROL (lag test off, must FAIL)
+        run: |
+          cd coordinator
+          if python3 test_check_zapps.py --control; then echo "control passed: the test cannot see a lagging zAPP"; exit 1; fi
       - name: Worker heartbeats only a claimed range (#251)
         run: cd coordinator && python3 test_worker_beat.py
       - name: Worker heartbeat POSITIVE CONTROL (always-beat restored — must FAIL)
