@@ -1,14 +1,14 @@
 # Hazync: the exact security claim
 
-> This page describes **Hazync v2** (libzync) on the engine, OpenVM v2.1.0, whose images were published in
+> This page describes **Hazync** (the libzync design) on the engine, OpenVM v2.1.0, whose images were published in
 > v1.0.0-beta.1 (02.12.2026; §1). The claim (§1, §2) and the consensus code are the same as on RISC Zero; what changes
 > is the proof system (§4 item 4) and the image check: an engine proof verifies against image M under M's verifying
 > key, pinned by its SHA-256, because OpenVM's verifier trusts the key it is given (engine/VERIFIER.md). RISC Zero
-> proofs (releases v0.24.0 to v0.27.1) are checked with v0.27.1's verifier. The statement for Hazync v1 (the CORE
-> guest, image `37987b85…`, last released as v0.22.1) is kept in [`history/SOUNDNESS.md`](history/SOUNDNESS.md); v1
+> proofs (releases v0.24.0 to v0.27.1) are checked with v0.27.1's verifier. The statement for the first design (the CORE
+> guest, image `37987b85…`, last released as v0.22.1) is kept in [`history/SOUNDNESS.md`](history/SOUNDNESS.md); its
 > proofs still verify with v0.22.1's verifier.
 
-The page a reviewer should read first. It says what a v2 proof proves, what that rests on, what it does not
+The page a reviewer should read first. It says what a Hazync proof proves, what that rests on, what it does not
 prove, and what is known to be open. It summarises; the normative text is
 [`libzync/SWIFTSYNC_PROOFS.md`](libzync/SWIFTSYNC_PROOFS.md) (the file name is historical: it is the statement, the
 `ChainState` layout and the verifier procedure) and the code it cites, `swiftsync-verify/src/lib.rs` and
@@ -16,7 +16,7 @@ prove, and what is known to be open. It summarises; the normative text is
 
 ## 1. The claim
 
-A proof by a published Hazync v2 image, accepted by the verifier with verdict **CURRENT**, **BEHIND n** or **TIP
+A proof by a published Hazync image, accepted by the verifier with verdict **CURRENT**, **BEHIND n** or **TIP
 UNCHECKED** (§3), says:
 
 > every block from genesis to `tip_hash` is valid under Bitcoin Core v28.0's consensus rules as compiled into the

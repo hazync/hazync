@@ -1,7 +1,7 @@
 # Hazync, in plain English
 
-> This page describes **Hazync v2** (libzync) on its new proving engine, OpenVM, first released in v1.0.0-beta.1
-> (a test release, 02.12.2026). The version written for Hazync v1 is kept as a record in
+> This page describes **Hazync** (the libzync design) on its new proving engine, OpenVM, first released in v1.0.0-beta.1
+> (a test release, 02.12.2026). The version written for the first design (before 1.0) is kept as a record in
 > [`history/EXPLAINER.md`](history/EXPLAINER.md).
 
 *No jargon. No maths background needed. If you have ever wondered "how does my Bitcoin wallet actually know the
@@ -52,7 +52,7 @@ says "here is evidence that the checking was done, which you can verify yourself
 
 ## What a proof says, exactly
 
-A Hazync v2 proof says: **every block from Bitcoin's first block up to a named block follows Bitcoin's rules**,
+A Hazync proof says: **every block from Bitcoin's first block up to a named block follows Bitcoin's rules**,
 and it carries a short summary of the state after that block (which coins exist, how much work the chain
 contains, and a few other things other tools can build on).
 
@@ -81,7 +81,7 @@ and signatures, the transaction checks, the difficulty rules) and the same crypt
 *that* inside the proof machine. There is no "did we translate it faithfully?" gap there, because there is no
 translation.
 
-I have to be exact about the rest, because "it's all Core's code" would not be true. Hazync v2 adds pieces of
+I have to be exact about the rest, because "it's all Core's code" would not be true. Hazync adds pieces of
 its own:
 
 - the **bookkeeping of coins**: a running log of every coin and whether it has been spent;
@@ -93,18 +93,18 @@ its own:
 
 These are ours, not Core's. That makes them exactly where I most want other people to look
 ([`EXTERNAL_REVIEW.md`](EXTERNAL_REVIEW.md)). Bitcoin Core's own test cases for scripts and transactions (22,666 of
-them) have been run through a v2 build, and it agreed with Core on every one; details, including which build, are in
+them) have been run through a libzync build, and it agreed with Core on every one; details, including which build, are in
 [`libzync/LIBZYNC.md`](libzync/LIBZYNC.md) §5. The new engine gives the same verdict as that build on every one of
 them ([`../engine/results/core_vectors/`](../engine/results/core_vectors/RESULTS.md)).
 
-## What v2 changed
+## What libzync changed
 
-Hazync v1 worked, and proved a long stretch of history in public. Hazync v2 is a new engine for the same job. It
-still runs Core's own code, but it is much cheaper to prove: on real Bitcoin blocks it needed up to about 20 times
-less proving work than v1 (19.9 times on block 200,000; 9.5 times across eight blocks measured between 200,000 and
-300,000). That matters because cost is what decides how fast the whole history gets proved.
+The first design (before 1.0) worked, and proved a long stretch of history in public. libzync is a new design for
+the same job. It still runs Core's own code, but it is much cheaper to prove: on real Bitcoin blocks (both designs
+measured on RISC Zero) it needed up to about 20 times less proving work than the first design (19.9 times on block
+200,000; 9.5 times across eight blocks measured between 200,000 and 300,000). That matters because cost is what decides how fast the whole history gets proved.
 
-v2 also makes the summary at the end of a proof useful to other tools: small separate programs, called **zAPPs**,
+libzync also makes the summary at the end of a proof useful to other tools: small separate programs, called **zAPPs**,
 can take a Hazync proof and answer one question with it.
 
 ## The new engine
@@ -198,6 +198,6 @@ If Hazync is finished:
 ---
 
 *The deeper versions: [`SOUNDNESS.md`](SOUNDNESS.md) is the exact security claim, [`libzync/LIBZYNC.md`](libzync/LIBZYNC.md)
-the technical overview of the v2 engine, [`../SECURITY.md`](../SECURITY.md) how to report a flaw, and
+the technical overview of the libzync design, [`../SECURITY.md`](../SECURITY.md) how to report a flaw, and
 [`../CONTRIBUTING.md`](../CONTRIBUTING.md) how to join the proving run. I keep the caveats in writing on purpose:
 a project like this is only worth anything if its claims are true.*

@@ -3,8 +3,8 @@
 The operator's reference for the board and its provers. **Since 15.12.2026 the public board runs on the engine**
 (OpenVM v2.1.0, core image `f59101e1`, [`reproduce/engine-release.tsv`](../reproduce/engine-release.tsv)) and proves
 Bitcoin's chain from genesis: §0 says what runs, where, and how to watch it, and §3 is how to run workers for it. The
-rest of the page is the record of the two RISC Zero systems before it, kept as written: **Hazync v1**, the CORE guest
-(`37987b85`, last release v0.22.1, its board retired on 2026-11-12), and **Hazync v2 on RISC Zero** (the libzync
+rest of the page is the record of the two RISC Zero systems before it, kept as written: **the first design**, the CORE guest
+(`37987b85`, last release v0.22.1, its board retired on 2026-11-12), and **libzync on RISC Zero** (the libzync
 images `8888d59c`, releases v0.24.0-v0.25.0, then `46666b6f`, v0.26.0 to v0.27.1), whose proving stopped on
 26.11.2026 and whose board was retired on 21.12.2026 (§0.2). §1, §2, §4, §5 and §6.4 describe those systems; none of
 their numbers carries over to the engine. The page merges the September 2026 pages PROVING, PROVER_OPERATIONS,
@@ -96,28 +96,28 @@ core image) proved 54 mainnet blocks on ten cards: the light early blocks take 7
 what the card's memory allows (75 GiB on the 96 GB cards), and a GeForce RTX 4090 proved every block within 24 GB
 (engine/results/era_benchmark/RESULTS.md).
 
-### 0.2 Record: Hazync v2 on RISC Zero (12.11.2026 to 26.11.2026)
+### 0.2 Record: libzync on RISC Zero (12.11.2026 to 26.11.2026)
 
 > RISC Zero record. This board's proving stopped on 26.11.2026; it stopped taking work at the engine cutover on
 > 15.12.2026 and was retired on 21.12.2026 (#881): its `hazync-lz-*` / `libzync-*` units were removed, its ledger and
 > proofs kept as the record. Its proofs still check with v0.27.1's verifier. Nothing below hands out work now.
 
-The board at `api.hazync.org` switched to Hazync v2 on 2026-11-12 and restarted from genesis under `8888d59c`
-([`coordinator/deploy/libzync/SWITCH.md`](../coordinator/deploy/libzync/SWITCH.md)). The v1 board reached frontier
+The board at `api.hazync.org` switched to libzync on 2026-11-12 and restarted from genesis under `8888d59c`
+([`coordinator/deploy/libzync/SWITCH.md`](../coordinator/deploy/libzync/SWITCH.md)). The first board reached frontier
 144,769 (145,223 blocks proven); its data and proofs are kept as the record, and 13 contributors carried over
-(handles and keys, not block counts). v1 proofs still verify with the v0.22.1 release.
+(handles and keys, not block counts). The first design's proofs still verify with the v0.22.1 release.
 
-How that board ran: [`coordinator/deploy/RUNBOOK.md`](../coordinator/deploy/RUNBOOK.md) § "Record: Hazync v2 on RISC
+How that board ran: [`coordinator/deploy/RUNBOOK.md`](../coordinator/deploy/RUNBOOK.md) § "Record: libzync on RISC
 Zero". In short: the coordinator was `hazync-lz-coordinator` on port 8899 (state in `/var/lib/hazync-lz`), and there
 was **no bridge**: a prep pass on the board box (`libzync-board-prep`) wrote one leaf bundle per block (LZLEAF02)
-under `/srv/bulk/libzync-board/leaves`, paced by proving. v2 kept claims, per-block
+under `/srv/bulk/libzync-board/leaves`, paced by proving. That board kept claims, per-block
 proofs, folds, the genesis-anchored spine, the leaderboard, sponsorships and the sponsor bot.
 
 Workers ran the RISC Zero releases (`hazync-worker`, `hazync-run-workers.sh`, the CUDA host; v0.27.1 the last, on
 21.11.2026). The board ran `8888d59c` (v0.24.0, v0.25.0) until the v0.26.0 re-baseline; from then it ran `46666b6f`
 from genesis (v0.26.0 to v0.27.1) and refused `8888d59c` workers.
 
-**MEASURED, first v2 proving run** (2026-11-12, 4× RTX PRO 6000, 2 h 38 min): 1,287 blocks proven, ~490 blocks/hr,
+**MEASURED, first proving run on the RISC Zero board** (2026-11-12, 4× RTX PRO 6000, 2 h 38 min): 1,287 blocks proven, ~490 blocks/hr,
 ~$0.021/block on early blocks, $27.13 in all. An early block took ~22–27 s on an RTX PRO 6000, mostly fixed per-block
 proving (trie + aggregate ≈ 3.4 M cycles, plus recursion), not JIT. Early blocks only: later blocks are larger.
 
@@ -203,7 +203,7 @@ per proof.
 |---|---|
 | board coordinator | `api.hazync.org` (`/api/meta`, `/api/state`), board at <https://hazync.org/>, live page `hazync.org/live`. [`COORDINATOR.md`](COORDINATOR.md) |
 | tip driver box | `coordinator/tip_smoke.py`; needs the identity (`/var/lib/hazync/identity-GHOST`), the RunPod key (`/root/.hazync/runpod.key`), the live rig (`/root/hazync-live-rig`) and the publish key (`/root/.ssh/hazync_publish`, dest `root@152.53.86.216:`). Repo at `/opt/hazync`. **No GPU needed** |
-| bridge (**v1 only**; v2 has none, §0) | serves tip bundles (`--bridge-host`); retains every bundle back to the emit floor (1,489, oldest 967,500, 2026-09-28; nothing prunes them) |
+| bridge (**the first board only**; libzync has none, §0) | serves tip bundles (`--bridge-host`); retains every bundle back to the emit floor (1,489, oldest 967,500, 2026-09-28; nothing prunes them) |
 | prover box | `run-workers.sh` loops (§3), one GPU job at a time |
 | rented pods (RunPod) | `tip_smoke.py` fleets (§4–5); 40 GB container disk on the project's cards |
 
@@ -509,7 +509,7 @@ number or a file name is that era's, it says so.
 - ⚠ **Someone must be proving new blocks** — folding and the spine only use existing proofs (the frontier
   stood still 40 min on 2026-09-14 when the only proving card was switched to folding).
 - **One GPU job at a time per box**: workers take `/tmp/hazync-gpu.lock` (`HAZYNC_GPU_LOCK`); two provers on
-  one card fail when memory peaks coincide. On v2, disabling the lock on a 96 GB card was measured worse, not
+  one card fail when memory peaks coincide. On the RISC Zero board, disabling the lock on a 96 GB card was measured worse, not
   better (7 vs 15 blocks / 5 min, §0.3). Extra workers help only during fetch/coordinator waits; the
   project's cards run two. A direct `host prove-*` does not take the lock (#97).
 - **One prove per card.** The engine takes what the card's memory allows (75 GiB on the 96 GB cards in the era
@@ -535,7 +535,7 @@ at any height from anyone; claims only decide who is **offered** a block. The pu
 
 ⛔ **More proving workers on one key than its claim limit starve themselves**, and **restarting workers mid-run
 orphans their claims** for up to `CLAIM_TTL` — an orphaned frontier claim stalls the frontier until it lapses
-(measured on the RISC Zero v2 board, 2026-11-12; §0.3).
+(measured on the RISC Zero board, 2026-11-12; §0.3).
 
 ⚠ **Proving by hand** (`hazync run <n>`, for a block stuck behind a claim): not on a box whose loop may be
 proving the same block — both use `~/.hazync/receipts/.work-<n>` and the loop's prove crashes. Check

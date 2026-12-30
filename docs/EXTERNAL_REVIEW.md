@@ -1,13 +1,13 @@
 # What still needs outside eyes
 
-> This page describes **Hazync v2** (libzync) on the engine, OpenVM v2.1.0 (engine/ENGINE.md), whose images were
-> published in v1.0.0-beta.1 (02.12.2026; §1 below). The guide written for Hazync v1 (the CORE guest, its accumulator,
+> This page describes **Hazync** (the libzync design) on the engine, OpenVM v2.1.0 (engine/ENGINE.md), whose images were
+> published in v1.0.0-beta.1 (02.12.2026; §1 below). The guide written for the first design (before 1.0: the CORE guest, its accumulator,
 > field backend and ghostd adoption) is kept in [`history/EXTERNAL_REVIEW.md`](history/EXTERNAL_REVIEW.md). Places
 > new with the engine and worth outside eyes: the compat layer (`engine/platform`), the guest edits and the engine's
 > own signature arithmetic (`engine/guest`), the key pin (engine/VERIFIER.md), and the handover across OpenVM
 > versions (engine/HANDOVER.md): engine/ROADMAP.md 4.2.
 
-Everything in Hazync v2 has been reviewed. None of it has been reviewed by someone who could be wrong in a
+Everything in Hazync has been reviewed. None of it has been reviewed by someone who could be wrong in a
 different direction than I am. No test I write closes that gap, so this page says where an hour of an outsider's
 time is worth most.
 
@@ -168,11 +168,11 @@ response with an unbounded `.read()`; anything that treats the coordinator's ans
 
 ### 10. Node adoption
 
-No node adopts a Hazync v2 proof yet: adoption today is through the verifiers ([`libzync/LIBZYNC.md`](libzync/LIBZYNC.md)
+No node adopts a Hazync proof yet: adoption today is through the verifiers ([`libzync/LIBZYNC.md`](libzync/LIBZYNC.md)
 §7). The integration surface a node would use is the C library, `swiftsync-verify-ffi/` (`include/swiftsync_verify.h`),
 which returns the proven height, tip, work and coin count so the caller can compare the tip with its own chain. Review
 it as an API: can a caller misread an answer, or skip the chain-identity check without noticing? The ghostd adoption
-reviewed under v1 adopts v1 proofs; see the v1 guide.
+reviewed under the first design adopts only that design's proofs; see its guide.
 
 ## Not on this list, deliberately
 

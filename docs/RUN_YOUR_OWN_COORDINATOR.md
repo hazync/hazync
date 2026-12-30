@@ -1,9 +1,9 @@
 # Run your own coordinator
 
 > This page describes running a coordinator for the **engine** (OpenVM), as the public board at api.hazync.org has
-> run since 15.12.2026, from genesis, under the published core image `f59101e1`. The RISC Zero v2 coordinator
-> (12.11.2026 to 26.11.2026, image `46666b6f`) is kept as a record at the end of this page. The guide for a Hazync v1
-> coordinator (archive bridge, witness bundles, `reproduce/METHOD_ID`) is kept in
+> run since 15.12.2026, from genesis, under the published core image `f59101e1`. The coordinator for libzync on
+> RISC Zero (12.11.2026 to 26.11.2026, image `46666b6f`) is kept as a record at the end of this page. The guide for a
+> coordinator of the first design (before 1.0: archive bridge, witness bundles, `reproduce/METHOD_ID`) is kept in
 > [`history/RUN_YOUR_OWN_COORDINATOR.md`](history/RUN_YOUR_OWN_COORDINATOR.md).
 
 > **Two different things were called "coordinator" in this project.** This page is about the **board
@@ -107,11 +107,11 @@ ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/server.py
 has every line). What each one is for:
 
 - **`HAZYNC_LIBZYNC=1`** makes it a libzync coordinator: it serves `leaf_<h>.bin` from `HAZYNC_BRIDGE_OUT` (the name is
-  kept from v1; it is the board pass's leaf directory) and tells the host the claimed start height when it verifies.
+  kept from the first design; it is the board pass's leaf directory) and tells the host the claimed start height when it verifies.
 - **`HAZYNC_HOST`** is the path to the host binary, not a node address. Empty means `VERIFY_MODE=mock`: every
   proof accepted unverified.
 - **`GENESIS_TIP`** is the genesis link digest, printed by `host libzync-genesis-tip`; for mainnet it is the pinned
-  genesis anchor. The default in `server.py` is v1's genesis hash, so a libzync coordinator must set it.
+  genesis anchor. The default in `server.py` is the first design's genesis hash, so a libzync coordinator must set it.
 - **`HAZYNC_LZ_STATE_DIR`** is the board pass's `out/`: once a leaf bundle is pruned, the host finds the state before a
   range from `state_<h>.json` there, so stored proofs stay re-verifiable (`prover/host/src/lz_coord.rs`). Without it no
   reorg record is followed either.
@@ -173,8 +173,8 @@ review list ([`EXTERNAL_REVIEW.md`](EXTERNAL_REVIEW.md) item 9).
 
 ## Not covered here
 
-- **Peering between coordinators.** `server.py` still has v1's `PEER_COORDINATORS` (skip heights a peer has proved
-  or is proving, adopt verified proofs from peers), described in the v1 guide. It has not been documented or checked
+- **Peering between coordinators.** `server.py` still has the first design's `PEER_COORDINATORS` (skip heights a peer has proved
+  or is proving, adopt verified proofs from peers), described in that design's guide. It has not been documented or checked
   for a libzync board here.
 - **Reorgs at the tip**: [`libzync/REORG.md`](libzync/REORG.md) and the reorg part of
   [`ENGINE_BOARD_INSTALL.md`](ENGINE_BOARD_INSTALL.md).
@@ -190,9 +190,9 @@ review list ([`EXTERNAL_REVIEW.md`](EXTERNAL_REVIEW.md) item 9).
 
 ---
 
-## Record: the RISC Zero v2 coordinator (12.11.2026 to 26.11.2026)
+## Record: the RISC Zero board's coordinator (12.11.2026 to 26.11.2026)
 
-> **Record.** How the RISC Zero v2 board's coordinator was run, as written then. That board's proving stopped on
+> **Record.** How the RISC Zero board's coordinator was run, as written then. That board's proving stopped on
 > 26.11.2026 and it was retired on 21.12.2026; its units (in
 > [`../coordinator/deploy/libzync/`](../coordinator/deploy/libzync/)) no longer run anywhere. Its proofs check with
 > v0.27.1's verifier. How the public board was switched to it is
@@ -200,7 +200,7 @@ review list ([`EXTERNAL_REVIEW.md`](EXTERNAL_REVIEW.md) item 9).
 
 ### What it is made of
 
-There is no "bridge" in v2. Four pieces run on the coordinator box:
+There is no "bridge" in libzync. Four pieces run on the coordinator box:
 
 | piece | unit | what it does |
 |---|---|---|
@@ -230,7 +230,7 @@ work, only the next window.
 
 ### The host binary
 
-Every piece that runs a host needs the **v2 host**, `hazync-host-x86_64-linux-gnu` of v0.26.0 to v0.27.1 (v0.27.1 is the last RISC Zero
+Every piece that runs a host needs the **libzync host**, `hazync-host-x86_64-linux-gnu` of v0.26.0 to v0.27.1 (v0.27.1 is the last RISC Zero
 release; v1.0.0-beta.1's host is the engine's driver), or a build from `reproduce/libzync.Dockerfile` at those tags. Check it before anything else:
 
 ```sh
@@ -301,12 +301,12 @@ Environment=HAZYNC_LZ_STATE_DIR=/var/lib/libzync-board/out
 
 What each one is for:
 
-- **`HAZYNC_LIBZYNC=1`** makes it a v2 coordinator: it serves `leaf_<h>.bin` from `HAZYNC_BRIDGE_OUT` (the name is
-  kept from v1; it is prep's leaf directory) and tells the host the claimed start height when it verifies.
-- **`HAZYNC_HOST`** is the path to the v2 host binary, not a node address. Empty means `VERIFY_MODE=mock`: every
+- **`HAZYNC_LIBZYNC=1`** makes it a libzync coordinator: it serves `leaf_<h>.bin` from `HAZYNC_BRIDGE_OUT` (the name is
+  kept from the first design; it is prep's leaf directory) and tells the host the claimed start height when it verifies.
+- **`HAZYNC_HOST`** is the path to the libzync host binary, not a node address. Empty means `VERIFY_MODE=mock`: every
   proof accepted unverified.
 - **`GENESIS_TIP`** is the genesis link digest, printed by `host libzync-genesis-tip`; for mainnet it is the pinned
-  genesis anchor. The default in `server.py` is v1's genesis hash, so a v2 coordinator must set it.
+  genesis anchor. The default in `server.py` is the first design's genesis hash, so a libzync coordinator must set it.
 - **`HAZYNC_LZ_STATE_DIR`** is prep's `out/`: once a leaf bundle is pruned, the host finds the state before a range
   from prep's `state_<h>.json` there, so stored proofs stay re-verifiable (`prover/host/src/lz_coord.rs`).
 - **`SEED_RANGES=0`**: by default (60) an empty database is seeded with 60 ranges of `RANGE_SIZE`

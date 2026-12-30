@@ -1,4 +1,4 @@
-# Cost curve: Hazync v2 (libzync) proving work across mainnet history, from the published v0.27.0 host
+# Cost curve: libzync on RISC Zero, proving work across mainnet history, from the published v0.27.0 host
 
 Execute-only (dev mode / `agg-exec-fake`) cycle counts of real mainnet blocks from height 170 to 976,000 with the
 **published** v0.27.0 Linux host (image `46666b6f`), on the CPU of `hazync-coord` (16 cores, 62 GB, shared: its load
@@ -17,7 +17,7 @@ Two kinds of measurement, labelled everywhere:
   field with prep's own `state_<h>.json`: every field matches except `anchor_id`, which differs by construction (a
   leaf is a base step on S(h-1), so its anchor is S(h-1)'s digest; prep's chain carries genesis's).
 - **(B) BLOCK WORK REAL, STATE MODELLED.** The block file (transactions + prevouts) from the archive node with
-  `prover/fetch_block_rpc.py`, then exactly `../profiles/run.sh`'s v2 commands (`libzync-hints`, `agg-exec-fake`):
+  `prover/fetch_block_rpc.py`, then exactly `../profiles/run.sh`'s libzync (`v2`) commands (`libzync-hints`, `agg-exec-fake`):
   the chunks are the real block; the trie update runs against a synthesised old trie (`trie_model::synth`) and the
   aggregate against a synthesised coin log (`lz::cl_synth`, size k = 1.64 x cumulative transactions,
   `../cost/txcounts.txt`). **Trie and aggregate are MODELLED** in every (B) row.

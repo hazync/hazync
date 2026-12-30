@@ -16,13 +16,13 @@
 > board proves them and your name goes on them. Progress on 21.12.2026: about 30,700 blocks proved and about 9,000 anchored
 > into the proof from genesis; the live numbers are on https://hazync.org/.
 
-> **The RISC Zero board, 12.11–26.11.2026, is history.** The earlier board ran Hazync v2 (libzync, on RISC Zero 3.1.0)
+> **The RISC Zero board, 12.11–26.11.2026, is history.** The earlier board ran libzync on RISC Zero (3.1.0)
 > from 12 November 2026 under image `46666b6f` (release [v0.26.0](https://github.com/hazync/hazync/releases/tag/v0.26.0),
 > whose block leaves commit each block's undo data, [`docs/libzync/UNDO.md`](docs/libzync/UNDO.md); v0.26.1, v0.27.0 and
 > v0.27.1 carry the same image) until its proving stopped on 26.11.2026; `8888d59c` (v0.24.0, v0.25.0) ran it before.
 > Those proofs stay checkable with their release's verifier — **v0.27.1 is the last RISC Zero release**, and the one to
-> take to check a RISC Zero board proof. Hazync v1 (the original CORE guest `37987b85`) was proved to v0.22.1, which
-> still verifies v1 proofs; those documents are in [`docs/history/`](docs/history/README.md). Release v0.23.0 is
+> take to check a RISC Zero board proof. The first design (before 1.0: the original CORE guest `37987b85`) was proved to
+> v0.22.1, which still verifies its proofs; those documents are in [`docs/history/`](docs/history/README.md). Release v0.23.0 is
 > **withdrawn**: do not use it (see [`CHANGELOG.md`](CHANGELOG.md)).
 
 You prove one block of Bitcoin's history on your own machine, sign it, and submit it. Your name goes on the board at https://hazync.org/, and the proof is public for anyone to download and check. This guide takes you from nothing to your first proof.
@@ -211,11 +211,11 @@ export COORD_URL=https://api.hazync.org
 Your name can be anything. It is tied to a signing key the tool makes for you and keeps in `~/.hazync`, so nobody else can claim your blocks. Back that folder up if you care about keeping the same identity.
 
 **Back it up now, not later.** Losing the box loses the key, and the blocks it proved stay under a name
-you can no longer sign for. This has already happened once on the Hazync v1 board: 29,669 blocks sit under
+you can no longer sign for. This has already happened once on the first board: 29,669 blocks sit under
 an identity whose key died with a deleted machine, and nothing can recover them.
 
-**Proved on an earlier board?** At the switch to the RISC Zero v2 board (12.11.2026) the v1 board's handles and keys
-were carried over (13 contributors), but not their block counts, because those count v1 proofs. Your key is still
+**Proved on an earlier board?** At the switch to the RISC Zero board (12.11.2026) the first board's handles and keys
+were carried over (13 contributors), but not their block counts, because those count the first design's proofs. Your key is still
 yours: keep using the same `~/.hazync`.
 
 ### Moved to a new box, or rebuilt one?
@@ -264,7 +264,7 @@ to put your name on the board:
 > ⛔ **Range bounds are inclusive at both ends, so the next range starts at `hi + 1`.**
 > `30000-30050` is **51** blocks, not 50, and the range after it begins at `30051`.
 >
-> Getting it wrong is silent and expensive. On 2026-09-11 a contributor to the v1 board submitted 50-block chunks
+> Getting it wrong is silent and expensive. On 2026-09-11 a contributor to the first board submitted 50-block chunks
 > as `30000-30050`, `30050-30100`, … — each starting on the block its predecessor ended on. Every proof was valid,
 > but a genesis-anchored chain needs each range to begin exactly one block after the last, so none of them could
 > join it, and the frontier froze for thirteen hours. The coordinator now refuses those bounds at submit, and
@@ -309,7 +309,7 @@ rejected, burning GPU hours for nothing.
 
 - **At most 16 open claims per key.** The coordinator gives one key at most `CLAIM_OPEN_MAX` live claims (4 by
   default; 16 on the public board since 20.12.2026); past that, a claim is refused until one is proven or lapses. So
-  **more claiming workers on one key than the cap starve themselves**: on the board's first v2 run, nine workers on one key proved about
+  **more claiming workers on one key than the cap starve themselves**: on the RISC Zero board's first run, nine workers on one key proved about
   100 blocks an hour until the cap was raised for the run
   ([`RESULT_board_run_2026-11-12.txt`](experimental/libzync-bench/RESULT_board_run_2026-11-12.txt)): count every worker
   on every box that shares your `~/.hazync`, not only one box's. If you want more, use a separate identity per
@@ -467,8 +467,8 @@ The coordinator (`coordinator/`) is optional and reusable. If you want to run yo
 private run or a test, [`docs/RUN_YOUR_OWN_COORDINATOR.md`](docs/RUN_YOUR_OWN_COORDINATOR.md) and
 [`docs/COORDINATOR.md`](docs/COORDINATOR.md) walk through standing one up; `coordinator/deploy/RUNBOOK.md` is the
 operator's runbook for the public board's own box, [`docs/ENGINE_BOARD_INSTALL.md`](docs/ENGINE_BOARD_INSTALL.md) is
-how the engine board was installed, and `coordinator/deploy/libzync/SWITCH.md` records how it moved to Hazync v2
-(on RISC Zero) before that. Contributors point their `COORD_URL` at your coordinator, and their proofs land in your ledger, not
+how the engine board was installed, and `coordinator/deploy/libzync/SWITCH.md` records how it moved to libzync
+on RISC Zero before that. Contributors point their `COORD_URL` at your coordinator, and their proofs land in your ledger, not
 ours. Each coordinator is its own island: separate ledger, separate frontier, separate stored proofs. The proofs
 themselves are universal, so anyone can verify a proof from any party.
 

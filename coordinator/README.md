@@ -8,11 +8,12 @@ live dashboard.
 The web **coordinates**; a contributor's **local GPU + CLI** does the proving. The browser never
 runs the prover.
 
-> **The live board runs this server in Hazync v2 (libzync) mode since 2026-11-12** (`HAZYNC_LIBZYNC=1`, image
-> `8888d59c`, `46666b6f` since the v0.26.0 reset): the unit is `deploy/libzync/hazync-lz-coordinator.service`, the bundles it serves are the board pass's
-> `leaf_<n>.bin`, and there is no bridge. How the live board is deployed and checked:
-> [`deploy/RUNBOOK.md`](deploy/RUNBOOK.md) § "The live board: Hazync v2". The rest of this page was written for the
-> v1 (CORE) board; where v2 differs it says so. The generated settings and endpoint list is
+> **From 12.11.2026 the board ran this server in libzync mode on RISC Zero** (`HAZYNC_LIBZYNC=1`, image
+> `8888d59c`, `46666b6f` since the v0.26.0 reset): the unit was `deploy/libzync/hazync-lz-coordinator.service`, the bundles it served were the board pass's
+> `leaf_<n>.bin`, and there was no bridge. How that board was deployed and checked:
+> [`deploy/RUNBOOK.md`](deploy/RUNBOOK.md) § "Record: libzync on RISC Zero"; the board since 15.12.2026 is its
+> § "The live board: the engine". The rest of this page was written for the first (CORE) board, before 1.0; where
+> libzync differs it says so. The generated settings and endpoint list is
 > [`../docs/COORDINATOR_REFERENCE.md`](../docs/COORDINATOR_REFERENCE.md).
 
 > **Engine note (updated 15.12.2026).** That board is the RISC Zero chain's; its proving stopped on 26.11.2026
@@ -65,9 +66,9 @@ This table and the API list below are **partial**: `server.py` reads every setti
 | `TIP_CACHE_TTL` | `300` | seconds to cache that bundle scan (~0.17s over 220,000 files) |
 | `RANGE_SIZE` | `1000` | blocks per claimable range |
 | `SEED_RANGES` | `60` | ranges to create on first run |
-| `HAZYNC_BRIDGE_OUT` | — | bundle dir; `/api/witness/<n>` serves `bundle_<n>.json` from here (v1: the archive bridge's), or `leaf_<n>.bin` when `HAZYNC_LIBZYNC=1` (v2: the board pass's, `/srv/bulk/libzync-board/leaves` on the live board) |
-| `HAZYNC_LIBZYNC` | unset | `1` = a Hazync v2 (libzync) board: `HAZYNC_HOST` is a libzync host, bundles are leaves, `verify-any` is told the claimed start height |
-| `GENESIS_TIP` | Bitcoin's genesis block hash (v1) | the in-tip a genesis-anchored range must start from; on a v2 board, the output of `host libzync-genesis-tip` (set in the `hazync-lz-coordinator` unit) |
+| `HAZYNC_BRIDGE_OUT` | — | bundle dir; `/api/witness/<n>` serves `bundle_<n>.json` from here (the first board: the archive bridge's), or `leaf_<n>.bin` when `HAZYNC_LIBZYNC=1` (libzync: the board pass's, `/srv/bulk/libzync-board/leaves` on the live board) |
+| `HAZYNC_LIBZYNC` | unset | `1` = a libzync board: `HAZYNC_HOST` is a libzync host, bundles are leaves, `verify-any` is told the claimed start height |
+| `GENESIS_TIP` | Bitcoin's genesis block hash (the first design's) | the in-tip a genesis-anchored range must start from; on a libzync board, the output of `host libzync-genesis-tip` (set in the `hazync-lz-coordinator` unit) |
 | `ZYNC_SERVE_URL` | unset | the local zync-serve behind `/api/zync/*` (zyncAPP facts); unset, those paths 404 |
 | `WITNESS_DIR` | `./witnesses` | legacy per-block witnesses (`block_<n>.json`), replay fallback |
 | `HAZYNC_HOST` | — | path to the canonical prover `host` binary (for real verification) |
@@ -181,12 +182,12 @@ neither credits anything. The dashboard shows **two numbers**: *verified* blocks
 
 ## Deploy
 
-**Hazync v2 (live since 2026-11-12):** on hazync-proof as `hazync-lz-coordinator` (checkout `/opt/hazync-lz`, state
+**libzync on RISC Zero (12.11.2026 to 26.11.2026):** on hazync-proof as `hazync-lz-coordinator` (checkout `/opt/hazync-lz`, state
 `/var/lib/hazync-lz`, public on 8899 through drop-ins), beside the board pass (`libzync-board-fetch`,
 `libzync-board-prep`) that writes the leaves it serves. Units: `deploy/libzync/`. Runbook:
-`deploy/RUNBOOK.md` § "The live board: Hazync v2"; the switch: `deploy/libzync/SWITCH.md`.
+`deploy/RUNBOOK.md` § "Record: libzync on RISC Zero"; the switch: `deploy/libzync/SWITCH.md`.
 
-**Hazync v1 (retired 2026-11-12):** deployed **co-located with the archive bridge and a full `bitcoind`** on one box: `bitcoind` feeds the
+**The first board (CORE, retired 2026-11-12):** deployed **co-located with the archive bridge and a full `bitcoind`** on one box: `bitcoind` feeds the
 bridge (`hazync-bridge.service`), which writes bundles the coordinator serves via `HAZYNC_BRIDGE_OUT` (a
 local read — no cross-box copy); the coordinator verifies receipts on CPU with the canonical `host`
 binary (no GPU required to *verify*). Put it behind a reverse proxy (nginx) with TLS; the public

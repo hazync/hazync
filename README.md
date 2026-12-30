@@ -25,7 +25,7 @@ Every other attempt rewrites Bitcoin's consensus rules in a language a prover ca
 rewrite then has to match Bitcoin Core **exactly, in every edge case, forever** — including the bugs
 Core can never fix because they're now consensus. Nobody can prove that about a rewrite.
 
-Hazync doesn't rewrite them. **Hazync v2** (libzync) compiles **Bitcoin Core's actual C++** — the real
+Hazync doesn't rewrite them. **Hazync** (the libzync design) compiles **Bitcoin Core's actual C++** — the real
 `interpreter.cpp`, the real `SignatureHash`, the real `libsecp256k1` — to RISC-V and runs it inside a
 zero-knowledge VM: OpenVM v2.1.0 since release v1.0.0-beta.1 ([`engine/ENGINE.md`](engine/ENGINE.md)), RISC Zero
 before it. Around that code it adds only what a proof needs: one batch check of each chunk's
@@ -143,12 +143,12 @@ notes of [v1.0.0-beta.1](https://github.com/hazync/hazync/releases/tag/v1.0.0-be
 | **Every document** | [`docs/README.md`](docs/README.md) |
 | **Discussion** | [Delving Bitcoin](https://delvingbitcoin.org/t/running-cores-real-consensus-code-inside-a-zkvm/2811) |
 
-**Hazync v1**, the original design, which proved each signature with Core's code directly (image `37987b85`), is
-superseded by Hazync v2. Its last release is [v0.22.1](https://github.com/hazync/hazync/releases/tag/v0.22.1), which
-still verifies v1 proofs; its board reached frontier 144,769, and its ledger and proofs are kept as the record. Its documents are
-in [`docs/history/`](docs/history/README.md) and its code in [`history/`](history/README.md). Release v0.23.0, the
+**The first design** (before 1.0, v0.21–v0.22), which proved each signature with Core's code directly (image
+`37987b85`), is superseded by libzync. Its last release is [v0.22.1](https://github.com/hazync/hazync/releases/tag/v0.22.1),
+which still verifies its proofs; the first board reached frontier 144,769, and its ledger and proofs are kept as the
+record. Its documents are in [`docs/history/`](docs/history/README.md) and its code in [`history/`](history/README.md). Release v0.23.0, the
 first with libzync, is **withdrawn**: it was built on RISC Zero 3.0.5, whose soundness bugs 3.1.0 fixes
-([`CHANGELOG.md`](CHANGELOG.md)). Hazync v2 on RISC Zero ran the public board from 12.11.2026 to 26.11.2026, under
+([`CHANGELOG.md`](CHANGELOG.md)). libzync on RISC Zero ran the public board from 12.11.2026 to 26.11.2026, under
 `8888d59c` and then `46666b6f`; that board was retired on 21.12.2026, and its ledger and proofs are kept as its record
 and stay checkable with v0.27.1's verifier.
 
