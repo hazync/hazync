@@ -87,6 +87,8 @@ ROUTES = {
         "(`reproduce/METHOD_ID`) and `source_sha256` of the running `server.py`; the newest `reorg`, `reorg_alert`, "
         "and `tip_run` (REORG.md §19: the handover height, each run's highest bundle, the tip run's position; null with "
         "one run).",
+    "GET /api/spinelease":
+        "Who holds the anchor lease: `{held, holder, since, until, ttl}`, or `{held: false, ttl}` when nobody does.",
     "GET /api/foldable":
         "Sibling pairs of the canonical fold tree whose parent is not yet verified. `?limit=` clamped to "
         "1-32, default 32 (`FOLDABLE_DEFAULT`; 8 before #333). A pair under a live fold claim is left out.",
@@ -160,6 +162,12 @@ ROUTES = {
         "Submit a new spine head, signed over the receipt. `host verify-range` must pass (full genesis "
         "pin), then `verify-any` supplies `lo`/`hi`; `lo` must be 1 and `hi` must exceed the current head "
         "(`409` otherwise). Recorded as a `spine:1-<hi>` submission.",
+    "POST /api/spinelease":
+        "Take or renew the anchor lease, so only one worker extends the spine at a time and the others fold instead "
+        "of racing it. Signed by its key over `spinelease:<ts>` (`spinelease:release:<ts>` with `release: true`) "
+        "within `BEAT_SKEW`. The holder asking again renews it for `SPINE_LEASE_TTL` seconds; another key gets `409` "
+        "with `holder` and `until`; a release from the holder frees it at once. Held in memory. Advisory: "
+        "`POST /api/spine` accepts any spine that advances, lease or not.",
     "POST /api/foldclaim":
         "Reserve one pair offered by `/api/foldable` for `FOLD_CLAIM_TTL` seconds, so other folders are not "
         "offered it (#333). Signed by its key over `foldclaim:<result>:<nonce>:<ts>` within `BEAT_SKEW`. Only a key "
@@ -285,6 +293,8 @@ ENV = {
                                 "up to v0.21.4 do not sign claims.",
     "server:CLAIM_RETAKE_WAIT": "Seconds before a key may re-take a block its own claim let lapse without a heartbeat; "
                                 "other keys are offered it at once. `0` means straight away.",
+    "server:SPINE_LEASE_TTL": "Seconds the anchor lease (`POST /api/spinelease`) lasts after the holder's last "
+                              "renewal (default 600). Held in memory, so a restart frees it.",
     "server:FOLD_CLAIM_TTL": "Seconds a fold claim (`POST /api/foldclaim`) holds its pair. Held in memory, so a "
                              "restart forgets them (#333).",
     "server:FOLD_CLAIM_CAP": "Live fold claims one key may hold at once; a further one is refused with 429 (#333).",
@@ -395,6 +405,10 @@ ENV = {
                                    "output or CPU does (default 12 h). Past it the prove is killed and not retried.",
     "cli:HAZYNC_FOLD_CONCURRENCY": "Folds run concurrently within one tree level.",
     "cli:HAZYNC_SPINE_VRANGES_TTL": "Seconds `hazync spine` reuses its copy of `/api/vranges`.",
+    "cli:HAZYNC_ENGINE": "`hazync headers`: the engine binary to prove the header chain with. Default: the release's engine next to the worker (the CUDA build when `nvidia-smi` is found), then on `PATH`.",
+    "cli:HAZYNC_HEADERS_KEYS": "`hazync headers`: a directory holding the header-chain keys, instead of downloading `hazync-keys-headers.tar.gz`.",
+    "cli:HAZYNC_HEADERS_STREAM": "`hazync headers`: a headers file to prove, instead of downloading `hazync-headers-0-975278.stream`. It is checked against the release's hash either way.",
+    "cli:HAZYNC_RELEASE": "`hazync headers`: the release tag to download from (default: this worker's own version).",
     "cli:HAZYNC_PLAIN": "`1` turns off the terminal header and menu even at a terminal (pods, the launcher and pipes never get them); the menu sets it for the commands it runs.",
     "cli:TERM": "`dumb` (or unset) keeps the worker plain: no header or menu.",
     "cli:NO_COLOR": "Set to anything: the terminal header and menu print without colour (https://no-color.org).",

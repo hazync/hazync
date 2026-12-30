@@ -276,6 +276,14 @@ FOLD_CLAIM_TTL = int(os.environ.get("FOLD_CLAIM_TTL", "60"))   # ~4x a measured 
 FOLD_CLAIM_CAP = int(os.environ.get("FOLD_CLAIM_CAP", "2"))    # live fold claims one key may hold at once
 # Set only by test_fold_claims.py --control: fold claims are granted but ignored, as before #333.
 _CONTROL_FOLD_CLAIMS_IGNORED = False
+# The anchor lease (30.12.2026): one key at a time holds the right to extend the spine, renewing it as it works. Advisory,
+# like every claim: submit_spine still accepts any spine that advances, so a lease can waste nothing but a second
+# anchor's time, and it frees by itself SPINE_LEASE_TTL seconds after the holder's last renewal. Ten minutes covers a
+# spine step waiting on a card shared with proving, and a SPINE_MIN_WIDTH wait renews on every pass.
+SPINE_LEASE_TTL = int(os.environ.get("SPINE_LEASE_TTL", "600"))
+_spine_lease = {}                  # {"pubkey", "handle", "until", "since"}: the live lease, or {} for none
+_spine_lease_lock = threading.Lock()
+_CONTROL_SPINE_LEASE_IGNORED = False   # the test's control: every ask is granted, as before the lease
 # Set only by test_blocker_message.py --control: restores the latching `_continuous` test (#360), which
 # compared this claim's age to the whole stall and so could never be true again after one hand-over.
 _CONTROL_BLOCKER_CONTINUOUS = False
@@ -2679,6 +2687,56 @@ def key_has_proven_work(pk):
     if hit:
         _proven_keys.add(pk)
     return bool(hit)
+
+
+def spine_lease(body):
+    """Take or renew the anchor lease (POST /api/spinelease). One key holds it at a time, so only one worker extends the
+    spine and the others fold instead of racing it for the same next piece (two anchors cost twice the card time and
+    move the spine no faster: the board keeps only the first to land).
+
+    Signed by its key over `spinelease:<ts>`. A replay inside BEAT_SKEW can only renew the holder's own lease. The holder
+    asking again renews it; anyone else gets 409 with who holds it and until when. `release: true` from the holder
+    gives it up. The lease is advisory: submit_spine does not look at it."""
+    pk = str(body.get("pubkey", ""))
+    handle = clean_handle(body.get("handle"), handle_cap(pk))
+    if handle_refused(handle, pk): return 400, {"error": "that handle is reserved — please pick another"}
+    if HAVE_ED and not is_hex(pk, 32): return 400, {"error": "pubkey must be 32-byte hex (ed25519)"}
+    try:
+        ts = int(body.get("ts"))
+    except (TypeError, ValueError):
+        return 400, {"error": "an anchor lease needs an integer ts (unix seconds)"}
+    now = time.time()
+    if abs(now - ts) > BEAT_SKEW:
+        return 400, {"error": f"anchor lease timestamp outside +/-{BEAT_SKEW}s — check your clock"}
+    release = bool(body.get("release"))
+    msg = f"spinelease:{'release:' if release else ''}{ts}"
+    if not verify_sig(pk, str(body.get("sig") or ""), msg.encode()):
+        return 403, {"error": "the anchor lease signature does not match that pubkey"}
+    with _spine_lease_lock:
+        cur = _spine_lease
+        live = bool(cur) and cur["until"] > now
+        if release:
+            if live and cur["pubkey"] == pk:
+                _spine_lease.clear()
+            return 200, {"ok": True, "released": True}
+        if live and cur["pubkey"] != pk and not _CONTROL_SPINE_LEASE_IGNORED:
+            return 409, {"error": f"another worker is anchoring ('{cur['handle']}'); fold instead",
+                         "holder": cur["handle"], "until": int(cur["until"]), "held": False}
+        since = cur["since"] if live and cur["pubkey"] == pk else now
+        _spine_lease.clear()
+        _spine_lease.update(pubkey=pk, handle=handle, until=now + SPINE_LEASE_TTL, since=since)
+        return 200, {"ok": True, "held": True, "until": int(now + SPINE_LEASE_TTL), "ttl": SPINE_LEASE_TTL}
+
+
+def spine_lease_view():
+    """The live anchor lease for GET /api/spinelease: who holds it and until when, or {"held": false}."""
+    now = time.time()
+    with _spine_lease_lock:
+        cur = dict(_spine_lease)
+    if not cur or cur["until"] <= now:
+        return {"held": False, "ttl": SPINE_LEASE_TTL}
+    return {"held": True, "holder": cur["handle"], "since": int(cur["since"]), "until": int(cur["until"]),
+            "ttl": SPINE_LEASE_TTL}
 
 
 def fold_claim(body):
@@ -5750,6 +5808,8 @@ class H(BaseHTTPRequestHandler):
                                     "reorg": reorg_meta(), "reorg_alert": _reorg_alert["v"],
                                     # D1 (REORG.md §19): the tip run above HAZYNC_LZ_TIP_FROM (None: one run)
                                     "tip_run": tip_run_meta()})
+        if p == "/api/spinelease":                         # who holds the anchor lease, if anyone
+            return self._send(200, spine_lease_view())
         if p == "/api/foldable":                           # adjacent pairs whose fold does not exist yet
             try: n = max(1, min(32, int(parse_qs(urlparse(self.path).query).get("limit", [str(FOLDABLE_DEFAULT)])[0])))
             except Exception: n = FOLDABLE_DEFAULT
@@ -5934,7 +5994,7 @@ class H(BaseHTTPRequestHandler):
         # Allocation endpoints are GONE (#37): no claim, no heartbeat, no release. Proving is
         # unallocated, so there is nothing to lease, keep alive, or hand back.
         if p not in ("/api/submit", "/api/claim", "/api/spine", "/api/beat", "/api/rotate", "/api/sponsor", "/api/foldclaim",
-                     "/api/release"):
+                     "/api/release", "/api/spinelease"):
             return self._send(404, {"error": "not found"})
         if not rate_ok(self._client_ip()):
             return self._send(429, {"error": "rate limit — slow down"})
@@ -5953,7 +6013,7 @@ class H(BaseHTTPRequestHandler):
             body["_client_ip"] = self._client_ip()
         fn = {"/api/submit": submit, "/api/claim": claim, "/api/spine": submit_spine,
               "/api/beat": beat, "/api/rotate": rotate, "/api/sponsor": sponsor_request,
-              "/api/foldclaim": fold_claim, "/api/release": release}[p]
+              "/api/foldclaim": fold_claim, "/api/release": release, "/api/spinelease": spine_lease}[p]
         code, obj = fn(body)
         if p == "/api/beat" and code != 200:
             try:

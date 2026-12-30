@@ -739,6 +739,15 @@ jobs:
         run: |
           cd coordinator
           python3 test_fold_claims.py --control
+      - name: One anchor at a time (the anchor lease)
+        # POST /api/spinelease grants, refuses another key, renews, releases and expires; it must be signed and in
+        # time; submit_spine ignores it; the worker anchors as before without it and folds instead while another
+        # key holds it.
+        run: cd coordinator && python3 test_spine_lease.py
+      - name: Anchor lease POSITIVE CONTROL (every ask granted, as before the lease - must FAIL)
+        run: |
+          cd coordinator
+          python3 test_spine_lease.py --control
       - name: Fold workers on one box keep their own scratch folders (#890)
         run: cd coordinator && python3 test_fold_work.py
       - name: Fold scratch POSITIVE CONTROL (one shared folder cleared on start - must FAIL)

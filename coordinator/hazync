@@ -2196,6 +2196,38 @@ def spine_should_wait(index, nxt, min_width, waited, max_wait):
     return widest < target
 
 
+_SPINE_LEASE_UNSUPPORTED = False
+
+
+def take_spine_lease(sk, pub, handle, post_fn=None):
+    """Take or renew the board's anchor lease (POST /api/spinelease). -> None to go on anchoring, or the handle of the
+    worker that holds it.
+
+    Only one worker extends the spine at a time: a second one absorbs the same next piece and the board keeps only the
+    first to land, so its card time is thrown away. The lease is advisory, like a claim, so anything that stops us
+    asking (a board that predates it, a network error, a proxy page) means anchoring as before. `post_fn` is
+    injectable for the tests."""
+    global _SPINE_LEASE_UNSUPPORTED
+    if _SPINE_LEASE_UNSUPPORTED:
+        return None
+    ts = int(time.time())
+    body = {"pubkey": pub, "handle": handle, "ts": ts, "sig": sk.sign(f"spinelease:{ts}".encode()).hex()}
+    try:
+        res = (post_fn or post)("/api/spinelease", body)
+    except SystemExit:
+        return None
+    except Exception:
+        return None
+    if not isinstance(res, dict) or res.get("ok"):
+        return None
+    if str(res.get("error", "")).strip().lower() in ("not found", "404"):
+        _SPINE_LEASE_UNSUPPORTED = True            # a board without the lease: anchor as before and stop asking
+        return None
+    if res.get("holder"):
+        return str(res["holder"])
+    return None
+
+
 def cmd_spine(args):
     """Advance the genesis-anchored spine: `spine [1..N] + [N+1..M] -> [1..M]`, repeatedly (#30).
 
@@ -2291,6 +2323,15 @@ def cmd_spine(args):
     wait_at, wait_from = None, 0.0
     try:
         while want is None or done < want:
+            holder = take_spine_lease(sk, pub, handle)
+            if holder is not None:
+                # Another worker holds the anchor lease: racing it would only throw this card's time away, so
+                # fold one pair instead and leave. The launcher runs `spine` again, and the lease frees by itself
+                # if the holder stops renewing it.
+                print(f"  '{holder}' is anchoring (the board's anchor lease) — folding instead of racing it.")
+                if HOSTBIN:
+                    _fold(1, yield_when_taken=True)
+                break
             head = None
             try:
                 head = json.loads(get("/api/spine"))

@@ -20,6 +20,8 @@ report the bitcoin in the unspent coins as well as their count, so a page can sh
 block (re-recorded in `reproduce/verifiers.expected`). Fold workers on one pod each have their own scratch folder,
 so they no longer delete each other's inputs, and `HAZYNC_FOLD_WORKERS` sets how many of a `MODE=mixed` pod's workers
 fold; `HAZYNC_SPINE_MIN_WIDTH` lets the anchoring worker wait for a wide folded piece instead of a step per small one.
+One anchor at a time: the board hands out an anchor lease (`POST /api/spinelease`), and a worker asked to anchor while
+another key holds it folds instead of racing it for the same piece.
 The Linux worker opens a header, the board's progress and a menu (with settings and help) at a terminal, and stays
 plain for pods and scripts; `hazync pick` shows the frontier again. The Windows app shows the session's proved and
 folded counts. New: `hazync headers` (menu 6) proves every Bitcoin header, block 0 to 975,278, on your own machine
