@@ -12,6 +12,7 @@ hazync — Proof Party contributor CLI.
   hazync release <id> <claim>  # hand a block you claimed back to the board now (claim = the id on its 'claimed block' line)
   hazync run [id] --distributed   # REFUSED: mode 6 went with RISC Zero (CUTOVER C8); use HAZYNC_ENGINE_GPUS
                             # (on the engine one host proves a block on every GPU of its box)
+  hazync headers            # prove every Bitcoin header, block 0 to 975,278, in one proof on this machine; shows your time
   hazync selftest           # pre-flight: prover present, guest id matches, verifies a real proof, PROVES block 1 (slow on CPU)
   hazync fold [n]           # fold n adjacent proven ranges into wider ones (default 1) — helps everyone
   hazync auto               # fold one pair if the board offers one, else prove one block (#890: a pod balances itself)
@@ -2507,6 +2508,7 @@ _MENU = [
     ("3", "Self-test", "check the prover, its image and your card, and prove block 1 (slow on a CPU)", ["selftest"]),
     ("4", "Board", "where the board stands; claims nothing", ["pick"]),
     ("5", "Settings", "your prover name, phone alerts, and every setting this prover reads", "settings"),
+    ("6", "Header chain", "prove every Bitcoin header, block 0 to 975,278, on this machine and see your time", ["headers"]),
     ("h", "Help", "every command, for scripts and servers", "help"),
     ("q", "Quit", "", None),
 ]
@@ -2624,6 +2626,153 @@ def _menu():
             print(); return
 
 
+# ── The header chain (30.12.2026): prove every Bitcoin header from block 0 to 975,278 on this machine ─────────────
+# Not board work: nothing is claimed or submitted. It is the published header-chain zAPP (reproduce/engine-release.tsv,
+# "headers") on the release's own files, so a contributor can see what their card does on the proof the site checks.
+# Everything it downloads is checked against a pin here before use; the proof is verified against the pinned key.
+HDR_IMAGE = "77d89201bec893277dba2b3d22c28288219956cf7913c36717534fbfa2b48cfe"    # reproduce/engine-release.tsv headers
+HDR_VK_PIN = "856061133fa2c437cf3b6385f30ebfc03eb29b44222055b0bd1fb70e501180bb"   # sha256 of its vk.bin
+HDR_STREAM = "headers_0_975278.stream"                                            # the guest's input, 78,022,612 bytes
+HDR_STREAM_PIN = "4bb7efca1badbde35388240b4efe635f357b141485d7c074ede2b6b112aeb60b"  # engine/gpu-gate/SHA256SUMS
+HDR_STREAM_ASSET = "hazync-headers-0-975278.stream"
+HDR_KEYS_ASSET = "hazync-keys-headers.tar.gz"
+# Measured, the same input and image: engine/results (RTX PRO 6000, 1.0.0-beta.1) and results/pascal_1080ti (28.11.2026).
+HDR_REFERENCE = (("RTX PRO 6000 Blackwell", 277), ("GTX 1080 Ti", 3894))
+
+
+def _sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def _release_base():
+    tag = os.environ.get("HAZYNC_RELEASE") or ("v" + VERSION if VERSION != "dev" else "")
+    if not re.fullmatch(r"v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?", tag or ""):
+        return None
+    return f"https://github.com/hazync/hazync/releases/download/{tag}/"
+
+
+def _download(url, dest, what):
+    tmp = pathlib.Path(str(dest) + ".part")
+    print(f"   downloading {what} ...", flush=True)
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with _open(req, timeout=120) as r, open(tmp, "wb") as f:
+        shutil.copyfileobj(r, f, 1 << 20)
+    tmp.replace(dest)
+
+
+def _release_sums(base):
+    txt = _open(urllib.request.Request(base + "SHA256SUMS.txt", headers={"User-Agent": UA}), timeout=60).read().decode()
+    return {p[1].lstrip("*"): p[0] for p in (l.split() for l in txt.splitlines()) if len(p) == 2 and re.fullmatch(r"[0-9a-f]{64}", p[0])}
+
+
+def _find_engine():
+    e = os.environ.get("HAZYNC_ENGINE", "")
+    if e:
+        return e
+    here = pathlib.Path(__file__).resolve().parent
+    gpu = shutil.which("nvidia-smi") is not None
+    names = (["hazync-engine-x86_64-linux-gnu-cuda"] if gpu else []) + ["hazync-engine-x86_64-linux-gnu"]
+    for d in (here, HOME / "bin", HOME):
+        for n in names:
+            p = d / n
+            if p.is_file() and os.access(p, os.X_OK):
+                return str(p)
+    return ""
+
+
+def _card_name():
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True, text=True, timeout=20)
+        names = [l.strip() for l in r.stdout.splitlines() if l.strip()]
+        return names[0] + (f" (and {len(names) - 1} more)" if len(names) > 1 else "") if names else ""
+    except Exception:
+        return ""
+
+
+def cmd_headers(args):
+    """Prove the header chain 0..975,278 here. Downloads (once) the header-chain keys and its input, both pinned."""
+    try:
+        _headers(args)
+    except urllib.error.HTTPError as e:
+        sys.exit(f"✗ the release did not have a file it needs ({e.code} for {e.url}): nothing proved")
+
+
+def _headers(args):
+    print("hazync headers: prove every Bitcoin header, block 0 to 975,278, in one proof on this machine\n")
+    eng = _find_engine()
+    if not eng or not os.path.exists(eng):
+        sys.exit("✗ no engine binary found.\n"
+                 "  Download hazync-engine-x86_64-linux-gnu-cuda (an NVIDIA card) or hazync-engine-x86_64-linux-gnu (CPU)\n"
+                 "  from https://github.com/hazync/hazync/releases/latest, put it next to this script and chmod +x it,\n"
+                 "  or set HAZYNC_ENGINE=/path/to/it.")
+    card = _card_name() if "cuda" in os.path.basename(eng) else ""
+    print(f"✓ engine: {eng}" + (f"  (card: {card})" if card else "  (CPU: this takes many hours)"))
+    d = HOME / "headers"
+    keys = pathlib.Path(os.environ.get("HAZYNC_HEADERS_KEYS") or d / "keys")
+    stream = pathlib.Path(os.environ.get("HAZYNC_HEADERS_STREAM") or d / HDR_STREAM)
+    d.mkdir(parents=True, exist_ok=True)
+    base = _release_base()
+    sums = None
+    # the keys: the release's tarball, its sha256 from the release's SHA256SUMS.txt, then the key pin
+    if not (keys / "vk.bin").exists():
+        if not base:
+            sys.exit("✗ no header-chain keys and no release to fetch them from: set HAZYNC_RELEASE=v1.0.3 (or later),\n"
+                     "  or HAZYNC_HEADERS_KEYS to an unpacked hazync-keys-headers.tar.gz")
+        sums = _release_sums(base)
+        tgz = d / HDR_KEYS_ASSET
+        _download(base + HDR_KEYS_ASSET, tgz, "the header-chain keys (1.2 MB)")
+        if sums.get(HDR_KEYS_ASSET) != _sha256(tgz):
+            tgz.unlink(); sys.exit(f"✗ {HDR_KEYS_ASSET} is not the file the release's SHA256SUMS.txt names: deleted, nothing proved")
+        import tarfile
+        keys.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(tgz) as t:
+            for m in t.getmembers():
+                if not m.isfile() or "/" in m.name or m.name.startswith("."):
+                    sys.exit(f"✗ {HDR_KEYS_ASSET} holds an unexpected entry {m.name!r}: nothing proved")
+                t.extract(m, keys)
+        tgz.unlink()
+    if _sha256(keys / "vk.bin") != HDR_VK_PIN:
+        sys.exit(f"✗ {keys}/vk.bin is not the published header-chain key (sha256 must be {HDR_VK_PIN[:16]}...): nothing proved")
+    print("✓ header-chain keys: the published image's, key pinned")
+    # the input: the release's copy, checked against the pin (anyone can make the same file from a node's headers:
+    # engine/gpu-gate/make-header-stream.sh)
+    if not stream.exists() or _sha256(stream) != HDR_STREAM_PIN:
+        if not base:
+            sys.exit(f"✗ no {HDR_STREAM}: set HAZYNC_RELEASE=v1.0.3 (or later) to download it, or HAZYNC_HEADERS_STREAM to\n"
+                     "  one made by engine/gpu-gate/make-header-stream.sh from your own node")
+        _download(base + HDR_STREAM_ASSET, stream, "every Bitcoin header to block 975,278 (78 MB)")
+        if _sha256(stream) != HDR_STREAM_PIN:
+            stream.unlink(); sys.exit(f"✗ the downloaded headers are not the pinned file ({HDR_STREAM_PIN[:16]}...): deleted, nothing proved")
+    print("✓ the headers, 0 to 975,278: the pinned file\n")
+    out = d / "proof"
+    for p in (out, pathlib.Path(str(out) + ".hze")):
+        if p.is_dir(): shutil.rmtree(p, ignore_errors=True)
+        elif p.exists(): p.unlink()
+    print("… proving. On an RTX PRO 6000 this took 277 s; on a GTX 1080 Ti, 3,894 s. Ctrl-C stops it.", flush=True)
+    t0 = time.time()
+    log = d / "prove.log"
+    with open(log, "w") as lf:
+        r = subprocess.run([eng, "prove", "--dir", str(keys), "--input", str(stream), "--out", str(out)], stdout=lf, stderr=subprocess.STDOUT)
+    secs = time.time() - t0
+    if r.returncode != 0:
+        print(f"✗ proving failed (exit {r.returncode}) after {secs:.0f} s. The last lines of {log}:")
+        for line in log.read_text(errors="replace").splitlines()[-6:]:
+            print("   ", line)
+        sys.exit(1)
+    v = subprocess.run([eng, "verify", "--dir", str(keys), "--proof", str(out)], capture_output=True, text=True, errors="replace")
+    if v.returncode != 0:
+        sys.exit(f"✗ the proof did not verify: {(v.stdout + v.stderr).strip()[-300:]}")
+    print(f"\n✓ PROVED AND VERIFIED: every Bitcoin header, block 0 to 975,278, in {secs:,.0f} s" + (f" on {card}" if card else ""))
+    for name, ref in HDR_REFERENCE:
+        print(f"   {name}: {ref:,} s")
+    print(f"   the proof: {out}")
+
+
 def main():
     _line_buffer_output()
     # No global signal handlers. `run` installs its own while it holds a claim, to hand the block back on
@@ -2639,7 +2788,7 @@ def main():
     c, a = argv[0], argv[1:]
     fn = {"id": cmd_id, "pick": cmd_pick, "prove": cmd_prove, "selftest": cmd_selftest,
           "submit": cmd_submit, "run": cmd_run, "spine": cmd_spine, "fold": cmd_fold, "auto": cmd_auto,
-          "rotate": cmd_rotate, "notify": cmd_notify, "release": cmd_release}.get(c)
+          "rotate": cmd_rotate, "notify": cmd_notify, "release": cmd_release, "headers": cmd_headers}.get(c)
     if not fn:
         print(f"unknown command '{c}'\n"); print(__doc__); sys.exit(1)
     if c in ("claim", "prove", "submit") and not a:  # these require a range; don't traceback on a bare call

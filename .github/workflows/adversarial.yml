@@ -1147,6 +1147,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_worker_terminal.py --control
+      - name: hazync headers proves the header chain only from pinned files, and reports only a verified proof
+        run: cd coordinator && python3 test_worker_headers.py
+      - name: Header-chain POSITIVE CONTROL (a copy that skips the headers file's pin - must FAIL)
+        run: |
+          cd coordinator
+          python3 test_worker_headers.py --control
       - name: The spine waits for a wide piece when HAZYNC_SPINE_MIN_WIDTH says so (ROADMAP 7.2)
         run: cd coordinator && python3 test_spine_patience.py
       - name: Spine-patience POSITIVE CONTROL (a spine that never waits - must FAIL)

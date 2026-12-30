@@ -20,7 +20,9 @@ so they no longer delete each other's inputs, and `HAZYNC_FOLD_WORKERS` sets how
 fold; `HAZYNC_SPINE_MIN_WIDTH` lets the anchoring worker wait for a wide folded piece instead of a step per small one.
 The Linux worker opens a header, the board's progress and a menu (with settings and help) at a terminal, and stays
 plain for pods and scripts; `hazync pick` shows the frontier again. The Windows app shows the session's proved and
-folded counts. Notes: the
+folded counts. New: `hazync headers` (menu 6) proves every Bitcoin header, block 0 to 975,278, on your own machine
+and shows your time against the measured ones; the release now carries its 78 MB input, `hazync-headers-0-975278.stream`,
+and the worker checks it and the header-chain key against pins before using them. Notes: the
 [release page](https://github.com/hazync/hazync/releases/tag/v1.0.3).
 
 ## v1.0.2 — 2026-12-20 — fixes to the Windows app and around the prover — image unchanged (`f59101e1`)
