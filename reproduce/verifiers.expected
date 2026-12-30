@@ -60,13 +60,18 @@
 # bytes do not carry the crate version, as at v1.0.1). TWO independent builds on hazync-coord, equal byte for byte --
 # fresh clones of d676d663 at /root/hz-v102-rec/clone1 and clone2, each via reproduce/verifiers-release.sh; CI's
 # verifiers-reproducible on a GitHub runner is the check.
-hazync-verify-x86_64-linux-gnu 32f7bcfdfce43ada711b6dc8709fee03ccd51b3b2c1ca6bcf09fbc95d1f2898f
-hazync-verify-aarch64 cc77851765555f69380004d9b91316bfbe229e3eb8d8af4e8b4e7722789d3cf1
+# Re-recorded 30.12.2026 for hazync#926 (verify/wasm-utxo-value e679dd70: swiftsync-verify's supply facts, the liveness
+# store's supply route): five moved, hazync-verify (both), hazync-zapp-deposit, -liveness and -statement; the other five
+# are the same bytes. TWO independent builds on hazync-coord, equal byte for byte: fresh clones of e679dd70 at
+# /root/vrepro-926a and /root/vrepro-926b, each via reproduce/verifiers-release.sh (DOCKER_CPUS=4, CARGO_BUILD_JOBS=4);
+# CI's verifiers-reproducible on a GitHub runner is the check.
+hazync-verify-x86_64-linux-gnu 02f31a23d25dfb19fa943d84d24c5cb24b0a9d08f8ef7b7fbe12ec6942757e85
+hazync-verify-aarch64 7102d946f56a45013cb40586fb5918012810cbf5bd49bcd076474d4c9d45b604
 hazync-zapp-assume-x86_64-linux-gnu 95b60f8ee61291b719dc1f33932d3d1894378bcdc276acfa4b7ccfc191b5893a
-hazync-zapp-deposit-x86_64-linux-gnu 403e005df9970d94f2b95de5522147e5915f9ca2f459dd5a9610037756bd3a06
+hazync-zapp-deposit-x86_64-linux-gnu be4f98f2923f9f7f95be1c8d736690a3e3cb8f95c87965badb557bd21074695e
 hazync-zapp-headers-x86_64-linux-gnu 644f750845c385462191514de4bf1c68debc9d6560d09d91b11529d609f46cb6
 hazync-zapp-hints-x86_64-linux-gnu 770ea01967a6be839badc9b1529946f6c27d5a4424651ed09108296b9859a282
-hazync-zapp-liveness-x86_64-linux-gnu 5f9faea551cd06b19072731dd6f6097dd4f4b2d318028769fb178515eb82e868
-hazync-zapp-statement-x86_64-linux-gnu eded5a0f21ffb8cefc8028b2c6e8de3cb143067dccb412916870f12e040ba8c5
+hazync-zapp-liveness-x86_64-linux-gnu f2b1eaae470829711a0fe39dab3b5b9e271d1fc7b77c27d3dcca7086ec65e785
+hazync-zapp-statement-x86_64-linux-gnu 4f7d992318f6a9c298d26d7e15f1d5916a74548f02459b1967c4e2a5237c9c33
 hazync-zapp-utreexo-x86_64-linux-gnu 41cb2f98dda34740805d195f8f689125318b9eaabf76a7634ead85f5745ebcc3
 hazync-zapp-zeroconf-x86_64-linux-gnu 97afe835b5e69331a384a71a362a0cf41830ba17cdfea5638a6af4191aac32c4
