@@ -11,6 +11,9 @@
 //! - `spent.bin`: per position, 12 bytes LE (height, tx, vin) of the spend, or all 0xFF while unspent
 //! - `blocks.bin`: per height, 129 bytes: block hash, its block-forest leaf, the coin-state digest after it, then a flag
 //!   byte (1: an undo hash follows) and the undo hash (zero without one), as `history::replay`'s block_leaves, states, undos
+//! - `sup.bin`: per height, 24 bytes LE: the coin log's length and total value (satoshis) after that height, and where
+//!   its roots start in `suproots.bin` (counted in roots): the preimage of the block's coin-state digest, for a supply fact
+//! - `suproots.bin`: those roots, 32 bytes each: per height, the present ones (one per set bit of the length), highest level first
 //! - `STATE`: `<height> <block hash hex> <log length>`, written (atomically) after every catch-up
 //! - `DIRTY`: present while a catch-up is being written; a store found DIRTY is rebuilt from scratch
 
@@ -123,6 +126,8 @@ impl Nodes for FileNodes {
 
 const UNSPENT: [u8; 12] = [0xFF; 12];
 const BLOCK_REC: u64 = 129;
+/// One height's entry in `sup.bin`.
+const SUP_REC: u64 = 24;
 /// How much of history.bin a catch-up reads at a time.
 const CHUNK: u64 = 32 << 20;
 
@@ -142,6 +147,8 @@ pub struct DiskLog {
     starts: File,
     spent: File,
     blocks: File,
+    sup: File,
+    suproots: File,
     /// The last height applied, its block hash; None for an empty store.
     tip: Option<(u32, H)>,
     /// How far into history.bin the records applied so far reach.
@@ -187,6 +194,8 @@ impl DiskLog {
         let starts = rw(&dir.join("starts.bin")).map_err(e)?;
         let spent = rw(&dir.join("spent.bin")).map_err(e)?;
         let blocks = rw(&dir.join("blocks.bin")).map_err(e)?;
+        let sup = rw(&dir.join("sup.bin")).map_err(e)?;
+        let suproots = rw(&dir.join("suproots.bin")).map_err(e)?;
         let (tip, len) = match std::fs::read_to_string(dir.join("STATE")) {
             Err(_) => (None, 0),
             Ok(s) => {
@@ -204,13 +213,26 @@ impl DiskLog {
         log.nodes.truncate_to(len).map_err(e)?;
         let heights = tip.map(|(h, _)| h as u64 + 1).unwrap_or(0);
         if starts.metadata().map_err(e)?.len() < 8 * heights || spent.metadata().map_err(e)?.len() < 12 * len
-            || blocks.metadata().map_err(e)?.len() < BLOCK_REC * heights {
+            || blocks.metadata().map_err(e)?.len() < BLOCK_REC * heights
+            || sup.metadata().map_err(e)?.len() < SUP_REC * heights {
+            // a store from before sup.bin is short here too, and is rebuilt
             return Err("short index".into());
         }
+        // the roots the last height's row reaches
+        let nroots = if heights == 0 { 0 } else {
+            let mut r = [0u8; SUP_REC as usize];
+            read_at(&sup, &mut r, SUP_REC * (heights - 1)).map_err(e)?;
+            let n = u64::from_le_bytes(r[..8].try_into().unwrap());
+            if n != len { return Err("sup.bin's last length is not STATE's".into()); }
+            u64::from_le_bytes(r[16..].try_into().unwrap()) + n.count_ones() as u64
+        };
+        if suproots.metadata().map_err(e)?.len() < 32 * nroots { return Err("short roots".into()); }
+        sup.set_len(SUP_REC * heights).map_err(e)?;
+        suproots.set_len(32 * nroots).map_err(e)?;
         starts.set_len(8 * heights).map_err(e)?;
         spent.set_len(12 * len).map_err(e)?;
         blocks.set_len(BLOCK_REC * heights).map_err(e)?;
-        Ok(DiskLog { dir: dir.to_path_buf(), log, starts, spent, blocks, tip, hist_off: 0 })
+        Ok(DiskLog { dir: dir.to_path_buf(), log, starts, spent, blocks, sup, suproots, tip, hist_off: 0 })
     }
 
     pub fn tip(&self) -> Option<u32> {
@@ -227,6 +249,31 @@ impl DiskLog {
             hash: c[..32].try_into().unwrap(), leaf: c[32..64].try_into().unwrap(), state: c[64..96].try_into().unwrap(),
             undo: (c[96] == 1).then(|| c[97..].try_into().unwrap()),
         }).collect())
+    }
+
+    /// The supply fact for block `height` against a core proof at `tip` (at most the store's tip): its coin totals
+    /// after it and its path in the block forest of heights 0..=tip. The caller's verifier checks it against the proof.
+    pub fn supply(&self, height: u32, tip: u32) -> Result<swiftsync_verify::SupplyFact, String> {
+        if height > tip { return Err(format!("block {height} is above {tip}")); }
+        let blocks = self.blocks(tip)?;
+        let e = |e: std::io::Error| e.to_string();
+        let mut r = [0u8; SUP_REC as usize];
+        read_at(&self.sup, &mut r, SUP_REC * height as u64).map_err(e)?;
+        let leaves = u64::from_le_bytes(r[..8].try_into().unwrap());
+        let value = u64::from_le_bytes(r[8..16].try_into().unwrap());
+        let at = u64::from_le_bytes(r[16..].try_into().unwrap());
+        let mut roots = vec![0u8; 32 * leaves.count_ones() as usize];
+        read_at(&self.suproots, &mut roots, 32 * at).map_err(e)?;
+        let leaf_list: Vec<H> = blocks.iter().map(|b| b.leaf).collect();
+        let (path, _) = libzync::history::block_path(&leaf_list, height as u64);
+        let b = &blocks[height as usize];
+        let mut d = b.hash; d.reverse();
+        Ok(swiftsync_verify::SupplyFact {
+            height, hash: hexs(&d), utxo_leaves: leaves, utxo_value: value,
+            utxo_roots: roots.chunks_exact(32).map(hexs).collect(),
+            undo: b.undo.as_ref().map(|u| hexs(u)),
+            block_path: path.iter().map(|x| hexs(x)).collect(),
+        })
     }
 
     /// Applies history records past the store's tip, from `history` (append-only). A record that does not continue the
@@ -317,7 +364,17 @@ impl DiskLog {
                 self.log.push(*l);
             }
             // the block's leaf in the block forest, as replay computes it
-            let st = libzync::facts::utxo_state(self.log.len(), r.value, &self.log.roots());
+            let roots = self.log.roots();
+            let st = libzync::facts::utxo_state(self.log.len(), r.value, &roots);
+            // the digest's preimage, for supply facts: length, value, where this height's roots start, then the roots
+            let at = self.suproots.metadata().map_err(e)?.len() / 32;
+            let mut s = [0u8; SUP_REC as usize];
+            s[..8].copy_from_slice(&self.log.len().to_le_bytes());
+            s[8..16].copy_from_slice(&r.value.to_le_bytes());
+            s[16..].copy_from_slice(&at.to_le_bytes());
+            write_at(&self.sup, &s, SUP_REC * r.height as u64).map_err(e)?;
+            let present: Vec<u8> = roots.iter().rev().flatten().flat_map(|x| x.iter().copied()).collect();
+            write_at(&self.suproots, &present, 32 * at).map_err(e)?;
             let leaf = libzync::undo::block_leaf_any(&r.hash, r.height, &st, r.undo.as_ref());
             let mut b = [0u8; BLOCK_REC as usize];
             b[..32].copy_from_slice(&r.hash);
@@ -331,6 +388,8 @@ impl DiskLog {
         self.starts.sync_data().map_err(e)?;
         self.spent.sync_data().map_err(e)?;
         self.blocks.sync_data().map_err(e)?;
+        self.sup.sync_data().map_err(e)?;
+        self.suproots.sync_data().map_err(e)?;
         let (h, hash) = self.tip.expect("applied a record");
         let tmp = self.dir.join("STATE.tmp");
         let mut sf = File::create(&tmp).map_err(e)?;
