@@ -82,5 +82,16 @@ for (const own of ['false', '0', 1, {}, true, false, null]) {
   bad += !ok;
   console.log(`${ok ? 'PASS' : 'WRONG'}  ownImage ${JSON.stringify(own)} ${refuse ? 'refused' : 'taken'}${threw && !refuse ? ': ' + threw.message : ''}`);
 }
+// Bitcoin's supply after block 170, opened in the block-200 proof's block forest (30.12.2026): 8,500 BTC; one satoshi
+// more is refused, the verdict is FAIL and no supply is reported.
+{
+  const sup = JSON.parse(D('supply_170.json').toString());
+  const r1 = v.verifyFacts({ ...base, facts: { supplies: [sup] } });
+  check('supply after block 170', r1.verdict !== 'fail' && r1.supplies?.length === 1 && r1.supplies[0].height === 170
+    && r1.supplies[0].utxo_value === 850000000000 && r1.supplies[0].hash === '00000000d1145790a8694403d4063f323d499e655c83426834d4ce2f8dd4a2ee',
+    JSON.stringify(r1.supplies));
+  const r2 = v.verifyFacts({ ...base, facts: { supplies: [{ ...sup, utxo_value: sup.utxo_value + 1 }] } });
+  check('supply one satoshi more: refused', r2.verdict === 'fail' && r2.supplies?.length === 0, `${r2.verdict} ${JSON.stringify(r2.supplies)}`);
+}
 console.log(bad ? `${bad} FAILED` : 'FACTS_FRAME_OK');
 process.exit(bad ? 1 : 0);

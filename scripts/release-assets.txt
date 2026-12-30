@@ -51,6 +51,9 @@ release hazync-verify.js
 # BY the published core image of mainnet 1..200 from genesis (swiftsync-verify/tests/data/engine200/proof.hze, the fixture
 # release.sh checks the staged verifiers against). `hazync-verify hazync-sample-proof.hze` -> HAZYNC_VERIFY_FROM_GENESIS.
 release hazync-sample-proof.hze
+# The header chain's input for `hazync headers` (menu 6, from v1.0.3): every header 0..975,278, 78 MB, made from a node by
+# engine/gpu-gate/make-header-stream.sh. Checked against engine/gpu-gate/SHA256SUMS, the same hash the worker pins.
+release hazync-headers-0-975278.stream
 # Every zAPP's CLI (scripts/build-linux-verifier.sh with the zAPP's crate: the hosts' glibc floor).
 release hazync-zapp-assume-x86_64-linux-gnu
 release hazync-zapp-deposit-x86_64-linux-gnu

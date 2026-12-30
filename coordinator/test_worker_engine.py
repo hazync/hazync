@@ -219,8 +219,9 @@ try:
 except SystemExit as e:
     code = e.code
 ran = open(calls).read().split() if os.path.exists(calls) else []
+submitted = [c for c in claims if c != "/api/spinelease"]   # the anchor lease ask is not a submission
 check(isinstance(code, str) and "CUTOVER C8" in code and "engine/HANDOVER.md" in code and "libzync-handover" not in ran
-      and not claims, f"hazync spine at the handover block {H}: refused, no libzync-handover run, nothing submitted "
+      and not submitted, f"hazync spine at the handover block {H}: refused, no libzync-handover run, nothing submitted "
       f"({str(code)[:50]}..., host ran {ran})")
 
 print()

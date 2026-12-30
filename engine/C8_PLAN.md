@@ -19,7 +19,7 @@ Counted on engine/openvm at f5207731 (`/usr/bin/grep -c`).
 | prover/zyncapps/host (3,277 lines; main.rs 75 refs) | ExecutorEnv / default_prover / receipts beside each `--stream` path | | the `--stream` paths (hints-prove, utreexo-prove, utreexo-tip-prove, zeroconf) are the engine's input writers |
 | prover/methods/guest, prover/zyncapps/methods/<zAPP> | guest SOURCES | | YES: assembled for the engine (engine/guest/assemble.sh copies the whole guest dir, then replaces Cargo.toml / build.rs and deletes Cargo.lock) |
 | vendor/risc0-*, vendor/sppark | the six patched crates | | only through the prover workspace's risc0 graph |
-| history/verifier, verifier-ffi, verifier-wasm, rangestate | the CORE design's (v1) verifiers, a record (history/README.md: not built, tested or run by CI); risc0-zkvm from crates.io | | no; only comments point at them |
+| history/verifier, verifier-ffi, verifier-wasm, rangestate | the first (CORE) design's verifiers, a record (history/README.md: not built, tested or run by CI); risc0-zkvm from crates.io | | no; only comments point at them |
 | experimental/libzync-bench/* (host, methods, xver, statement, liveness-anon, deposit tools, ...) | RISC Zero bench crates and their scripts, the measurements' provenance | | no; records (own workspaces, crates.io risc0) |
 | engine/journal/compat | the C1 check against risc0-zkvm 3.1.0 | | a one-off check, kept as the record of the byte-identity claim |
 | accumulator, zapps/assume, zapps/utreexo (Cargo.toml mentions) | comments / dev notes | | check each: no risc0 dependency in their graphs since C4 (cargo tree) |

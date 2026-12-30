@@ -23,6 +23,9 @@ let ok = true;
 const t = performance.now(); const r = call(frame(0x40, proof, vk, pin, image)); const ms = (performance.now() - t).toFixed(0);
 console.log(`valid: verdict ${r.verdict} in ${ms} ms; failed checks ${r.checks.filter(c => !c.ok).length}; height ${r.height ?? r.state?.height}`);
 ok = ok && r.verdict === 'from-genesis' && r.proven_to === 200 && r.checks.every(c => c.ok);
+// blocks 1..200 each created 50 BTC and paid no fees, and block 170's payment to Hal moved value without changing it
+console.log(`supply: utxo_value ${r.utxo_value} (want 1000000000000)`);
+ok = ok && r.utxo_value === 1000000000000;
 for (const [name, f, want] of [
   ['journal bit flipped', frame(0x40, flip(proof, proof.length - 40), vk, pin, image), 'public values'],
   ['key not the pinned one', frame(0x40, proof, flip(vk, vk.length - 1), pin, image), 'pinned key'],

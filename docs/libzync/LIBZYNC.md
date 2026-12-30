@@ -1,6 +1,6 @@
-# libzync: the engine of Hazync v2
+# libzync: the engine of Hazync
 
-**libzync is the engine of Hazync v2.** Hazync v1 was the original "Core" design (one CORE guest, last released as
+**libzync is the engine of Hazync.** The first design (before 1.0) was the original "Core" design (one CORE guest, last released as
 v0.22.1, image `37987b85…`); its documents are kept as a record in [`docs/history/`](../history/).
 
 **The prover is OpenVM (since 27.11.2026; released in v1.0.0-beta.1, a pre-release, 02.12.2026).** libzync was
@@ -24,7 +24,7 @@ first full release; v1.0.2, 20.12.2026, the latest); beta proofs do not count to
 
 ## 1. In one paragraph
 
-libzync, the engine of Hazync v2, is a zkVM guest (proved on OpenVM v2.1.0 since 27.11.2026; on RISC Zero 3.1.0
+libzync, the engine of Hazync, is a zkVM guest (proved on OpenVM v2.1.0 since 27.11.2026; on RISC Zero 3.1.0
 before) and its host, which prove every Bitcoin block valid from genesis by running **Bitcoin Core v28.0's own
 consensus code** (interpreter, sighash, serialisation, CheckTransaction, merkle, PoW and retarget) and libsecp256k1
 0.5.1, compiled to rv32im. A block is split into
@@ -194,7 +194,7 @@ measurements are in `engine/results/` (summary: engine/ENGINE.md and engine/ROAD
 | header chain zyncAPP with the MMR, proved | `de54b94f` (risc0 3.1.0), one RTX PRO 6000, 11-15 | genesis..975,278 in one receipt: **99.5 min**, 4,656,795,655 cycles (the MMR about doubles the work per header), 4,739 segments; 227,474 bytes; $4.63 of pod time for the proof | `headers/RESULT_gpu_whole_chain_mmr.txt` |
 | header chain zyncAPP, proved | `2db34e12` (risc0 3.1.0), one RTX PRO 6000, 11-11 | genesis..975,278 in one receipt: **59.4 min** (3.0.5 image `4d04d6bf`, now retired: 57.2 min), ~$2.50; 224,138 bytes; WASM verifier 39 ms on a laptop under Node | `RESULT_risc0_3_1_gpu.txt` |
 | mainnet 1..200 from genesis | `8888d59c` (risc0 3.1.0), one RTX PRO 6000, 11-11 | **3,074 s** (block 1 21.0 s, then ~15.1 s each); receipt 227,362 bytes; verifier DEMO (below minimum work) | `RESULT_risc0_3_1_gpu.txt` |
-| v2 vs v1 (CORE `37987b85`), real mainnet state | 8 blocks 200k-300k | **19.9x** fewer proven cycles on block 200,000, 9.5x across the eight; GPU time up to 15.1x less, 7.0x across the eight | `results/CYCLES_REAL_STATE.md` |
+| libzync vs the first design (CORE `37987b85`), real mainnet state | 8 blocks 200k-300k | **19.9x** fewer proven cycles on block 200,000, 9.5x across the eight; GPU time up to 15.1x less, 7.0x across the eight | `results/CYCLES_REAL_STATE.md` |
 | first public-board run | `8888d59c`, 4× RTX PRO 6000, 2026-11-12, from genesis | 1,287 blocks in 2 h 32 min of proving (~510 blocks/hr; 2 h 38 min from pod deploy to teardown), ~$0.021 a block on these early blocks, $27.13 | board run, 11-12 (operator's measurement; not in the repo) |
 
 The GPU benchmark's coin log and trie around block 962,000 are **MODELLED** (`lz::cl_synth_around`, from the block's

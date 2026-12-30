@@ -39,7 +39,7 @@ own within a window, and what happens past that window.
 
 | | proposal |
 |---|---|
-| automatic window **W** | **288 blocks** (Core's `MIN_BLOCKS_TO_KEEP`; the v1 bridge used the same, `bridge.rs` `HAZYNC_BRIDGE_UNDO_KEEP`) |
+| automatic window **W** | **288 blocks** (Core's `MIN_BLOCKS_TO_KEEP`; the first design's bridge used the same, `bridge.rs` `HAZYNC_BRIDGE_UNDO_KEEP`) |
 | undo journal kept **J** | **2,016 blocks** (2 weeks). It costs about 1 MB per block (ESTIMATE, §6), so keeping more than W is cheap. A fork deeper than W but within J **stops and alerts**, and a person then recovers with **one command**, without restarting prep from genesis |
 | beyond J | stop and alert; the only sound recovery is prep from genesis (§11). **Decided:** no cold copies of the stores |
 | the tip run | **decided:** the paper prep (`libzync-prep`, `LZ_ROOT=/srv/bulk/libzync-prep`) follows the tip (§3); **built** (§19): the board serves blocks from X = 974,937 from it |
@@ -980,7 +980,7 @@ pauses (`test_prune_leaves_tip.py` checks every shipped sample height survives).
 
 | # | finding | assessed | fixed |
 |---|---|---|---|
-| 1 MEDIUM | nobody proves tip blocks by default: "earned" needs a flagged key first; the sponsor bot never claims (it proves named heights); `tip_board.py` sent no flag | agreed | `hazync-lz-check-reorg` pages "TIP BLOCKS NOT PROVED" once the tip run is past X, tip bundles have waited `CHECK_TIP_PROOF_STALE_S` (24 h) and no tip block was verified in that time; `tip_board.py` sends `tip` with `HAZYNC_TIP=1` (it points at `api.hazync.org`, the libzync board since 12.11.2026, but it was built for the v1 board: that it proves libzync blocks is not verified); the RUNBOOK names the choice of who runs `HAZYNC_TIP=1` as the author's. The sponsor bot claims nothing, so a flag there would do nothing |
+| 1 MEDIUM | nobody proves tip blocks by default: "earned" needs a flagged key first; the sponsor bot never claims (it proves named heights); `tip_board.py` sent no flag | agreed | `hazync-lz-check-reorg` pages "TIP BLOCKS NOT PROVED" once the tip run is past X, tip bundles have waited `CHECK_TIP_PROOF_STALE_S` (24 h) and no tip block was verified in that time; `tip_board.py` sends `tip` with `HAZYNC_TIP=1` (it points at `api.hazync.org`, the libzync board since 12.11.2026, but it was built for the first board: that it proves libzync blocks is not verified); the RUNBOOK names the choice of who runs `HAZYNC_TIP=1` as the author's. The sponsor bot claims nothing, so a flag there would do nothing |
 | 2 LOW-MEDIUM | the step-0 readability check skipped the board pass's block directory, without which the coordinator now refuses to start | agreed (MEASURED: `hazync` reads it) | added; a real start-up without it exits 3 (tested) |
 | 3 LOW | "tip claims" grepped a log the server never writes | agreed | read-only `sqlite3 -readonly` queries on `ranges` and `vranges` |
 | 4 LOW | step 0/4 details | agreed | the fallback is `$B/host_lz.running`; the installed units and drop-ins copied to `$B` BEFORE they are replaced; the units compared with the box's deployed commit (`PRE`), not `origin/main`; processes found by the unit's `MainPID` (`hostpid`, checked on the box: 8200 and 810603), not `pgrep -f`; `set -e` and `[ -s $B/host_lz.running ] \|\| exit` before the stop; the optional ~115 GB copy (48 min or more) and the stall page it causes stated; `MemoryMax`/`MemoryHigh` shown after the daemon-reload, before the start; `TIP_CLAIM_FIRST` is on |

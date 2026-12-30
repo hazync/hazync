@@ -22,13 +22,13 @@ It is **not a trust anchor**: a proof verifies against its image id whoever coor
 coordinator loses the work queue and the scoreboard, never the validity of anything proved. Anyone can stand
 up another and provers can point at it. Duplicate work between coordinators is waste, never fault.
 
-**Hazync v2.** Since 2026-11-12 the public board (`api.hazync.org`) runs Hazync v2 (the libzync engine): the
+**libzync on RISC Zero.** From 12.11.2026 the public board (`api.hazync.org`) ran libzync on RISC Zero: the
 same `coordinator/server.py` with `HAZYNC_LIBZYNC=1`, restarted from genesis under image `8888d59c`
 ([`coordinator/deploy/libzync/SWITCH.md`](../coordinator/deploy/libzync/SWITCH.md)), and from genesis again under
 `46666b6f` at the v0.26.0 reset. Claims, per-block proofs,
-folds, the genesis-anchored spine, the leaderboard, sponsorships and the sponsor bot all carry over; what differs
-is in §1a. Hazync v1's board (frontier 144,769) is kept read-only as the record. Much of §3 (the archive node,
-the bridge, its bundles) describes v1's board and is marked so.
+folds, the genesis-anchored spine, the leaderboard, sponsorships and the sponsor bot all carried over; what differs
+is in §1a. The first board (before 1.0, frontier 144,769) is kept read-only as the record. Much of §3 (the archive
+node, the bridge, its bundles) describes the first board and is marked so.
 
 **The engine (updated 15.12.2026).** The board above is the RISC Zero chain's: its proving stopped on 26.11.2026
 (engine/ROADMAP.md 5.4) and it was retired at the cutover on 15.12.2026 (v1.0.1). The engine's provers,
@@ -71,7 +71,7 @@ What changes when `HAZYNC_LIBZYNC=1` (`coordinator/server.py`; the unit is
   path. Unset, there is no reorg handling. Automatic rewinds stay off until `HAZYNC_REORG_AUTO=1` is set on the
   board pass and its fetcher.
 
-**Claims, as measured on the v2 board on 2026-11-12:**
+**Claims, as measured on the RISC Zero board on 2026-11-12:**
 
 - **`CLAIM_OPEN_MAX`** (default 4) caps the live claims one key may hold; over it, `claim()` refuses with
   `open_claims` and `max`. One key running more than 4 workers starves itself: the extra workers get no work.
@@ -97,7 +97,7 @@ hand-written sponsorship docs.
 
 ### 3.1 The cost is the data
 
-The software is one file; the data is not. **v1 board** (measured once, 2026-08-02, not re-measured; a v2 board
+The software is one file; the data is not. **The first board** (measured once, 2026-08-02, not re-measured; a libzync board
 instead needs a node to fetch blocks from and the prep pass's leaves and state, `coordinator/deploy/libzync/`):
 
 | what | size | why |
@@ -141,7 +141,7 @@ with the same set converge with nothing to agree on. Keep it that way.
 
 ### 3.4 Minimum configuration
 
-For a v1 board (for v2, add `HAZYNC_LIBZYNC=1`, point `HAZYNC_HOST` at a libzync host, `HAZYNC_BRIDGE_OUT` at the
+For a first-design board (for libzync, add `HAZYNC_LIBZYNC=1`, point `HAZYNC_HOST` at a libzync host, `HAZYNC_BRIDGE_OUT` at the
 leaves and set `GENESIS_TIP`, as in `coordinator/deploy/libzync/hazync-lz-coordinator.service`):
 
 ```bash
@@ -185,7 +185,7 @@ Live since **2026-09-26**: `SPONSOR_OPEN=1`, BTCPay connected, the bot on a time
 or range to be proven; the payment funds GPU time, the bot proves it, and the block map shows
 **Sponsor: <name>** next to the prover. The name is a coordinator record, never inside a proof (that would
 change the program ID). First sponsorship: 2,000 sats over Lightning for block 196,001; the bot rented an
-RTX 4090, proved it in 819.6 s and released the pod (v1 board). On the v2 board the bot is on again since
+RTX 4090, proved it in 819.6 s and released the pod (the first board). On the RISC Zero board the bot was on again from
 2026-11-12.
 
 ⚠ ONE sponsorship has been proved this way: treat the price ladder as a starting point. For that block the
@@ -410,7 +410,7 @@ retires early 2027): `POST /v2/pods`, `cloud: SECURE`, 1 GPU, RTX 4090
 falling back to A40 (4090 community hosts often never expose public SSH), image
 `runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04`, port 22, 40 GB disk, named
 `hz-sponsor-<run>-<n>`. Boot (the RISC Zero board's): download the Latest release's worker, run script and CUDA host; check against
-PGP-verified `SHA256SUMS.txt`; GPU smoke (#261: on a v1 board `prove-block`; on a libzync board the pod proves
+PGP-verified `SHA256SUMS.txt`; GPU smoke (#261: on a first-design board `prove-block`; on a libzync board the pod proves
 block 1 from `leaf_1.bin`, which the bot ships and the pruner keeps, and `verify-any range_1.bin 1` must print
 `RANGE-OK lo=1 hi=1`); program ID vs `/api/meta`. Heights then run
 one after another; progress is read from the coordinator. With `HAZYNC_SPONSOR_ENGINE=1` (an engine board, also

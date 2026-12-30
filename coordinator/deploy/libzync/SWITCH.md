@@ -1,15 +1,15 @@
-# Switching the board to Hazync v2 (libzync)
+# Switching the board to libzync on RISC Zero
 
 > **Record (28.11.2026).** A RISC Zero board's switch, kept as written. That chain's proving stopped on 26.11.2026
 > (engine/ROADMAP.md 5.4); the move to the engine board is ROADMAP 6.3, with the next release
 > ([`../../../engine/BOARD_ENGINE.md`](../../../engine/BOARD_ENGINE.md)).
 
 > ✅ **DONE on 2026-11-12.** Steps 0 to 6 were carried out on the coordinator box (hazync-proof) and step 7 (the
-> website) is done. `api.hazync.org` is now the Hazync v2 board (the libzync engine, image `8888d59c`), restarted
-> from genesis. The Hazync v1 (CORE) board's data and proofs are kept read-only as the record. The real switch found
+> website) is done. `api.hazync.org` is now the libzync board on RISC Zero (image `8888d59c`), restarted
+> from genesis. The first (CORE) board's data and proofs are kept read-only as the record. The real switch found
 > things the steps below had missed; each is now written into the step it belongs to, marked **Correction
 > (2026-11-12)**, so this page is right for anyone repeating it. They are summarised in section 4c. Day-to-day
-> operation of the v2 board is in [`../RUNBOOK.md`](../RUNBOOK.md) § "The live board: Hazync v2".
+> operation of that board is in [`../RUNBOOK.md`](../RUNBOOK.md) § "Record: libzync on RISC Zero".
 >
 > **The next reset**, to image `46666b6f` (v0.26.0, the board restarts from genesis, the paper prep is re-forested):
 > [`RESET_v026.md`](RESET_v026.md). It follows step 0 and section 4c below.
@@ -59,7 +59,7 @@ The original board's database held, on 2026-11-09:
 - **Nothing else carries over.** Sponsorships, sponsor payments and the donations record stay in the original database, which is kept read-only as the record.
 - **The CORE proofs** (244,016 ranges under `37987b85`) don't verify under libzync. They stay where they are as the record: `/var/lib/hazync`, and `proofs-37987b85/` and `spine-37987b85/` in R2 and B2. Nothing is deleted.
 - **Release v0.23.0** keeps the asset names: `hazync-verify-*` and `hazync-verify.wasm` now contain the libzync verifier. It adds the Windows CUDA prover, and ships nothing extra for CORE proofs, since v0.22.1 keeps its CORE verifier. v0.23.0 was withdrawn on 11-11 (risc0 3.0.5); **v0.24.0** (risc0 3.1.0, `8888d59c`) carries the same asset names and is what the board runs.
-- **At the switch (2026-11-12):** the v1 board stood at frontier 144,769 (145,223 blocks proven). 13 contributors were carried over (handles and keys, not block counts).
+- **At the switch (2026-11-12):** the first board stood at frontier 144,769 (145,223 blocks proven). 13 contributors were carried over (handles and keys, not block counts).
 
 ## 3. The units
 
@@ -73,9 +73,9 @@ The original board's database held, on 2026-11-09:
 | `hazync-prune-bundles` | **disable**; `hazync-lz-prune-leaves` replaces it. |
 | `hazync-check-proofs` | ~~retarget~~ **Correction (2026-11-12): disable.** `hazync-lz-check-proofs` already runs `check-proofs.py` against `/var/lib/hazync-lz` with `HAZYNC_HOST=/opt/hazync-lz/bin/host`, `HAZYNC_LIBZYNC=1`, `HAZYNC_BRIDGE_OUT=…/leaves` and `HAZYNC_LZ_STATE_DIR=/var/lib/libzync-board/out` (#686), so retargeting the CORE unit would only run the same check twice. |
 | `hazync-check-spine` | ~~retarget~~ **Correction (2026-11-12): disable**, for the same reason: `hazync-lz-check-spine` already checks `/var/lib/hazync-lz` with `HAZYNC_LIBZYNC=1`, the libzync verifier and `HAZYNC_METHOD_ID=8888d59c…` (#688). The web box's remote copy (`watchdog/hazync-check-spine-remote`) still needs the same retarget, since it has no `lz` twin. |
-| `hazync-check-continuity`, `hazync-retention-check`, `hazync-coordinator-backup`, `hazync-offsite-ledger-b2`, `hazync-offsite-keys{,-b2}` | **retarget** `COORD_DB` and `COORD_PROOFS` to `/var/lib/hazync-lz`. These scripts call no host command. **Correction (2026-11-12), backup:** the CORE unit's `BACKUP_REMOTE` line is commented out, so it has no remote; the snapshots stay on the box. Give the libzync backup its own `BACKUP_DIR=/srv/bulk/hazync/backups-lz`: `BACKUP_KEEP=2` (`dropins/hazync-coordinator-backup-retention.conf`) would otherwise rotate the last two v1 snapshots out of the shared directory. |
+| `hazync-check-continuity`, `hazync-retention-check`, `hazync-coordinator-backup`, `hazync-offsite-ledger-b2`, `hazync-offsite-keys{,-b2}` | **retarget** `COORD_DB` and `COORD_PROOFS` to `/var/lib/hazync-lz`. These scripts call no host command. **Correction (2026-11-12), backup:** the CORE unit's `BACKUP_REMOTE` line is commented out, so it has no remote; the snapshots stay on the box. Give the libzync backup its own `BACKUP_DIR=/srv/bulk/hazync/backups-lz`: `BACKUP_KEEP=2` (`dropins/hazync-coordinator-backup-retention.conf`) would otherwise rotate the last two first-board snapshots out of the shared directory. |
 | `hazync-offsite-proofs{,-b2}`, `hazync-offsite-spine{,-b2}` | **disable.** The `hazync-lz-offsite-*` twins (#678, #687) replace them, and the CORE copies stay in the bucket. |
-| `litestream` | **keep, unchanged.** **Correction (2026-11-12):** it continuously replicates only the v1 ledger (`/var/lib/hazync/coordinator.db`). The v2 ledger (`/var/lib/hazync-lz/coordinator.db`) is **not** in Litestream yet: an open item. Until it is, the v2 ledger's off-box copies are the retargeted daily `hazync-offsite-ledger-b2` and the backup. |
+| `litestream` | **keep, unchanged.** **Correction (2026-11-12):** it continuously replicates only the first board's ledger (`/var/lib/hazync/coordinator.db`). The libzync ledger (`/var/lib/hazync-lz/coordinator.db`) is **not** in Litestream yet: an open item. Until it is, the libzync ledger's off-box copies are the retargeted daily `hazync-offsite-ledger-b2` and the backup. |
 | `hazync-check-board-progress`, `hazync-check-breakers`, `hazync-check-disk`, `hazync-check-unit-drift`, `hazync-node-tip`, `hazync-offsite-watch`, `hazync-offsite-summary` | **keep.** Board-progress keeps `COORD_URL=http://127.0.0.1:8899`, which is the libzync coordinator after step 4. Unit-drift needs the new units in its list. | **Correction (2026-11-13):** `hazync-offsite-watch` and `hazync-offsite-summary` default to the CORE ledger and mirror, so they need `COORD_DB`, `COORD_PROOFS`, `HZ_REPO`, `OFFSITE_PROOFS_SCRIPT` and the two mirror units pointed at the libzync board (now in the repo units); without them they reported a stale R2 ledger from the switch on. `hazync-sponsor-bot` must `Requires=hazync-lz-coordinator.service`: it required the disabled CORE unit, so every timer tick restarted that unit into a crash loop on port 8899.
 | `hazync-sponsor-bot` | **retarget**: `HAZYNC_LIBZYNC=1` and `HAZYNC_BRIDGE_OUT=/srv/bulk/libzync-board/leaves` (#682, #685); release v0.24.0 for the pods (v0.23.0 was decided on 11-09 and withdrawn on 11-11). |
 | `hazync-snapshot-emit`, `hazync-quiet-cutover` | **disable.** They're CORE and one-off. |
@@ -171,8 +171,8 @@ Each item is written into its step above; this is the list in one place.
 | c | `hazync-lz-offsite-spine{,-b2}` fail while the spine is empty | enable them after the first genesis spine exists (step 5) |
 | d | the installed `lz` units still named `863c9ce3` in `--method-id` / `HAZYNC_METHOD_ID` | reinstall the units from the repo (step 0.0) |
 | e | retargeting CORE `hazync-check-proofs` / `hazync-check-spine` would duplicate `hazync-lz-check-{proofs,spine}` | disabled instead (section 3) |
-| f | the CORE backup has no remote (`BACKUP_REMOTE` commented out), and `BACKUP_KEEP=2` would rotate out the v1 snapshots | the libzync backup writes to `BACKUP_DIR=/srv/bulk/hazync/backups-lz` |
-| g | Litestream replicated only the v1 ledger | **done 2026-11-12**: the v2 ledger replicates to `coordinator-lz-server1` (`litestream.yml.example`, `dropins/litestream-zz-hazync-lz.conf` for write access to `/var/lib/hazync-lz`) |
+| f | the CORE backup has no remote (`BACKUP_REMOTE` commented out), and `BACKUP_KEEP=2` would rotate out the first board's snapshots | the libzync backup writes to `BACKUP_DIR=/srv/bulk/hazync/backups-lz` |
+| g | Litestream replicated only the first board's ledger | **done 2026-11-12**: the libzync ledger replicates to `coordinator-lz-server1` (`litestream.yml.example`, `dropins/litestream-zz-hazync-lz.conf` for write access to `/var/lib/hazync-lz`) |
 | h | the installed `hazync-check-bundle-gap` predated libzync support | reinstalled from `coordinator/deploy/hazync-check-bundle-gap.sh` |
 | i | retargets need a clean rollback | all written as `zz-libzync.conf` drop-ins; rollback deletes them |
 | j | `scripts/check-deployment.sh --local` still requires the CORE coordinator and bridge | **open**: its CORE section reports expected FAILs after the switch |
@@ -191,7 +191,7 @@ Anything proved on the libzync board in the meantime stays in `/var/lib/hazync-l
 
 ## 6. After the switch (not blockers)
 
-- ~~The v2 ledger into Litestream~~ (item g: done 2026-11-12).
+- ~~The libzync ledger into Litestream~~ (item g: done 2026-11-12).
 - **`scripts/check-deployment.sh --local` without the CORE section** once the CORE units are gone (item j).
 - **The repo's `hazync-lz-coordinator.service`** still describes the pre-switch layout (port 8900, `127.0.0.1`); the
   box runs it on 8899 through the step-3 drop-ins (`zzz-public.conf`). The pruner's unit was corrected to 8899.

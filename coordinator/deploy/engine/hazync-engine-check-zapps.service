@@ -1,0 +1,17 @@
+# Pages when Coin check, coin liveness or deposit stops answering or trails the unbroken proof by more than ZAPP_MAX_LAG
+# blocks (30.12.2026: after the host's shutdown of 29.12 the tip follower stayed off for a day and nothing paged).
+# Asks the coordinator over HTTP only, as a page does; reads no file and holds no key.
+[Unit]
+Description=Hazync engine board: every zAPP answers and is near the unbroken proof's end
+OnFailure=hazync-alert@%n.service
+
+[Service]
+Type=oneshot
+User=hazync
+Environment=COORD_URL=http://127.0.0.1:8920
+Environment=ZAPP_MAX_LAG=2000
+ExecStart=/usr/bin/python3 /opt/hazync-engine/coordinator/deploy/engine/hazync-engine-check-zapps.py
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStartSec=2min

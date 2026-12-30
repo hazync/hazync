@@ -739,6 +739,15 @@ jobs:
         run: |
           cd coordinator
           python3 test_fold_claims.py --control
+      - name: One anchor at a time (the anchor lease)
+        # POST /api/spinelease grants, refuses another key, renews, releases and expires; it must be signed and in
+        # time; submit_spine ignores it; the worker anchors as before without it and folds instead while another
+        # key holds it.
+        run: cd coordinator && python3 test_spine_lease.py
+      - name: Anchor lease POSITIVE CONTROL (every ask granted, as before the lease - must FAIL)
+        run: |
+          cd coordinator
+          python3 test_spine_lease.py --control
       - name: Fold workers on one box keep their own scratch folders (#890)
         run: cd coordinator && python3 test_fold_work.py
       - name: Fold scratch POSITIVE CONTROL (one shared folder cleared on start - must FAIL)
@@ -781,6 +790,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_beat_log.py --control
+      - name: zAPP check pages when a zAPP is down or behind (30.12.2026)
+        run: cd coordinator && python3 test_check_zapps.py
+      - name: zAPP check POSITIVE CONTROL (lag test off, must FAIL)
+        run: |
+          cd coordinator
+          if python3 test_check_zapps.py --control; then echo "control passed: the test cannot see a lagging zAPP"; exit 1; fi
       - name: Worker heartbeats only a claimed range (#251)
         run: cd coordinator && python3 test_worker_beat.py
       - name: Worker heartbeat POSITIVE CONTROL (always-beat restored — must FAIL)
@@ -1087,6 +1102,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_zync_relay.py --control
+      - name: Explorer data service reads the node through five calls only, and tags every kind
+        run: cd coordinator && python3 test_explorer_api.py
+      - name: Explorer data service POSITIVE CONTROL (every transaction called a payment — must FAIL)
+        run: |
+          cd coordinator
+          if python3 test_explorer_api.py --control; then echo "the control passed, so the test measures nothing"; exit 1; fi
       - name: libzync switch — contributors carry over with their identity, never their CORE block counts
         run: cd coordinator && python3 test_libzync_carry.py
       - name: libzync contributor carry POSITIVE CONTROL (copies CORE block counts — must FAIL)
@@ -1147,6 +1168,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_worker_terminal.py --control
+      - name: hazync headers proves the header chain only from pinned files, and reports only a verified proof
+        run: cd coordinator && python3 test_worker_headers.py
+      - name: Header-chain POSITIVE CONTROL (a copy that skips the headers file's pin - must FAIL)
+        run: |
+          cd coordinator
+          python3 test_worker_headers.py --control
       - name: The spine waits for a wide piece when HAZYNC_SPINE_MIN_WIDTH says so (ROADMAP 7.2)
         run: cd coordinator && python3 test_spine_patience.py
       - name: Spine-patience POSITIVE CONTROL (a spine that never waits - must FAIL)

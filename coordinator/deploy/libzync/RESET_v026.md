@@ -20,7 +20,7 @@ two newest `.smt` are kept). Re-forest (UNDO.md §8) cannot repair it, because t
 it is not used. MEASURED on the old run: genesis to 147,000 in 10.5 min, then about 8 days to 611,000; the board
 proves far slower than that, so prep stays ahead of it. The old run's files are moved aside, not deleted.
 
-The previous reset, v1 to v2 under `8888d59c` on 2026-11-12, is [`SWITCH.md`](SWITCH.md) (step 0 and section 4c).
+The previous reset, from the first board to libzync under `8888d59c` on 2026-11-12, is [`SWITCH.md`](SWITCH.md) (step 0 and section 4c).
 This page follows it wherever nothing has changed and says so.
 
 ## What the box held at the survey (2026-11-15, read-only)
@@ -63,7 +63,7 @@ This page follows it wherever nothing has changed and says so.
 | contributors | carried (`carry-contributors.py`): handle, key, first seen, last version; not block counts | **only contributors carry over**, from the `8888d59c` ledger |
 | sponsorships, payments | stayed in the old ledger | the same. Donations come from BTCPay, not the ledger, so `/api/donations` is unaffected. Any `paid`, `proving` or `invoiced` row counted in step 0.2 must be settled before step 6 |
 | offsite copies | new prefixes from the new id; the old ones kept, nothing deleted | `proofs-46666b6f/`, `spine-46666b6f/` (the units' `--method-id`); **the `8888d59c` prefixes, ledger and replica are kept as the record** |
-| Litestream | v2 ledger added as `coordinator-lz-server1` | the fresh ledger under a NEW replica path `coordinator-lz-46666b6f-server1`, so it never meets the `8888d59c` replica, which stays |
+| Litestream | libzync ledger added as `coordinator-lz-server1` | the fresh ledger under a NEW replica path `coordinator-lz-46666b6f-server1`, so it never meets the `8888d59c` replica, which stays |
 | board pass | emptied (`rm`) and restarted from genesis | restarted from genesis; the old directories are **moved aside** (same filesystem, instant) **before the fresh coordinator first starts** (SWITCH.md step 0.4 before 0.6), so it never serves an old leaf or state. Re-foresting the pass is not possible: its leaves 2..998 are already pruned |
 | paper prep | kept running | restarted from genesis under the v0.26.0 host (the BIP30-tracked flag bug made every state from 147,396 wrong; re-forest cannot repair it); the old run moved aside as `*.pre-v026` |
 | zyncAPP facts | the 1..200 demo, then the follower at the spine | a FRESH `ZAPP_ROOT`; **it waits for the board's first spine** (no `46666b6f` proof of 1..200 exists; #732's block-1 receipt is the optional seed) |
@@ -456,7 +456,7 @@ first receipts to land: `ls /var/lib/hazync-lz/proofs | head`, and after the fir
   fixtures still verify; the verifier keeps that image).
 - `devs/index.html` image table: a `46666b6f… v0.26.0` row (undo commitment, board restarted from genesis); the
   release mentions in `index.html` and `how-it-works/index.html`; `assets/verdict.js`'s comment.
-- **hazync-web #56** (the v1 board's contributors credited) deploys with this update.
+- **hazync-web #56** (the first board's contributors credited) deploys with this update.
 - Check: `deploy/deploy.sh`'s own wasm sha check, then the explorer verifies the live spine in the browser.
 
 ## 12. The fleet

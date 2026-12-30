@@ -1,4 +1,4 @@
-# Result: the v2 cost curve, block 170 to 976,000 (image 46666b6f): execute-mode cycles + real GPU proving times
+# Result: the libzync cost curve on RISC Zero, block 170 to 976,000 (image 46666b6f): execute-mode cycles + real GPU proving times
 
 2026-11-20. §1-§4: execute-only cycle counts on hazync-coord's CPU with the published v0.27.0 host (no proof made).
 §5-§6: 11 of those blocks PROVED for real on one RTX PRO 6000 with a clean build of the same v0.27.0 source (the

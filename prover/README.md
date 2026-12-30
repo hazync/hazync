@@ -1,6 +1,6 @@
 # Hazync prover
 
-The host for **Hazync v2** (the libzync design) on the OpenVM engine: it prepares blocks, writes the guest's input
+The host for **Hazync** (the libzync design) on the OpenVM engine: it prepares blocks, writes the guest's input
 streams, keeps the coin log, the counting trie and the BIP30 tree, and drives the engine (`hzengine`,
 [`../engine/ENGINE.md`](../engine/ENGINE.md)) for every guest execution and proof. The guest is Bitcoin Core v28.0's own
 consensus code and libsecp256k1 compiled to RISC-V, with the patches in [`../patches/`](../patches/); it proves a block
@@ -10,7 +10,7 @@ valid as chunks plus an aggregate and joins independently proved blocks into one
 Since CUTOVER C8 (28.11.2026, [`../engine/CUTOVER.md`](../engine/CUTOVER.md)) the host has no RISC Zero backend: no
 embedded guest, no RISC Zero prover, receipts or segment commands. v0.27.1 is the last release on RISC Zero; its proofs
 stay checkable with that release's verifiers. The host is **libzync-only**: it refuses to build without
-`HAZYNC_LIBZYNC=1`. Hazync v1, the original per-signature CORE design (last released as v0.22.1), is in
+`HAZYNC_LIBZYNC=1`. The first design (before 1.0), the original per-signature CORE design (last released as v0.22.1), is in
 [`../history/`](../history/README.md).
 
 ## Layout

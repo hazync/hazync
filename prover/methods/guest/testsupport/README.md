@@ -1,7 +1,7 @@
 # testsupport — host-side validation for the bigint2 field backend
 
 Nothing here is compiled into the guest. The backend it tests (patch `0012`, `HAZYNC_FIELD_BIGINT2`) is on in
-Hazync v2's published images, not only in v1's CORE build: it is one of the levers in `LIBZYNC_LEVERS`
+libzync's published RISC Zero images, not only in the first design's CORE build: it is one of the levers in `LIBZYNC_LEVERS`
 (`libzync/src/profile.rs`), and `scripts/libzync-base.sh` applies the patch.
 
 | file | what it is |
