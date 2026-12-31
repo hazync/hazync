@@ -1269,7 +1269,10 @@ _EXPLANATIONS = [
      "the prover was built without protoc."),
     # ⚠ not "download the prover again" (11-18): the prover path is remembered across upgrades, so a fresh download
     # changes nothing while the remembered path still points at the old file. The Home card names it (stale_prover_advice).
-    ("method_id", "The prover in use makes a different image from the one the board accepts, so every proof it made "
+    # ⛔ (31.12.2026, a real Windows PC after 60 good anchoring steps) this was matched on the bare word "method_id", so
+    # any output line carrying it got "the prover makes a different image", whatever had really happened, while the board
+    # was accepting that PC's work. Only the worker's own mismatch line means a mismatch.
+    ("guest id mismatch", "The prover in use makes a different image from the one the board accepts, so every proof it made "
                   "would be rejected. Use the prover installed with the latest Hazync: Advanced > Options names the "
                   "one in use."),
     ("0xc000007b",
@@ -1401,15 +1404,24 @@ def diagnostic_command(host, name, worker=None, python_exe=None):
     return [str(host), name]
 
 
-def diagnostic_verdict(name, rc, out, board_id=None, board_why=""):
+def canonical_image(host):
+    """The image this app was built for, for the prover at `host`: the engine image for an engine prover (one with
+    its sidecar), else the RISC Zero one. What stands in for the board's answer when the board cannot be asked."""
+    return CANONICAL_ENGINE_IMAGE_ID if host and engine_sidecar(host) else CANONICAL_METHOD_ID
+
+
+def diagnostic_verdict(name, rc, out, board_id=None, board_why="", canonical=None):
     """(ok, sentence) for a finished diagnostic. Reads the OUTPUT, not just the exit code.
     `board_id`: the board's image when known (board_image), which then decides method-id; else `board_why`
-    says why the app's own image stood in."""
+    says why the app's own image stood in. `canonical`: that image, for the prover checked (canonical_image).
+
+    ⛔ (31.12.2026) with the board slow to answer, the engine prover's id was compared with the RISC Zero image and
+    reported as wrong: the stand-in must be the one for the prover being checked."""
     low = (out or "").lower()
     why = explain(out)
     if name == "method-id":
         m = HEX64.search(out or "")
-        want = board_id or CANONICAL_METHOD_ID
+        want = board_id or canonical or CANONICAL_METHOD_ID
         if m and m.group(0) == want:
             return True, (f"matches the board: {want[:16]}…" if board_id else
                           f"canonical: {want[:16]}…" + (f" (board's image unknown: {board_why})" if board_why else ""))

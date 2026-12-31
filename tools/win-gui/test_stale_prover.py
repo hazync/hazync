@@ -43,7 +43,7 @@ MOVED = "5" * 64
 
 def advice(host, got, board, kind="cuda", installed=None, images=None):
     if CONTROL:     # the advice as it was: the generic sentence, nothing named, nothing offered
-        return {"head": "Stopped", "text": supervisor.explain("method_id"), "action": None, "path": "", "kind": kind}
+        return {"head": "Stopped", "text": supervisor.explain("guest id mismatch"), "action": None, "path": "", "kind": kind}
     return supervisor.stale_prover_advice(host, got, board, kind=kind, installed=installed or {},
                                           image_of=(images or {}).get)
 

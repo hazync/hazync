@@ -1477,7 +1477,8 @@ class App(tk.Tk):
         name, title, rc, out, then, board, advice = args
         elapsed = int(time.time() - self._diag_running[1]) if getattr(self, "_diag_running", None) else 0
         self._diag_running = None
-        ok, verdict = supervisor.diagnostic_verdict(name, rc, out, board_id=board[0], board_why=board[1])
+        ok, verdict = supervisor.diagnostic_verdict(name, rc, out, board_id=board[0], board_why=board[1],
+                                                    canonical=supervisor.canonical_image(self.host_var.get().strip()))
         verdict = f"{verdict}  ({elapsed // 60}m {elapsed % 60:02d}s)" if elapsed else verdict
         self.diag_vars[name].set(f"{'PASSED' if ok else 'FAILED'}: {verdict}")
         self.v_diag.set(f"{title}  —  {'PASSED' if ok else 'FAILED'}: {verdict}")
