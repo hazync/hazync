@@ -62,7 +62,7 @@ ea.subprocess.run = orig
 
 # fake node: one block at height 7 holding every kind, tip 7
 BLOCK = {"height": 7, "hash": "77" * 32, "previousblockhash": "66" * 32, "merkleroot": "88" * 32, "time": 1798500000,
-         "size": 5000, "weight": 20000, "bits": "17034219", "nonce": 42, "difficulty": Decimal("1.5"), "tx": list(TX.values())}
+         "size": 5000, "weight": 20000, "bits": "17034219", "nonce": 42, "version": 536870912, "difficulty": Decimal("1.5"), "tx": list(TX.values())}
 calls = []
 def fake(method, *args):
     calls.append(method)
@@ -107,6 +107,7 @@ s, b = get("/x/block/7")
 check("block 7: 200", s == 200, s)
 if s == 200:
     check("block 7: counts every kind once", b["kinds"] == dict.fromkeys(ea.KINDS, 1), b["kinds"])
+    check("block 7: carries the header version, so a page can rebuild the 80 header bytes", b.get("version") == 536870912, b.get("version"))
     pay = [t for t in b["tx"] if t[1] == "payment"]
     check("payment: value and fee in whole sats", pay and pay[0][3] == 99990000 and pay[0][4] == 10000, pay[:1])
     cb = [t for t in b["tx"] if t[1] == "coinbase"]

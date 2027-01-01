@@ -102,7 +102,7 @@ class Explorer:
             fee = 0 if k == "coinbase" else sum(sats(i["prevout"]["value"]) for i in t["vin"]) - value
             txs.append([t["txid"], k, t["vsize"], value, fee, len(t["vin"]), len(t["vout"])])
         s = {"height": b["height"], "hash": b["hash"], "prev": b.get("previousblockhash"), "merkle": b["merkleroot"],
-             "time": b["time"], "size": b["size"], "weight": b["weight"], "bits": b["bits"], "nonce": b["nonce"],
+             "time": b["time"], "size": b["size"], "weight": b["weight"], "bits": b["bits"], "nonce": b["nonce"], "version": b["version"],
              "difficulty": float(b["difficulty"]), "txs": len(txs), "kinds": counts, "tx": txs}
         with self.lock:
             self.cache[h] = s
