@@ -21,7 +21,8 @@ PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 ReadOnlyPaths=/var/lib/hazync-engine-board/zapp /opt/hazync-engine/bin /opt/hazync-engine/keys
-MemoryMax=1G
+# 3G (01.01.2027): history.bin + state.trie outgrew 1G at start (peak 1.55G at block 141,115), OOM-killed in a loop
+MemoryMax=3G
 
 [Install]
 WantedBy=multi-user.target
