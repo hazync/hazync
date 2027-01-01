@@ -202,7 +202,7 @@ updates × ~37 nodes per path × 64 B.
 | `roots.log` | trie dir, vda | 80 B per block: ~78 MB for the whole chain |
 | retention at the tip, W = 288 | inside `nodes.bin`, vda | ESTIMATE ~25 MB per block × 288 ≈ **7 GB**, plus 288 × 2.9 MB ≈ 0.85 GB of `retain/` lists |
 | retention on the board pass during catch-up (window 5,000 + spine lag) | vda | ESTIMATE by height, at ~2 updates per new coin: ~1 MB/block at 200,000 → **5 GB**; ~4.7 MB at 300,000 → **23 GB**; ~23.5 MB at 600,000 → **117 GB** + 15 GB of lists. A smaller leaf window shrinks it in proportion |
-| `zync-serve` memory | — | page cache only, charged to its cgroup and reclaimable: `MemoryMax=1G` stays (ESTIMATE). It has nothing to load at start |
+| `zync-serve` memory | — | ⚠ MEASURED 01.01.2027 on the engine board: the replay at start peaked at 1.55 GB at block 141,115, so `MemoryMax=1G` OOM-killed it in a loop (446 kills in 3 hours). The engine unit now has `MemoryMax=3G`; the earlier "1G stays" was an estimate |
 | read cost per fact | vda | ESTIMATE ~37 random 4 KiB reads for a balance or coin fact; ~8 ms at the ~5 K serial random reads/s noted in `trie_store.rs`. A history fact reads the script's whole coin trie: needs a cap (§10 Z2) |
 | contention with prep | vda | prep is read-bound on the trie (MEASURED `PREP_TIMING` at 635,000: trie 3,365 s of 5,570 s per 1,000 blocks, 6.47 M major faults). Website traffic is a handful of walks; `zync-serve` is single-threaded, so it is at most one walk at a time |
 | `/srv/bulk` | — | nothing write-hot goes there. `roots.log`, `retain/` and `PIN` live in the trie directory on vda (`/var/lib/libzync-fast/trie`, `/var/lib/libzync-board/trie`). The follower's `tmp/` (one 229 KB spine copy) can stay on `/srv/bulk` |
