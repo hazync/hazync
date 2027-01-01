@@ -73,7 +73,9 @@ def fake(method, *args):
     if method == "getblock":
         if args[0] == BLOCK["hash"]: return BLOCK
         h = int(args[0][:2]); return {**BLOCK, "height": h, "hash": args[0], "tx": [TX["coinbase"]]}
-    if method == "getblockheader": return {"height": 7, "time": 1798500000 - (7 - 7) * 600}
+    if method == "getblockheader":
+        if args[-1:] == ("false",): return args[0][:2] * 80        # the raw header: 80 bytes of its hash's first byte
+        return {"height": 7, "time": 1798500000 - (7 - 7) * 600}
     if method == "getrawtransaction":
         if args[0] == "ff" * 32: raise LookupError("No such mempool or blockchain transaction")
         if args[0] == "ee" * 32: raise RuntimeError("node fell over")
@@ -132,9 +134,20 @@ s, b = get("/x/race")
 check("race: a day per day since the board opened, then now", s == 200 and b["days"][0]["day"] == "16.12.2026" and b["days"][-1]["day"] == "now", (s, b["days"][-1] if s == 200 else b))
 check("race: the week by prover, alice first", s == 200 and b["week"][0]["handle"] == "alice" and b["week"][0]["leaves"] == 5, b.get("week") if isinstance(b, dict) else b)
 
+# 4b. raw headers, for `hazync headers --to-tip`
+s, b = get("/x/headers?lo=5&n=10")
+check("headers: 5..7 (the tip ends it), raw hex in height order, with the tip and its hash",
+      s == 200 and b["lo"] == 5 and b["tip"] == 7 and b["tip_hash"] == "77" * 32 and b["headers"] == ["05" * 80, "06" * 80, "77" * 80], b)
+s, b = get("/x/headers?lo=8&n=1"); check("headers: past the tip is 404", s == 404, (s, b))
+ea.HEADER_CACHE_DEPTH = 3                              # heights <= tip - 3 are cached
+get("/x/headers?lo=0&n=6"); n0 = calls.count("getblockheader"); s, b = get("/x/headers?lo=0&n=6")
+check("headers: deep ones come from the cache, the last few from the node", s == 200 and calls.count("getblockheader") - n0 == 1, calls.count("getblockheader") - n0)
+ea.HEADER_CACHE_DEPTH = 100
+
 # 5. refusals
 before = len(calls)
-for p in ("/x/edge?lo=abc", "/x/edge?lo=1&n=0", "/x/edge?lo=1&n=2001", "/x/blocks?n=0", "/x/blocks?n=21", "/x/blocks?n=abc", "/x/block/abc", "/x/block/-1", "/x/tx/XYZ", "/x/tx/" + "AB" * 32):
+for p in ("/x/edge?lo=abc", "/x/edge?lo=1&n=0", "/x/edge?lo=1&n=2001", "/x/blocks?n=0", "/x/blocks?n=21", "/x/blocks?n=abc", "/x/block/abc", "/x/block/-1", "/x/tx/XYZ", "/x/tx/" + "AB" * 32,
+          "/x/headers?lo=abc", "/x/headers?lo=1&n=0", "/x/headers?lo=1&n=2017", "/x/headers"):
     s, _ = get(p); check(f"400 {p}", s == 400, s)
 s, _ = get("/x/tx/../../etc"); check("refused /x/tx/../../etc (not a path it knows)", s == 404, s)
 check("bad input never reached the node", len(calls) == before, calls[before:])

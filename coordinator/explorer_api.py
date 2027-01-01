@@ -27,6 +27,8 @@ KINDS = ("coinbase", "inscription", "rune", "data", "consolidation", "batch", "p
 BOARD_OPENED = datetime.datetime(2026, 12, 16, tzinfo=datetime.timezone.utc)
 MAX_BLOCKS = 20
 MAX_EDGE = 2000                    # blocks in one /x/edge window
+MAX_HEADERS = 2016                 # raw headers in one /x/headers answer (one difficulty period)
+HEADER_CACHE_DEPTH = 100           # headers this far below the tip are cached: a reorg that deep is not expected
 TXID = re.compile(r"^[0-9a-f]{64}$")
 HEIGHT = re.compile(r"^[0-9]{1,7}$")
 
@@ -85,6 +87,7 @@ class Explorer:
         self.cache_blocks = cache_blocks
         self.day_tip = {}                               # midnight (unix) -> tip height then; the past never changes
         self.lock = threading.Lock()
+        self.hdr = {}                                   # height -> raw header hex, only for heights >= 100 below the tip
 
     # ---- the node ----
     def block(self, height):
@@ -109,6 +112,28 @@ class Explorer:
             while len(self.cache) > self.cache_blocks:
                 self.cache.popitem(last=False)
         return s
+
+    def headers(self, lo, n):
+        """Raw 80-byte headers lo..lo+n-1 (hex), in height order, and the node's tip. For `hazync headers --to-tip`, which
+        proves them after the fixed benchmark's end: the header-chain guest checks every link, proof of work and
+        difficulty retarget itself, so these are data to prove, not something the proof trusts."""
+        tip = self.rpc("getblockcount")
+        if lo > tip:
+            raise LookupError(f"the node's tip is {tip}")
+        hi = min(lo + n - 1, tip)
+        out = []
+        for h in range(lo, hi + 1):
+            with self.lock:
+                x = self.hdr.get(h)
+            if x is None:
+                x = self.rpc("getblockheader", self.rpc("getblockhash", h), "false")
+                if not re.fullmatch(r"[0-9a-f]{160}", x or ""):
+                    raise RuntimeError("the node gave a header that is not 80 bytes")
+                if h <= tip - HEADER_CACHE_DEPTH:
+                    with self.lock:
+                        self.hdr[h] = x
+            out.append(x)
+        return {"tip": tip, "tip_hash": self.rpc("getblockhash", tip), "lo": lo, "headers": out}
 
     def blocks(self, n):
         tip = self.rpc("getblockcount")
@@ -256,6 +281,11 @@ def handler_for(ex):
                     if not HEIGHT.match(lo) or not n.isdigit() or not 1 <= int(n) <= MAX_EDGE:
                         return self.send(400, {"error": f"lo a block height, n 1..{MAX_EDGE}"})
                     return self.send(200, ex.edge(int(lo), int(n)), 10)
+                if parts == ["x", "headers"]:
+                    lo, n = q.get("lo", ""), q.get("n", str(MAX_HEADERS))
+                    if not HEIGHT.match(lo) or not n.isdigit() or not 1 <= int(n) <= MAX_HEADERS:
+                        return self.send(400, {"error": f"lo a block height, n 1..{MAX_HEADERS}"})
+                    return self.send(200, ex.headers(int(lo), int(n)), 30)
                 if parts == ["x", "race"]:
                     return self.send(200, ex.race(), 300)
                 return self.send(404, {"error": "not found"})

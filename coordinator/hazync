@@ -13,6 +13,8 @@ hazync — Proof Party contributor CLI.
   hazync run [id] --distributed   # REFUSED: mode 6 went with RISC Zero (CUTOVER C8); use HAZYNC_ENGINE_GPUS
                             # (on the engine one host proves a block on every GPU of its box)
   hazync headers            # prove every Bitcoin header, block 0 to 975,278, in one proof on this machine; shows your time
+  hazync headers --to-tip   # then the newer headers to Bitcoin's tip, as a second proof after the first (v1.0.4)
+                            # [--source node|board]: your own node (BITCOIN_CLI, default when it answers) or the board's
   hazync selftest           # pre-flight: prover present, guest id matches, verifies a real proof, PROVES block 1 (slow on CPU)
   hazync fold [n]           # fold n adjacent proven ranges into wider ones (default 1) — helps everyone
   hazync auto               # fold one pair if the board offers one, else prove one block (#890: a pod balances itself)
@@ -2679,6 +2681,9 @@ HDR_STREAM_ASSET = "hazync-headers-0-975278.stream"
 HDR_KEYS_ASSET = "hazync-keys-headers.tar.gz"
 # Measured, the same input and image: engine/results (RTX PRO 6000, 1.0.0-beta.1) and results/pascal_1080ti (28.11.2026).
 HDR_REFERENCE = (("RTX PRO 6000 Blackwell", 277), ("GTX 1080 Ti", 3894))
+HDR_BASE_END = 975278                                                             # the fixed benchmark's last header
+HDR_VERIFY_ASSET = "hazync-zapp-headers-x86_64-linux-gnu"                         # checks base + run together (--to-tip)
+HDR_PAGE = 2016                                                                   # headers per /api/x/headers answer
 
 
 def _sha256(path):
@@ -2736,15 +2741,28 @@ def _card_name():
 
 
 def cmd_headers(args):
-    """Prove the header chain 0..975,278 here. Downloads (once) the header-chain keys and its input, both pinned."""
+    """Prove the header chain 0..975,278 here. Downloads (once) the header-chain keys and its input, both pinned.
+    --to-tip then proves the newer headers to Bitcoin's tip as a second proof after the first (#932)."""
+    a = list(args); to_tip = False; source = ""
+    while a:
+        x = a.pop(0)
+        if x == "--to-tip":
+            to_tip = True
+        elif x == "--source" and a and a[0] in ("node", "board"):
+            source = a.pop(0)
+        else:
+            sys.exit(f"✗ hazync headers: unknown option {x!r} (options: --to-tip [--source node|board])")
+    if source and not to_tip:
+        sys.exit("✗ --source only goes with --to-tip: the fixed benchmark's headers are the pinned file")
     try:
-        _headers(args)
+        _headers(to_tip, source)
     except urllib.error.HTTPError as e:
-        sys.exit(f"✗ the release did not have a file it needs ({e.code} for {e.url}): nothing proved")
+        sys.exit(f"✗ a file it needs was not there ({e.code} for {e.url}): nothing proved")
 
 
-def _headers(args):
-    print("hazync headers: prove every Bitcoin header, block 0 to 975,278, in one proof on this machine\n")
+def _headers(to_tip=False, source=""):
+    print("hazync headers: prove every Bitcoin header, block 0 to 975,278, in one proof on this machine"
+          + (", then the newer ones to the tip" if to_tip else "") + "\n")
     eng = _find_engine()
     if not eng or not os.path.exists(eng):
         sys.exit("✗ no engine binary found.\n"
@@ -2791,7 +2809,12 @@ def _headers(args):
             stream.unlink(); sys.exit(f"✗ the downloaded headers are not the pinned file ({HDR_STREAM_PIN[:16]}...): deleted, nothing proved")
     print("✓ the headers, 0 to 975,278: the pinned file\n")
     out = d / "proof"
-    for p in (out, pathlib.Path(str(out) + ".hze")):
+    base = d / "base.hze"
+    if to_tip and base.exists() and out.exists() and _hdr_end(base)[0] == HDR_BASE_END and subprocess.run(
+            [eng, "verify", "--dir", str(keys), "--proof", str(out)], capture_output=True).returncode == 0:
+        print("✓ the fixed proof, 0 to 975,278, from an earlier run here: verified again, not proved again")
+        return _headers_tip(eng, keys, d, base, source, card)
+    for p in (out, pathlib.Path(str(out) + ".hze"), base):
         if p.is_dir(): shutil.rmtree(p, ignore_errors=True)
         elif p.exists(): p.unlink()
     print("… proving. On an RTX PRO 6000 this took 277 s; on a GTX 1080 Ti, 3,894 s. Ctrl-C stops it.", flush=True)
@@ -2812,6 +2835,167 @@ def _headers(args):
     for name, ref in HDR_REFERENCE:
         print(f"   {name}: {ref:,} s")
     print(f"   the proof: {out}")
+    if to_tip:
+        p = subprocess.run([eng, "pack", "--dir", str(keys), "--proof", str(out), "--out", str(base)], capture_output=True, text=True, errors="replace")
+        if p.returncode != 0 or _hdr_end(base)[0] != HDR_BASE_END:
+            sys.exit(f"✗ could not write the fixed proof as one file: {(p.stdout + p.stderr).strip()[-300:]}")
+        print()
+        _headers_tip(eng, keys, d, base, source, card)
+
+
+# ── --to-tip (#932, v1.0.4): the headers after 975,278, proved as a second proof that starts where the first ended ─────
+# The same image and keys as the benchmark. The guest reads the first proof's end state and checks every new header
+# against it: the link to the previous header, the proof of work, the difficulty retarget and the time rules. So the
+# headers can come from anywhere: a wrong one cannot be proved. What the source does decide is WHICH chain tip the proof
+# ends on, so the verdict names the source, and the tip hash is printed for the reader to compare with their own.
+def _dsha(b):
+    import hashlib
+    return hashlib.sha256(hashlib.sha256(b).digest()).digest()
+
+
+def _hdr_journal(p):
+    """The journal of an engine proof file (HZE1: magic, u32 LE proof length, proof, journal): input digest, end state."""
+    import struct
+    b = pathlib.Path(p).read_bytes()
+    if b[:4] != b"HZE1":
+        raise ValueError(f"{p}: not an engine proof file")
+    n = struct.unpack("<I", b[4:8])[0]
+    if not 0 < n <= len(b) - 8:
+        raise ValueError(f"{p}: not an engine proof file")
+    j = b[8 + n:]
+    if len(j) % 4 or len(j) < 128 + 8:
+        raise ValueError(f"{p}: not a header-chain journal")
+    return j
+
+
+def _hdr_end(p):
+    """(height, hash in internal byte order) of a header-chain proof's end state: read only, verify the proof first."""
+    import struct
+    try:
+        w = struct.unpack("<%dI" % (len(_hdr_journal(p)) // 4), _hdr_journal(p))
+    except (OSError, ValueError):
+        return (None, None)
+    lo, hi = w[32], w[33]                          # after the 32-word input digest: the height (i64, low word first)
+    v = lo | (hi << 32)
+    return (v - (1 << 64) if v >> 63 else v, bytes(x & 0xFF for x in w[34:66]))
+
+
+def _tip_from_node():
+    import shlex
+    cli = shlex.split(os.environ.get("BITCOIN_CLI", "bitcoin-cli"))
+    def call(*a):
+        r = subprocess.run(cli + [str(x) for x in a], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        if r.returncode != 0:
+            raise LookupError((r.stderr or r.stdout).strip()[:200])
+        return r.stdout.strip()
+    return call
+
+
+def _fetch_tip_headers(lo, source):
+    """[(height, raw 80 bytes)] lo..tip, the tip height and the tip hash (display order), from the node or the board."""
+    rows = []
+    if source == "node":
+        call = _tip_from_node()
+        tip = int(call("getblockcount"))
+        for h in range(lo, tip + 1):
+            x = call("getblockhash", h)
+            raw = bytes.fromhex(call("getblockheader", x, "false"))
+            if len(raw) != 80 or _dsha(raw)[::-1].hex() != x:
+                sys.exit(f"✗ your node's header {h} does not hash to its own block hash: nothing proved")
+            rows.append((h, raw))
+            if (h - lo) % 1000 == 999:
+                print(f"   {h - lo + 1:,} of {tip - lo + 1:,} headers read", flush=True)
+        return rows, tip, (_dsha(rows[-1][1])[::-1].hex() if rows else call("getblockhash", tip))
+    tip, tip_hash, h = None, None, lo
+    while tip is None or h <= tip:
+        req = urllib.request.Request(f"{COORD}/api/x/headers?lo={h}&n={HDR_PAGE}", headers={"User-Agent": UA})
+        with _open(req, timeout=120) as r:
+            doc = json.loads(r.read())
+        if doc.get("lo") != h or not doc.get("headers"):
+            sys.exit(f"✗ the board's headers answer for {h} is not what was asked: nothing proved")
+        if tip is None:
+            tip, tip_hash = int(doc["tip"]), doc["tip_hash"]
+        for x in doc["headers"]:
+            if h > tip:
+                break
+            raw = bytes.fromhex(x)
+            if len(raw) != 80:
+                sys.exit(f"✗ the board's header {h} is not 80 bytes: nothing proved")
+            rows.append((h, raw)); h += 1
+        print(f"   {len(rows):,} of {tip - lo + 1:,} headers read", flush=True)
+    return rows, tip, tip_hash
+
+
+def _headers_tip(eng, keys, d, base, source, card):
+    B, bhash = _hdr_end(base)
+    if not source:
+        try:
+            _tip_from_node()("getblockcount"); source = "node"
+        except (OSError, LookupError, subprocess.SubprocessError):
+            source = "board"
+    where = "your own node (BITCOIN_CLI)" if source == "node" else f"the board's node ({COORD})"
+    print(f"… reading the headers after {B:,} from {where}", flush=True)
+    rows, T, TX = _fetch_tip_headers(B + 1, source)
+    if not rows:
+        print(f"✓ nothing newer than {B:,}: the fixed proof is already at the tip"); return
+    prev = bhash
+    for h, raw in rows:                             # one chain, starting on the fixed proof's last header
+        if raw[4:36] != prev:
+            sys.exit(f"✗ header {h} does not link to the header before it: nothing proved")
+        prev = _dsha(raw)
+    if prev[::-1].hex() != TX or rows[-1][0] != T:
+        sys.exit(f"✗ the headers do not end on the tip {T:,} {TX}: nothing proved")
+    import struct
+    j = _hdr_journal(base)
+    run_in = d / f"run_{B + 1}_{T}.bin"
+    run_in.write_bytes(j[128:] + struct.pack("<I", len(rows)) + b"".join(raw for _, raw in rows))
+    # the verifier that checks the two proofs together: the release's own, checked against its SHA256SUMS.txt
+    ver = pathlib.Path(os.environ.get("HAZYNC_ZAPP_HEADERS") or d / "zapp-headers")
+    if not (ver.exists() and os.access(ver, os.X_OK)):
+        rb = _release_base()
+        if not rb:
+            sys.exit("✗ no header-chain verifier and no release to fetch it from: set HAZYNC_RELEASE, or HAZYNC_ZAPP_HEADERS")
+        _download(rb + HDR_VERIFY_ASSET, ver, "the header-chain verifier")
+        if _release_sums(rb).get(HDR_VERIFY_ASSET) != _sha256(ver):
+            ver.unlink(); sys.exit(f"✗ {HDR_VERIFY_ASSET} is not the file the release's SHA256SUMS.txt names: deleted, nothing proved")
+        ver.chmod(0o755)
+    runp, run = d / f"run_{B + 1}_{T}", d / f"run_{B + 1}_{T}.hze"
+    for p in (runp, run):
+        if p.is_dir(): shutil.rmtree(p, ignore_errors=True)
+        elif p.exists(): p.unlink()
+    print(f"… proving {len(rows):,} headers, {B + 1:,} to {T:,}. Ctrl-C stops it.", flush=True)
+    t0 = time.time()
+    with open(d / "prove-tip.log", "w") as lf:
+        r = subprocess.run([eng, "prove", "--dir", str(keys), "--input", str(run_in), "--out", str(runp)], stdout=lf, stderr=subprocess.STDOUT)
+        if r.returncode == 0:
+            r = subprocess.run([eng, "pack", "--dir", str(keys), "--proof", str(runp), "--out", str(run)], stdout=lf, stderr=subprocess.STDOUT)
+    secs = time.time() - t0
+    if r.returncode != 0:
+        print(f"✗ proving failed (exit {r.returncode}) after {secs:.0f} s. The last lines of {d / 'prove-tip.log'}:")
+        for line in (d / "prove-tip.log").read_text(errors="replace").splitlines()[-6:]:
+            print("   ", line)
+        sys.exit(1)
+    # the claim is read now, after proving: the source's tip height, and its hash at T, which must still be TX
+    if source == "node":
+        call = _tip_from_node(); now_tip = int(call("getblockcount")); now_hash = call("getblockhash", T)
+    else:
+        with _open(urllib.request.Request(f"{COORD}/api/x/headers?lo={T}&n=1", headers={"User-Agent": UA}), timeout=60) as rr:
+            doc = json.loads(rr.read())
+        now_tip, now_hash = int(doc["tip"]), _dsha(bytes.fromhex(doc["headers"][0]))[::-1].hex()
+    if now_hash != TX:
+        sys.exit(f"✗ block {T:,} changed on {where} while it was proved (a reorg): proved, but not verified to that chain")
+    v = subprocess.run([str(ver), "--image", HDR_IMAGE, "--vk", str(keys / "vk.bin"), "--vk-sha256", HDR_VK_PIN,
+                        "--expect", f"{T}:{TX}@{now_tip}", str(base), str(run)], capture_output=True, text=True, errors="replace")
+    said = (v.stdout + v.stderr).strip()
+    if v.returncode not in (0, 3) or not re.search(rf"^(HAZYNC|SWIFTSYNC)_VERIFY_(CURRENT|BEHIND)\S*: header chain from genesis to {T} {TX}", said, re.M):
+        sys.exit(f"✗ the two proofs did not verify together: {said[-300:]}")
+    behind = now_tip - T
+    print(f"\n✓ PROVED AND VERIFIED: every Bitcoin header, block 0 to {T:,}, in two proofs")
+    print(f"   the newer headers, {B + 1:,} to {T:,} ({len(rows):,}), took {secs:,.0f} s" + (f" on {card}" if card else ""))
+    print(f"   its tip: {TX}, checked against {where}" + (f"; {behind:,} blocks have come since" if behind else ", which is at that tip"))
+    if source == "board":
+        print("   compare that hash with your own node or another explorer: the board chose which tip to send")
+    print(f"   the proofs: {base} and {run}")
 
 
 def main():
