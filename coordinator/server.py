@@ -4772,7 +4772,7 @@ _DEPOSIT_PATH = re.compile(r"^/(tip|deposit/[0-9a-f]{64})$")
 # hazync.org's explorer pages, /api/x/*. Read-only; what it says about blocks comes from the node, not from a proof, and
 # the pages say so. The query is rebuilt here from whole numbers, never passed on as given.
 EXPLORER = os.environ.get("EXPLORER_URL", "")                # e.g. http://127.0.0.1:8606; unset: 404
-_X_PATH = re.compile(r"^/x/(blocks\?n=[0-9]{1,2}|block/[0-9]{1,7}|tx/[0-9a-f]{64}|engine|race|edge\?lo=[0-9]{1,7}&n=[0-9]{1,4})$")
+_X_PATH = re.compile(r"^/x/(blocks\?n=[0-9]{1,2}|block/[0-9]{1,7}|tx/[0-9a-f]{64}|engine|race|edge\?lo=[0-9]{1,7}&n=[0-9]{1,4}|headers\?lo=[0-9]{1,7}&n=[0-9]{1,4})$")
 
 
 def explorer_relay(path, query):
@@ -4783,6 +4783,8 @@ def explorer_relay(path, query):
         path = f"/blocks?n={num('n', '8')}"
     elif path == "/edge":
         path = f"/edge?lo={num('lo', '')}&n={num('n', '1000')}"
+    elif path == "/headers":
+        path = f"/headers?lo={num('lo', '')}&n={num('n', '2016')}"
     return zapp_relay(EXPLORER, _X_PATH, "/x" + path, "explorer data", 16 * 1024 * 1024)
 
 

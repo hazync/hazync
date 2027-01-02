@@ -124,7 +124,7 @@ ROUTES = {
         "`/supply/<proof tip>/<height>`, a block's coin totals for the page to check against the proof.)",
     "GET /api/x/<rest>":
         "The explorer data service (`coordinator/explorer_api.py`), relayed when `EXPLORER_URL` is set: only "
-        "`/blocks?n=`, `/block/<height>`, `/tx/<txid>`, `/engine`, `/race` and `/edge?lo=&n=`, the query rebuilt from "
+        "`/blocks?n=`, `/block/<height>`, `/tx/<txid>`, `/engine`, `/race`, `/edge?lo=&n=` and `/headers?lo=&n=` (up to 2,016 raw headers, for `hazync headers --to-tip`), the query rebuilt from "
         "whole numbers; anything else is `400` before it reaches the service, `404` when no service is set, `502` "
         "when it is down or its answer is over 16 MiB. Block contents come from the box's node, not from a proof.",
     "GET /api/proof/<id>":
@@ -407,6 +407,8 @@ ENV = {
     "cli:HAZYNC_SPINE_VRANGES_TTL": "Seconds `hazync spine` reuses its copy of `/api/vranges`.",
     "cli:HAZYNC_ENGINE": "`hazync headers`: the engine binary to prove the header chain with. Default: the release's engine next to the worker (the CUDA build when `nvidia-smi` is found), then on `PATH`.",
     "cli:HAZYNC_HEADERS_KEYS": "`hazync headers`: a directory holding the header-chain keys, instead of downloading `hazync-keys-headers.tar.gz`.",
+    "cli:BITCOIN_CLI": "`hazync headers --to-tip`: the command that reaches your own node (default `bitcoin-cli`). When it answers, the newer headers come from it; otherwise from the board's `/api/x/headers`.",
+    "cli:HAZYNC_ZAPP_HEADERS": "`hazync headers --to-tip`: a header-chain verifier (`hazync-zapp-headers`) to use instead of downloading the release's. It checks the two proofs together.",
     "cli:HAZYNC_HEADERS_STREAM": "`hazync headers`: a headers file to prove, instead of downloading `hazync-headers-0-975278.stream`. It is checked against the release's hash either way.",
     "cli:HAZYNC_RELEASE": "`hazync headers`: the release tag to download from (default: this worker's own version).",
     "cli:HAZYNC_PLAIN": "`1` turns off the terminal header and menu even at a terminal (pods, the launcher and pipes never get them); the menu sets it for the commands it runs.",

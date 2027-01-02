@@ -151,12 +151,13 @@ check(code == 404 and not seen, "no EXPLORER_URL: 404, nothing contacted")
 server.EXPLORER = f"http://127.0.0.1:{fake.server_address[1]}"
 for p, want in (("/blocks?n=5", "/x/blocks?n=5"), ("/blocks", "/x/blocks?n=8"), ("/block/120000", "/x/block/120000"),
                 (f"/tx/{TX}", f"/x/tx/{TX}"), ("/engine?x=1", "/x/engine"), ("/race", "/x/race"),
-                ("/edge?lo=121100&n=2000&evil=1", "/x/edge?lo=121100&n=2000")):
+                ("/edge?lo=121100&n=2000&evil=1", "/x/edge?lo=121100&n=2000"),
+                ("/headers?lo=975279&n=2016", "/x/headers?lo=975279&n=2016"), ("/headers?lo=975279", "/x/headers?lo=975279&n=2016")):
     seen.clear()
     code, body = get("/api/x" + p)
     check(code == 200 and seen == [want], f"explorer relayed as {want[:40]} ({code} {seen})")
 for p in ("/admin", "/block/abc", "/block/12345678", f"/tx/{TX.upper()}", f"/tx/{TX[:-2]}", "/blocks?n=abc", "/blocks?n=100",
-          "/edge?lo=x&n=5", "/edge?n=5", "/block/../engine", "/x/engine", "/blocks?n=5%26lo=1"):
+          "/edge?lo=x&n=5", "/edge?n=5", "/headers?lo=x", "/headers?n=5", "/headers?lo=1&n=20000", "/block/../engine", "/x/engine", "/blocks?n=5%26lo=1"):
     seen.clear()
     code, _ = get("/api/x" + p)
     check(code in (400, 404) and not seen, f"explorer refused before the service: {p[:34]} ({code})")

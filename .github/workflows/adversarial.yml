@@ -1174,6 +1174,12 @@ jobs:
         run: |
           cd coordinator
           python3 test_worker_headers.py --control
+      - name: hazync headers --to-tip proves the newer headers after the fixed proof and reports only a verified pair (#932)
+        run: cd coordinator && python3 test_worker_headers_tip.py
+      - name: Headers-to-tip POSITIVE CONTROL (a copy that skips the link check - must FAIL)
+        run: |
+          cd coordinator
+          python3 test_worker_headers_tip.py --control
       - name: The spine waits for a wide piece when HAZYNC_SPINE_MIN_WIDTH says so (ROADMAP 7.2)
         run: cd coordinator && python3 test_spine_patience.py
       - name: Spine-patience POSITIVE CONTROL (a spine that never waits - must FAIL)
