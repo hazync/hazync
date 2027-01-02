@@ -1,127 +1,15 @@
+# The product guest's sources (src/) are built ONLY by the engine: engine/guest/assemble.sh copies this directory, drops
+# any Cargo.lock, and puts engine/guest/Cargo.toml.in in place of this file, with the engine's platform crates and its
+# pinned lock (reproduce/engine-locks/core.Cargo.lock). Features and dependencies live there.
+#
+# This manifest builds nothing. It used to carry the RISC Zero 3.1 build (risc0-zkvm, risc0-zkp, risc0-bigint2 and
+# their lock), which no build has read since the OpenVM cutover (engine/C8_PLAN.md step 4); it went in v1.0.4 so the
+# dependency audit stops reporting advisories against crates nothing compiles.
+#
+# scripts/check-guest-inputs.sh still reads it: a guest must declare no Cargo path dependency (#88).
 [package]
 name = "method"
 version = "0.1.0"
 edition = "2021"
 
 [workspace]
-
-# TIER 0 Rust codegen (E2). MEASURED on block 140,000, 212 inputs, execute mode
-# (TIER0_RESULTS_2026-08-26.md 2): lto="fat" is -0.486%, codegen-units=1 is -0.361%, and together
-# they are -0.697% -- close to additive, and additive with the C -O3 and ECMULT arms too (the three
-# best arms sum to -1.159% against a combined measurement of -1.160%).
-#
-# The gate that makes this safe: the combined arm produced a BYTE-IDENTICAL journal digest
-# (607f4a7e...) and identical ChunkOut against control, while the two METHOD_IDs differed -- proving
-# both arms genuinely rebuilt rather than one answering from a stale binary. The guest compiles with
-# -w, so -O3 is exactly where latent UB would have surfaced. None did.
-#
-# This crate declares its own [workspace], so these settings apply to the guest build.
-[profile.release]
-lto = "fat"
-codegen-units = 1
-
-[dependencies]
-# NO coinbase-smt DEPENDENCY — see the note in src/main.rs (hazync#88). A Cargo path dependency bakes
-# its ABSOLUTE path into the guest ELF, making the image id depend on the checkout location. The same
-# source is #[path]-included instead, so there is still exactly one copy and no drift.
-risc0-zkvm = { version = "=3.1.0", default-features = false, features = ['std', 'unstable'] }
-sha2 = { version = "0.10", default-features = false, features = ["compress"] }
-serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
-# Cross-version handover (src/xver): the old recursion circuits verify on risc0-zkp's verifier, the one risc0-zkvm
-# already uses (same version, already in the lock); the Poseidon2 call comes from the platform crate.
-risc0-zkp = { version = "=3.0.6", default-features = false }
-risc0-zkvm-platform = { version = "=2.2.3", default-features = false }
-# The field and curve types of the batch signature check and the live-coin hash (batch-ecdsa, swiftsync: in the
-# libzync product profile), and of the hazync#139 bigint2-ecdsa experiment. Pinned exactly, as every other guest
-# dependency (review 11-14: a caret on a pre-release); the lock already held this version, so no id moved for it.
-risc0-crypto = { version = "=0.1.0-rc.1", optional = true }
-# batch-ecdsa (libzync product profile): direct coprocessor calls for the batch MSM.
-risc0-bigint2 = { version = "=1.4.14", optional = true }
-
-[build-dependencies]
-cc = "1"
-
-# RISC0-accelerated SHA-256 — the one accelerated RustCrypto crate the sound guest uses.
-[patch.crates-io]
-sha2 = { git = "https://github.com/risc0/RustCrypto-hashes", tag = "sha2-v0.10.8-risczero.0" }
-
-# roots.rs gates its serde derives on `feature = "serde"`. Included by path it compiles as GUEST source,
-# so that cfg is evaluated against THIS crate's features — the guest must declare it or `Proof` loses
-# Deserialize and the witness stops parsing (hazync#88).
-[features]
-default = ["serde"]
-serde = []
-# hazync#139: swap ONLY the group arithmetic under libsecp ECDSA verify. EXPERIMENTAL, opt-in,
-# and it MOVES METHOD_ID — never enable for a shipped build.
-bigint2-ecdsa = ["dep:risc0-crypto"]
-# #136's read_slice fix for the AGGREGATE: 29.31% of it is serde Vec<u8> deserialisation of the chunk
-# journals. Host and guest must agree -- see HAZYNC_AGG_READSLICE.
-agg-readslice = []
-# libzync: log per-transaction cycles (TXCYC) in chunks, for fitting the host packer. Measurement only.
-tx-cycles = []
-# TEST ONLY (hazync#793): the self-test modes 8 (Core's lock check), 9 (the merkle root), 10 (Core's script and
-# transaction vectors) and, with signet, 16 (the block-solution check alone). Never in a release or reproducible image:
-# a release image refuses them, so every journal it commits carries a kind tag. The test images (reproduce/engine-ids.sh
-# core-selftest, core-signet-selftest) have it. Moves the image.
-selftest = []
-# TEST ONLY (HAZYNC_HEAP_POISON=1, hazync#794): poison C-heap blocks on free and on reuse (src/c_heap.rs). Moves METHOD_ID.
-heap-poison = ["libzync"]
-# libsecp field backend on the coprocessor. Canonical 8x32 limbs, no conversion. patches/0012.
-field-bigint2 = ["dep:risc0-crypto"]
-# hazync#205 — recover a pubkey's Y from a host HINT and VERIFY it with y^2 == x^3+7. Advice-and-
-# verify: libsecp's own arithmetic decides, and a missing or wrong hint falls back to its sqrt.
-# Core-legal, unlike liftx-accel which substitutes the sqrt. See src/liftx_hint.rs and patches/0013.
-liftx-hint = []
-# patches/0008 — the ECDSA scalar inverse via the coprocessor. ⛔ Its Rust half lived inside the
-# `liftx-accel` module, so the two levers shared ONE gate and could not be composed: an arm wanting
-# the scalar inverse WITHOUT G1 failed to link with `undefined symbol: hazync_scalar_inverse`.
-# They are independent patches (0008 vs 0007) and now have independent features.
-scalar-inv-accel = []
-# libzync (product profile): defer every libsecp signature verify that a host hint marks valid into ONE batch
-# check per chunk (hinted R, Fiat-Shamir weights, one MSM). Reviewed in the libzync review rounds and the 11-14
-# soundness review. See src/batch_ecdsa.rs and experimental/libzync-bench/README.md.
-batch-ecdsa = ["dep:risc0-crypto", "dep:risc0-bigint2"]
-# libzync EXPERIMENT: one deserialise + one txid/wtxid hash per transaction per chunk instead of
-# three and two. Same outputs; Core's code untouched; moves METHOD_ID. Pair with HAZYNC_TX_ONCE.
-tx-once = []
-# libzync: chunks commit per-transaction facts; the aggregate never parses a transaction (src/agg_lite.rs).
-# SwiftSync only. Needs HAZYNC_TX_ONCE (the chunk's helpers share one parse through cached_tx).
-agg-lite = ["swiftsync", "tx-once"]
-# libzync EXPERIMENT: SwiftSync-style ECMH coin accounting in the aggregate instead of Utreexo
-# inclusion proofs. Cost measurement only (no handover check); see src/swiftsync.rs.
-swiftsync = ["batch-ecdsa"]
-# libzync EXPERIMENT: commit the chunk journal as prebuilt serde words (identical bytes).
-fast-commit = []
-# ⭐ The libzync guest, as ONE feature (HAZYNC_LIBZYNC=1; libzync/src/profile.rs lists the C half).
-# It also switches the chunk and aggregate input streams to ONE hint block each (libzync/src/wire.rs).
-# batch-ecdsa, swiftsync and agg-lite read their hints only through that block, so they refuse to
-# build without it -- there is one way to build a libzync guest.
-libzync = ["bigint2-ecdsa", "liftx-hint", "field-bigint2", "scalar-inv-accel", "agg-readslice",
-           "batch-ecdsa", "tx-once", "swiftsync", "agg-lite", "fast-commit"]
-# Cross-version handover (docs/HANDOVER.md §3): carry RISC Zero <version>'s recursion circuit, to verify a predecessor
-# image's receipts made under it. An image that moves to a later RISC Zero adds its predecessor's version to `default`
-# above (source, not a build flag: the image id commits to it), and main.rs refuses to build a lineage whose predecessor
-# names a version not carried. ⛔ Never for a version a later one fixed a soundness bug in: v3_0_5 is a TEST VECTOR.
-xver-v3_0_5 = []
-xver-v3_1_0 = []
-# Default signet instead of mainnet (HAZYNC_NETWORK=signet): Core's SigNet chainparams and the BIP325
-# block-solution check in the aggregate. libzync only.
-signet = ["libzync"]
-# Core's regtest (HAZYNC_NETWORK=regtest), for the rig that compares verdicts with Core on crafted blocks.
-regtest = ["libzync"]
-# libzync EXPERIMENT (HAZYNC_COINLOG=1): the coin log (libzync/src/coinlog.rs + coinlog_forest.rs) instead of design B's SwiftSync forest.
-# Every coin that outlives its block is appended; a spend flips its leaf in place. No hints file; sound at every block.
-coinlog = ["libzync"]
-# Instant IBD (HAZYNC_UTXOHASH=1): the chain state's ECMH total tracks the LIVE coin set under the coin log.
-utxohash = ["coinlog"]
-# The counting trie (libzync/src/ttree.rs): chunks journal script-hash keys; the aggregate builds the block's trie
-# update list and its digest for the trie's own receipt (E2c: replaces the E1 measurement features itree / otree /
-# stree / htree / ttree / tsplit).
-trie = ["coinlog"]
-# libzync EXPERIMENT (HAZYNC_TXLOG=1): pre-proved transactions (txproofs/README.md §7, Phase A). The aggregate accepts
-# speculative chunks (proved for this height and MTP before the block existed) and takes the block's record order from
-# the host, so a batch may hold transactions the block does not.
-txlog = ["libzync"]
-# TEST VARIANT ONLY (HAZYNC_TEST_LINEAGE=1, mainnet coin log): lineage/test.rs instead of lineage/mainnet_coinlog.rs, for
-# the tests that prove mainnet from genesis. Its image id is in no pin table and the host prints TEST_VARIANT.
-test-lineage = ["coinlog"]

@@ -1804,7 +1804,7 @@ jobs:
           # AND THE ENGINE'S (Fable f3 #11, 30.11.2026): engine/host (hzengine), engine/verify-core, engine/journal, and
           # reproduce/engine-locks/*.Cargo.lock, the locks the release hzengine and every published guest are built
           # with (--locked). This job is a release gate, and it read as covering the release while reading none of them.
-          for f in accumulator coinbase-smt libzync prover prover/methods/guest guest-pure-fuzz \
+          for f in accumulator coinbase-smt libzync prover guest-pure-fuzz \
                    swiftsync-verify swiftsync-verify-ffi swiftsync-verify-wasm \
                    engine/host engine/verify-core engine/journal \
                    $(git ls-files 'zapps/*Cargo.lock' | xargs -rn1 dirname); do
