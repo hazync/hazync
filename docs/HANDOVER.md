@@ -61,7 +61,7 @@ checks O's seal in software (`prover/methods/guest/src/xver/`).
 2. **Check what else moved.** The vendored check uses N's `risc0-zkp` verifier and N's `ReceiptClaim` digest. If the
    new RISC Zero changed either (diff `risc0-zkp/src/verify/` and `risc0-zkvm/src/claim/` between the two versions),
    vendor O's copy of that too. `host xver-selftest` and the in-guest test below catch a mismatch on a real receipt.
-3. **Turn the feature on** in `prover/methods/guest/Cargo.toml`: `default = ["serde", "xver-v<x_y_z>"]`. It is source,
+3. **Turn the feature on** in `engine/guest/Cargo.toml.in`, the guest's manifest since the OpenVM cutover: `default = ["serde", "xver-v<x_y_z>"]`. It is source,
    so N's id commits to it. N does not build if its lineage names a version it does not carry.
 4. **Pin O** as in §2 with `verifier: crate::xver::v<x_y_z>::PARAMS` instead of `SAME_ZKVM`. The lineage digest
    then commits to O's RISC Zero too.

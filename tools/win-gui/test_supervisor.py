@@ -271,11 +271,15 @@ def main():
         ('CUDA ERROR: cudaMalloc@ntt.cuh:12 failed: "out of memory"', "cudaMalloc@ntt.cuh:12"),
         ("thread panicked: out of memory", "75 GB"),
         ("No module named 'fcntl'", "bug in this program"),
+        ("FATAL: guest id mismatch — every proof this worker makes will be REJECTED.", "different image"),
     ]:
         got = supervisor.explain(text)
         check(bool(got) and must in got, f"{text[:44]:46} -> mentions {must!r}")
     check(supervisor.explain("   Compiling serde v1.0") is None,
           "and ordinary output gets no invented explanation")
+    # ⛔ (31.12.2026) a line that only MENTIONS method_id is not a mismatch: a PC anchoring fine was told it was
+    check(supervisor.explain('board /api/meta answered {"method_id": "f59101e1..."}') is None,
+          "a line that only mentions method_id is not called a mismatch")
 
     print("── 8. a diagnostic verdict reads the OUTPUT, not the exit code ──")
     cases = [
@@ -295,6 +299,14 @@ def main():
     for name, rc, out, want in cases:
         ok, msg = supervisor.diagnostic_verdict(name, rc, out)
         check(ok == want, f"{name:12} rc={rc:<4} -> {'pass' if ok else 'FAIL'}  ({msg[:44]})")
+    # ⛔ (31.12.2026) board slow to answer: an engine prover making the engine image must still PASS, not be compared
+    # with the RISC Zero image and called wrong; and with the engine stand-in the old image fails
+    ENG = supervisor.CANONICAL_ENGINE_IMAGE_ID
+    ok, msg = supervisor.diagnostic_verdict("method-id", 0, "METHOD_ID " + ENG, board_why="timed out", canonical=ENG)
+    check(ok, f"board unknown: the engine prover is checked against the engine image ({msg[:60]})")
+    ok, msg = supervisor.diagnostic_verdict("method-id", 0, "METHOD_ID " + supervisor.CANONICAL_METHOD_ID,
+                                            board_why="timed out", canonical=ENG)
+    check(not ok, "and the old image fails against it")
     check(supervisor.diagnostic_command("C:/h/host.exe", "selftest", "C:/h/hazync-worker", "py.exe")[-1]
           == "selftest" and supervisor.diagnostic_command("C:/h/host.exe", "method-id") == ["C:/h/host.exe", "method-id"],
           "selftest runs the client's `selftest`; method-id runs the host")
